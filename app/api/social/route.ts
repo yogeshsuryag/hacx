@@ -1,0 +1,26 @@
+import {apiError,database,requireOrigin,session} from '@/lib/account';
+export async function GET(req:Request){try{
+ const s=await session(req);if(!s)return apiError(new Error('Sign in to sync your Hacx library.'),401);
+ const db=database(),rows=await db.prepare('SELECT kind,target,data,created FROM saved WHERE username = ? ORDER BY created DESC LIMIT 2000').bind(s.username).all();
+ const profile=await db.prepare('SELECT preferences FROM profiles WHERE username = ?').bind(s.username).first<{preferences:string}>();
+ const posts=await db.prepare('SELECT * FROM posts WHERE username = ? ORDER BY created DESC LIMIT 100').bind(s.username).all();
+ return Response.json({saved:rows.results,preferences:JSON.parse(profile?.preferences||'{}'),posts:posts.results},{headers:{'Cache-Control':'no-store'}});
+}catch(e){return apiError(e,503);}}
+export async function POST(req:Request){try{
+ requireOrigin(req);const s=await session(req);if(!s)return apiError(new Error('Sign in to sync your Hacx library.'),401);
+ const raw=await req.text();if(raw.length>200000)throw new Error('This update is too large.');const b=JSON.parse(raw),db=database();
+ if(b.action==='preferences'){
+  if(!b.preferences||typeof b.preferences!=='object')throw new Error('Invalid preferences.');
+  await db.prepare('INSERT INTO profiles (username,preferences,updated) VALUES (?,?,?) ON CONFLICT(username) DO UPDATE SET preferences=excluded.preferences,updated=excluded.updated').bind(s.username,JSON.stringify(b.preferences),Date.now()).run();
+ }else if(b.action==='quote'||b.action==='repost'){
+  if(!Number.isSafeInteger(b.id)||b.id<1||typeof b.text!=='string'||b.text.length>5000)throw new Error('Invalid post.');
+  await db.prepare('INSERT INTO posts (id,username,item_id,body,created) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),s.username,b.id,b.text,Date.now()).run();
+ }else if(b.action==='deletePost'){
+  if(typeof b.id!=='string')throw new Error('Invalid post.');await db.prepare('DELETE FROM posts WHERE id=? AND username=?').bind(b.id,s.username).run();
+ }else{
+  if(!['bookmark','follow','read','hidden','search'].includes(b.kind)||typeof b.target!=='string'||b.target.length>300)throw new Error('Invalid library entry.');
+  if(b.remove)await db.prepare('DELETE FROM saved WHERE username=? AND kind=? AND target=?').bind(s.username,b.kind,b.target).run();
+  else await db.prepare('INSERT INTO saved (username,kind,target,data,created) VALUES (?,?,?,?,?) ON CONFLICT(username,kind,target) DO UPDATE SET data=excluded.data,created=excluded.created').bind(s.username,b.kind,b.target,JSON.stringify(b.data||{}),Date.now()).run();
+ }
+ return Response.json({ok:true});
+}catch(e){return apiError(e);}}
