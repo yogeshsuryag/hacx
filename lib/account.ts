@@ -50,13 +50,39 @@ export function requireOrigin(req: Request) {
   if (!req.headers.get("content-type")?.includes("application/json"))
     throw new Error("Expected JSON.");
 }
-export async function readBody(req:Request,limit:number):Promise<Record<string,any>> {
-  const reader=req.body?.getReader();if(!reader)throw new Error('Empty request.');
-  const chunks:Uint8Array[]=[];let size=0;
-  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();throw new Error('This request is too large.');}chunks.push(value);}
-  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-  let data;try{data=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error('Invalid JSON request.');}
-  if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Invalid request.');return data;
+export async function readBody(
+  req: Request,
+  limit: number,
+): Promise<Record<string, any>> {
+  const reader = req.body?.getReader();
+  if (!reader) throw new Error("Empty request.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel();
+      throw new Error("This request is too large.");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error("Invalid JSON request.");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    throw new Error("Invalid request.");
+  return data;
 }
 export function cookie(req: Request, value: string, maxAge: number) {
   return `hacx_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${new URL(req.url).protocol === "https:" ? "; Secure" : ""}`;

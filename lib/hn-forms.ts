@@ -54,12 +54,38 @@ export function voteLink(html: string, id: number, how: "up" | "un") {
       : "This item has no active upvote to undo.",
   );
 }
-export function scoreFromPage(html:string,id:number) {
- for(const match of html.matchAll(/<span\b([^>]*)>([^<]*)<\/span>/gi)){if(attributes(match[1]).id===`score_${id}`){const score=Number(match[2].match(/^\d+/)?.[0]);if(Number.isFinite(score))return score;}}
- return undefined;
+export function scoreFromPage(html: string, id: number) {
+  for (const match of html.matchAll(/<span\b([^>]*)>([^<]*)<\/span>/gi)) {
+    if (attributes(match[1]).id === `score_${id}`) {
+      const score = Number(match[2].match(/^\d+/)?.[0]);
+      if (Number.isFinite(score)) return score;
+    }
+  }
+  return undefined;
 }
-export function voteState(html:string) {
- const result:Record<number,{liked:boolean;canVote:boolean;score?:number}>={};
- for(const tag of html.match(/<a\b[^>]*>/gi)||[]){const a=attributes(tag);if(!a.href)continue;const u=new URL(a.href,'https://news.ycombinator.com/');if(u.origin!=='https://news.ycombinator.com'||u.pathname!=='/vote'||!u.searchParams.has('auth'))continue;const id=Number(u.searchParams.get('id')),how=u.searchParams.get('how');if(Number.isSafeInteger(id)&&id>0&&(how==='up'||how==='un'))result[id]={liked:how==='un',canVote:true,score:scoreFromPage(html,id)};}
- return result;
+export function voteState(html: string) {
+  const result: Record<
+    number,
+    { liked: boolean; canVote: boolean; score?: number }
+  > = {};
+  for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
+    const a = attributes(tag);
+    if (!a.href) continue;
+    const u = new URL(a.href, "https://news.ycombinator.com/");
+    if (
+      u.origin !== "https://news.ycombinator.com" ||
+      u.pathname !== "/vote" ||
+      !u.searchParams.has("auth")
+    )
+      continue;
+    const id = Number(u.searchParams.get("id")),
+      how = u.searchParams.get("how");
+    if (Number.isSafeInteger(id) && id > 0 && (how === "up" || how === "un"))
+      result[id] = {
+        liked: how === "un",
+        canVote: true,
+        score: scoreFromPage(html, id),
+      };
+  }
+  return result;
 }

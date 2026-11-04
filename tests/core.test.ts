@@ -1,6 +1,13 @@
+import { normalizePreferences } from "../lib/preferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attributes, formFields, voteLink } from "../lib/hn-forms.ts";
+import {
+  attributes,
+  formFields,
+  voteLink,
+  voteState,
+  scoreFromPage,
+} from "../lib/hn-forms.ts";
 import { seal, unseal } from "../lib/session-crypto.ts";
 import { safeUrl, plain, domain } from "../lib/hn.ts";
 test("only http(s) source URLs are navigable", () => {
@@ -68,4 +75,35 @@ test("session encryption is authenticated, randomized, and requires a key", asyn
   await assert.rejects(unseal(one.slice(0, -2) + "ff", key));
   await assert.rejects(unseal(one, "b2".repeat(32)));
   await assert.rejects(seal(value, ""));
+});
+
+test("vote state comes from HN permissions and scores", () => {
+  const html =
+    '<a href="vote?id=12&amp;how=un&amp;auth=abc">unvote</a><span class="score" id="score_12">123 points</span><a href="vote?id=13&amp;how=up&amp;auth=def">up</a>';
+  assert.deepEqual(voteState(html)[12], {
+    liked: true,
+    canVote: true,
+    score: 123,
+  });
+  assert.equal(voteState(html)[13].liked, false);
+  assert.equal(scoreFromPage(html, 99), undefined);
+});
+test("malformed or stale preferences cannot break the application", () => {
+  assert.deepEqual(normalizePreferences(null), {
+    theme: "light",
+    interests: [],
+    compact: false,
+    hideRead: false,
+    notifications: false,
+  });
+  assert.deepEqual(
+    normalizePreferences({
+      theme: "evil",
+      interests: ["Science", "Science", "not-a-topic", {}],
+      compact: "yes",
+      hideRead: true,
+    }).interests,
+    ["Science"],
+  );
+  assert.equal(normalizePreferences({ theme: "dark" }).theme, "dark");
 });

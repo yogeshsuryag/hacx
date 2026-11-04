@@ -1,0 +1,146 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { seal } from "../lib/session-crypto.ts";
+const base = process.env.HACX_BASE_URL || "http://127.0.0.1:5173";
+if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
+  throw new Error("Storage fixture tests are local-only.");
+function sql(statement) {
+  const dir = mkdtempSync(join(tmpdir(), "hacx-test-"));
+  try {
+    const path = join(dir, "fixture.sql");
+    writeFileSync(path, statement);
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "./scripts/sites-env.mjs",
+        "./node_modules/wrangler/bin/wrangler.js",
+        "d1",
+        "execute",
+        "DB",
+        "--local",
+        "--config",
+        "dist/server/wrangler.json",
+        "--persist-to",
+        ".wrangler/state",
+        "--file",
+        path,
+      ],
+      { encoding: "utf8" },
+    );
+    if (r.status !== 0) throw new Error("Local fixture setup failed.");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+test("two devices sync personal state, and other accounts cannot change it", async () => {
+  const key = readFileSync(".dev.vars", "utf8").match(
+    /^HN_SESSION_KEY=(.+)$/m,
+  )?.[1];
+  assert.ok(key, "Local session key is required.");
+  const name = "qa_" + randomBytes(5).toString("hex"),
+    other = name + "_other",
+    tokens = [
+      randomBytes(32).toString("hex"),
+      randomBytes(32).toString("hex"),
+      randomBytes(32).toString("hex"),
+    ];
+  const encrypted = await seal("user=local_fixture&not_a_real_hn_session", key);
+  sql(
+    tokens
+      .map(
+        (t, i) =>
+          `INSERT INTO sessions VALUES ('${createHash("sha256").update(t).digest("hex")}','${i === 2 ? other : name}','${encrypted}',${Date.now() + 120000});`,
+      )
+      .join("\n"),
+  );
+  const call = async (token, path, body) => {
+    const r = await fetch(base + path, {
+      headers: {
+        Cookie: `hacx_session=${token}`,
+        Origin: base,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    });
+    return { status: r.status, data: await r.json() };
+  };
+  try {
+    const auth = await call(tokens[0], "/api/account");
+    assert.equal(auth.data.user?.id, name);
+    const feed = await fetch(base + "/api/hn?feed=top").then((r) => r.json()),
+      item = feed.items[0];
+    assert.equal(
+      (
+        await call(tokens[0], "/api/social", {
+          kind: "bookmark",
+          target: String(item.id),
+          data: item,
+          owner: name,
+        })
+      ).status,
+      200,
+    );
+    const second = await call(tokens[1], "/api/social");
+    assert.ok(second.data.saved.some((s) => s.target === String(item.id)));
+    assert.equal(
+      (
+        await call(tokens[2], "/api/social", {
+          kind: "bookmark",
+          target: String(item.id),
+          data: item,
+          owner: name,
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await call(tokens[0], "/api/social", {
+          action: "preferences",
+          preferences: { theme: "dark", interests: ["Science"], compact: true },
+        })
+      ).status,
+      200,
+    );
+    const prefs = await call(tokens[1], "/api/social");
+    assert.equal(prefs.data.preferences.theme, "dark");
+    assert.deepEqual(prefs.data.preferences.interests, ["Science"]);
+    assert.equal(
+      (
+        await call(tokens[0], "/api/social", {
+          action: "quote",
+          id: item.id,
+          text: "Local integration test.",
+        })
+      ).status,
+      200,
+    );
+    let quotes = await call(tokens[0], `/api/social?profile=${name}`);
+    assert.equal(quotes.data.posts.length, 1);
+    const id = quotes.data.posts[0].id;
+    await call(tokens[2], "/api/social", { action: "deletePost", id });
+    quotes = await call(tokens[0], `/api/social?profile=${name}`);
+    assert.equal(quotes.data.posts.length, 1);
+    await call(tokens[1], "/api/social", { action: "deletePost", id });
+    quotes = await call(tokens[0], `/api/social?profile=${name}`);
+    assert.equal(quotes.data.posts.length, 0);
+    await call(tokens[1], "/api/social", {
+      kind: "bookmark",
+      target: String(item.id),
+      remove: true,
+    });
+    assert.equal((await call(tokens[0], "/api/social")).data.saved.length, 0);
+    await call(tokens[0], "/api/account", { action: "logout" });
+    assert.equal((await call(tokens[0], "/api/account")).data.user, null);
+  } finally {
+    sql(
+      `DELETE FROM sessions WHERE username IN ('${name}','${other}'); DELETE FROM saved WHERE username IN ('${name}','${other}'); DELETE FROM profiles WHERE username IN ('${name}','${other}'); DELETE FROM posts WHERE username IN ('${name}','${other}');`,
+    );
+  }
+});

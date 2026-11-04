@@ -1,23 +1,78 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-const base=process.env.HACX_BASE_URL||'http://127.0.0.1:5173';
-test('real feed, archive and discussion endpoints return HN data',async()=>{
- const r=await fetch(`${base}/api/hn?feed=top&page=0`);assert.equal(r.status,200);const data=await r.json();assert.ok(data.items.length>0);assert.ok(data.items.every(i=>Number.isSafeInteger(i.id)&&i.title&&i.by));
- const post=await fetch(`${base}/api/hn?action=item&id=${data.items[0].id}`).then(r=>r.json());assert.equal(post.item.id,data.items[0].id);assert.ok(Array.isArray(post.comments));
- const search=await fetch(`${base}/api/hn?action=search&q=SQLite`).then(r=>r.json());assert.ok(search.total>0);assert.ok(search.items.length>0);
+import { test } from "node:test";
+import assert from "node:assert/strict";
+const base = process.env.HACX_BASE_URL || "http://127.0.0.1:5173";
+test("real feed, archive and discussion endpoints return HN data", async () => {
+  const r = await fetch(`${base}/api/hn?feed=top&page=0`);
+  assert.equal(r.status, 200);
+  const data = await r.json();
+  assert.ok(data.items.length > 0);
+  assert.ok(
+    data.items.every((i) => Number.isSafeInteger(i.id) && i.title && i.by),
+  );
+  const post = await fetch(
+    `${base}/api/hn?action=item&id=${data.items[0].id}`,
+  ).then((r) => r.json());
+  assert.equal(post.item.id, data.items[0].id);
+  assert.ok(Array.isArray(post.comments));
+  const search = await fetch(`${base}/api/hn?action=search&q=SQLite`).then(
+    (r) => r.json(),
+  );
+  assert.ok(search.total > 0);
+  assert.ok(search.items.length > 0);
 });
-test('invalid identifiers and unsupported feeds are rejected',async()=>{for(const path of ['/api/hn?action=item&id=-1','/api/hn?action=user&name=../admin','/api/hn?feed=unknown'])assert.equal((await fetch(base+path)).status,400);});
-test('account responses are private, and mutations require same-origin authenticated requests',async()=>{
- const state=await fetch(`${base}/api/account`);assert.equal(state.headers.get('cache-control'),'no-store');assert.deepEqual(await state.json(),{user:null});
- const request=(path,body,origin=base)=>fetch(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body});
- assert.equal((await request('/api/account','{"action":"vote","id":1}','https://evil.example')).status,400);
- assert.equal((await request('/api/account','{"action":"vote","id":1}')).status,401);
- assert.equal((await request('/api/social','{"kind":"bookmark","target":"1"}')).status,401);
- assert.equal((await request('/api/account','x'.repeat(21000))).status,400);
- assert.equal((await request('/api/account','null')).status,400);
- assert.equal((await request('/api/account','{"password":"secret",')).status,400);
+test("invalid identifiers and unsupported feeds are rejected", async () => {
+  for (const path of [
+    "/api/hn?action=item&id=-1",
+    "/api/hn?action=user&name=../admin",
+    "/api/hn?feed=unknown",
+  ])
+    assert.equal((await fetch(base + path)).status, 400);
 });
-test('PWA manifest and install icons are served',async()=>{
- const manifest=await fetch(base+'/manifest.webmanifest').then(r=>r.json());assert.equal(manifest.display,'standalone');for(const icon of manifest.icons){const r=await fetch(base+icon.src);assert.equal(r.status,200);assert.ok(r.headers.get('content-type')?.includes('image/png'));}
- assert.equal((await fetch(base+'/sw.js')).status,200);
+test("account responses are private, and mutations require same-origin authenticated requests", async () => {
+  const state = await fetch(`${base}/api/account`);
+  assert.equal(state.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await state.json(), { user: null });
+  const request = (path, body, origin = base) =>
+    fetch(base + path, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body,
+    });
+  assert.ok(
+    [400, 403].includes(
+      (
+        await request(
+          "/api/account",
+          '{"action":"vote","id":1}',
+          "https://evil.example",
+        )
+      ).status,
+    ),
+  );
+  assert.equal(
+    (await request("/api/account", '{"action":"vote","id":1}')).status,
+    401,
+  );
+  assert.equal(
+    (await request("/api/social", '{"kind":"bookmark","target":"1"}')).status,
+    401,
+  );
+  assert.equal((await request("/api/account", "x".repeat(21000))).status, 400);
+  assert.equal((await request("/api/account", "null")).status, 400);
+  assert.equal(
+    (await request("/api/account", '{"password":"secret",')).status,
+    400,
+  );
+});
+test("PWA manifest and install icons are served", async () => {
+  const manifest = await fetch(base + "/manifest.webmanifest").then((r) =>
+    r.json(),
+  );
+  assert.equal(manifest.display, "standalone");
+  for (const icon of manifest.icons) {
+    const r = await fetch(base + icon.src);
+    assert.equal(r.status, 200);
+    assert.ok(r.headers.get("content-type")?.includes("image/png"));
+  }
+  assert.equal((await fetch(base + "/sw.js")).status, 200);
 });

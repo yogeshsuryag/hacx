@@ -1,0 +1,232 @@
+"use client";
+import React, { useState, useEffect, useRef } from "react";
+import { Search, X, RefreshCw, WifiOff } from "lucide-react";
+import { plain, safeUrl } from "@/lib/hn";
+
+export function Avatar({
+  name = "hn",
+  size = 40,
+  onClick,
+}: {
+  name?: string;
+  size?: number;
+  onClick?: () => void;
+}) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0;
+  const Tag = onClick ? "button" : "span";
+  return (
+    <Tag
+      className="avatar"
+      style={
+        {
+          width: size,
+          height: size,
+          "--hue": Math.abs(h) % 360,
+        } as React.CSSProperties
+      }
+      onClick={onClick}
+      aria-label={`View ${name}'s profile`}
+    >
+      <span>{name.slice(0, 2).toUpperCase()}</span>
+    </Tag>
+  );
+}
+
+export function Rich({
+  html,
+  className = "",
+}: {
+  html?: string;
+  className?: string;
+}) {
+  const [nodes, setNodes] = useState<React.ReactNode>(plain(html || ""));
+  useEffect(() => {
+    const doc = new DOMParser().parseFromString(html || "", "text/html");
+    function render(n: Node, key: number): React.ReactNode {
+      if (n.nodeType === 3) return n.textContent;
+      if (n.nodeType !== 1) return null;
+      const el = n as Element,
+        tag = el.tagName.toLowerCase(),
+        children = Array.from(el.childNodes).map((c, i) => render(c, i));
+      if (["script", "style", "iframe", "object", "svg", "img"].includes(tag))
+        return null;
+      if (tag === "a") {
+        const href = safeUrl(el.getAttribute("href") || "");
+        return href ? (
+          <a
+            key={key}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {children}
+          </a>
+        ) : (
+          children
+        );
+      }
+      if (tag === "br") return <br key={key} />;
+      if (
+        [
+          "p",
+          "i",
+          "em",
+          "b",
+          "strong",
+          "pre",
+          "code",
+          "blockquote",
+          "br",
+          "ul",
+          "ol",
+          "li",
+        ].includes(tag)
+      )
+        return React.createElement(tag, { key }, children);
+      return <React.Fragment key={key}>{children}</React.Fragment>;
+    }
+    setNodes(Array.from(doc.body.childNodes).map((n, i) => render(n, i)));
+  }, [html]);
+  return <div className={`rich ${className}`}>{nodes}</div>;
+}
+
+export function Empty({
+  icon: Icon = Search,
+  title,
+  children,
+  action,
+}: {
+  icon?: typeof Search;
+  title: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="empty">
+      <div className="empty-icon">
+        <Icon size={30} />
+      </div>
+      <h2>{title}</h2>
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
+export function Loading() {
+  return (
+    <div className="skeletons" aria-label="Loading stories" role="status">
+      {[1, 2, 3, 4].map((n) => (
+        <div className="skeleton" key={n}>
+          <i />
+          <div>
+            <b />
+            <b />
+            <b />
+            <em />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Failure({
+  message,
+  retry,
+}: {
+  message: string;
+  retry: () => void;
+}) {
+  return (
+    <Empty
+      icon={WifiOff}
+      title="Couldn’t load this just yet"
+      action={
+        <button className="outline" onClick={retry}>
+          <RefreshCw size={16} />
+          Try again
+        </button>
+      }
+    >
+      {message}
+    </Empty>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  title,
+  description,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="setting-row">
+      <div>
+        <strong>{title}</strong>
+        <p>{description}</p>
+      </div>
+      <button
+        role="switch"
+        aria-checked={checked}
+        aria-label={title}
+        className={`toggle ${checked ? "on" : ""}`}
+        onClick={() => onChange(!checked)}
+      >
+        <span />
+      </button>
+    </div>
+  );
+}
+
+export function Dialog({
+  close,
+  children,
+  label,
+}: {
+  close: () => void;
+  children: React.ReactNode;
+  label: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="dialog-inner">
+        <button
+          className="icon-button dialog-close"
+          onClick={close}
+          aria-label="Close dialog"
+        >
+          <X size={21} />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}

@@ -118,3 +118,44 @@ export async function getItems(ids: number[]) {
   }
   return result;
 }
+
+export function fromSearchHit(h: Record<string, unknown>): Item {
+  const text = h.comment_text || h.story_text;
+  return {
+    id: Number(h.objectID),
+    type: typeof h.comment_text === "string" ? "comment" : "story",
+    by: typeof h.author === "string" ? h.author : undefined,
+    title:
+      typeof h.title === "string"
+        ? h.title
+        : typeof h.story_title === "string"
+          ? h.story_title
+          : undefined,
+    text: typeof text === "string" ? text : undefined,
+    url: typeof h.url === "string" ? h.url : undefined,
+    time: Number(h.created_at_i),
+    score: typeof h.points === "number" ? h.points : undefined,
+    descendants:
+      typeof h.num_comments === "number" ? h.num_comments : undefined,
+    parent: typeof h.parent_id === "number" ? h.parent_id : undefined,
+  };
+}
+export async function frontPage() {
+  const [data, ids] = await Promise.all([
+    upstream<{ hits: Record<string, unknown>[] }>(
+      `https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=50`,
+      30000,
+    ),
+    upstream<number[]>(
+      "https://hacker-news.firebaseio.com/v0/topstories.json",
+      30000,
+    ),
+  ]);
+  const indexed = new Map(
+    data.hits.map(fromSearchHit).map((item) => [item.id, item]),
+  );
+  return ids
+    .slice(0, 24)
+    .map((id) => indexed.get(id))
+    .filter((item): item is Item => Boolean(item));
+}

@@ -1,0 +1,24 @@
+"use client";
+import { createContext, useContext } from "react";
+import { type Item } from "@/lib/hn";
+import { Saved, Preferences, View } from "@/lib/client";
+
+export type AppContext = {
+  user: { id: string } | null;
+  saved: Saved[];
+  prefs: Preferences;
+  nav: (v: View) => void;
+  notice: (s: string) => void;
+  login: () => void;
+  bookmark: (item: Item) => void;
+  follow: (name: string) => void;
+  vote: (item: Item, undo?: boolean) => Promise<boolean>;
+  compose: (item?: Item, quote?: boolean) => void;
+  markRead: (item: Item, scroll?: number) => void;
+  votes: Record<number, { liked: boolean; score?: number }>;
+  loadVotes: (id: number) => void;
+};
+
+export const Context = createContext<AppContext>(null!);
+
+export const useApp = () => useContext(Context);

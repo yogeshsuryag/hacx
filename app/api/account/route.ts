@@ -13,13 +13,21 @@ import { formFields, voteLink, voteState } from "@/lib/hn-forms";
 export async function GET(req: Request) {
   try {
     const s = await session(req);
-    const id=Number(new URL(req.url).searchParams.get('item'));
-    if(s&&Number.isSafeInteger(id)&&id>0){
-      const r=await hnFetch(`/item?id=${id}`,s.hn_cookie);
-      if(r.status!==200)throw new Error('Hacker News could not load your voting state.');
-      const html=await r.text();
-      if(!html.includes('logout?'))return apiError(new Error('Your HN session expired. Please sign in again.'),401);
-      return Response.json({votes:voteState(html)},{headers:{'Cache-Control':'no-store'}});
+    const id = Number(new URL(req.url).searchParams.get("item"));
+    if (s && Number.isSafeInteger(id) && id > 0) {
+      const r = await hnFetch(`/item?id=${id}`, s.hn_cookie);
+      if (r.status !== 200)
+        throw new Error("Hacker News could not load your voting state.");
+      const html = await r.text();
+      if (!html.includes("logout?"))
+        return apiError(
+          new Error("Your HN session expired. Please sign in again."),
+          401,
+        );
+      return Response.json(
+        { votes: voteState(html) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     return Response.json(
       { user: s ? { id: s.username } : null },
@@ -139,9 +147,15 @@ export async function POST(req: Request) {
           new Error("Your Hacker News session expired. Please sign in again."),
           401,
         );
-      const before=voteState(html)[id];
-      const desired=b.action==='vote';
-      if(before?.liked===desired)return Response.json({ok:true,voted:desired,changed:false,score:before.score});
+      const before = voteState(html)[id];
+      const desired = b.action === "vote";
+      if (before?.liked === desired)
+        return Response.json({
+          ok: true,
+          voted: desired,
+          changed: false,
+          score: before.score,
+        });
       const r = await hnFetch(
         voteLink(html, id, b.action === "vote" ? "up" : "un"),
         s.hn_cookie,
@@ -151,10 +165,21 @@ export async function POST(req: Request) {
         throw new Error(
           "Hacker News did not confirm the vote. Refresh the thread before trying again.",
         );
-      const afterPage=await hnFetch(`/item?id=${id}`,s.hn_cookie);
-      const after=afterPage.status===200?voteState(await afterPage.text())[id]:undefined;
-      if(!after||after.liked!==desired)throw new Error('HN did not confirm the updated vote. Refresh the discussion before trying again.');
-      return Response.json({ ok: true, voted:desired,changed:true,score:after.score });
+      const afterPage = await hnFetch(`/item?id=${id}`, s.hn_cookie);
+      const after =
+        afterPage.status === 200
+          ? voteState(await afterPage.text())[id]
+          : undefined;
+      if (!after || after.liked !== desired)
+        throw new Error(
+          "HN did not confirm the updated vote. Refresh the discussion before trying again.",
+        );
+      return Response.json({
+        ok: true,
+        voted: desired,
+        changed: true,
+        score: after.score,
+      });
     }
     if (b.action === "reply" || b.action === "submit") {
       const reply = b.action === "reply";

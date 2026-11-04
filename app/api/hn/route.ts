@@ -37,17 +37,19 @@ export async function GET(req: Request) {
           { error: "This user was not found." },
           { status: 404 },
         );
-      const page=Math.max(0,Math.min(1000,Number(p.get('page'))||0));
+      const page = Math.max(0, Math.min(1000, Number(p.get("page")) || 0));
       result = {
         user,
-        items: await getItems((user.submitted || []).slice(page*24,(page+1)*24)),
-        more:(user.submitted||[]).length>(page+1)*24,
+        items: await getItems(
+          (user.submitted || []).slice(page * 24, (page + 1) * 24),
+        ),
+        more: (user.submitted || []).length > (page + 1) * 24,
       };
     } else if (action === "following") {
       const names = (p.get("names") || "")
         .split(",")
         .filter((n) => /^[\w-]{1,32}$/.test(n))
-        .slice(0, 12);
+        .slice(0, 100);
       const authors = await Promise.all(
         names.map((name) =>
           upstream<{ submitted: number[] } | null>(

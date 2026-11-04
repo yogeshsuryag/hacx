@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "test": "node --test tests/core.test.ts",
     "test:http": "node --test tests/http.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:storage": "node --test tests/storage.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

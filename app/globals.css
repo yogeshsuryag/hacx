@@ -2550,4 +2550,77 @@ kbd {
 .social-post > .text-link {
   padding: 20px 24px;
 }
-@media(max-width:600px){.page-header{min-height:calc(60px + env(safe-area-inset-top))}.feed-tabs{top:calc(60px + env(safe-area-inset-top))}.story-actions>button{min-height:40px;min-width:35px}.comment-actions>button{min-height:34px}.comment .load-replies{min-height:40px}}
+@media (max-width: 600px) {
+  .page-header {
+    min-height: calc(60px + env(safe-area-inset-top));
+  }
+  .feed-tabs {
+    top: calc(60px + env(safe-area-inset-top));
+  }
+  .story-actions > button {
+    min-height: 40px;
+    min-width: 35px;
+  }
+  .comment-actions > button {
+    min-height: 34px;
+  }
+  .comment .load-replies {
+    min-height: 40px;
+  }
+}
+.source-image {
+  aspect-ratio: 1.91;
+  background: var(--soft);
+  overflow: hidden;
+}
+.source-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.source-caption > strong {
+  font-size: 13px;
+  font-weight: 600;
+  display: block;
+  line-height: 1.5;
+  margin: 11px 14px 0;
+}
+.source-caption > p {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 6px 14px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.compact .source-image,
+.compact .source-caption > p,
+.compact .source-caption > strong {
+  display: none;
+}
+.link-art,
+.source-image {
+  height: 200px;
+  min-height: 200px;
+  aspect-ratio: auto;
+}
+.link-art strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.compact .link-art,
+.compact .source-image {
+  display: none;
+}
+@media (max-width: 600px) {
+  .link-art,
+  .source-image {
+    height: 170px;
+    min-height: 170px;
+  }
+}
