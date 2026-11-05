@@ -2,6 +2,7 @@ import {
   apiError,
   cookie,
   database,
+  discardUnreadBody,
   encryptCookie,
   hash,
   hnFetch,
@@ -251,5 +252,7 @@ export async function POST(req: Request) {
     throw new Error("Unknown account action.");
   } catch (e) {
     return apiError(e);
+  } finally {
+    await discardUnreadBody(req);
   }
 }

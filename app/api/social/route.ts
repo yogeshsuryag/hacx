@@ -2,6 +2,7 @@ import { normalizePreferences } from "@/lib/preferences";
 import {
   apiError,
   database,
+  discardUnreadBody,
   readBody,
   requireOrigin,
   session,
@@ -157,5 +158,7 @@ export async function POST(req: Request) {
     return Response.json({ ok: true });
   } catch (e) {
     return apiError(e);
+  } finally {
+    await discardUnreadBody(req);
   }
 }

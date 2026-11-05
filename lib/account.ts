@@ -50,6 +50,19 @@ export function requireOrigin(req: Request) {
   if (!req.headers.get("content-type")?.includes("application/json"))
     throw new Error("Expected JSON.");
 }
+export async function discardUnreadBody(req: Request) {
+  if (!req.body || req.bodyUsed) return;
+  const reader = req.body.getReader();
+  try {
+    while (!(await reader.read()).done) {
+      /* Discard without buffering. */
+    }
+  } catch {
+    /* A disconnected client has no remaining request to drain. */
+  } finally {
+    reader.releaseLock();
+  }
+}
 export async function readBody(
   req: Request,
   limit: number,
