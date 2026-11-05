@@ -10,7 +10,7 @@ import {
   scoreFromPage,
 } from "../lib/hn-forms.ts";
 import { seal, unseal } from "../lib/session-crypto.ts";
-import { safeUrl, plain, domain } from "../lib/hn.ts";
+import { safeUrl, plain, domain, age } from "../lib/hn.ts";
 test("only http(s) source URLs are navigable", () => {
   for (const url of [
     "javascript:alert(1)",
@@ -121,4 +121,23 @@ test("composer drafts retain all fields and separate users and quote targets", (
   assert.notEqual(draftKey("alice", 123, true), draftKey("bob", 123, true));
   assert.notEqual(draftKey("alice", 123, true), draftKey("alice", 456, true));
   assert.notEqual(draftKey("alice", 123, true), draftKey("alice", 123, false));
+});
+
+
+test("timestamps use the serialized clock and a stable archive date across timezones", () => {
+  const posted = Date.parse("2026-10-01T00:15:00Z") / 1000;
+  const clock = (posted + 3599) * 1000;
+  assert.equal(age(posted, clock), "59m");
+  assert.equal(age(posted, clock + 1000), "1h");
+  const priorZone = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    const west = age(posted, (posted + 86400 * 10) * 1000);
+    process.env.TZ = "Asia/Kolkata";
+    assert.equal(age(posted, (posted + 86400 * 10) * 1000), west);
+    assert.equal(west, "Oct 1");
+  } finally {
+    if (priorZone === undefined) delete process.env.TZ;
+    else process.env.TZ = priorZone;
+  }
 });

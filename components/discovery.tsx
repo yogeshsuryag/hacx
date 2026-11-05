@@ -19,7 +19,7 @@ import {
   Clock,
   CheckCheck,
 } from "lucide-react";
-import { type Item, age, plain, topics, topicQuery } from "@/lib/hn";
+import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
   HNUser,
   FeedResponse,
@@ -28,6 +28,7 @@ import {
   read,
   saveLocal,
 } from "@/lib/client";
+import { Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
@@ -585,7 +586,7 @@ export function Notifications() {
               <Avatar name={i.by} size={32} />
               <p>
                 <strong>{i.by}</strong> replied to your conversation{" "}
-                <span>· {age(i.time)}</span>
+                <span>· <Timestamp time={i.time} /></span>
               </p>
               <p className="muted">{plain(i.text).slice(0, 220)}</p>
             </div>

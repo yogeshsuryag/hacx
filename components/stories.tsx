@@ -1,4 +1,5 @@
 "use client";
+import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
 import { useState, useEffect } from "react";
 import {
@@ -16,7 +17,7 @@ import {
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { type Item, age, plain, safeUrl } from "@/lib/hn";
+import { type Item, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich } from "@/components/common";
@@ -85,9 +86,7 @@ export function Story({
             </button>
             <span className="handle">@{item.by || "hn"}</span>
             <span>·</span>
-            <time title={new Date(item.time * 1000).toLocaleString()}>
-              {age(item.time)}
-            </time>
+            <Timestamp time={item.time} />
             <div className="story-menu">
               <button
                 className="icon-button"
@@ -142,13 +141,7 @@ export function Story({
           {url && <SourcePreview item={item} />}
           {detail && (
             <div className="detail-timestamp">
-              {new Date(item.time * 1000).toLocaleString("en", {
-                hour: "numeric",
-                minute: "2-digit",
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}{" "}
+              <Timestamp time={item.time} detail />{" "}
               ·{" "}
               <a
                 href={`https://news.ycombinator.com/item?id=${item.id}`}
@@ -242,7 +235,7 @@ export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
         >
           {item.by || "[deleted]"}
         </button>
-        <span>· {age(item.time)}</span>
+        <span>· <Timestamp time={item.time} /></span>
         <button
           className="collapse"
           aria-expanded={!collapsed}
@@ -357,7 +350,7 @@ export function SocialPost({
         </button>
         <span>
           {post.body ? "quoted" : "reposted"} ·{" "}
-          {age(Math.floor(post.created / 1000))}
+          <Timestamp time={Math.floor(post.created / 1000)} />
         </span>
         {user?.id === post.username && (
           <button

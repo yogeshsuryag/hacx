@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Hacx from "@/components/hacx";
+import { ClockProvider } from "@/components/time";
 import { getItem, plain, frontPage } from "@/lib/hn";
 const origin = "https://hacx.fastgnome256.chatgpt.site";
 export async function generateMetadata({
@@ -62,10 +63,12 @@ export default async function Home({
   const initialItem =
     initialView.screen === "post" ? await getItem(id).catch(() => null) : null;
   return (
-    <Hacx
-      initialView={initialView}
-      initialItems={initialItems}
-      initialItem={initialItem || undefined}
-    />
+    <ClockProvider initialNow={Date.now()}>
+      <Hacx
+        initialView={initialView}
+        initialItems={initialItems}
+        initialItem={initialItem || undefined}
+      />
+    </ClockProvider>
   );
 }
