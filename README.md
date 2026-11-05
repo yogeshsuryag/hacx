@@ -48,7 +48,7 @@ Guest library entries are device-local. Signed-in entries sync through D1 with a
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
-Reply alerts currently poll while Hacx is open. Background Web Push delivery is not configured. Reader mode, richer source previews and remaining account-management actions are tracked in `PRODUCT.md` until implemented and verified.
+Reply alerts currently poll while Hacx is open. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Additional HN account-management actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
 
 ## Hosting
 

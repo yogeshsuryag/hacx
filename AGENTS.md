@@ -11,3 +11,4 @@
 - Read `PRODUCT.md` when deciding product behavior or checking scope. Read `README.md` when running, testing, or publishing the app.
 - Preserve real HN authorship and permissions. Account actions must report the upstream result accurately; account verification must not create public test posts or replies.
 - Commit concrete checkpoints to Git. Keep credentials and local account state outside the repository.
+- Use pi for bounded repository tasks when it reduces total token use. Keep connector and account operations in the owning chat; do not assume pi has those connectors.
