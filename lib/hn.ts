@@ -109,6 +109,7 @@ export async function upstream<T>(url: string, ttl = 60000): Promise<T> {
         continue;
       }
       if (!response.ok) {
+        await response.body?.cancel().catch(()=>{});
         failure = new Error(
           `Hacker News is unavailable (${response.status}). Please try again.`,
         );
