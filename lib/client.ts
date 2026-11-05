@@ -1,5 +1,5 @@
-import { defaultPreferences } from "@/lib/preferences";
-import { type Item } from "@/lib/hn";
+import { defaultPreferences } from "./preferences.ts";
+import type { Item } from "./hn.ts";
 
 export type Saved = {
   kind: string;
@@ -8,7 +8,7 @@ export type Saved = {
   created: number;
 };
 
-export type { Preferences } from "@/lib/preferences";
+export type { Preferences } from "./preferences.ts";
 
 export type View = { screen: string; id?: number; name?: string; q?: string };
 
@@ -44,12 +44,27 @@ export const defaults = defaultPreferences;
 
 export const memory = new Map<string, { data: unknown; time: number }>();
 
+const invalidated = new Map<string, number>();
+let publication = 0;
+
+export function invalidatePublicReads(id?: number) {
+  publication++;
+  for (const url of new Set([...memory.keys(), ...pending.keys()]))
+    if (url.startsWith("/api/hn?")) invalidated.set(url, publication);
+  if (id) invalidated.set(`/api/hn?action=item&id=${id}`, publication);
+}
+
 export const pending = new Map<string, Promise<unknown>>();
 
 export const syncing = new Map<string, Promise<void>>();
 
-export async function api<T>(url: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  url: string,
+  body?: unknown,
+  fresh = false,
+): Promise<T> {
   const r = await fetch(url, {
+    ...(fresh ? { cache: "no-store" } : {}),
     ...(body
       ? {
           method: "POST",
@@ -65,14 +80,26 @@ export async function api<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export async function read<T>(url: string, force = false): Promise<T> {
+  const revision = invalidated.get(url);
+  force ||= revision !== undefined;
   const hit = memory.get(url);
   if (!force && hit && (Date.now() - hit.time < 60000 || !navigator.onLine))
     return hit.data as T;
-  if (pending.has(url)) return pending.get(url) as Promise<T>;
-  const task = api<T>(url)
+  if (pending.has(url)) {
+    if (!force) return pending.get(url) as Promise<T>;
+    await pending.get(url)?.catch(() => {});
+    if (pending.has(url)) return pending.get(url) as Promise<T>;
+  }
+  const target =
+    force && url.startsWith("/api/hn?") ? `${url}&refresh=1` : url;
+  const task = api<T>(target, undefined, force)
     .then((data) => {
-      if (memory.size > 500) memory.clear();
+      if (memory.size > 500) {
+        memory.clear();
+        invalidated.clear();
+      }
       memory.set(url, { data, time: Date.now() });
+      if (invalidated.get(url) === revision) invalidated.delete(url);
       return data;
     })
     .finally(() => pending.delete(url));

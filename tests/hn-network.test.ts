@@ -55,3 +55,20 @@ test("permanent errors and old cached data remain errors", async () => {
     globalThis.fetch = original;
   }
 });
+
+
+test("fresh reads bypass a cached thread and never disguise an outage with old replies", async () => {
+  const original = globalThis.fetch;
+  const url = "https://example.test/after-publication";
+  try {
+    globalThis.fetch = async () => Response.json({ replies: [] });
+    await upstream(url);
+    globalThis.fetch = async () => Response.json({ replies: [123] });
+    assert.deepEqual(await upstream(url, 60000, true), { replies: [123] });
+    globalThis.fetch = async () => new Response("", { status: 503 });
+    await assert.rejects(upstream(url, 60000, true), /503/);
+    assert.deepEqual(await upstream(url), { replies: [123] });
+  } finally {
+    globalThis.fetch = original;
+  }
+});

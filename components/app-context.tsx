@@ -5,6 +5,8 @@ import { Saved, Preferences, View } from "@/lib/client";
 
 export type AppContext = {
   user: { id: string } | null;
+  publication: number;
+  published: (location?: string) => void;
   saved: Saved[];
   prefs: Preferences;
   nav: (v: View) => void;

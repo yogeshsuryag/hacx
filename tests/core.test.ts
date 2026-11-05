@@ -3,6 +3,7 @@ import { normalizePreferences } from "../lib/preferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  postIdFromLocation,
   attributes,
   formFields,
   voteLink,
@@ -140,4 +141,12 @@ test("timestamps use the serialized clock and a stable archive date across timez
     if (priorZone === undefined) delete process.env.TZ;
     else process.env.TZ = priorZone;
   }
+});
+
+
+test("publication destinations only open real HN item URLs", () => {
+  assert.equal(postIdFromLocation("https://news.ycombinator.com/item?id=123#456"), 123);
+  assert.equal(postIdFromLocation("item?id=123"), 123);
+  for (const location of [undefined, "/newest", "/item?id=-1", "/item?id=no", "https://evil.test/item?id=123", "javascript:alert(1)"])
+    assert.equal(postIdFromLocation(location), undefined);
 });

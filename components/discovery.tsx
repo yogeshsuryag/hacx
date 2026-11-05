@@ -254,7 +254,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
 }
 
 export function Profile({ name }: { name: string }) {
-  const { user, nav, saved, follow, notice } = useApp();
+  const { user, nav, saved, follow, notice, publication } = useApp();
   const [data, setData] = useState<{
       user: HNUser;
       items: Item[];
@@ -269,6 +269,7 @@ export function Profile({ name }: { name: string }) {
   useEffect(() => {
     let active = true;
     setData(null);
+    setPage(0);
     setError("");
     void read<{ user: HNUser; items: Item[]; more?: boolean }>(
       `/api/hn?action=user&name=${encodeURIComponent(name)}`,
@@ -283,14 +284,14 @@ export function Profile({ name }: { name: string }) {
     return () => {
       active = false;
     };
-  }, [name, attempt]);
+  }, [name, attempt, publication]);
   useEffect(() => {
     void api<{ posts: HacxPost[] }>(
       `/api/social?profile=${encodeURIComponent(name)}`,
     )
       .then((d) => setSocial(d.posts))
       .catch(() => {});
-  }, [name, attempt]);
+  }, [name, attempt, publication]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
   return (

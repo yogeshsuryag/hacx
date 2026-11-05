@@ -14,6 +14,10 @@ test("real feed, archive and discussion endpoints return HN data", async () => {
   ).then((r) => r.json());
   assert.equal(post.item.id, data.items[0].id);
   assert.ok(Array.isArray(post.comments));
+  const fresh = await fetch(`${base}/api/hn?action=children&ids=${data.items[0].id}&refresh=1`);
+  assert.equal(fresh.status, 200);
+  assert.equal(fresh.headers.get("cache-control"), "no-store");
+  assert.equal((await fresh.json()).items[0].id, data.items[0].id);
   const search = await fetch(`${base}/api/hn?action=search&q=SQLite`).then(
     (r) => r.json(),
   );

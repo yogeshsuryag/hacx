@@ -89,3 +89,19 @@ export function voteState(html: string) {
   }
   return result;
 }
+
+export function postIdFromLocation(location?: string): number | undefined {
+  try {
+    const target = new URL(location || "", "https://news.ycombinator.com/");
+    const id = Number(target.searchParams.get("id"));
+    if (
+      target.origin === "https://news.ycombinator.com" &&
+      target.pathname === "/item" &&
+      Number.isSafeInteger(id) &&
+      id > 0
+    )
+      return id;
+  } catch {
+    /* Non-item redirects have no discussion destination. */
+  }
+}

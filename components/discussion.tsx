@@ -20,7 +20,7 @@ export function Discussion({
   id: number;
   initialItem?: Item;
 }) {
-  const { nav, compose, markRead, loadVotes, saved } = useApp();
+  const { nav, compose, markRead, loadVotes, saved, publication } = useApp();
   const resume = useRef(
     (
       saved.find((s) => s.kind === "read" && s.target === String(id))?.data as
@@ -71,7 +71,7 @@ export function Discussion({
     return () => {
       active = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, publication]);
   useEffect(() => {
     loadVotes(id);
   }, [id, loadVotes]);

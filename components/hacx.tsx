@@ -1,4 +1,5 @@
 "use client";
+import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -56,6 +57,7 @@ export default function Hacx({
 }) {
   const [view, setView] = useState<View>(initialView),
     [feed, setFeed] = useState("foryou"),
+    [publication, setPublication] = useState(0),
     [user, setUser] = useState<{ id: string } | null>(null),
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
@@ -410,7 +412,18 @@ export default function Hacx({
       notice((e as Error).message);
     }
   }
+  function published(location?: string) {
+    setPublication((n) => n + 1);
+    const id = postIdFromLocation(location);
+    if (
+      id &&
+      !(currentView.current.screen === "post" && currentView.current.id === id)
+    )
+      nav({ screen: "post", id });
+  }
   const ctx: AppContext = {
+    publication,
+    published,
     user,
     saved,
     prefs,

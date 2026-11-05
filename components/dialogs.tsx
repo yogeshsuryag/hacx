@@ -3,7 +3,7 @@ import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect } from "react";
 import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { plain } from "@/lib/hn";
-import { Composer, memory, api, stored, saveLocal } from "@/lib/client";
+import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
 
@@ -118,7 +118,7 @@ export function Compose({
   config: Composer;
   close: () => void;
 }) {
-  const { user, notice } = useApp();
+  const { user, notice, published } = useApp();
   const { item, quote } = config,
     key = draftKey(user?.id || "guest", item?.id, quote);
   const [draft] = useState(() => normalizeDraft(stored(key, null)));
@@ -136,6 +136,7 @@ export function Compose({
     setBusy(true);
     setError("");
     try {
+      let location: string | undefined;
       if (quote)
         await api("/api/social", {
           action: text.trim() ? "quote" : "repost",
@@ -143,13 +144,16 @@ export function Compose({
           text,
           owner: user?.id,
         });
-      else
-        await api(
+      else {
+        const result = await api<{ location?: string }>(
           "/api/account",
           item
             ? { action: "reply", id: item.id, text, owner: user?.id }
             : { action: "submit", title, url, text, owner: user?.id },
         );
+        location = result.location;
+      }
+      invalidatePublicReads(item?.id);
       saveLocal(key, "");
       notice(
         quote
@@ -160,8 +164,8 @@ export function Compose({
             ? "Reply published on Hacker News"
             : "Post submitted to Hacker News",
       );
-      if (item) memory.delete(`/api/hn?action=item&id=${item.id}`);
       close();
+      published(location);
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -3,12 +3,16 @@ export async function GET(req: Request) {
   try {
     const p = new URL(req.url).searchParams,
       action = p.get("action") || "feed";
+    const fresh = p.get("refresh") === "1";
+    const itemById = (id: number) => getItem(id, fresh);
+    const itemsById = (ids: number[]) => getItems(ids, fresh);
+    const source = <T>(url: string) => upstream<T>(url, 60000, fresh);
     let result: unknown;
     if (action === "item") {
       const id = Number(p.get("id"));
       if (!Number.isSafeInteger(id) || id < 1)
         return Response.json({ error: "Invalid item." }, { status: 400 });
-      const item = await getItem(id);
+      const item = await itemById(id);
       if (!item)
         return Response.json(
           { error: "This post was not found." },
@@ -16,7 +20,7 @@ export async function GET(req: Request) {
         );
       result = {
         item,
-        comments: await getItems((item.kids || []).slice(0, 30)),
+        comments: await itemsById((item.kids || []).slice(0, 30)),
       };
     } else if (action === "children") {
       const ids = (p.get("ids") || "")
@@ -24,12 +28,12 @@ export async function GET(req: Request) {
         .map(Number)
         .filter((n) => Number.isSafeInteger(n) && n > 0)
         .slice(0, 30);
-      result = { items: await getItems(ids) };
+      result = { items: await itemsById(ids) };
     } else if (action === "user") {
       const name = p.get("name") || "";
       if (!/^[\w-]{1,32}$/.test(name))
         return Response.json({ error: "Invalid username." }, { status: 400 });
-      const user = await upstream<{ id: string; submitted: number[] } | null>(
+      const user = await source<{ id: string; submitted: number[] } | null>(
         `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
       );
       if (!user)
@@ -40,7 +44,7 @@ export async function GET(req: Request) {
       const page = Math.max(0, Math.min(1000, Number(p.get("page")) || 0));
       result = {
         user,
-        items: await getItems(
+        items: await itemsById(
           (user.submitted || []).slice(page * 24, (page + 1) * 24),
         ),
         more: (user.submitted || []).length > (page + 1) * 24,
@@ -52,7 +56,7 @@ export async function GET(req: Request) {
         .slice(0, 100);
       const authors = await Promise.all(
         names.map((name) =>
-          upstream<{ submitted: number[] } | null>(
+          source<{ submitted: number[] } | null>(
             `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
           ),
         ),
@@ -62,19 +66,19 @@ export async function GET(req: Request) {
         (a, b) => b - a,
       );
       result = {
-        items: await getItems(ids.slice(page * 24, (page + 1) * 24)),
+        items: await itemsById(ids.slice(page * 24, (page + 1) * 24)),
         more: ids.length > (page + 1) * 24,
       };
     } else if (action === "notifications") {
       const name = p.get("name") || "";
       if (!/^[\w-]{1,32}$/.test(name))
         return Response.json({ error: "Invalid username." }, { status: 400 });
-      const author = await upstream<{ submitted: number[] } | null>(
+      const author = await source<{ submitted: number[] } | null>(
         `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
       );
-      const own = await getItems((author?.submitted || []).slice(0, 15));
+      const own = await itemsById((author?.submitted || []).slice(0, 15));
       const ids = own.flatMap((i) => i.kids || []).slice(0, 60);
-      const replies = await getItems(ids);
+      const replies = await itemsById(ids);
       result = {
         items: replies
           .filter((i) => i.by !== name)
@@ -96,7 +100,7 @@ export async function GET(req: Request) {
           "numericFilters",
           `created_at_i>${Math.floor(Date.now() / 1000) - (period === "day" ? 86400 : period === "week" ? 604800 : 31536000)}`,
         );
-      const data = await upstream<{
+      const data = await source<{
         hits: Record<string, unknown>[];
         nbPages: number;
         nbHits: number;
@@ -127,17 +131,19 @@ export async function GET(req: Request) {
       if (!["top", "new", "best", "ask", "show", "job"].includes(feed))
         return Response.json({ error: "Unknown feed." }, { status: 400 });
       const page = Math.max(0, Math.min(20, Number(p.get("page")) || 0)),
-        ids = await upstream<number[]>(
+        ids = await source<number[]>(
           `https://hacker-news.firebaseio.com/v0/${feed}stories.json`,
         );
       result = {
-        items: await getItems(ids.slice(page * 24, (page + 1) * 24)),
+        items: await itemsById(ids.slice(page * 24, (page + 1) * 24)),
         more: ids.length > (page + 1) * 24,
       };
     }
     return Response.json(result, {
       headers: {
-        "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+        "Cache-Control": fresh
+          ? "no-store"
+          : "public, max-age=30, stale-while-revalidate=60",
       },
     });
   } catch (e) {

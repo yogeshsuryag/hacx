@@ -4,7 +4,7 @@ self.addEventListener('install',event=>{event.waitUntil(caches.open(VERSION).the
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hacx-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);
- if(req.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/account')||u.pathname.startsWith('/api/social')||u.pathname.includes('auth'))return;
+ if(u.searchParams.get('refresh')==='1'||req.cache==='no-store'||req.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/account')||u.pathname.startsWith('/api/social')||u.pathname.includes('auth'))return;
  const isData=u.pathname==='/api/hn'||u.pathname==='/api/preview';
  const isAsset=/\.(js|css|png|svg|woff2?)$/.test(u.pathname);
  if(!isData&&!isAsset&&req.mode!=='navigate')return;

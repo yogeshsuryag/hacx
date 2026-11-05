@@ -27,7 +27,7 @@ export function Feed({
   setFeed: (v: string) => void;
   initialItems?: Item[];
 }) {
-  const { prefs, saved, nav, user } = useApp();
+  const { prefs, saved, nav, user, publication } = useApp();
   const [data, setData] = useState<Item[]>(initialItems),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -140,11 +140,14 @@ export function Feed({
     return () => {
       active = false;
     };
-  }, [feed, page, refresh, prefs.interests.join(","), followed.join(",")]);
+  }, [
+    feed, page, refresh, publication,
+    prefs.interests.join(","), followed.join(","),
+  ]);
   useEffect(() => {
     setPage(0);
     setNewCount(0);
-  }, [feed]);
+  }, [feed, publication]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (feed === "foryou" || feed === "top")

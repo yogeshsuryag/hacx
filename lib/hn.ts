@@ -93,10 +93,18 @@ export function category(item: Item) {
 }
 const cache = new Map<string, { expires: number; data: unknown }>();
 const inFlight = new Map<string, Promise<unknown>>();
-export async function upstream<T>(url: string, ttl = 60000): Promise<T> {
+export async function upstream<T>(
+  url: string,
+  ttl = 60000,
+  fresh = false,
+): Promise<T> {
   const hit = cache.get(url);
-  if (hit && hit.expires > Date.now()) return hit.data as T;
-  if (inFlight.has(url)) return inFlight.get(url) as Promise<T>;
+  if (!fresh && hit && hit.expires > Date.now()) return hit.data as T;
+  if (inFlight.has(url)) {
+    if (!fresh) return inFlight.get(url) as Promise<T>;
+    await inFlight.get(url)?.catch(() => {});
+    if (inFlight.has(url)) return inFlight.get(url) as Promise<T>;
+  }
   const task = (async () => {
     let failure = new Error(
       "Hacker News is temporarily unavailable. Try again.",
@@ -105,7 +113,10 @@ export async function upstream<T>(url: string, ttl = 60000): Promise<T> {
       if (attempt) await new Promise((resolve) => setTimeout(resolve, 100));
       let response: Response;
       try {
-        response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        response = await fetch(url, {
+          signal: AbortSignal.timeout(15000),
+          ...(fresh ? { cache: "no-store" } : {}),
+        });
       } catch {
         continue;
       }
@@ -127,20 +138,24 @@ export async function upstream<T>(url: string, ttl = 60000): Promise<T> {
       cache.set(url, { data, expires: Date.now() + ttl });
       return data as T;
     }
-    if (hit && hit.expires > Date.now() - 600000) return hit.data as T;
+    if (!fresh && hit && hit.expires > Date.now() - 600000) return hit.data as T;
     throw failure;
   })().finally(() => inFlight.delete(url));
   inFlight.set(url, task);
   return task;
 }
-export const getItem = (id: number) =>
+export const getItem = (id: number, fresh = false) =>
   upstream<Item | null>(
     `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
+    60000,
+    fresh,
   );
-export async function getItems(ids: number[]) {
+export async function getItems(ids: number[], fresh = false) {
   const result: Item[] = [];
   for (let i = 0; i < ids.length; i += 6) {
-    const chunk = await Promise.all(ids.slice(i, i + 6).map(getItem));
+    const chunk = await Promise.all(
+      ids.slice(i, i + 6).map((id) => getItem(id, fresh)),
+    );
     result.push(
       ...chunk.filter((x): x is Item => Boolean(x && !x.deleted && !x.dead)),
     );
