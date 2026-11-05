@@ -100,7 +100,7 @@ export function Empty({
 }: {
   icon?: typeof Search;
   title: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
@@ -109,7 +109,7 @@ export function Empty({
         <Icon size={30} />
       </div>
       <h2>{title}</h2>
-      <p>{children}</p>
+      {children && <p>{children}</p>}
       {action}
     </div>
   );
@@ -165,13 +165,13 @@ export function Toggle({
   checked: boolean;
   onChange: (v: boolean) => void;
   title: string;
-  description: string;
+  description?: string;
 }) {
   return (
     <div className="setting-row">
       <div>
         <strong>{title}</strong>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       <button
         role="switch"

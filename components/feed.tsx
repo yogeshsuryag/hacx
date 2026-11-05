@@ -7,11 +7,9 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Download,
-  Sparkles,
   Flame,
   ArrowUp,
   Hash,
-  Rss,
   EyeOff,
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
@@ -170,10 +168,6 @@ export function Feed({
     <>
       <header className="page-header">
         <h1>Home</h1>
-        <div className="header-status">
-          <span />
-          Live from HN
-        </div>
         <button
           className="icon-button"
           aria-label="Feed preferences"
@@ -206,53 +200,6 @@ export function Feed({
             {label}
           </button>
         ))}
-      </div>
-      {feed === "foryou" && (
-        <div className="welcome">
-          <div className="welcome-copy">
-            <span className="eyebrow">YOUR DAILY DOSE OF CURIOSITY</span>
-            <h2>
-              Less noise. More signal<span>.</span>
-            </h2>
-            <p>The depth of Hacker News. A feed that feels like home.</p>
-          </div>
-          <div className="signal-art" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <span>
-              h<span>↗</span>
-            </span>
-          </div>
-        </div>
-      )}
-      <div className="feed-context">
-        <span>
-          {feed === "foryou" ? (
-            <>
-              <Sparkles size={14} /> Curated for the curious
-            </>
-          ) : feed === "following" ? (
-            <>
-              <UserRound size={14} /> People you follow
-            </>
-          ) : (
-            <>
-              <Rss size={14} />{" "}
-              {feed === "new"
-                ? "Fresh off the keyboard"
-                : feed === "best"
-                  ? "The conversations worth your time"
-                  : "From the Hacker News community"}
-            </>
-          )}
-        </span>
-        {feed === "foryou" && (
-          <button onClick={() => nav({ screen: "settings" })}>
-            Tune your feed
-            <SlidersHorizontal size={13} />
-          </button>
-        )}
       </div>
       {newCount > 0 && (
         <button
@@ -306,9 +253,7 @@ export function Feed({
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}
               title={
-                feed === "following"
-                  ? "Good people. Better conversations."
-                  : "You’re all caught up"
+                feed === "following" ? "No posts yet" : "You’re all caught up"
               }
               action={
                 <button
@@ -318,11 +263,7 @@ export function Feed({
                   Explore Hacker News
                 </button>
               }
-            >
-              {feed === "following"
-                ? "Follow authors from their profiles to see their latest stories and comments here."
-                : "Try another feed or explore something new."}
-            </Empty>
+            />
           )}
           {!loading && more && (
             <button className="load-more" onClick={() => setPage((x) => x + 1)}>
@@ -371,26 +312,16 @@ export function RightRail({
       </form>
       {!user && (
         <section className="rail-card join-card">
-          <div className="tiny-label">
-            <span className="orange-dot" />
-            GOOD COMPANY. GREAT IDEAS.
-          </div>
-          <h2>
-            Your people.
-            <br />
-            Your kind of curious.
-          </h2>
-          <p>Join the conversation with your Hacker News account.</p>
+          <h2>Sign in</h2>
           <button className="primary" onClick={onLogin}>
-            Find your signal
+            Sign in with Hacker News
             <ArrowUpRight size={16} />
           </button>
-          <small>No new account needed.</small>
         </section>
       )}
       <section className="rail-card trends">
         <div className="rail-card-heading">
-          <h2>In the conversation</h2>
+          <h2>What’s happening</h2>
           <Flame size={19} />
         </div>
         {trending.length ? (
@@ -411,7 +342,7 @@ export function RightRail({
             </button>
           ))
         ) : (
-          <p className="rail-loading">Finding the conversations…</p>
+          <p className="rail-loading">Loading…</p>
         )}
         <button
           className="rail-more"
@@ -423,7 +354,7 @@ export function RightRail({
       </section>
       <section className="rail-card topic-card">
         <div className="rail-card-heading">
-          <h2>Go down a rabbit hole</h2>
+          <h2>Topics</h2>
           <Hash size={18} />
         </div>
         <div className="topic-pills">
@@ -442,8 +373,7 @@ export function RightRail({
       <button className="install-card" onClick={onInstall}>
         <div className="install-logo">h↗</div>
         <span>
-          <strong>Make yourself at home</strong>
-          <small>Install the Hacx app</small>
+          <strong>Install Hacx</strong>
         </span>
         <Download size={19} />
       </button>
@@ -457,7 +387,6 @@ export function RightRail({
           Community guidelines
         </a>
         <button onClick={() => nav({ screen: "settings" })}>Preferences</button>
-        <span>Independent by design. Built on Hacker News.</span>
         <span>© {new Date().getFullYear()} Hacx</span>
       </footer>
     </aside>

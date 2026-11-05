@@ -91,18 +91,45 @@ export function category(item: Item) {
   return "Programming";
 }
 const cache = new Map<string, { expires: number; data: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
 export async function upstream<T>(url: string, ttl = 60000): Promise<T> {
   const hit = cache.get(url);
   if (hit && hit.expires > Date.now()) return hit.data as T;
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok)
-    throw new Error(
-      `Hacker News is unavailable (${r.status}). Please try again.`,
+  if (inFlight.has(url)) return inFlight.get(url) as Promise<T>;
+  const task = (async () => {
+    let failure = new Error(
+      "Hacker News is temporarily unavailable. Try again.",
     );
-  const data = await r.json();
-  if (cache.size > 1000) cache.clear();
-  cache.set(url, { data, expires: Date.now() + ttl });
-  return data as T;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 100));
+      let response: Response;
+      try {
+        response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      } catch {
+        continue;
+      }
+      if (!response.ok) {
+        failure = new Error(
+          `Hacker News is unavailable (${response.status}). Please try again.`,
+        );
+        if (response.status < 500 && response.status !== 429) throw failure;
+        continue;
+      }
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        continue;
+      }
+      if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
+      cache.set(url, { data, expires: Date.now() + ttl });
+      return data as T;
+    }
+    if (hit && hit.expires > Date.now() - 600000) return hit.data as T;
+    throw failure;
+  })().finally(() => inFlight.delete(url));
+  inFlight.set(url, task);
+  return task;
 }
 export const getItem = (id: number) =>
   upstream<Item | null>(

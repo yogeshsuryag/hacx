@@ -58,16 +58,19 @@ export async function readBody(
   if (!reader) throw new Error("Empty request.");
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let oversized = false;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
     if (size > limit) {
-      await reader.cancel();
-      throw new Error("This request is too large.");
+      oversized = true;
+      chunks.length = 0;
     }
-    chunks.push(value);
+    // Consume rejected bodies without retaining them; the Worker bridge reuses the connection.
+    if (!oversized) chunks.push(value);
   }
+  if (oversized) throw new Error("This request is too large.");
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {

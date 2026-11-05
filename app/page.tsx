@@ -9,8 +9,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const p = await searchParams,
     id = Number(p.post);
-  let title = "Hacx — A better signal",
-    description = "The depth of Hacker News. A feed that feels like home.";
+  let title = "Hacx",
+    description = "Hacker News";
   if (Number.isSafeInteger(id) && id > 0) {
     try {
       const item = await getItem(id);

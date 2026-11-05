@@ -24,7 +24,7 @@ export function PreferencesScreen({
   update: (p: Partial<Preferences>) => void;
   install: () => void;
 }) {
-  const { prefs, user, nav, saved, notice } = useApp();
+  const { prefs, user, nav, saved, notice, login } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -45,15 +45,14 @@ export function PreferencesScreen({
   return (
     <>
       <header className="page-header">
-        <h1>Make it yours</h1>
+        <h1>Settings</h1>
         <Settings size={19} />
       </header>
       <section className="settings-section">
         <div className="setting-title">
           <Sparkles size={20} />
           <div>
-            <h2>Your interests</h2>
-            <p>More of what makes you curious. Always room for discovery.</p>
+            <h2>Interests</h2>
           </div>
         </div>
         <div className="interest-grid">
@@ -82,7 +81,6 @@ export function PreferencesScreen({
           <Sun size={20} />
           <div>
             <h2>Appearance</h2>
-            <p>Find your comfort zone.</p>
           </div>
         </div>
         <div className="theme-options">
@@ -109,31 +107,24 @@ export function PreferencesScreen({
           checked={prefs.compact}
           onChange={(v) => update({ compact: v })}
           title="Compact feed"
-          description="Smaller previews. More stories in view."
         />
         <Toggle
           checked={prefs.hideRead}
           onChange={(v) => update({ hideRead: v })}
           title="Hide stories you’ve read"
-          description="Keep your home feed fresh."
         />
       </section>
       <section className="settings-section">
         <div className="setting-title">
           <Download size={20} />
           <div>
-            <h2>At home on your device</h2>
-            <p>Install Hacx for a focused, app-like experience.</p>
+            <h2>App</h2>
           </div>
         </div>
         <button className="outline" onClick={install}>
           <Plus size={16} />
           Install Hacx
         </button>
-        <p className="setting-note">
-          Saved posts and recently opened discussions stay available offline on
-          this device. Account actions require a connection.
-        </p>
         <Toggle
           checked={prefs.notifications}
           onChange={async (v) => {
@@ -153,29 +144,24 @@ export function PreferencesScreen({
             update({ notifications: v });
           }}
           title="Reply alerts while Hacx is open"
-          description="A desktop alert when a new reply arrives. Background push is not enabled."
         />
       </section>
       <section className="settings-section">
         <div className="setting-title">
           <Bookmark size={20} />
           <div>
-            <h2>Your data, your choice</h2>
-            <p>
-              {user
-                ? "Your library and preferences sync with your Hacx account."
-                : "Saved on this device. Sign in to sync across devices."}
-            </p>
+            <h2>Your data</h2>
           </div>
         </div>
         <button className="outline" onClick={exportData}>
           <Download size={16} />
           Export library
         </button>
-        <p className="setting-note">
-          HN content belongs to its authors. Hacx is an independent client,
-          unaffiliated with Hacker News, Y Combinator, or X.
-        </p>
+        {!user && (
+          <button className="outline" onClick={login}>
+            Sign in
+          </button>
+        )}
         <button className="text-link" onClick={() => nav({ screen: "about" })}>
           About Hacx
           <ArrowUpRight size={14} />
@@ -189,35 +175,25 @@ export function About() {
   return (
     <>
       <header className="page-header">
-        <h1>A better signal.</h1>
+        <h1>About Hacx</h1>
       </header>
       <div className="about">
         <div className="brand">
           hacx<span>↗</span>
         </div>
-        <h2>
-          The internet is still
-          <br />
-          an interesting place.
-        </h2>
-        <p>
-          Hacx brings the depth and curiosity of Hacker News into a familiar
-          social feed. Find something worth reading. Follow a rabbit hole. Have
-          a thoughtful conversation.
-        </p>
-        <h3>Connected to the source</h3>
+        <h3>Hacker News</h3>
         <p>
           Stories, authors, comments and votes come from Hacker News. When you
           reply, vote, or submit, you participate on HN using your own account.
           HN’s community rules and account permissions still apply.
         </p>
-        <h3>Made for your curiosity</h3>
+        <h3>Recommendations</h3>
         <p>
           Discovery blends current stories with the archive. Topic labels and
           recommendations are Hacx’s own; they aren’t endorsements from Hacker
           News. Dates and authorship stay visible.
         </p>
-        <h3>Privacy, plainly</h3>
+        <h3>Privacy</h3>
         <p>
           Browsing needs no login. Bookmarks, history and preferences stay on
           this device until you sign in. Signed-in data syncs to Hacx’s

@@ -84,7 +84,6 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
     <>
       <header className="page-header">
         <h1>Explore</h1>
-        <span className="muted">Follow your curiosity</span>
       </header>
       <div className="explore-search">
         <form className="search-field" onSubmit={submit}>
@@ -240,11 +239,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
             ),
           )}
           {loading && <Loading />}
-          {!loading && !items.length && (
-            <Empty title="Nothing here just yet">
-              Try a different phrase or a wider time range.
-            </Empty>
-          )}
+          {!loading && !items.length && <Empty title="Nothing here just yet" />}
           {!loading && page + 1 < pages && (
             <button className="load-more" onClick={() => setPage((x) => x + 1)}>
               More results
@@ -309,7 +304,6 @@ export function Profile({ name }: { name: string }) {
         </button>
         <div>
           <h1>{name}</h1>
-          <small className="muted">Hacker News profile</small>
         </div>
       </header>
       {error ? (
@@ -319,9 +313,6 @@ export function Profile({ name }: { name: string }) {
       ) : (
         <>
           <div className="profile-cover">
-            <span>
-              Stay curious<span>↗</span>
-            </span>
             <div className="cover-grid" />
           </div>
           <div className="profile-info">
@@ -418,18 +409,12 @@ export function Profile({ name }: { name: string }) {
                   ),
                 )}
           {tab === "hacx" && !social.length && (
-            <Empty icon={Repeat2} title="Your perspective belongs here">
-              Reposts and quotes shared on Hacx will appear here.
-            </Empty>
+            <Empty icon={Repeat2} title="No reposts or quotes" />
           )}
           {tab !== "hacx" &&
             !data.items.some((i) =>
               tab === "replies" ? i.type === "comment" : i.type !== "comment",
-            ) && (
-              <Empty icon={PenLine} title="No recent activity here">
-                Switch tabs to explore their recent contributions.
-              </Empty>
-            )}
+            ) && <Empty icon={PenLine} title="No posts yet" />}
           {tab !== "hacx" && data.more && (
             <button
               className="load-more"
@@ -460,7 +445,6 @@ export function Profile({ name }: { name: string }) {
               <ChevronDown size={16} />
             </button>
           )}
-          <div className="end-note">Public activity from Hacker News</div>
         </>
       )}
     </>
@@ -486,7 +470,6 @@ export function Library() {
       <header className="page-header">
         <div>
           <h1>Your library</h1>
-          <small className="muted">Good ideas, kept close.</small>
         </div>
       </header>
       <div className="feed-tabs">
@@ -519,21 +502,13 @@ export function Library() {
       ) : (
         <Empty
           icon={Bookmark}
-          title={
-            tab === "bookmark"
-              ? "Build a collection worth keeping"
-              : "Your next rabbit hole awaits"
-          }
+          title={tab === "bookmark" ? "No bookmarks yet" : "No reading history"}
           action={
             <button className="primary" onClick={() => nav({ screen: "home" })}>
               Discover stories
             </button>
           }
-        >
-          {tab === "bookmark"
-            ? "Tap the bookmark on any post. Your saved stories are available offline on this device."
-            : "Stories you open will appear here so you can pick up where you left off."}
-        </Empty>
+        />
       )}
     </>
   );
@@ -587,15 +562,13 @@ export function Notifications() {
       {!user ? (
         <Empty
           icon={Bell}
-          title="Keep the conversation going"
+          title="Notifications"
           action={
             <button className="primary" onClick={login}>
               Sign in with Hacker News
             </button>
           }
-        >
-          Sign in to see replies to your stories and comments.
-        </Empty>
+        />
       ) : error ? (
         <Failure message={error} retry={() => setRefresh((x) => x + 1)} />
       ) : loading ? (
@@ -620,9 +593,7 @@ export function Notifications() {
           </button>
         ))
       ) : (
-        <Empty icon={CheckCheck} title="You’re all caught up">
-          Replies to your recent HN activity will appear here.
-        </Empty>
+        <Empty icon={CheckCheck} title="You’re all caught up" />
       )}
     </>
   );

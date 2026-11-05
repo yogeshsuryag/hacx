@@ -124,6 +124,11 @@ export async function POST(req: Request) {
         new Error("Sign in to your Hacker News account to continue."),
         401,
       );
+    if (b.owner && b.owner !== s.username)
+      return apiError(
+        new Error("The signed-in account has changed. Please reload Hacx."),
+        401,
+      );
     if (b.action === "logout") {
       await database()
         .prepare("DELETE FROM sessions WHERE token_hash = ?")

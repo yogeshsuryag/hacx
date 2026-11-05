@@ -162,9 +162,7 @@ export function Discussion({
               .sort((a, b) => (sort === "new" ? b.time - a.time : 0))
               .map((c) => <Comment key={c.id} item={c} />)
           ) : (
-            <Empty icon={MessageCircle} title="Start the conversation">
-              A thoughtful reply can be the beginning of a great discussion.
-            </Empty>
+            <Empty icon={MessageCircle} title="Start the conversation" />
           )}
           {(item?.kids?.length || 0) > data.comments.length && (
             <button
@@ -193,8 +191,7 @@ export function Discussion({
               <div className="related-heading">
                 <Sparkles size={18} />
                 <div>
-                  <h2>Keep exploring</h2>
-                  <p>Related conversations from the archive</p>
+                  <h2>Related posts</h2>
                 </div>
               </div>
               {related.map((i) => (

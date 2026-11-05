@@ -88,12 +88,28 @@ test("two devices sync personal state, and other accounts cannot change it", asy
     );
     const second = await call(tokens[1], "/api/social");
     assert.ok(second.data.saved.some((s) => s.target === String(item.id)));
+    const restored = second.data.saved.find(
+      (s) => s.kind === "bookmark" && s.target === String(item.id),
+    );
+    assert.equal(restored.data.id, item.id);
+    assert.equal(restored.data.title, item.title);
+    assert.equal(restored.data.url, item.url);
     assert.equal(
       (
         await call(tokens[2], "/api/social", {
           kind: "bookmark",
           target: String(item.id),
           data: item,
+          owner: name,
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await call(tokens[2], "/api/account", {
+          action: "vote",
+          id: item.id,
           owner: name,
         })
       ).status,

@@ -346,7 +346,7 @@ export default function Hacx({
     try {
       const result = await api<{ voted: boolean; score?: number }>(
         "/api/account",
-        { action: undo ? "unvote" : "vote", id: i.id },
+        { action: undo ? "unvote" : "vote", id: i.id, owner: user.id },
       );
       setVotes((prev) => ({
         ...prev,
@@ -398,7 +398,7 @@ export default function Hacx({
   }
   async function logout() {
     try {
-      await api("/api/account", { action: "logout" });
+      await api("/api/account", { action: "logout", owner: user?.id });
       setUser(null);
       saveLocal("hacx-identity", null);
       setVotes({});
@@ -493,14 +493,6 @@ export default function Hacx({
             <PenLine size={22} />
           </button>
           <div className="sidebar-foot">
-            <div className="small-note">
-              <span className="hn-badge">Y</span>
-              <span>
-                Powered by curiosity.
-                <br />
-                <strong>Connected to Hacker News.</strong>
-              </span>
-            </div>
             <div className="account-wrap">
               <button
                 className="account-button"
@@ -513,10 +505,8 @@ export default function Hacx({
               >
                 <Avatar name={user?.id || "you"} size={38} />
                 <span>
-                  <strong>{user?.id || "Your corner of the internet"}</strong>
-                  <small>
-                    {user ? `@${user.id}` : "Sign in with Hacker News"}
-                  </small>
+                  <strong>{user?.id || "Sign in"}</strong>
+                  {user && <small>@{user.id}</small>}
                 </span>
                 <MoreHorizontal size={19} />
               </button>
@@ -539,7 +529,7 @@ export default function Hacx({
           {!online && (
             <div className="offline-banner">
               <WifiOff size={15} />
-              You’re offline. Previously opened content is still available.
+              Offline
             </div>
           )}
           <div hidden={view.screen !== "home"}>
@@ -569,10 +559,6 @@ export default function Hacx({
           ) : (
             <About />
           )}
-          <footer className="main-footer">
-            <span className="mini-brand">hacx↗</span>
-            <span>A little more curious. A little less noisy.</span>
-          </footer>
         </main>
         <RightRail
           onInstall={() => void install()}
@@ -599,8 +585,10 @@ export default function Hacx({
             </button>
           ))}
         <button
-          aria-label="Settings"
-          onClick={() => nav({ screen: "settings" })}
+          aria-label={user ? "Profile" : "Sign in"}
+          onClick={() =>
+            user ? nav({ screen: "profile", name: user.id }) : setLogin(true)
+          }
         >
           <UserRound size={24} />
         </button>
@@ -648,7 +636,7 @@ export default function Hacx({
             <div className="brand">
               hacx<span>↗</span>
             </div>
-            <h2>A home on your home screen.</h2>
+            <h2>Install Hacx</h2>
             <p>
               <strong>iPhone / iPad</strong>
               <br />

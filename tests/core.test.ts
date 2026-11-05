@@ -1,3 +1,4 @@
+import { draftKey, normalizeDraft } from "../lib/drafts.ts";
 import { normalizePreferences } from "../lib/preferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -106,4 +107,18 @@ test("malformed or stale preferences cannot break the application", () => {
     ["Science"],
   );
   assert.equal(normalizePreferences({ theme: "dark" }).theme, "dark");
+});
+
+test("composer drafts retain all fields and separate users and quote targets", () => {
+  const draft = {
+    title: "A useful article",
+    url: "https://example.com/article",
+    text: "Some context.",
+  };
+  assert.deepEqual(normalizeDraft(draft), draft);
+  assert.equal(normalizeDraft("older text draft").text, "older text draft");
+  assert.deepEqual(normalizeDraft(null), { title: "", url: "", text: "" });
+  assert.notEqual(draftKey("alice", 123, true), draftKey("bob", 123, true));
+  assert.notEqual(draftKey("alice", 123, true), draftKey("alice", 456, true));
+  assert.notEqual(draftKey("alice", 123, true), draftKey("alice", 123, false));
 });

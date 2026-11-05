@@ -56,7 +56,7 @@ export async function GET(req: Request) {
           "SELECT kind,target,data,created FROM saved WHERE username = ? ORDER BY created DESC LIMIT 2000",
         )
         .bind(s.username)
-        .all();
+        .all<{ kind: string; target: string; data: string; created: number }>();
     const profile = await db
       .prepare("SELECT preferences FROM profiles WHERE username = ?")
       .bind(s.username)
@@ -69,7 +69,10 @@ export async function GET(req: Request) {
       .all();
     return Response.json(
       {
-        saved: rows.results,
+        saved: rows.results.map((row) => ({
+          ...row,
+          data: JSON.parse(row.data),
+        })),
         preferences: JSON.parse(profile?.preferences || "{}"),
         posts: posts.results,
       },

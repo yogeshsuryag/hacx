@@ -1,4 +1,5 @@
 "use client";
+import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect } from "react";
 import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { plain } from "@/lib/hn";
@@ -42,12 +43,7 @@ export function Login({
         <div className="brand">
           hacx<span>↗</span>
         </div>
-        <h2>Good to have you here.</h2>
-        <p>
-          Sign in with your Hacker News account.
-          <br />
-          One identity. Every conversation.
-        </p>
+        <h2>Sign in with Hacker News</h2>
         <form onSubmit={submit}>
           <label>
             Username
@@ -124,13 +120,17 @@ export function Compose({
 }) {
   const { user, notice } = useApp();
   const { item, quote } = config,
-    key = `hacx-draft-${quote ? "quote" : item?.id || "post"}`;
-  const [text, setText] = useState(() => stored<string>(key, "")),
-    [title, setTitle] = useState(""),
-    [url, setUrl] = useState(""),
+    key = draftKey(user?.id || "guest", item?.id, quote);
+  const [draft] = useState(() => normalizeDraft(stored(key, null)));
+  const [text, setText] = useState(draft.text),
+    [title, setTitle] = useState(draft.title),
+    [url, setUrl] = useState(draft.url),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => saveLocal(key, text), [key, text]);
+  useEffect(
+    () => saveLocal(key, { text, title, url }),
+    [key, text, title, url],
+  );
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -141,13 +141,14 @@ export function Compose({
           action: text.trim() ? "quote" : "repost",
           id: item!.id,
           text,
+          owner: user?.id,
         });
       else
         await api(
           "/api/account",
           item
-            ? { action: "reply", id: item.id, text }
-            : { action: "submit", title, url, text },
+            ? { action: "reply", id: item.id, text, owner: user?.id }
+            : { action: "submit", title, url, text, owner: user?.id },
         );
       saveLocal(key, "");
       notice(
@@ -174,13 +175,7 @@ export function Compose({
     >
       <form className="composer" onSubmit={submit}>
         <div className="composer-heading">
-          <span>
-            {quote
-              ? "Add your perspective"
-              : item
-                ? "Join the conversation"
-                : "Something worth sharing?"}
-          </span>
+          <span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span>
           <span className="composer-destination">
             {quote ? "Hacx" : "Hacker News"}
             <ArrowUpRight size={13} />
@@ -214,8 +209,8 @@ export function Compose({
                 quote
                   ? "What’s your take?"
                   : item
-                    ? "A thoughtful reply goes a long way…"
-                    : "Tell the community more…"
+                    ? "Post your reply"
+                    : "Post text"
               }
               value={text}
               maxLength={quote ? 5000 : 10000}
@@ -227,9 +222,6 @@ export function Compose({
               <div className="quoted-post">
                 <strong>{item.by}</strong>
                 <p>{plain(item.title || item.text).slice(0, 260)}</p>
-                <small>
-                  {quote ? "Shared from" : "Replying on"} Hacker News
-                </small>
               </div>
             )}
           </div>
@@ -241,8 +233,7 @@ export function Compose({
         )}
         <div className="composer-bottom">
           <small>
-            {text.length.toLocaleString()} / {quote ? "5,000" : "10,000"} ·
-            Draft saved on this device
+            {text.length.toLocaleString()} / {quote ? "5,000" : "10,000"}
           </small>
           <button
             className="primary"

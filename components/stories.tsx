@@ -365,7 +365,11 @@ export function SocialPost({
             className="icon-button"
             onClick={async () => {
               try {
-                await api("/api/social", { action: "deletePost", id: post.id });
+                await api("/api/social", {
+                  action: "deletePost",
+                  id: post.id,
+                  owner: user?.id,
+                });
                 remove();
                 notice("Hacx post removed");
               } catch (e) {
