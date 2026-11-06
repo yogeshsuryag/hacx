@@ -90,7 +90,6 @@ export function Story({
             >
               {item.by || "Hacker News"}
             </button>
-            <span className="handle">@{item.by || "hn"}</span>
             <span>·</span>
             <Timestamp time={item.time} />
             <div className="story-menu" ref={menuRef}>

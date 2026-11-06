@@ -104,7 +104,7 @@ export default function Hacx({
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 5000);
   }, []);
-  const nav = useCallback((v: View) => {
+  const nav = useCallback((v: View, options?: { focus?: boolean }) => {
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
       v = { ...v, feed: selected };
@@ -124,7 +124,7 @@ export default function Hacx({
     requestAnimationFrame(() => {
       if (viewURL(currentView.current) !== viewURL(v)) return;
       restoreScroll(main.current, positions.current[viewURL(v)]);
-      main.current?.focus({ preventScroll: true });
+      if (options?.focus !== false) main.current?.focus({ preventScroll: true });
     });
   }, []);
   async function sync(u: { id: string }, importGuest = false) {

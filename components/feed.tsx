@@ -280,6 +280,11 @@ export function RightRail({
       >
         <Search size={19} />
         <input
+          type="search"
+          enterKeyHint="search"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           aria-label="Search Hacx"
           placeholder="Search Hacx"
           value={q}

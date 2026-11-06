@@ -12,7 +12,7 @@ export type AppContext = {
   published: (location?: string, parent?: number) => void;
   saved: Saved[];
   prefs: Preferences;
-  nav: (v: View) => void;
+  nav: (v: View, options?: { focus?: boolean }) => void;
   notice: (s: string) => void;
   login: () => void;
   bookmark: (item: Item) => void;

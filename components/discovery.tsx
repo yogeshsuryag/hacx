@@ -33,6 +33,7 @@ import { Story, Comment, SocialPost } from "@/components/stories";
 
 export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
   const { nav, saved, notice, user } = useApp();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialQuery),
     [search, setSearch] = useState(initialQuery),
     [type, setType] = useState("story"),
@@ -88,6 +89,12 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
         <form className="search-field" onSubmit={submit}>
           <Search size={20} />
           <input
+            ref={searchInput}
+            type="search"
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             aria-label="Search Hacker News"
             placeholder="Search stories, ideas, conversations"
             value={query}
@@ -102,6 +109,8 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
                 setQuery("");
                 setSearch("");
                 setPage(0);
+                nav({ screen: "explore", q: "" }, { focus: false });
+                searchInput.current?.focus({ preventScroll: true });
               }}
             >
               <X size={17} />
@@ -530,10 +539,13 @@ export function Library() {
         <div className="search-field">
           <Search size={18} />
           <input
+            type="search"
+            enterKeyHint="done"
             aria-label="Search your library"
             placeholder="Find something you saved"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
           />
         </div>
       </div>

@@ -223,6 +223,7 @@ export function Compose({
                     }} onClick={() => setMode(value)}>{value === "link" ? "Link" : "Text"}</button>)}
                 </div>
                 <input
+                  className="compose-title"
                   aria-label="Post title"
                   placeholder="A clear, descriptive title"
                   value={title}

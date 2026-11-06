@@ -103,7 +103,7 @@ function EditItem({ item, owner, close, done }: { item: Item; owner: string; clo
         <div className="composer-heading"><span>Edit {item.type === "comment" ? "reply" : "post"}</span></div>
         {!original && !error && <div className="author-editor-loading" role="status" aria-label="Loading original post"><LoaderCircle size={22} className="spin" /></div>}
         {original && <div className="compose-inputs">
-          {fields.title !== undefined && <input aria-label="Post title" value={fields.title} maxLength={80} required
+          {fields.title !== undefined && <input className="compose-title" aria-label="Post title" value={fields.title} maxLength={80} required
             onChange={e => setFields(value => ({ ...value, title: e.target.value }))} />}
           {fields.url !== undefined && <input aria-label="Article URL" type="url" value={fields.url} maxLength={2048}
             onChange={e => setFields(value => ({ ...value, url: e.target.value }))} />}
