@@ -495,7 +495,7 @@ select {
   position: relative;
   transition: background 0.15s;
   content-visibility: auto;
-  contain-intrinsic-size: auto 350px;
+  contain-intrinsic-size: auto 180px;
 }
 .story:hover {
   background: color-mix(in srgb, var(--soft) 50%, var(--bg));
@@ -611,113 +611,26 @@ select {
 .link-card:hover {
   border-color: color-mix(in srgb, var(--muted) 40%, var(--line));
 }
-.link-art {
-  position: relative;
-  overflow: hidden;
-  min-height: 170px;
-  background: #eff1eb;
-  color: #263329;
-  padding: 17px 22px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
-}
-.art-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(#697b6b08 1px, transparent 1px),
-    linear-gradient(90deg, #697b6b08 1px, transparent 1px);
-  background-size: 26px 26px;
-  mask-image: linear-gradient(90deg, transparent, #000);
-}
-.art-top {
-  position: relative;
-  font-family: monospace;
-  font-size: 9px;
-  color: #607565;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
-.link-art strong {
-  position: relative;
-  max-width: 95%;
-  font-size: 24px;
-  line-height: 1.2;
-  font-family: "Manrope";
-  font-weight: 750;
-  letter-spacing: -0.8px;
-  overflow-wrap: anywhere;
-}
-.art-bottom {
-  position: relative;
-  display: flex;
-  align-items: center;
-  font-size: 8px;
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
-  gap: 6px;
-  color: #617565;
-}
-.art-bottom > span:last-child {
-  margin-left: auto;
-  font-size: 16px;
-}
-.source-dot {
-  width: 4px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 50%;
-}
 .link-footer {
   display: flex;
   align-items: center;
   gap: 7px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
+  min-height: 44px;
   padding: 10px 14px;
 }
 .link-footer > svg:last-child {
   margin-left: auto;
 }
-.link-aiml .link-art {
-  background: #f0edf5;
-  color: #453852;
+.link-footer > svg {
+  flex-shrink: 0;
 }
-.link-aiml .art-top,
-.link-aiml .art-bottom {
-  color: #8b769f;
-}
-.link-opensource .link-art {
-  background: #202923;
-  color: #e2ebe0;
-}
-.link-opensource .art-top,
-.link-opensource .art-bottom {
-  color: #a1b29b;
-}
-.link-startups .link-art {
-  background: #f5eee4;
-  color: #795936;
-}
-.link-science .link-art {
-  background: #eaf0f6;
-  color: #2b4967;
-}
-.link-design .link-art {
-  background: #f4e9e6;
-  color: #8a4b3a;
-}
-.link-security .link-art {
-  background: #e6eeed;
-  color: #2b574c;
-}
-.link-hardware .link-art {
-  background: #e9eaef;
-  color: #42455e;
+.link-footer > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .story-actions {
   display: flex;
@@ -1971,9 +1884,6 @@ kbd {
   padding: 12px 18px;
   font-size: 11px;
 }
-.compact .link-art {
-  display: none;
-}
 .compact .story {
   padding-block: 16px 7px;
   contain-intrinsic-size: auto 150px;
@@ -2040,9 +1950,6 @@ kbd {
   }
   .welcome h2 {
     font-size: 29px;
-  }
-  .link-art {
-    min-height: 190px;
   }
 }
 @media (max-width: 1250px) {
@@ -2269,7 +2176,7 @@ kbd {
   }
   .story {
     padding: 17px 16px 8px;
-    contain-intrinsic-size: auto 320px;
+    contain-intrinsic-size: auto 200px;
   }
   .story-layout {
     gap: 10px;
@@ -2295,24 +2202,8 @@ kbd {
     font-size: 14px;
     line-height: 1.55;
   }
-  .link-art {
-    min-height: 158px;
-    padding: 16px;
-    gap: 20px;
-  }
-  .link-art strong {
-    font-size: 21px;
-    letter-spacing: -0.7px;
-  }
-  .art-top {
-    font-size: 8px;
-  }
-  .art-bottom {
-    font-size: 7px;
-  }
   .link-footer {
     padding: 9px 12px;
-    font-size: 9px;
   }
   .story-actions {
     margin-top: 7px;
@@ -2567,7 +2458,8 @@ kbd {
   }
 }
 .source-image {
-  aspect-ratio: 1.91;
+  height: 200px;
+  min-height: 200px;
   background: var(--soft);
   overflow: hidden;
 }
@@ -2576,13 +2468,6 @@ kbd {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.source-caption > strong {
-  font-size: 13px;
-  font-weight: 600;
-  display: block;
-  line-height: 1.5;
-  margin: 11px 14px 0;
 }
 .source-caption > p {
   font-size: 11px;
@@ -2595,28 +2480,10 @@ kbd {
   overflow: hidden;
 }
 .compact .source-image,
-.compact .source-caption > p,
-.compact .source-caption > strong {
-  display: none;
-}
-.link-art,
-.source-image {
-  height: 200px;
-  min-height: 200px;
-  aspect-ratio: auto;
-}
-.link-art strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.compact .link-art,
-.compact .source-image {
+.compact .source-caption > p {
   display: none;
 }
 @media (max-width: 600px) {
-  .link-art,
   .source-image {
     height: 170px;
     min-height: 170px;

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ExternalLink, Globe } from "lucide-react";
-import { type Item, category, domain, plain, safeUrl } from "@/lib/hn";
+import { ExternalLink, Globe } from "lucide-react";
+import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { useApp } from "./app-context";
 export function SourcePreview({ item }: { item: Item }) {
@@ -13,7 +13,6 @@ export function SourcePreview({ item }: { item: Item }) {
   const [imageFailed, setImageFailed] = useState(false);
   const url = safeUrl(item.url),
     site = domain(url),
-    cat = category(item),
     title = plain(item.title || site);
   useEffect(() => {
     if (prefs.compact) return;
@@ -37,13 +36,13 @@ export function SourcePreview({ item }: { item: Item }) {
   return (
     <a
       ref={ref}
-      className={`link-card link-${cat.replace(/[^a-z]/gi, "").toLowerCase()}`}
+      className="link-card"
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Read ${title} on ${site} (opens a new tab)`}
     >
-      {meta.image && !imageFailed ? (
+      {meta.image && !imageFailed && (
         <div className="source-image">
           <img
             src={meta.image}
@@ -54,23 +53,8 @@ export function SourcePreview({ item }: { item: Item }) {
             onError={() => setImageFailed(true)}
           />
         </div>
-      ) : (
-        <div className="link-art" aria-hidden="true">
-          <span className="art-grid" />
-          <div className="art-top">
-            <span>{site}</span>
-            <ArrowUpRight size={18} />
-          </div>
-          <strong>{title}</strong>
-          <span className="art-bottom">
-            <span className="source-dot" />
-            {cat}
-            <span>↗</span>
-          </span>
-        </div>
       )}
       <div className="source-caption">
-        {meta.image && !imageFailed && <strong>{title}</strong>}
         {meta.description && <p>{meta.description}</p>}
         <div className="link-footer">
           <Globe size={13} />
