@@ -45,6 +45,7 @@ npm run build
 - `app/api/social`: Hacx library, preferences, follows, quotes and reposts.
 - `db/schema.ts`, `drizzle/`: durable data and schema migrations.
 - `public/sw.js`: public content and shell caching; never caches account or personal-state endpoints.
+- `lib/web-push.ts`: validated, encrypted Web Push transport; closed-app integration remains in progress in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 
 Offline cache storage is optional. Cache read, write, quota, and cleanup failures cannot replace a successful network response; writes run in the service worker's background lifetime. Eviction preserves the launch shell. Previously cached public content remains available during network failures, while account, personal-state, and explicit fresh requests bypass the public cache.
 
