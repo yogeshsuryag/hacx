@@ -2,6 +2,7 @@
 
 ## Product decisions
 
+- Deliver an application that feels native on desktop, Android, and iPhone through the website/PWA. Apply the concrete review checks in `EXPECTATIONS.md` to every screen and transition.
 - Follow X as the default interface reference: match its layout, density, navigation, controls, and interaction patterns. Keep Hacx branding and Hacker News semantics.
 - Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout. Use clear structure and direct action labels. Preserve content metadata, accessible names, and actionable errors.
 - Make the best decision that will elevate all three: the user experience (UX), developer experience (DX), and agent experience (AX) always, without breaking anything. Evaluate changes across all three: intuitive interactions, maintainable code, and predictable interfaces agents can inspect and operate. Verify existing behavior as well as the change.
