@@ -40,3 +40,15 @@ export const attempts = sqliteTable("attempts", {
   count: integer("count").notNull(),
   expires: integer("expires").notNull(),
 });
+export const publicationReceipts = sqliteTable("publication_receipts", {
+  key: text("key").primaryKey(),
+  username: text("username").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  status: text("status").notNull(),
+  baseline: integer("baseline").notNull().default(0),
+  created: integer("created").notNull(),
+  sent: integer("sent"),
+  item: integer("item"),
+  destination: text("destination"),
+  error: text("error"),
+});

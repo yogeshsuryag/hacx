@@ -1,0 +1,46 @@
+import { apiError, database, discardUnreadBody, hash, hnFetch, readBody, requireOrigin, session } from "@/lib/account";
+import { getItem, upstream } from "@/lib/hn";
+import { publish, PublicationError } from "@/lib/hn-publication";
+import { publicationStore } from "@/lib/publication-store";
+import type { PublicationInput } from "@/lib/publication-types";
+
+async function indexedCandidates(owner: string, since: number, through: number, input: PublicationInput) {
+  const ids: number[] = [];
+  let page = 0, pages = 1, fetched = 0, total = 0;
+  while (page < pages) {
+    const filters = [`created_at_i>=${since}`, `created_at_i<=${through}`];
+    if (input.action === "reply") filters.push(`parent_id=${input.id}`);
+    const params = new URLSearchParams({ tags: `author_${owner},${input.action === "reply" ? "comment" : "story"}`,
+      numericFilters: JSON.stringify(filters), hitsPerPage: "100", page: String(page) });
+    const data = await upstream<{ hits: { objectID: string }[]; nbPages: number; nbHits: number }>(
+      `https://hn.algolia.com/api/v1/search_by_date?${params}`, 60000, true,
+    );
+    pages = data.nbPages; total = data.nbHits; fetched += data.hits.length;
+    ids.push(...data.hits.map(hit => Number(hit.objectID)).filter(Number.isSafeInteger));
+    page++;
+    if (!data.hits.length && fetched < total) throw new Error("Publication search is incomplete.");
+  }
+  if (fetched < total) throw new Error("Publication search is incomplete.");
+  return ids;
+}
+export async function POST(req: Request) {
+  try {
+    try { requireOrigin(req); } catch (error) { return apiError(error, 403); }
+    let body;
+    try { body = await readBody(req, 50000); } catch (error) { return apiError(error); }
+    const current = await session(req);
+    if (!current || body.owner !== current.username)
+      return apiError(new Error("Sign in to the same Hacker News account to check or publish this draft."), 401);
+    const result = await publish(current.username, body.key, body.input, body.check === true, {
+      store: publicationStore(database()), fingerprint: hash,
+      submitted: async owner => (await upstream<{ submitted?: number[] } | null>(
+        `https://hacker-news.firebaseio.com/v0/user/${encodeURIComponent(owner)}.json`, 60000, true,
+      ))?.submitted || [],
+      candidates: indexedCandidates,
+      item: id => getItem(id, true),
+      page: (url, fields) => hnFetch(url, current.hn_cookie, fields),
+    });
+    return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return apiError(error, error instanceof PublicationError ? error.status : error instanceof TypeError ? 400 : 503); }
+  finally { await discardUnreadBody(req); }
+}

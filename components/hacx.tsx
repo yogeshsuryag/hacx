@@ -742,7 +742,7 @@ export default function Hacx({
         />
       )}
       {composer && (
-        <Compose config={composer} close={() => setComposer(null)} />
+        <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}
       {installHelp && (
         <Dialog close={() => setInstallHelp(false)} label="Install Hacx">

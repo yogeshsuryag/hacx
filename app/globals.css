@@ -2661,3 +2661,8 @@ kbd {
 
 .comment-head .author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comment-head > .avatar, .comment-head > span:not(.author), .comment-menu, .comment-collapse { flex-shrink: 0; }
+
+.compose-mode { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.compose-mode button { flex: 1; min-height: 44px; font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
+.compose-mode button[aria-selected="true"] { color: var(--orange); border-bottom-color: var(--orange); }
+.publication-actions { padding: 0 0 16px; }

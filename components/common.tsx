@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { Search, X, RefreshCw, WifiOff } from "lucide-react";
 import { plain, safeUrl } from "@/lib/hn";
 
@@ -186,6 +186,9 @@ export function Toggle({
   );
 }
 
+let openDialogs = 0;
+let previousOverflow = "";
+
 export function Dialog({
   close,
   children,
@@ -196,12 +199,14 @@ export function Dialog({
   label: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     el?.showModal();
+    el?.querySelector<HTMLElement>('input:not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly]),select:not([disabled]),form button:not([type="button"]):not([disabled])')?.focus({ preventScroll: true });
+    if (openDialogs++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      if (--openDialogs === 0) document.body.style.overflow = previousOverflow;
     };
   }, []);
   return (

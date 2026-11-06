@@ -1,9 +1,12 @@
 "use client";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ArrowUpRight, LoaderCircle } from "lucide-react";
 import { plain } from "@/lib/hn";
 import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
+import { normalizePublication } from "@/lib/publication-match";
+import { restorePublicationAttempt, hasPublicationAttempt, publicationDraft } from "@/lib/publication-client";
+import type { PublicationAttempt, PublicationResult } from "@/lib/publication-types";
 import { useApp } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
 
@@ -121,58 +124,79 @@ export function Compose({
   const { user, notice, published } = useApp();
   const { item, quote } = config,
     key = draftKey(user?.id || "guest", item?.id, quote);
-  const [draft] = useState(() => normalizeDraft(stored(key, null)));
+  const [snapshot] = useState(() => stored<unknown>(key, null));
+  const [initialAttempt] = useState(() => quote ? null : restorePublicationAttempt(snapshot, item?.id));
+  const damaged = !quote && hasPublicationAttempt(snapshot) && !initialAttempt;
+  const [needsReview, setNeedsReview] = useState(damaged);
+  const [draft] = useState(() => {
+    const saved = normalizeDraft(snapshot);
+    if (!initialAttempt) return saved;
+    const input = initialAttempt.input;
+    return input.action === "reply" ? { ...saved, text: input.text }
+      : { title: input.title, text: input.text || saved.text, url: input.url || saved.url };
+  });
+  const savedMode = snapshot && typeof snapshot === "object" ? (snapshot as { mode?: unknown }).mode : undefined;
   const [text, setText] = useState(draft.text),
     [title, setTitle] = useState(draft.title),
     [url, setUrl] = useState(draft.url),
+    [mode, setMode] = useState<"link" | "text">(initialAttempt?.input.action === "submit" ? initialAttempt.input.url ? "link" : "text" : savedMode === "link" || savedMode === "text" ? savedMode : draft.url || !draft.text ? "link" : "text"),
+    [attempt, setAttempt] = useState<PublicationAttempt | null>(initialAttempt),
+    [restart, setRestart] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useEffect(
-    () => saveLocal(key, { text, title, url }),
-    [key, text, title, url],
-  );
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
+    [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : "");
+  const live = useRef(true), working = useRef(false);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useEffect(() => saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview)), [key, text, title, url, mode, attempt, snapshot, needsReview]);
+  const locked = busy || Boolean(attempt) || needsReview;
+  async function submit(event?: React.FormEvent, checkOnly = false) {
+    event?.preventDefault();
+    if (working.current || needsReview) return;
+    working.current = true; setBusy(true); setError("");
     try {
-      let location: string | undefined;
-      if (quote)
-        await api("/api/social", {
-          action: text.trim() ? "quote" : "repost",
-          id: item!.id,
-          text,
-          owner: user?.id,
+      let location: string | undefined, existing = false, dead = false, deleted = false;
+      if (quote) {
+        await api("/api/social", { action: text.trim() ? "quote" : "repost", id: item!.id, text, owner: user?.id });
+      } else {
+        let current = attempt;
+        if (!current) {
+          if (checkOnly) return;
+          const input = normalizePublication(item ? { action: "reply", id: item.id, text }
+            : { action: "submit", title, url: mode === "link" ? url : "", text: mode === "text" ? text : "" });
+          current = { key: crypto.randomUUID(), input };
+          setAttempt(current);
+          // Save before sending so a closed window can reconcile without sending again.
+          saveLocal(key, { text, title, url, mode, attempt: current });
+        }
+        const result = await api<PublicationResult>("/api/account/publish", {
+          key: current.key, input: current.input, owner: user?.id, check: Boolean(attempt) || checkOnly,
         });
-      else {
-        const result = await api<{ location?: string }>(
-          "/api/account",
-          item
-            ? { action: "reply", id: item.id, text, owner: user?.id }
-            : { action: "submit", title, url, text, owner: user?.id },
-        );
-        location = result.location;
+        if (!live.current) return;
+        if (result.status === "pending") { setError(result.error || "Publication is not confirmed yet. Your draft is saved."); return; }
+        if (result.status === "not_sent") { setAttempt(null); setError(result.error || "No post was sent. Try again."); return; }
+        if (!result.location || !["confirmed", "existing"].includes(result.status)) throw new Error("Unexpected publication status. Your draft is saved.");
+        location = result.location; existing = result.status === "existing"; dead = Boolean(result.dead); deleted = Boolean(result.deleted);
       }
+      if (!live.current) return;
       invalidatePublicReads(item?.id);
-      saveLocal(key, "");
-      notice(
-        quote
-          ? text.trim()
-            ? "Quote posted to Hacx"
-            : "Reposted on Hacx"
-          : item
-            ? "Reply published on Hacker News"
-            : "Post submitted to Hacker News",
-      );
-      close();
-      published(location);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      const remaining = !item && !quote ? (mode === "link" && text.trim() ? { title, text, url: "", mode: "text" }
+        : mode === "text" && url.trim() ? { title, url, text: "", mode: "link" } : null) : null;
+      saveLocal(key, remaining);
+      notice(quote ? text.trim() ? "Quote posted to Hacx" : "Reposted on Hacx"
+        : deleted ? "Previously posted on HN; now deleted"
+        : dead ? "HN received this post; it is marked dead"
+        : existing ? "This link is already on Hacker News"
+        : item ? "Reply confirmed on Hacker News" : "Post confirmed on Hacker News");
+      close(); published(location);
+    } catch (e) { if (live.current) setError((e as Error).message); }
+    finally { working.current = false; if (live.current) setBusy(false); }
   }
+  useEffect(() => {
+    if (!attempt || busy || restart) return;
+    const timer = setTimeout(() => void submit(undefined, true), 30000);
+    return () => clearTimeout(timer);
+  }, [attempt, busy, restart]);
   return (
+    <>
     <Dialog
       close={close}
       label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}
@@ -190,24 +214,37 @@ export function Compose({
           <div className="compose-inputs">
             {!item && (
               <>
+                <div className="compose-mode" role="tablist" aria-label="Post type">
+                  {(["link", "text"] as const).map(value => <button key={value} type="button" role="tab" aria-selected={mode === value}
+                    disabled={locked} tabIndex={mode === value ? 0 : -1} onKeyDown={event => {
+                      if (locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                      event.preventDefault(); const next = value === "link" ? "text" : "link"; setMode(next);
+                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next === "link" ? 0 : 1]?.focus();
+                    }} onClick={() => setMode(value)}>{value === "link" ? "Link" : "Text"}</button>)}
+                </div>
                 <input
                   aria-label="Post title"
                   placeholder="A clear, descriptive title"
                   value={title}
+                  readOnly={locked}
+                  autoFocus
                   maxLength={80}
                   onChange={(e) => setTitle(e.target.value)}
                   required
                 />
-                <input
+                {mode === "link" && <input
                   aria-label="Article URL"
                   type="url"
-                  placeholder="Article URL (optional for a text post)"
+                  placeholder="Article URL"
+                  readOnly={locked}
+                  required
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                />
+                />}
               </>
             )}
-            <textarea
+            {(item || mode === "text") && <textarea
+              readOnly={locked}
               aria-label={item ? "Your reply" : "Post text"}
               placeholder={
                 quote
@@ -220,8 +257,8 @@ export function Compose({
               maxLength={quote ? 5000 : 10000}
               onChange={(e) => setText(e.target.value)}
               required={Boolean(item && !quote)}
-              autoFocus
-            />
+              autoFocus={Boolean(item)}
+            />}
             {item && (
               <div className="quoted-post">
                 <strong>{item.by}</strong>
@@ -235,20 +272,23 @@ export function Compose({
             {error}
           </p>
         )}
+        {(attempt || needsReview) && <div className="publication-actions"><button className="outline" type="button" disabled={busy} onClick={() => setRestart(true)}>Start another attempt</button></div>}
         <div className="composer-bottom">
-          <small>
+          {item || mode === "text" ? <small>
             {text.length.toLocaleString()} / {quote ? "5,000" : "10,000"}
-          </small>
+          </small> : <span />}
           <button
             className="primary"
             disabled={
-              busy ||
-              (!item && !title.trim()) ||
-              (Boolean(item && !quote) && !text.trim())
+              busy || needsReview ||
+              (!attempt && !item && (!title.trim() || (mode === "link" && !url.trim()))) ||
+              (!attempt && Boolean(item && !quote) && !text.trim())
             }
           >
             {busy ? (
               <LoaderCircle size={17} className="spin" />
+            ) : attempt ? (
+              "Check status"
             ) : quote ? (
               text.trim() ? (
                 "Post quote"
@@ -264,5 +304,17 @@ export function Compose({
         </div>
       </form>
     </Dialog>
+    {restart && <Dialog label="Start another publication attempt" close={() => setRestart(false)}>
+      <div className="author-confirm">
+        <h2>Post again?</h2>
+        <p>The previous attempt may already be on Hacker News. Posting again can create a duplicate.</p>
+        <a className="outline" href={`https://news.ycombinator.com/threads?id=${encodeURIComponent(user?.id || "")}`} target="_blank" rel="noopener noreferrer">Review Hacker News<ArrowUpRight size={14} /></a>
+        <div className="author-confirm-actions">
+          <button className="outline" disabled={busy} onClick={() => setRestart(false)}>Keep checking</button>
+          <button className="primary" disabled={busy} onClick={() => { setAttempt(null); setNeedsReview(false); setError(""); setRestart(false); }}>New attempt</button>
+        </div>
+      </div>
+    </Dialog>}
+    </>
   );
 }

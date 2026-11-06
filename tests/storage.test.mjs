@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { seal } from "../lib/session-crypto.ts";
 const base = process.env.HACX_BASE_URL || "http://127.0.0.1:5173";
 if (!["127.0.0.1", "localhost"].includes(new URL(base).hostname))
@@ -85,6 +85,16 @@ test("two devices sync personal state, and other accounts cannot change it", asy
     assert.equal(authorInvalid.status,400);
     const authorChanged = await call(tokens[2], "/api/account/manage",{action:"edit",owner:name,id:1,fields:{text:"x"},original:{text:"y"}});
     assert.equal(authorChanged.status,401);
+    const publicationKey = randomUUID();
+    const publication = {owner:name,key:publicationKey,input:{action:"reply",id:1,text:"Local fixture, never sent to HN"},check:true};
+    const checks = await Promise.all([call(tokens[0],"/api/account/publish",publication),call(tokens[1],"/api/account/publish",publication)]);
+    assert.ok(checks.every(result=>result.status===200&&result.data.status==="not_sent"));
+    const lateSender = await call(tokens[0],"/api/account/publish",{...publication,check:false});
+    assert.equal(lateSender.data.status,"not_sent");
+    const wrongPayload = await call(tokens[0],"/api/account/publish",{...publication,input:{action:"reply",id:1,text:"Different fixture"}});
+    assert.equal(wrongPayload.status,409);
+    const wrongOwner = await call(tokens[2],"/api/account/publish",{...publication,owner:other});
+    assert.equal(wrongOwner.status,401);
     const noReplies = await call(tokens[0], `/api/notifications?owner=${name}`);
     assert.equal(noReplies.status, 200);
     assert.deepEqual(noReplies.data.items, []);
@@ -175,7 +185,7 @@ test("two devices sync personal state, and other accounts cannot change it", asy
     assert.equal((await call(tokens[0], "/api/account")).data.user, null);
   } finally {
     sql(
-      `DELETE FROM sessions WHERE username IN ('${name}','${other}'); DELETE FROM saved WHERE username IN ('${name}','${other}'); DELETE FROM profiles WHERE username IN ('${name}','${other}'); DELETE FROM posts WHERE username IN ('${name}','${other}');`,
+      `DELETE FROM sessions WHERE username IN ('${name}','${other}'); DELETE FROM saved WHERE username IN ('${name}','${other}'); DELETE FROM profiles WHERE username IN ('${name}','${other}'); DELETE FROM posts WHERE username IN ('${name}','${other}'); DELETE FROM publication_receipts WHERE username IN ('${name}','${other}');`,
     );
   }
 });

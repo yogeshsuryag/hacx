@@ -31,7 +31,7 @@ export function formFields(html: string, marker: string) {
   }
   const a = attributes(form.slice(0, form.indexOf(">") + 1));
   const action = new URL(a.action || "", "https://news.ycombinator.com/");
-  if (action.origin !== "https://news.ycombinator.com")
+  if (action.origin !== "https://news.ycombinator.com" || action.username || action.password || a.method?.toLowerCase() !== "post")
     throw new Error("Unexpected Hacker News form.");
   return { fields, action: action.href };
 }

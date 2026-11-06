@@ -124,3 +124,16 @@ test("author actions require authentication and same-origin JSON requests", asyn
     await result.arrayBuffer();
   }
 });
+
+
+test("publication attempts require the signed-in owner and same-origin JSON", async () => {
+  for (const origin of [base, "https://evil.example"]) {
+    const response = await fetch(base + "/api/account/publish", { method:"POST",
+      headers:{Origin:origin,"Content-Type":"application/json"},
+      body:JSON.stringify({owner:"pg",key:"a1111111-1111-4111-8111-111111111111",check:true,input:{action:"reply",id:1,text:"Fixture"}}),
+    });
+    assert.equal(response.status,origin===base?401:403);
+    assert.equal(response.headers.get("cache-control"),"no-store");
+    await response.arrayBuffer();
+  }
+});

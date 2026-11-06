@@ -10,7 +10,7 @@ import {
   requireOrigin,
   session,
 } from "@/lib/account";
-import { formFields, voteLink, voteState } from "@/lib/hn-forms";
+import { voteLink, voteState } from "@/lib/hn-forms";
 export async function GET(req: Request) {
   try {
     const s = await session(req);
@@ -187,68 +187,8 @@ export async function POST(req: Request) {
         score: after.score,
       });
     }
-    if (b.action === "reply" || b.action === "submit") {
-      const reply = b.action === "reply";
-      if (
-        reply &&
-        (typeof b.text !== "string" || !b.text.trim() || b.text.length > 10000)
-      )
-        throw new Error("Write a reply of up to 10,000 characters.");
-      if (
-        !reply &&
-        (typeof b.title !== "string" || !b.title.trim() || b.title.length > 80)
-      )
-        throw new Error("Use a title of up to 80 characters.");
-      if (!reply && b.url) {
-        let u;
-        try {
-          u = new URL(b.url);
-        } catch {
-          throw new Error("Enter a valid article URL.");
-        }
-        if (!["http:", "https:"].includes(u.protocol))
-          throw new Error("Use an http or https URL.");
-      }
-      if (!reply && (typeof b.text !== "string" || b.text.length > 10000))
-        throw new Error("Post text must be at most 10,000 characters.");
-      const page = await hnFetch(
-        reply ? `/reply?id=${id}` : "/submit",
-        s.hn_cookie,
-      );
-      if (page.status !== 200)
-        throw new Error("Hacker News could not open the composer.");
-      const html = await page.text();
-      if (!html.includes("logout?"))
-        return apiError(
-          new Error("Your Hacker News session expired. Please sign in again."),
-          401,
-        );
-      const form = formFields(html, reply ? "parent" : "fnid");
-      const fields = new URLSearchParams(form.fields);
-      if (reply) {
-        fields.set("text", b.text.trim());
-        fields.set("parent", String(id));
-      } else {
-        fields.set("title", b.title.trim());
-        fields.set("url", b.url || "");
-        fields.set("text", b.text || "");
-      }
-      const r = await hnFetch(form.action, s.hn_cookie, fields);
-      const location = r.headers.get("location");
-      if (!location || r.status < 300 || r.status >= 400)
-        throw new Error(
-          "Hacker News did not confirm this post. Your draft is preserved; check HN before trying again.",
-        );
-      const destination = new URL(location, "https://news.ycombinator.com/");
-      if (
-        destination.pathname.includes("login") ||
-        destination.pathname.includes("submit")
-      )
-        throw new Error(
-          "Hacker News could not publish this post. Your draft is preserved.",
-        );
-      return Response.json({ ok: true, location: destination.href });
-    }
+    if (b.action === "reply" || b.action === "submit")
+      return apiError(new Error("Reload Hacx before publishing. This version needs a durable publication attempt."), 409);
     throw new Error("Unknown account action.");
   } catch (e) {
     return apiError(e);
