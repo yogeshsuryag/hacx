@@ -201,7 +201,7 @@ export default function Hacx({
     addEventListener("offline", off);
     addEventListener("beforeinstallprompt", install);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
-      void navigator.serviceWorker.register("/sw.js").catch(() => {});
+      void navigator.serviceWorker.register("/sw.js", { type: "module", updateViaCache: "none" }).catch(() => {});
     return () => {
       history.scrollRestoration = previousRestoration;
       removeEventListener("popstate", pop, true);

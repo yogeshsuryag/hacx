@@ -69,6 +69,8 @@ Typography uses a platform UI font stack instead of externally hosted fonts, fol
 
 ## Verification limits
 
+`node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/`. Run its storage checks to exercise real IndexedDB transactions and the module service-worker handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and never requests notification permission or creates a push subscription. It does not establish real notification delivery.
+
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
 The 6 November continuity check used the production build with an isolated loopback HN fixture: 48 retained feed rows, own-profile pagination beyond 48 contributions, expanded/collapsed nested replies, and all 107 comment rows without duplicates after a reply. Native button input preserved the feed's visible item and pixel offset across publication/back; explicit refresh showed new content at a 390×844 viewport without horizontal overflow. Locator/browser-back automation intermittently remounted the whole document, so those runs do not establish continuity. Physical-device behavior and real HN writes remain unverified.

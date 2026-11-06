@@ -11,8 +11,8 @@ export function sqliteD1() {
     values: (string | number | null)[];
     constructor(query: string, values: (string | number | null)[] = []) { this.query = query; this.values = values; }
     bind(...values: (string | number | null)[]) { return new Statement(this.query, values); }
-    async first() { return sql.prepare(this.query).get(...this.values) || null; }
-    async all() { return { results: sql.prepare(this.query).all(...this.values), success: true }; }
+    async first() { const row = sql.prepare(this.query).get(...this.values); return row ? { ...row } : null; }
+    async all() { return { results: sql.prepare(this.query).all(...this.values).map(row => ({ ...row })), success: true }; }
     async run() { return { meta: { changes: Number(sql.prepare(this.query).run(...this.values).changes) } }; }
   }
   const db = { prepare: (query: string) => new Statement(query), async batch(statements: Statement[]) {

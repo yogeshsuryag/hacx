@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>Hacx notification storage checks</title>
+<style>body{font:16px system-ui;max-width:700px;margin:32px}button{font:inherit;padding:12px}pre{white-space:pre-wrap}</style>
+<h1>Hacx notification storage checks</h1><button id="run">Run storage checks</button><pre id="result" role="status">Ready</pre>
+<script type="module">
+import * as store from '/push-store.js';
+const result=document.querySelector('#result'), button=document.querySelector('#run');
+const check=(ok,message)=>{if(!ok)throw Error(message);result.textContent+='\nPASS '+message;};
+const removeDB=()=>new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase('hacx-push');r.onsuccess=resolve;r.onerror=reject;r.onblocked=()=>reject(Error('Database cleanup blocked'));});
+button.onclick=async()=>{
+ button.disabled=true;result.textContent='Running';
+ const permission=typeof Notification==='undefined'?'unsupported':Notification.permission;
+ let registration;
+ try{
+  await removeDB();
+  registration=await navigator.serviceWorker.register('/sw.js',{type:'module',updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  const capability=await new Promise((resolve,reject)=>{const c=new MessageChannel();const t=setTimeout(()=>reject(Error('Handshake timeout')),3000);c.port1.onmessage=e=>{clearTimeout(t);c.port1.close();resolve(e.data.version);};registration.active.postMessage({type:'hacx-push-capabilities'},[c.port2]);});
+  check(capability===1,'Actual module service worker installed and answered handshake');
+  check(await store.readPushState()===null,'Fresh storage is empty');
+  const a=await store.setPushIdentity('alice',null);
+  check(a.owner==='alice'&&!a.enabled,'Identity starts disabled');
+  const devices=['a'.repeat(64),'b'.repeat(64)];
+  const attempts=await Promise.all(devices.map(id=>store.enablePushState('alice',a.revision,id,1000)));
+  check(attempts.filter(Boolean).length===1,'Concurrent enable commits exactly one revision');
+  const enabled=await store.readPushState();
+  check(enabled.enabled&&devices.includes(enabled.device),'Winning registration persists');
+  check(await store.disablePushState('bob')===null,'Another account cannot disable this device');
+  await store.disablePushState('alice');
+  check(await store.enablePushState('alice',enabled.revision,devices[0],1000)===null,'Disable fences an old enable operation');
+  const off=await store.readPushState();
+  const b=await store.setPushIdentity('bob',off.revision);
+  check(b.owner==='bob'&&!b.enabled&&b.device===null,'Account switch clears registration');
+  check(await store.setPushIdentity('alice',off.revision)===null,'Stale account response cannot overwrite a newer identity');
+  await store.markPushSeen('fixture',1000);
+  check(await store.seenPush('fixture',1001),'Shown reply receipt persists');
+  check(!await store.seenPush('fixture',172801001),'Old reply receipt expires');
+  await new Promise((resolve,reject)=>{const r=indexedDB.open('hacx-push',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put({invalid:true},'device');tx.oncomplete=()=>{db.close();resolve();};tx.onabort=reject;};r.onerror=reject;});
+  check(await store.readPushState()===null,'Corrupt state fails closed');
+  check((await store.setPushIdentity(null,null)).enabled===false,'Explicit setup repairs corrupt state');
+  check((typeof Notification==='undefined'?'unsupported':Notification.permission)===permission,'Notification permission remains unchanged');
+  result.textContent+='\nALL CHECKS PASSED';
+ }catch(error){result.textContent+='\nFAILED '+error.message;}
+ finally{
+  if(registration)await registration.unregister();
+  await removeDB();
+  await Promise.all((await caches.keys()).map(key=>caches.delete(key)));
+  button.disabled=false;
+ }
+};
+</script>

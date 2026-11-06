@@ -1,3 +1,4 @@
+import { readPushState, seenPush, markPushSeen } from './push-store.js';
 const VERSION='hacx-v2';
 const SHELL=['/','/favicon.svg','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png'];
 self.addEventListener('install',event=>{
@@ -50,7 +51,44 @@ self.addEventListener('fetch',event=>{
   return response;
  })());
 });
-self.addEventListener('push',event=>{let d={};try{d=event.data.json();}catch{}event.waitUntil(self.registration.showNotification(d.title||'Hacx',{body:d.body||'A new conversation is waiting.',icon:'/icons/icon-192.png',data:{url:d.url||'/?view=notifications'}}));});
+let pushChain=Promise.resolve();
+self.addEventListener('message',event=>{
+ if(event.data?.type==='hacx-push-capabilities')event.ports[0]?.postMessage({version:1});
+});
+function validReplyPush(d){
+ return d&&typeof d.owner==='string'&&/^[\w-]{1,32}$/.test(d.owner)&&
+  typeof d.device==='string'&&/^[a-f0-9]{64}$/.test(d.device)&&Number.isSafeInteger(d.registered)&&d.registered>0&&
+  typeof d.url==='string'&&/^\/\?post=[1-9]\d{0,15}$/.test(d.url)&&Number.isSafeInteger(Number(d.url.slice(7)))&&
+  d.tag===`hacx-reply-${d.url.slice(7)}`&&typeof d.title==='string'&&d.title.length>0&&d.title.length<200&&
+  typeof d.body==='string'&&d.body.length<=300;
+}
+const matchesPush=(state,d)=>state?.enabled&&state.owner===d.owner&&state.device===d.device&&state.registered===d.registered;
+async function showReplyPush(d){
+ if(!validReplyPush(d))return;
+ let state;
+ try{state=await readPushState();}catch{return;}
+ if(!matchesPush(state,d))return;
+ const key=`${d.owner}:${d.registered}:${d.device}:${d.tag}`;
+ try{
+  if(await seenPush(key,Date.now()))return;
+  const response=await fetch(`/api/account/push?owner=${encodeURIComponent(d.owner)}`,{
+   credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok){await response.body?.cancel().catch(()=>{});return;}
+  const current=await response.json();
+  if(current.device!==d.device||current.registered!==d.registered)return;
+  state=await readPushState();
+  if(!matchesPush(state,d))return;
+  await self.registration.showNotification(d.title,{body:d.body,icon:'/icons/icon-192.png',
+   tag:d.tag,renotify:false,data:{url:d.url,owner:d.owner,device:d.device,registered:d.registered,hacx:true}});
+  await markPushSeen(key,Date.now());
+ }catch{/* Reject unverifiable or expired ownership; never display another account's content. */}
+}
+self.addEventListener('push',event=>{
+ let d;try{d=event.data.json();}catch{return;}
+ pushChain=pushChain.catch(()=>{}).then(()=>showReplyPush(d));
+ event.waitUntil(pushChain);
+});
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  let u=new URL(event.notification.data?.url||'/',location.origin);

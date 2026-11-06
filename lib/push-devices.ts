@@ -37,11 +37,10 @@ export async function registerPushDevice(db: D1Database, owner: Owner, input: un
   return id;
 }
 
-export async function sessionPushDevice(db: D1Database, owner: Owner, now = Date.now()): Promise<string | null> {
-  const row = await db.prepare(`SELECT p.id FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
+export async function sessionPushDevice(db: D1Database, owner: Owner, now = Date.now()): Promise<{ id: string; registered: number } | null> {
+  return db.prepare(`SELECT p.id,p.created AS registered FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
     WHERE p.session_hash = ? AND p.username = ? AND s.expires > ?`)
-    .bind(owner.sessionHash, owner.username, now).first<{ id: string }>();
-  return row?.id || null;
+    .bind(owner.sessionHash, owner.username, now).first<{ id: string; registered: number }>();
 }
 
 export async function revokePushDevice(db: D1Database, owner: Owner) {
