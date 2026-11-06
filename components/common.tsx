@@ -161,11 +161,15 @@ export function Toggle({
   onChange,
   title,
   description,
+  disabled = false,
+  busy = false,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   title: string;
   description?: string;
+  disabled?: boolean;
+  busy?: boolean;
 }) {
   return (
     <div className="setting-row">
@@ -174,9 +178,12 @@ export function Toggle({
         {description && <p>{description}</p>}
       </div>
       <button
+        type="button"
         role="switch"
         aria-checked={checked}
         aria-label={title}
+        aria-busy={busy}
+        disabled={disabled || busy}
         className={`toggle ${checked ? "on" : ""}`}
         onClick={() => onChange(!checked)}
       >

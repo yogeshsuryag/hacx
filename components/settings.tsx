@@ -16,6 +16,7 @@ import { topics } from "@/lib/hn";
 import { Preferences } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Toggle } from "@/components/common";
+import { DeviceAlerts } from "@/components/device-alerts";
 
 export function PreferencesScreen({
   update,
@@ -24,7 +25,7 @@ export function PreferencesScreen({
   update: (p: Partial<Preferences>) => void;
   install: () => void;
 }) {
-  const { prefs, user, nav, saved, notice, login } = useApp();
+  const { prefs, user, nav, saved, login } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -125,26 +126,7 @@ export function PreferencesScreen({
           <Plus size={16} />
           Install Hacx
         </button>
-        <Toggle
-          checked={prefs.notifications}
-          onChange={async (v) => {
-            if (v) {
-              if (!("Notification" in window)) {
-                notice("Notifications aren’t supported in this browser");
-                return;
-              }
-              const result = await Notification.requestPermission();
-              if (result !== "granted") {
-                notice(
-                  "Notifications weren’t enabled. You can change this in browser settings.",
-                );
-                return;
-              }
-            }
-            update({ notifications: v });
-          }}
-          title="Reply alerts while Hacx is open"
-        />
+        <DeviceAlerts update={update} />
       </section>
       <section className="settings-section">
         <div className="setting-title">
