@@ -16,34 +16,50 @@ export async function registerPushDevice(db: D1Database, owner: Owner, input: un
   const sealed = await seal(JSON.stringify({ ...owner, subscription }), secret);
   const results = await db.batch([
     db.prepare(`DELETE FROM push_devices WHERE session_hash = ? AND username = ? AND id <> ?
-      AND NOT EXISTS (SELECT 1 FROM push_devices WHERE id = ? AND key_hash <> ?)
+      AND NOT EXISTS (SELECT 1 FROM push_devices WHERE id = ? AND key_hash <> ?
+        AND NOT (username = ? AND session_hash = ?))
       AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND username = ? AND expires > ?)`)
-      .bind(owner.sessionHash, owner.username, id, id, fingerprint, owner.sessionHash, owner.username, now),
+      .bind(owner.sessionHash, owner.username, id, id, fingerprint, owner.username, owner.sessionHash, owner.sessionHash, owner.username, now),
     db.prepare(`INSERT INTO push_devices (id,username,session_hash,key_hash,sealed,after_item,created)
       SELECT ?,username,token_hash,?,?,?,? FROM sessions WHERE token_hash = ? AND username = ? AND expires > ?
       ON CONFLICT(id) DO UPDATE SET
-        after_item = CASE WHEN push_devices.session_hash = excluded.session_hash AND push_devices.username = excluded.username THEN push_devices.after_item ELSE excluded.after_item END,
-        created = CASE WHEN push_devices.session_hash = excluded.session_hash AND push_devices.username = excluded.username THEN push_devices.created ELSE excluded.created END,
-        username = excluded.username, session_hash = excluded.session_hash, sealed = excluded.sealed
-      WHERE push_devices.key_hash = excluded.key_hash`)
+        after_item = CASE WHEN push_devices.session_hash = excluded.session_hash AND push_devices.username = excluded.username AND push_devices.key_hash = excluded.key_hash
+          THEN push_devices.after_item ELSE excluded.after_item END,
+        created = CASE WHEN push_devices.session_hash = excluded.session_hash AND push_devices.username = excluded.username AND push_devices.key_hash = excluded.key_hash
+          THEN push_devices.created WHEN excluded.created > push_devices.created THEN excluded.created ELSE push_devices.created + 1 END,
+        username = excluded.username, session_hash = excluded.session_hash, key_hash = excluded.key_hash, sealed = excluded.sealed
+      WHERE push_devices.key_hash = excluded.key_hash OR
+        (push_devices.username = excluded.username AND push_devices.session_hash = excluded.session_hash)`)
       .bind(id, fingerprint, sealed, afterItem, now, owner.sessionHash, owner.username, now),
-    // Cover replies scanned while the browser was completing registration.
+    // Match the exact encrypted registration written by this batch, including monotonic timestamp bumps.
     db.prepare(`UPDATE push_state SET cursor = ?, lease = NULL, lease_until = 0 WHERE id = 'replies' AND cursor > ?
       AND EXISTS (SELECT 1 FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
-        WHERE p.id = ? AND p.username = ? AND p.session_hash = ? AND p.key_hash = ? AND p.created = ? AND p.after_item = ? AND s.expires > ?)`)
-      .bind(afterItem, afterItem, id, owner.username, owner.sessionHash, fingerprint, now, afterItem, now),
+        WHERE p.id = ? AND p.username = ? AND p.session_hash = ? AND p.key_hash = ? AND p.sealed = ? AND p.after_item = ? AND s.expires > ?)`)
+      .bind(afterItem, afterItem, id, owner.username, owner.sessionHash, fingerprint, sealed, afterItem, now),
   ]);
   if (results[1].meta.changes !== 1) throw new Error("Device registration changed. Reload Hacx and try again.");
   return id;
 }
 
-export async function sessionPushDevice(db: D1Database, owner: Owner, now = Date.now()): Promise<{ id: string; registered: number } | null> {
-  return db.prepare(`SELECT p.id,p.created AS registered FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
+export async function sessionPushDevice(db: D1Database, owner: Owner, now = Date.now()): Promise<{
+  id: string; registered: number; issue: "delivery_rejected" | null;
+} | null> {
+  return db.prepare(`SELECT p.id,p.created AS registered,
+      CASE WHEN (SELECT q.status FROM push_outbox q
+        WHERE q.device = p.id AND q.session_hash = p.session_hash AND q.username = p.username
+          AND q.status IN ('accepted','rejected') ORDER BY q.reply DESC LIMIT 1) = 'rejected'
+        THEN 'delivery_rejected' ELSE NULL END AS issue
+    FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
     WHERE p.session_hash = ? AND p.username = ? AND s.expires > ?`)
-    .bind(owner.sessionHash, owner.username, now).first<{ id: string; registered: number }>();
+    .bind(owner.sessionHash, owner.username, now).first<{ id: string; registered: number; issue: "delivery_rejected" | null }>();
 }
 
-export async function revokePushDevice(db: D1Database, owner: Owner) {
+export async function revokePushDevice(db: D1Database, owner: Owner, expected?: { id: string; registered: number }) {
+  if (expected) {
+    await db.prepare("DELETE FROM push_devices WHERE session_hash = ? AND username = ? AND id = ? AND created = ?")
+      .bind(owner.sessionHash, owner.username, expected.id, expected.registered).run();
+    return;
+  }
   await db.prepare("DELETE FROM push_devices WHERE session_hash = ? AND username = ?")
     .bind(owner.sessionHash, owner.username).run();
 }

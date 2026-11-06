@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     const enabled = configured() && Boolean(heartbeat && heartbeat.checked > Date.now() - 300000);
     const registration = await sessionPushDevice(database(), { username: s.username, sessionHash: s.token_hash });
     return json({ configured: enabled, publicKey: enabled ? env.VAPID_PUBLIC_KEY : null,
-      device: registration?.id || null, registered: registration?.registered ?? null });
+      device: registration?.id || null, registered: registration?.registered ?? null, issue: registration?.issue ?? null });
   } catch { return apiError(new Error("Reply alert settings are unavailable. Try again."), 503); }
 }
 
@@ -31,7 +31,11 @@ export async function POST(req: Request) {
       return apiError(new Error("The signed-in account has changed. Please reload Hacx."), 401);
     const owner = { username: s.username, sessionHash: s.token_hash };
     if (body.action === "disable") {
-      await revokePushDevice(database(), owner);
+      const registered = body.registered;
+      if (typeof body.device !== "string" || !/^[a-f0-9]{64}$/.test(body.device) ||
+        typeof registered !== "number" || !Number.isSafeInteger(registered) || registered <= 0)
+        return apiError(new Error("Invalid device registration."));
+      await revokePushDevice(database(), owner, { id: body.device, registered });
       return json({ ok: true });
     }
     if (body.action !== "enable") return apiError(new Error("Unknown reply alert action."));
