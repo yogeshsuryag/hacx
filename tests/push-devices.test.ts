@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { sqliteD1 } from "./sqlite-d1.ts";
 import { randomBytes } from "node:crypto";
 import { generateVAPIDKeys } from "web-push";
-import { registerPushDevice, sessionPushDevice, revokePushDevice, loadPushDevice } from "../lib/push-devices.ts";
+import { registerPushDevice, sessionPushDevice, sessionPushRevision, revokePushDevice, loadPushDevice, PushRevisionConflict } from "../lib/push-devices.ts";
 
 const secret = "a".repeat(64), now = 1000;
 const alice = { username: "alice", sessionHash: "a".repeat(64) };
@@ -102,10 +102,10 @@ test("same-session key rotation resets the baseline and fences a delayed old dis
     state = sql.prepare("SELECT cursor,lease FROM push_state").get()!;
     assert.equal(state.cursor, 250);
     assert.equal(state.lease, null);
-    await revokePushDevice(db, alice, { id, registered: now });
-    await revokePushDevice(db, alice, { id, registered: now + 1 });
+    await revokePushDevice(db, alice, { id, registered: now }, undefined, now);
+    await revokePushDevice(db, alice, { id, registered: now + 1 }, undefined, now);
     assert.deepEqual(await sessionPushDevice(db, alice, now), { id, registered: now + 2, issue: null });
-    await revokePushDevice(db, alice, { id, registered: now + 2 });
+    await revokePushDevice(db, alice, { id, registered: now + 2 }, undefined, now);
     assert.equal(await sessionPushDevice(db, alice, now), null);
   } finally { sql.close(); }
 });
@@ -154,8 +154,10 @@ test("session expiry blocks reads and registration; logout cascades device revoc
     assert.equal(await loadPushDevice(db, id, secret, now + 10001), null);
     await assert.rejects(registerPushDevice(db, alice, subscription("new"), 200, secret, now + 10001));
     assert.equal(sql.prepare("SELECT count(*) AS count FROM push_devices").get()!.count, 1);
+    assert.equal(typeof await sessionPushRevision(db, alice, now), "string");
     sql.prepare("DELETE FROM sessions WHERE token_hash = ?").run(alice.sessionHash);
     assert.equal(sql.prepare("SELECT count(*) AS count FROM push_devices").get()!.count, 0);
+    assert.equal(sql.prepare("SELECT count(*) AS count FROM push_operations").get()!.count, 0);
   } finally { sql.close(); }
 });
 
@@ -166,5 +168,83 @@ test("a sealed subscription cannot be transplanted to a different account or dec
     await assert.rejects(loadPushDevice(db, id, "b".repeat(64), now), /Device subscription is unavailable/);
     sql.prepare("UPDATE push_devices SET username = ?, session_hash = ? WHERE id = ?").run(bob.username, bob.sessionHash, id);
     await assert.rejects(loadPushDevice(db, id, secret, now), /Device subscription is unavailable/);
+  } finally { sql.close(); }
+});
+
+test("two enables from the same initial revision cannot let a delayed request overwrite the winner", async () => {
+  const { db, sql } = fixture();
+  try {
+    const initial = await sessionPushRevision(db, alice, now);
+    assert.equal(initial, null);
+    const winner = subscription("later-enable-wins");
+    const winnerId = await registerPushDevice(db, alice, winner, 100, secret, now, initial);
+    const winningRevision = await sessionPushRevision(db, alice, now);
+    assert.ok(winningRevision);
+    await assert.rejects(registerPushDevice(db, alice, subscription("delayed-enable"), 200, secret, now, initial), PushRevisionConflict);
+    assert.equal(await sessionPushRevision(db, alice, now), winningRevision);
+    assert.equal((await sessionPushDevice(db, alice, now))?.id, winnerId);
+    assert.deepEqual(await loadPushDevice(db, winnerId, secret, now), winner);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM push_devices").get()!.n, 1);
+  } finally { sql.close(); }
+});
+
+test("a successful disable advances the revision and fences an earlier enable", async () => {
+  const { db, sql } = fixture();
+  try {
+    const input = subscription("disable-fences-enable");
+    const id = await registerPushDevice(db, alice, input, 100, secret, now);
+    const enableRevision = await sessionPushRevision(db, alice, now);
+    const device = await sessionPushDevice(db, alice, now);
+    assert.ok(enableRevision && device);
+    await revokePushDevice(db, alice, device, enableRevision, now);
+    const disableRevision = await sessionPushRevision(db, alice, now);
+    assert.ok(disableRevision);
+    assert.notEqual(disableRevision, enableRevision);
+    assert.equal(await sessionPushDevice(db, alice, now), null);
+    await assert.rejects(registerPushDevice(db, alice, input, 200, secret, now, enableRevision), PushRevisionConflict);
+    assert.equal(await sessionPushRevision(db, alice, now), disableRevision);
+    assert.equal(await sessionPushDevice(db, alice, now), null);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM push_devices").get()!.n, 0);
+  } finally { sql.close(); }
+});
+
+test("a stale disable cannot remove a newer device generation", async () => {
+  const { db, sql } = fixture();
+  try {
+    const input = subscription("new-generation-survives");
+    const id = await registerPushDevice(db, alice, input, 100, secret, now);
+    const oldDevice = await sessionPushDevice(db, alice, now);
+    const oldRevision = await sessionPushRevision(db, alice, now);
+    assert.ok(oldDevice && oldRevision);
+    const rotated = { ...input, keys: { p256dh: generateVAPIDKeys().publicKey, auth: randomBytes(16).toString("base64url") } };
+    await registerPushDevice(db, alice, rotated, 200, secret, now, oldRevision);
+    const currentRevision = await sessionPushRevision(db, alice, now);
+    const currentDevice = await sessionPushDevice(db, alice, now);
+    assert.ok(currentRevision && currentDevice);
+    assert.equal(currentDevice.id, id);
+    assert.notEqual(currentDevice.registered, oldDevice.registered);
+    await assert.rejects(revokePushDevice(db, alice, oldDevice, oldRevision, now), PushRevisionConflict);
+    await assert.rejects(revokePushDevice(db, alice, oldDevice, currentRevision, now), PushRevisionConflict);
+    assert.equal(await sessionPushRevision(db, alice, now), currentRevision);
+    assert.deepEqual(await sessionPushDevice(db, alice, now), currentDevice);
+    assert.deepEqual(await loadPushDevice(db, id, secret, now), rotated);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM push_devices").get()!.n, 1);
+  } finally { sql.close(); }
+});
+
+test("a CAS miss preserves the device baseline, cursor and dispatch lease", async () => {
+  const { db, sql } = fixture();
+  try {
+    const input = subscription("cas-miss-preserves-state");
+    const id = await registerPushDevice(db, alice, input, 100, secret, now);
+    sql.prepare("INSERT INTO push_state (id,cursor,lease,lease_until) VALUES ('replies',350,'active',?)").run(now + 10000);
+    const beforeDevice = sql.prepare("SELECT * FROM push_devices WHERE id = ?").get(id)!;
+    const beforeState = sql.prepare("SELECT cursor,lease,lease_until FROM push_state WHERE id = 'replies'").get()!;
+    const beforeRevision = await sessionPushRevision(db, alice, now);
+    await assert.rejects(registerPushDevice(db, alice, subscription("stale-attempt"), 200, secret, now, null), PushRevisionConflict);
+    assert.equal(await sessionPushRevision(db, alice, now), beforeRevision);
+    assert.deepEqual(sql.prepare("SELECT * FROM push_devices WHERE id = ?").get(id), beforeDevice);
+    assert.deepEqual(sql.prepare("SELECT cursor,lease,lease_until FROM push_state WHERE id = 'replies'").get(), beforeState);
+    assert.deepEqual(await loadPushDevice(db, id, secret, now), input);
   } finally { sql.close(); }
 });

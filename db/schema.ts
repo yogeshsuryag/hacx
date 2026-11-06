@@ -53,6 +53,10 @@ export const publicationReceipts = sqliteTable("publication_receipts", {
   destination: text("destination"),
   error: text("error"),
 });
+export const pushOperations = sqliteTable("push_operations", {
+  sessionHash: text("session_hash").primaryKey().references(() => sessions.tokenHash, { onDelete: "cascade" }),
+  revision: text("revision").notNull(),
+});
 export const pushDevices = sqliteTable("push_devices", {
   id: text("id").primaryKey(),
   username: text("username").notNull(),
