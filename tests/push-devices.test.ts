@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync } from "node:fs";
+import { sqliteD1 } from "./sqlite-d1.ts";
 import { randomBytes } from "node:crypto";
 import { generateVAPIDKeys } from "web-push";
 import { registerPushDevice, sessionPushDevice, revokePushDevice, loadPushDevice } from "../lib/push-devices.ts";
@@ -14,25 +13,8 @@ function subscription(token: string) {
     keys: { p256dh: generateVAPIDKeys().publicKey, auth: randomBytes(16).toString("base64url") } };
 }
 function fixture() {
-  const sql = new DatabaseSync(":memory:");
-  sql.exec("PRAGMA foreign_keys = ON");
-  for (const file of readdirSync(new URL("../drizzle/", import.meta.url)).filter(file => file.endsWith(".sql")).sort())
-    sql.exec(readFileSync(new URL(`../drizzle/${file}`, import.meta.url), "utf8"));
+  const { sql, db } = sqliteD1();
   for (const owner of [alice, bob]) sql.prepare("INSERT INTO sessions VALUES (?,?,?,?)").run(owner.sessionHash, owner.username, "fixture", now + 10000);
-  class Statement {
-    query: string;
-    values: (string | number)[];
-    constructor(query: string, values: (string | number)[] = []) { this.query = query; this.values = values; }
-    bind(...values: (string | number)[]) { return new Statement(this.query, values); }
-    async first() { return sql.prepare(this.query).get(...this.values) || null; }
-    async run() { return { meta: { changes: Number(sql.prepare(this.query).run(...this.values).changes) } }; }
-  }
-  // Execute the production SQL against SQLite, with D1's atomic batch contract.
-  const db = { prepare: (query: string) => new Statement(query), async batch(statements: Statement[]) {
-    sql.exec("BEGIN");
-    try { const results = []; for (const statement of statements) results.push(await statement.run()); sql.exec("COMMIT"); return results; }
-    catch (error) { sql.exec("ROLLBACK"); throw error; }
-  } } as unknown as D1Database;
   return { sql, db };
 }
 

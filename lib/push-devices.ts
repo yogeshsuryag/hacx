@@ -27,6 +27,11 @@ export async function registerPushDevice(db: D1Database, owner: Owner, input: un
         username = excluded.username, session_hash = excluded.session_hash, sealed = excluded.sealed
       WHERE push_devices.key_hash = excluded.key_hash`)
       .bind(id, fingerprint, sealed, afterItem, now, owner.sessionHash, owner.username, now),
+    // Cover replies scanned while the browser was completing registration.
+    db.prepare(`UPDATE push_state SET cursor = ?, lease = NULL, lease_until = 0 WHERE id = 'replies' AND cursor > ?
+      AND EXISTS (SELECT 1 FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
+        WHERE p.id = ? AND p.username = ? AND p.session_hash = ? AND p.key_hash = ? AND p.created = ? AND p.after_item = ? AND s.expires > ?)`)
+      .bind(afterItem, afterItem, id, owner.username, owner.sessionHash, fingerprint, now, afterItem, now),
   ]);
   if (results[1].meta.changes !== 1) throw new Error("Device registration changed. Reload Hacx and try again.");
   return id;
@@ -44,10 +49,11 @@ export async function revokePushDevice(db: D1Database, owner: Owner) {
     .bind(owner.sessionHash, owner.username).run();
 }
 
-export async function loadPushDevice(db: D1Database, id: string, secret: string, now = Date.now()): Promise<DeviceSubscription | null> {
+export async function loadPushDevice(db: D1Database, id: string, secret: string, now = Date.now(), owner?: Owner): Promise<DeviceSubscription | null> {
   const row = await db.prepare(`SELECT p.* FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
     WHERE p.id = ? AND s.expires > ?`).bind(id, now).first<DeviceRow>();
   if (!row) return null;
+  if (owner && (row.username !== owner.username || row.session_hash !== owner.sessionHash)) return null;
   try {
     const decoded = JSON.parse(await unseal(row.sealed, secret));
     if (decoded.username !== row.username || decoded.sessionHash !== row.session_hash) throw new Error();

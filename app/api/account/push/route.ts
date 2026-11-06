@@ -13,7 +13,8 @@ export async function GET(req: Request) {
     if (!s) return apiError(new Error("Sign in to manage reply alerts."), 401);
     if (new URL(req.url).searchParams.get("owner") !== s.username)
       return apiError(new Error("The signed-in account has changed. Please reload Hacx."), 401);
-    const enabled = configured();
+    const heartbeat = await database().prepare("SELECT checked FROM push_state WHERE id = 'replies'").first<{ checked: number }>();
+    const enabled = configured() && Boolean(heartbeat && heartbeat.checked > Date.now() - 300000);
     return json({ configured: enabled, publicKey: enabled ? env.VAPID_PUBLIC_KEY : null,
       device: await sessionPushDevice(database(), { username: s.username, sessionHash: s.token_hash }) });
   } catch { return apiError(new Error("Reply alert settings are unavailable. Try again."), 503); }
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
     }
     if (body.action !== "enable") return apiError(new Error("Unknown reply alert action."));
     if (!configured()) return apiError(new Error("Closed-app reply alerts are not available yet."), 503);
+    const heartbeat = await database().prepare("SELECT checked FROM push_state WHERE id = 'replies'").first<{ checked: number }>();
+    if (!heartbeat || heartbeat.checked <= Date.now() - 300000)
+      return apiError(new Error("Reply delivery is temporarily unavailable. Try again shortly."), 503);
     const baseline = await upstream<number>("https://hacker-news.firebaseio.com/v0/maxitem.json", 0, true);
     const device = await registerPushDevice(database(), owner, body.subscription, baseline, env.HN_SESSION_KEY!);
     return json({ ok: true, device });

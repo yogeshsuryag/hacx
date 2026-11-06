@@ -142,7 +142,7 @@ test("an offline deep link falls back to the cached application shell", async ()
 
 test("private notification endpoints bypass offline caching and no-store responses stay out", async () => {
   const { handlers, writes } = worker({}, Response.json({}, { headers: { "Cache-Control": "no-store" } }));
-  for (const path of ["/api/notifications?owner=alice", "/api/hn?action=notifications&name=alice", "/api/account", "/api/account/publish", "/api/social?owner=alice", "/api/hn?action=item&id=1&refresh=1"]) {
+  for (const path of ["/api/notifications?owner=alice", "/api/hn?action=notifications&name=alice", "/api/account", "/api/account/publish", "/api/account/push?owner=alice", "/api/push/dispatch", "/api/social?owner=alice", "/api/hn?action=item&id=1&refresh=1"]) {
     handlers.get("fetch")!({ request: new Request("https://hacx.test" + path),
       respondWith: () => assert.fail("Personal replies must bypass the public cache") });
   }

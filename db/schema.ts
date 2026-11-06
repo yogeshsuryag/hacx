@@ -62,3 +62,26 @@ export const pushDevices = sqliteTable("push_devices", {
   afterItem: integer("after_item").notNull(),
   created: integer("created").notNull(),
 }, table => [index("push_devices_username_idx").on(table.username)]);
+export const pushState = sqliteTable("push_state", {
+  id: text("id").primaryKey(),
+  cursor: integer("cursor").notNull().default(0),
+  lease: text("lease"),
+  leaseUntil: integer("lease_until").notNull().default(0),
+  checked: integer("checked").notNull().default(0),
+});
+export const pushMissing = sqliteTable("push_missing", {
+  item: integer("item").primaryKey(),
+  created: integer("created").notNull(),
+  due: integer("due").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+}, table => [index("push_missing_due_idx").on(table.due)]);
+export const pushOutbox = sqliteTable("push_outbox", {
+  device: text("device").notNull().references(() => pushDevices.id, { onDelete: "cascade" }),
+  reply: integer("reply").notNull(),
+  username: text("username").notNull(),
+  sessionHash: text("session_hash").notNull().references(() => sessions.tokenHash, { onDelete: "cascade" }),
+  created: integer("created").notNull(),
+  due: integer("due").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  status: text("status").notNull().default("pending"),
+}, table => [primaryKey({ columns: [table.device, table.reply] }), index("push_outbox_due_idx").on(table.status, table.due)]);
