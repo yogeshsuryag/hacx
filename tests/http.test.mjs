@@ -84,3 +84,15 @@ test("PWA manifest and install icons are served", async () => {
   }
   assert.equal((await fetch(base + "/sw.js")).status, 200);
 });
+
+
+test("server startup renders the remembered Home feed and explicit URLs override it", async () => {
+  const remembered = await fetch(base + "/", { headers: { Cookie: "hacx_home_feed=ask" } });
+  assert.equal(remembered.status, 200);
+  const html = await remembered.text();
+  assert.match(html, /data-feed="ask"/);
+  assert.ok((html.match(/data-item-id=/g) || []).length > 0);
+  const explicit = await fetch(base + "/?feed=show", { headers: { Cookie: "hacx_home_feed=ask" } });
+  assert.equal(explicit.status, 200);
+  assert.match(await explicit.text(), /data-feed="show"/);
+});

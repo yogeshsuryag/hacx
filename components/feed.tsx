@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
 import { FeedResponse, HacxPost, api, read } from "@/lib/client";
-import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
@@ -23,39 +22,28 @@ export function HomeFeed({
   feed,
   setFeed,
   initialItems = [],
+  initialFeed = "foryou",
   active,
 }: {
   feed: string;
   setFeed: (feed: string) => void;
   initialItems?: Item[];
+  initialFeed?: string;
   active: boolean;
 }) {
   const [visited, setVisited] = useState([feed]);
-  const positions = useRef<Record<string, ScrollPosition>>({});
-  const current = useRef({ feed, active });
-  current.current = { feed, active };
   let tabs = visited;
   if (!visited.includes(feed)) {
     tabs = [...visited, feed];
     setVisited(tabs);
-  }
-  function switchFeed(next: string) {
-    if (next === feed) return;
-    const main = document.getElementById("main");
-    positions.current[feed] = captureScroll(main);
-    setFeed(next);
-    requestAnimationFrame(() => {
-      if (current.current.feed === next && current.current.active)
-        restoreScroll(main, positions.current[next]);
-    });
   }
   return tabs.map((tab) => (
     <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
       <div data-feed={tab}>
         <Feed
           feed={tab}
-          setFeed={switchFeed}
-          initialItems={tab === "foryou" ? initialItems : []}
+          setFeed={(next) => { if (next !== feed) setFeed(next); }}
+          initialItems={tab === initialFeed ? initialItems : []}
         />
       </div>
     </Activity>

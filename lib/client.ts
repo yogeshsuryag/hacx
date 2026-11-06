@@ -10,7 +10,8 @@ export type Saved = {
 
 export type { Preferences } from "./preferences.ts";
 
-export type View = { screen: string; id?: number; name?: string; q?: string };
+export type { View } from "./navigation.ts";
+export { viewFromURL, viewURL } from "./navigation.ts";
 
 export type HNUser = {
   id: string;
@@ -122,22 +123,6 @@ export function saveLocal(key: string, value: unknown) {
   } catch {
     /* Browser storage may be disabled. */
   }
-}
-
-export function viewFromURL(): View {
-  const p = new URLSearchParams(location.search);
-  if (p.has("post")) return { screen: "post", id: Number(p.get("post")) };
-  if (p.has("user")) return { screen: "profile", name: p.get("user")! };
-  return { screen: p.get("view") || "home", q: p.get("q") || "" };
-}
-
-export function viewURL(v: View) {
-  const p = new URLSearchParams();
-  if (v.screen === "post") p.set("post", String(v.id));
-  else if (v.screen === "profile" && v.name) p.set("user", v.name);
-  else if (v.screen !== "home") p.set("view", v.screen);
-  if (v.q) p.set("q", v.q);
-  return p.size ? `/?${p}` : "/";
 }
 
 export function queueSync(username: string, body: Record<string, unknown>) {

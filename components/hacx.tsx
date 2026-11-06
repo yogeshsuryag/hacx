@@ -1,5 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
+import { homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -53,13 +54,15 @@ export default function Hacx({
   initialView = { screen: "home" },
   initialItems = [],
   initialItem,
+  initialFeed = "foryou",
 }: {
   initialView?: View;
   initialItems?: Item[];
   initialItem?: Item;
+  initialFeed?: FeedName;
 }) {
   const [view, setView] = useState<View>(initialView),
-    [feed, setFeed] = useState("foryou"),
+    [feed, setFeed] = useState<FeedName>(initialFeed),
     [publication, setPublication] = useState(0),
     [user, setUser] = useState<{ id: string } | null>(null),
     [saved, setSaved] = useState<Saved[]>([]),
@@ -83,6 +86,7 @@ export default function Hacx({
     positions = useRef<Record<string, ScrollPosition>>({}),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
+    lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
     savedRef = useRef(saved),
     currentUser = useRef(user),
@@ -95,6 +99,13 @@ export default function Hacx({
     toastTimer.current = setTimeout(() => setToast(""), 5000);
   }, []);
   const nav = useCallback((v: View) => {
+    if (v.screen === "home") {
+      const selected = v.feed || lastHomeFeed.current;
+      v = { ...v, feed: selected };
+      lastHomeFeed.current = selected;
+      setFeed(selected);
+      rememberHomeFeed(selected);
+    }
     if (v.screen === "explore") {
       if (v.q === undefined) v = { ...v, q: lastSearch.current };
       else lastSearch.current = v.q;
@@ -119,8 +130,17 @@ export default function Hacx({
       setPrefs(normalizePreferences(remote.preferences));
   }
   useEffect(() => {
-    setView(viewFromURL());
-    currentView.current = viewFromURL();
+    let initial = viewFromURL();
+    if (initial.screen === "home") {
+      const selected = initial.feed || rememberedHomeFeed() || initialFeed;
+      initial = { ...initial, feed: selected };
+      lastHomeFeed.current = selected;
+      setFeed(selected);
+      rememberHomeFeed(selected);
+      history.replaceState({ ...history.state, hacx: true }, "", viewURL(initial));
+    }
+    setView(initial);
+    currentView.current = initial;
     setPrefs(normalizePreferences(stored("hacx-preferences", defaults)));
     const previous = stored<{ id: string } | null>("hacx-identity", null);
     if (previous) {
@@ -149,6 +169,12 @@ export default function Hacx({
       event.stopImmediatePropagation();
       positions.current[viewURL(currentView.current)] = captureScroll(main.current);
       const v = viewFromURL();
+      if (v.screen === "home") {
+        v.feed = v.feed || lastHomeFeed.current;
+        lastHomeFeed.current = v.feed;
+        setFeed(v.feed);
+        rememberHomeFeed(v.feed);
+      }
       if (v.screen === "explore") lastSearch.current = v.q || "";
       currentView.current = v;
       setView(v);
@@ -554,7 +580,13 @@ export default function Hacx({
           <ScreenCache key={user?.id || "guest"} view={view}>
             {(screen, active) =>
               screen.screen === "home" ? (
-                <HomeFeed feed={feed} setFeed={setFeed} initialItems={initialItems} active={active} />
+                <HomeFeed
+                  feed={feed}
+                  setFeed={(next) => nav({ screen: "home", feed: homeFeed(next) })}
+                  initialItems={initialItems}
+                  initialFeed={initialFeed}
+                  active={active}
+                />
               ) : screen.screen === "post" ? (
                 <Discussion
                   id={screen.id!}

@@ -13,7 +13,7 @@ export function ScreenCache({
   const [screens, setScreens] = useState<View[]>([view]);
   const last = screens[screens.length - 1];
   let retained = screens;
-  if (screenKey(last) !== screenKey(view) || last.q !== view.q) {
+  if (screenKey(last) !== screenKey(view) || last.q !== view.q || last.feed !== view.feed) {
     retained = retainScreens(screens, view);
     setScreens(retained);
   }

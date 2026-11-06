@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { homeFeed } from "@/lib/navigation";
 import Hacx from "@/components/hacx";
 import { ClockProvider } from "@/components/time";
-import { getItem, plain, frontPage } from "@/lib/hn";
+import { getItem, getItems, upstream, plain, frontPage } from "@/lib/hn";
 const origin = "https://hacx.fastgnome256.chatgpt.site";
 export async function generateMetadata({
   searchParams,
@@ -58,8 +60,17 @@ export default async function Home({
             screen: typeof p.view === "string" ? p.view : "home",
             q: typeof p.q === "string" ? p.q : undefined,
           };
-  const initialItems =
-    initialView.screen === "home" ? await frontPage().catch(() => []) : [];
+  const jar = await cookies();
+  const initialFeed =
+    homeFeed(Array.isArray(p.feed) ? p.feed[0] : p.feed) ||
+    homeFeed(jar.get("hacx_home_feed")?.value) || "foryou";
+  const initialItems = initialView.screen !== "home" || initialFeed === "following"
+    ? []
+    : initialFeed === "foryou"
+      ? await frontPage().catch(() => [])
+      : await upstream<number[]>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
+          .then((ids) => getItems(ids.slice(0, 24)))
+          .catch(() => []);
   const initialItem =
     initialView.screen === "post" ? await getItem(id).catch(() => null) : null;
   return (
@@ -67,6 +78,7 @@ export default async function Home({
       <Hacx
         initialView={initialView}
         initialItems={initialItems}
+        initialFeed={initialFeed}
         initialItem={initialItem || undefined}
       />
     </ClockProvider>

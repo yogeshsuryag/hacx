@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { homeFeed, homeFeeds, viewFromURL, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
+
+test("every Home feed has a canonical reloadable URL", () => {
+  for (const feed of homeFeeds) {
+    const url = viewURL({ screen: "home", feed });
+    const restored = viewFromURL(url.slice(1));
+    assert.equal(restored.screen, "home");
+    assert.equal(restored.feed || "foryou", feed);
+    assert.equal(url, `/?feed=${feed}`);
+  }
+});
+
+test("only supported feeds can come from a cookie or URL", () => {
+  for (const value of [undefined, null, "latest", "https://evil.test", "../admin", ["top"], "TOP"])
+    assert.equal(homeFeed(value), undefined);
+  assert.equal(viewFromURL("?feed=unrecognized").feed, undefined);
+  assert.equal(viewFromURL("?feed=top&feed=new").feed, "top");
+});
+
+test("feed selection does not alter post, profile, or search destinations", () => {
+  assert.equal(viewURL({ screen: "post", id: 123, feed: "new" }), "/?post=123");
+  assert.equal(viewURL({ screen: "profile", name: "alice", feed: "new" }), "/?user=alice");
+  const query = "C++ / Rust & Go";
+  const url = viewURL({ screen: "explore", q: query, feed: "new" });
+  assert.equal(viewFromURL(url.slice(1)).q, query);
+  assert.equal(viewFromURL(url.slice(1)).feed, undefined);
+});
+
+test("feed preference uses a secure same-site cookie and tolerates disabled storage", () => {
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const locationDescriptor = Object.getOwnPropertyDescriptor(globalThis, "location");
+  const documentMock = { cookie: "" };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: documentMock });
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { protocol: "https:" } });
+  try {
+    rememberHomeFeed("top");
+    assert.match(documentMock.cookie, /^hacx_home_feed=top;/);
+    assert.match(documentMock.cookie, /SameSite=Lax/);
+    assert.match(documentMock.cookie, /; Secure$/);
+    Object.defineProperty(documentMock, "cookie", { configurable: true, set() { throw new Error("Storage disabled"); } });
+    assert.doesNotThrow(() => rememberHomeFeed("new"));
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, "document", documentDescriptor);
+    else Reflect.deleteProperty(globalThis, "document");
+    if (locationDescriptor) Object.defineProperty(globalThis, "location", locationDescriptor);
+    else Reflect.deleteProperty(globalThis, "location");
+  }
+});
+
+
+test("a cached shell reads the current feed preference without trusting other cookies", () => {
+  assert.equal(rememberedHomeFeed("other=top; hacx_home_feed=new; session=not-a-real-token"), "new");
+  assert.equal(rememberedHomeFeed("hacx_home_feed=invalid; other=top"), undefined);
+  assert.equal(viewURL({ screen: "home" }), "/");
+});
