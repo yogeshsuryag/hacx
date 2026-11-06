@@ -64,6 +64,7 @@ export function DeviceAlerts({
   const busyRef = useRef(false);
   const readId = useRef(0);
   const actionId = useRef(0);
+  const lastOwner = useRef<string | null | undefined>(undefined);
   const [, setPermissionRevision] = useState(0);
 
   const readSettings = useCallback(
@@ -71,7 +72,6 @@ export function DeviceAlerts({
       if (ownerRef.current !== targetOwner) return;
       const requestId = ++readId.current;
       setReadingOwner(targetOwner);
-      setReadError(null);
       try {
         const snapshot = await inspectDevicePush(targetOwner);
         if (
@@ -86,14 +86,14 @@ export function DeviceAlerts({
             current?.owner === targetOwner && current.retry ? null : current,
           );
         }
-      } catch {
+      } catch (error) {
         if (
           ownerRef.current === targetOwner &&
           readId.current === requestId
         ) {
           setReadError({
             owner: targetOwner,
-            message: "Couldn’t read notification settings.",
+            message: errorText(error, "Couldn’t read notification settings. Reconnect and try again."),
             retry: true,
           });
         }
@@ -110,18 +110,20 @@ export function DeviceAlerts({
 
   useEffect(() => {
     readId.current++;
-    actionId.current++;
-    busyRef.current = false;
-    setBusy(false);
-    setPendingPush(null);
-    setReadingOwner(null);
-    setDevice(null);
-    setReadError(null);
-    setActionError(null);
+    if (lastOwner.current !== owner) {
+      lastOwner.current = owner;
+      actionId.current++;
+      busyRef.current = false;
+      setBusy(false);
+      setPendingPush(null);
+      setReadingOwner(null);
+      setDevice(null);
+      setReadError(null);
+      setActionError(null);
+    }
     if (owner) void readSettings(owner);
     return () => {
       readId.current++;
-      actionId.current++;
     };
   }, [owner, readSettings]);
 
@@ -387,6 +389,9 @@ export function DeviceAlerts({
   const feedback: Feedback | null =
     (actionError?.owner === owner ? actionError : null) ??
     (readError?.owner === owner ? readError : null) ??
+    (pushOn && foregroundPermission !== "granted"
+      ? { owner, message: "Notifications are blocked. Allow Hacx notifications in your browser’s site settings." }
+      : null) ??
     (snapshot?.issue === "delivery_rejected"
       ? {
           owner,
@@ -395,7 +400,7 @@ export function DeviceAlerts({
         }
       : null);
   const reading = readingOwner === owner;
-  const showForeground = !pushOn && (!owner || snapshot !== null);
+  const showForeground = !pushOn;
 
   return (
     <>
