@@ -300,7 +300,10 @@ export function Profile({ name }: { name: string }) {
         <button
           className="icon-button"
           aria-label="Go back"
-          onClick={() => nav({ screen: "home" })}
+          onClick={() => {
+            if (history.state?.hacx) history.back();
+            else nav({ screen: "home" });
+          }}
         >
           <ArrowLeft size={21} />
         </button>

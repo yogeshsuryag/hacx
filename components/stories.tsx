@@ -64,7 +64,7 @@ export function Story({
     } catch {}
   }
   return (
-    <article className={`story ${detail ? "story-detail" : ""}`}>
+    <article data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
       {reason && (
         <div className="story-reason">
           <Sparkles size={12} />
@@ -222,7 +222,7 @@ export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
     setBusy(false);
   }
   return (
-    <div className={`comment depth-${Math.min(depth, 4)}`}>
+    <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`}>
       <div className="comment-head">
         <Avatar
           name={item.by}

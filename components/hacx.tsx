@@ -1,4 +1,5 @@
 "use client";
+import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -42,6 +43,7 @@ import {
   Library,
   Notifications,
 } from "@/components/discovery";
+import { ScreenCache } from "@/components/screen-cache";
 import { Discussion } from "@/components/discussion";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
@@ -77,8 +79,9 @@ export default function Hacx({
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
       undefined,
     ),
-    positions = useRef<Record<string, number>>({}),
+    positions = useRef<Record<string, ScrollPosition>>({}),
     currentView = useRef(view),
+    lastSearch = useRef(initialView.q || ""),
     main = useRef<HTMLElement>(null),
     savedRef = useRef(saved);
   savedRef.current = saved;
@@ -88,13 +91,18 @@ export default function Hacx({
     toastTimer.current = setTimeout(() => setToast(""), 5000);
   }, []);
   const nav = useCallback((v: View) => {
-    positions.current[viewURL(currentView.current)] = window.scrollY;
+    if (v.screen === "explore") {
+      if (v.q === undefined) v = { ...v, q: lastSearch.current };
+      else lastSearch.current = v.q;
+    }
+    positions.current[viewURL(currentView.current)] = captureScroll(main.current);
     history.pushState({ hacx: true }, "", viewURL(v));
     currentView.current = v;
     setView(v);
     setMenu(false);
     requestAnimationFrame(() => {
-      window.scrollTo({ top: positions.current[viewURL(v)] || 0 });
+      if (viewURL(currentView.current) !== viewURL(v)) return;
+      restoreScroll(main.current, positions.current[viewURL(v)]);
       main.current?.focus({ preventScroll: true });
     });
   }, []);
@@ -146,13 +154,22 @@ export default function Hacx({
         }
       })
       .catch(() => {});
-    const pop = () => {
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    const pop = (event: PopStateEvent) => {
+      if (location.pathname !== "/") return;
+      // Hacx owns query navigation; avoid a second framework scroll restore.
+      event.stopImmediatePropagation();
+      positions.current[viewURL(currentView.current)] = captureScroll(main.current);
       const v = viewFromURL();
+      if (v.screen === "explore") lastSearch.current = v.q || "";
       currentView.current = v;
       setView(v);
-      requestAnimationFrame(() =>
-        window.scrollTo({ top: positions.current[viewURL(v)] || 0 }),
-      );
+      requestAnimationFrame(() => {
+        if (viewURL(currentView.current) !== viewURL(v)) return;
+        restoreScroll(main.current, positions.current[viewURL(v)]);
+        main.current?.focus({ preventScroll: true });
+      });
     };
     const on = () => setOnline(true),
       off = () => setOnline(false),
@@ -160,14 +177,15 @@ export default function Hacx({
         e.preventDefault();
         setInstallEvent(e as Event & { prompt: () => Promise<void> });
       };
-    addEventListener("popstate", pop);
+    addEventListener("popstate", pop, true);
     addEventListener("online", on);
     addEventListener("offline", off);
     addEventListener("beforeinstallprompt", install);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
       void navigator.serviceWorker.register("/sw.js").catch(() => {});
     return () => {
-      removeEventListener("popstate", pop);
+      history.scrollRestoration = previousRestoration;
+      removeEventListener("popstate", pop, true);
       removeEventListener("online", on);
       removeEventListener("offline", off);
       removeEventListener("beforeinstallprompt", install);
@@ -215,7 +233,9 @@ export default function Hacx({
         setTimeout(
           () =>
             document
-              .querySelector<HTMLInputElement>(".explore-search input")
+              .querySelector<HTMLInputElement>(
+                '[data-screen="explore"]:not([hidden]) .explore-search input',
+              )
               ?.focus(),
           50,
         );
@@ -445,8 +465,6 @@ export default function Hacx({
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "profile", label: "Profile", icon: UserRound },
   ];
-  const lastExplore = useRef<string | null>(null);
-  if (view.screen === "explore") lastExplore.current = view.q || "";
   return (
     <Context.Provider value={ctx}>
       <a className="skip-link" href="#main">
@@ -545,33 +563,31 @@ export default function Hacx({
               Offline
             </div>
           )}
-          <div hidden={view.screen !== "home"}>
-            <Feed feed={feed} setFeed={setFeed} initialItems={initialItems} />
-          </div>
-          {lastExplore.current !== null && (
-            <div hidden={view.screen !== "explore"}>
-              <Explore initialQuery={lastExplore.current} />
-            </div>
-          )}
-          {view.screen === "home" ? null : view.screen === "post" ? (
-            <Discussion
-              key={view.id}
-              id={view.id!}
-              initialItem={
-                initialItem?.id === view.id ? initialItem : undefined
-              }
-            />
-          ) : view.screen === "explore" ? null : view.screen === "profile" ? (
-            <Profile key={view.name} name={view.name || user?.id || "dang"} />
-          ) : view.screen === "bookmarks" ? (
-            <Library />
-          ) : view.screen === "notifications" ? (
-            <Notifications />
-          ) : view.screen === "settings" ? (
-            <PreferencesScreen update={update} install={() => void install()} />
-          ) : (
-            <About />
-          )}
+          <ScreenCache key={user?.id || "guest"} view={view}>
+            {(screen, active) =>
+              screen.screen === "home" ? (
+                <Feed feed={feed} setFeed={setFeed} initialItems={initialItems} />
+              ) : screen.screen === "post" ? (
+                <Discussion
+                  id={screen.id!}
+                  active={active}
+                  initialItem={initialItem?.id === screen.id ? initialItem : undefined}
+                />
+              ) : screen.screen === "explore" ? (
+                <Explore initialQuery={screen.q || ""} />
+              ) : screen.screen === "profile" ? (
+                <Profile name={screen.name || user?.id || "dang"} />
+              ) : screen.screen === "bookmarks" ? (
+                <Library />
+              ) : screen.screen === "notifications" ? (
+                <Notifications />
+              ) : screen.screen === "settings" ? (
+                <PreferencesScreen update={update} install={() => void install()} />
+              ) : (
+                <About />
+              )
+            }
+          </ScreenCache>
         </main>
         <RightRail
           onInstall={() => void install()}

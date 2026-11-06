@@ -16,9 +16,11 @@ import { Story, Comment, Poll } from "@/components/stories";
 export function Discussion({
   id,
   initialItem,
+  active = true,
 }: {
   id: number;
   initialItem?: Item;
+  active?: boolean;
 }) {
   const { nav, compose, markRead, loadVotes, saved, publication } = useApp();
   const resume = useRef(
@@ -76,7 +78,7 @@ export function Discussion({
     loadVotes(id);
   }, [id, loadVotes]);
   useEffect(() => {
-    if (!data) return;
+    if (!data || !active) return;
     const frame = requestAnimationFrame(() => {
       if (resume.current > 0) window.scrollTo({ top: resume.current });
       resume.current = 0;
@@ -92,7 +94,7 @@ export function Discussion({
       clearTimeout(timer);
       removeEventListener("scroll", onScroll);
     };
-  }, [data, markRead]);
+  }, [data, markRead, active]);
   const item = data?.item;
   return (
     <>
@@ -121,7 +123,7 @@ export function Discussion({
       ) : !data ? (
         <Loading />
       ) : (
-        <div className="screen-enter">
+        <div>
           {item?.type === "comment" ? (
             <>
               <div className="context-note">

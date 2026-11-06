@@ -26,6 +26,7 @@ npm run build
 ## Source map
 
 - `components/hacx.tsx`: application shell, client navigation, account and sync lifecycle.
+- `components/screen-cache.tsx`, `lib/screen-cache.ts`: retained navigation state, bounded recent details, and anchored scroll restoration.
 - `components/feed.tsx`, `discovery.tsx`, `discussion.tsx`: feeds, search, profiles, library, replies.
 - `components/stories.tsx`, `common.tsx`: posts, nested comments, safe rich text, dialogs and shared controls.
 - `components/settings.tsx`, `dialogs.tsx`: preferences, account sign-in, posting.
@@ -43,6 +44,8 @@ npm run build
 HN's official API is read-only. Hacx forwards human-initiated login and account actions through HN's web forms. It never stores passwords. The HN session cookie is encrypted at rest; a random, hashed, HttpOnly cookie identifies the browser session. HN's permission, moderation and posting rules remain authoritative. Failed or ambiguous mutations retain drafts and do not show a false success.
 
 Guest library entries are device-local. Signed-in entries sync through D1 with a durable offline queue. Queue entries are bound to the expected username so an account switch cannot apply another user's pending changes. Hacx quotes/reposts are separate from HN submissions.
+
+Navigation retains visited main tabs and the four most recent discussion/profile screens. Account switches reset this in-memory screen cache. Older details reopen through the public-data cache and reading history.
 
 ## Verification limits
 
