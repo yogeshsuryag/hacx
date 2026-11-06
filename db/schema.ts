@@ -3,6 +3,7 @@ import {
   text,
   integer,
   primaryKey,
+  index,
 } from "drizzle-orm/sqlite-core";
 export const sessions = sqliteTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
@@ -52,3 +53,12 @@ export const publicationReceipts = sqliteTable("publication_receipts", {
   destination: text("destination"),
   error: text("error"),
 });
+export const pushDevices = sqliteTable("push_devices", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull(),
+  sessionHash: text("session_hash").notNull().unique().references(() => sessions.tokenHash, { onDelete: "cascade" }),
+  keyHash: text("key_hash").notNull(),
+  sealed: text("sealed").notNull(),
+  afterItem: integer("after_item").notNull(),
+  created: integer("created").notNull(),
+}, table => [index("push_devices_username_idx").on(table.username)]);

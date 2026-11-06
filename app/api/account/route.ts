@@ -9,6 +9,7 @@ import {
   readBody,
   requireOrigin,
   session,
+  sessionTokenHash,
 } from "@/lib/account";
 import { voteLink, voteState } from "@/lib/hn-forms";
 export async function GET(req: Request) {
@@ -94,8 +95,8 @@ export async function POST(req: Request) {
         crypto.getRandomValues(new Uint8Array(32)),
         (x) => x.toString(16).padStart(2, "0"),
       ).join("");
-      await db
-        .prepare(
+      const previousHash = await sessionTokenHash(req);
+      const nextSession = db.prepare(
           "INSERT INTO sessions (token_hash,username,hn_cookie,expires) VALUES (?,?,?,?)",
         )
         .bind(
@@ -103,8 +104,11 @@ export async function POST(req: Request) {
           username,
           await encryptCookie(hnCookie),
           Date.now() + 604800000,
-        )
-        .run();
+        );
+      await db.batch([
+        nextSession,
+        ...(previousHash ? [db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(previousHash)] : []),
+      ]);
       await db
         .prepare("DELETE FROM sessions WHERE expires < ?")
         .bind(Date.now())

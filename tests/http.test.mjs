@@ -62,6 +62,12 @@ test("account responses are private, and mutations require same-origin authentic
     (await request("/api/account", '{"action":"vote","id":1}')).status,
     401,
   );
+  const pushState = await fetch(base + "/api/account/push?owner=pg");
+  assert.equal(pushState.status, 401);
+  assert.equal(pushState.headers.get("cache-control"), "no-store");
+  await pushState.arrayBuffer();
+  assert.equal((await request("/api/account/push", '{"action":"enable","owner":"pg"}')).status, 401);
+  assert.equal((await request("/api/account/push", '{"action":"disable","owner":"pg"}', "https://evil.example")).status, 400);
   assert.equal(
     (await request("/api/social", '{"kind":"bookmark","target":"1"}')).status,
     401,

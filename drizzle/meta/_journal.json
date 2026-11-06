@@ -15,6 +15,13 @@
       "when": 1793967469505,
       "tag": "0001_massive_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793995845846,
+      "tag": "0002_tan_mystique",
+      "breakpoints": true
     }
   ]
 }

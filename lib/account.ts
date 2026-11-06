@@ -24,14 +24,18 @@ export type Session = {
   hn_cookie: string;
   expires: number;
 };
-export async function session(req: Request) {
+export async function sessionTokenHash(req: Request) {
   const token = req.headers
     .get("cookie")
     ?.match(/(?:^|;\s*)hacx_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  if (!token) return null;
+  return token ? hash(token) : null;
+}
+export async function session(req: Request) {
+  const tokenHash = await sessionTokenHash(req);
+  if (!tokenHash) return null;
   const row = await database()
     .prepare("SELECT * FROM sessions WHERE token_hash = ? AND expires > ?")
-    .bind(await hash(token), Date.now())
+    .bind(tokenHash, Date.now())
     .first<Session>();
   if (!row) return null;
   try {
