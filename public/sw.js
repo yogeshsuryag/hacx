@@ -1,7 +1,17 @@
 const VERSION='hacx-v2';
 const SHELL=['/','/favicon.svg','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(SHELL)));self.skipWaiting();});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hacx-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+self.addEventListener('install',event=>{
+ event.waitUntil((async()=>{
+  try{await (await caches.open(VERSION)).addAll(SHELL);}catch{}
+  await self.skipWaiting();
+ })());
+});
+self.addEventListener('activate',event=>{
+ event.waitUntil((async()=>{
+  try{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('hacx-')&&k!==VERSION).map(k=>caches.delete(k)));}catch{}
+  await self.clients.claim();
+ })());
+});
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);
  if(u.searchParams.get('refresh')==='1'||req.cache==='no-store'||req.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/account')||u.pathname.startsWith('/api/social')||u.pathname==='/api/notifications'||u.searchParams.get('action')==='notifications'||u.pathname.includes('auth'))return;
@@ -9,10 +19,35 @@ self.addEventListener('fetch',event=>{
  const isAsset=/\.(js|css|png|svg|woff2?)$/.test(u.pathname);
  if(!isData&&!isAsset&&req.mode!=='navigate')return;
  event.respondWith((async()=>{
-  const cache=await caches.open(VERSION);
-  if(isAsset){const hit=await cache.match(req);if(hit)return hit;}
-  try{const r=await fetch(req);if(r.status>=500){const stale=await cache.match(req);if(stale)return stale;}if(r.ok&&!r.headers.has('set-cookie')&&!/no-store|private/i.test(r.headers.get('cache-control')||'')){await cache.put(req,r.clone());const keys=await cache.keys();if(keys.length>300)await cache.delete(keys.find(k=>new URL(k.url).pathname==='/api/hn')||keys[0]);}return r;}
-  catch{const hit=await cache.match(req);if(hit)return hit;if(req.mode==='navigate'){const shell=await cache.match('/');if(shell)return shell;}return new Response(JSON.stringify({error:'This content has not been saved offline. Reconnect and try again.'}),{status:503,headers:{'Content-Type':'application/json'}});}
+  const cache=Promise.resolve().then(()=>caches.open(VERSION)).catch(()=>undefined);
+  const cached=async key=>{try{return await (await cache)?.match(key);}catch{}};
+  if(isAsset){const hit=await cached(req);if(hit)return hit;}
+  let response;
+  try{response=await fetch(req);}
+  catch{
+   const hit=await cached(req);if(hit)return hit;
+   if(req.mode==='navigate'){const shell=await cached('/');if(shell)return shell;}
+   return new Response(JSON.stringify({error:'This content has not been saved offline. Reconnect and try again.'}),{status:503,headers:{'Content-Type':'application/json'}});
+  }
+  if(response.status>=500){const stale=await cached(req);if(stale)return stale;}
+  if(response.ok&&!response.headers.has('set-cookie')&&!/no-store|private/i.test(response.headers.get('cache-control')||'')){
+   const copy=response.clone();
+   // Storage is optional; quota or cleanup must never replace a healthy response.
+   event.waitUntil((async()=>{
+    try{
+     const store=await cache;
+     if(!store){void copy.body?.cancel().catch(()=>{});return;}
+     await store.put(req,copy);
+     const keys=await store.keys();
+     if(keys.length>300){
+      const expendable=keys.filter(key=>{const url=new URL(key.url);return !SHELL.includes(url.pathname+url.search);});
+      const oldest=expendable.find(key=>new URL(key.url).pathname==='/api/hn')||expendable[0];
+      if(oldest)await store.delete(oldest);
+     }
+    }catch{}
+   })());
+  }
+  return response;
  })());
 });
 self.addEventListener('push',event=>{let d={};try{d=event.data.json();}catch{}event.waitUntil(self.registration.showNotification(d.title||'Hacx',{body:d.body||'A new conversation is waiting.',icon:'/icons/icon-192.png',data:{url:d.url||'/?view=notifications'}}));});
