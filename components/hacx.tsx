@@ -33,6 +33,7 @@ import {
   viewURL,
   queueSync,
   flushSyncQueue,
+  syncAccount,
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
@@ -83,8 +84,11 @@ export default function Hacx({
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
     main = useRef<HTMLElement>(null),
-    savedRef = useRef(saved);
+    savedRef = useRef(saved),
+    currentUser = useRef(user),
+    sessionEpoch = useRef(0);
   savedRef.current = saved;
+  currentUser.current = user;
   const notice = useCallback((s: string) => {
     setToast(s);
     clearTimeout(toastTimer.current);
@@ -107,31 +111,12 @@ export default function Hacx({
     });
   }, []);
   async function sync(u: { id: string }, importGuest = false) {
-    await flushSyncQueue(u.id);
-    const remote = await api<{
-      saved: Saved[];
-      preferences: Partial<Preferences>;
-    }>("/api/social");
-    const local = [
-      ...stored<Saved[]>(`hacx-library-${u.id}`, []),
-      ...(importGuest ? stored<Saved[]>("hacx-library-guest", []) : []),
-    ];
-    const merged = [...remote.saved];
-    for (const s of local) {
-      if (!merged.some((r) => r.kind === s.kind && r.target === s.target)) {
-        merged.push(s);
-        queueSync(u.id, {
-          kind: s.kind,
-          target: s.target,
-          data: s.data,
-        });
-      }
-    }
-    setSaved(merged);
+    const epoch = sessionEpoch.current;
+    const remote = await syncAccount(u.id, importGuest);
+    if (sessionEpoch.current !== epoch || currentUser.current?.id !== u.id) return;
+    setSaved(remote.saved);
     if (Object.keys(remote.preferences).length)
       setPrefs(normalizePreferences(remote.preferences));
-    saveLocal(`hacx-library-${u.id}`, merged);
-    await flushSyncQueue(u.id);
   }
   useEffect(() => {
     setView(viewFromURL());
@@ -144,8 +129,10 @@ export default function Hacx({
     } else setSaved(stored("hacx-library-guest", []));
     setOnline(navigator.onLine);
     setReady(true);
+    const epoch = sessionEpoch.current;
     void api<{ user: { id: string } | null }>("/api/account")
       .then(async (d) => {
+        if (sessionEpoch.current !== epoch) return;
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
         if (d.user) {
@@ -421,6 +408,7 @@ export default function Hacx({
   async function logout() {
     try {
       await api("/api/account", { action: "logout", owner: user?.id });
+      sessionEpoch.current++;
       setUser(null);
       saveLocal("hacx-identity", null);
       setVotes({});
@@ -642,6 +630,7 @@ export default function Hacx({
         <Login
           close={() => setLogin(false)}
           onLogin={async (u) => {
+            sessionEpoch.current++;
             setUser(u);
             setSaved(stored(`hacx-library-${u.id}`, []));
             try {

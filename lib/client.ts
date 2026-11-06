@@ -1,4 +1,4 @@
-import { defaultPreferences } from "./preferences.ts";
+import { defaultPreferences, type Preferences } from "./preferences.ts";
 import type { Item } from "./hn.ts";
 
 export type Saved = {
@@ -57,6 +57,7 @@ export function invalidatePublicReads(id?: number) {
 export const pending = new Map<string, Promise<unknown>>();
 
 export const syncing = new Map<string, Promise<void>>();
+const syncRevisions = new Map<string, number>();
 
 export async function api<T>(
   url: string,
@@ -140,6 +141,7 @@ export function viewURL(v: View) {
 }
 
 export function queueSync(username: string, body: Record<string, unknown>) {
+  syncRevisions.set(username, (syncRevisions.get(username) || 0) + 1);
   const key = `hacx-sync-${username}`;
   const prior = stored<SyncEntry[]>(key, []).filter((e) => {
     const b = e.body as Record<string, unknown>;
@@ -170,4 +172,57 @@ export function flushSyncQueue(username: string): Promise<void> {
   })().finally(() => syncing.delete(username));
   syncing.set(username, task);
   return task;
+}
+
+type AccountSnapshot = { saved: Saved[]; preferences: Partial<Preferences> };
+
+async function pullAccount(username: string): Promise<AccountSnapshot> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await flushSyncQueue(username);
+    if (stored<SyncEntry[]>(`hacx-sync-${username}`, []).length)
+      throw new Error("Connect to the internet to finish syncing your library.");
+    const revision = syncRevisions.get(username) || 0;
+    const remote = await api<AccountSnapshot>(
+      `/api/social?owner=${encodeURIComponent(username)}`,
+    );
+    if (revision === (syncRevisions.get(username) || 0)) return remote;
+  }
+  throw new Error("Your library changed during sync. Please try again.");
+}
+
+export async function syncAccount(username: string, importGuest = false) {
+  let remote = await pullAccount(username);
+  const importKey = `hacx-guest-import-${username}`;
+  const identity = (entry: Saved) =>
+    JSON.stringify([entry.kind, entry.target, entry.created]);
+  const guest = stored<Saved[]>("hacx-library-guest", []);
+  if (importGuest) saveLocal(importKey, guest.map(identity));
+  const pending = new Set(stored<string[]>(importKey, []));
+  if (pending.size) {
+    for (const entry of guest.filter((saved) => pending.has(identity(saved)))) {
+      if (!remote.saved.some(
+        (saved) => saved.kind === entry.kind && saved.target === entry.target,
+      )) {
+        await api("/api/social", {
+          kind: entry.kind,
+          target: entry.target,
+          data: entry.data,
+          owner: username,
+        });
+        remote.saved.push(entry);
+      }
+      // Consume only acknowledged imports; failed and newer guest edits remain recoverable.
+      saveLocal(`hacx-library-${username}`, remote.saved);
+      const signature = JSON.stringify(entry);
+      saveLocal(
+        "hacx-library-guest",
+        stored<Saved[]>("hacx-library-guest", [])
+          .filter((saved) => JSON.stringify(saved) !== signature),
+      );
+    }
+    saveLocal(importKey, []);
+    remote = await pullAccount(username);
+  }
+  saveLocal(`hacx-library-${username}`, remote.saved);
+  return remote;
 }

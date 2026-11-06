@@ -51,6 +51,11 @@ export async function GET(req: Request) {
     const s = await session(req);
     if (!s)
       return apiError(new Error("Sign in to sync your Hacx library."), 401);
+    if (p.has("owner") && p.get("owner") !== s.username)
+      return apiError(
+        new Error("The signed-in account has changed. Please reload Hacx."),
+        401,
+      );
     const db = database(),
       rows = await db
         .prepare(

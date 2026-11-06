@@ -43,7 +43,7 @@ npm run build
 
 HN's official API is read-only. Hacx forwards human-initiated login and account actions through HN's web forms. It never stores passwords. The HN session cookie is encrypted at rest; a random, hashed, HttpOnly cookie identifies the browser session. HN's permission, moderation and posting rules remain authoritative. Failed or ambiguous mutations retain drafts and do not show a false success.
 
-Guest library entries are device-local. Signed-in entries sync through D1 with a durable offline queue. Queue entries are bound to the expected username so an account switch cannot apply another user's pending changes. Hacx quotes/reposts are separate from HN submissions.
+Guest library entries are device-local. Signed-in entries sync through D1 with a durable offline queue. Queue entries are bound to the expected username so an account switch cannot apply another user's pending changes. Acknowledged server state replaces the account cache after queued changes flush, so another device’s deletions stay deleted. Guest imports are consumed only after confirmation and resume after failures. Private sync reads carry the expected username. Hacx quotes/reposts are separate from HN submissions.
 
 Navigation retains visited main tabs, each visited Home feed’s loaded pages and reading position, and the four most recent discussion/profile screens. Hidden Home feeds pause their effects and polling. Account switches reset this in-memory screen cache. Older details reopen through the public-data cache and reading history.
 
@@ -51,7 +51,7 @@ Navigation retains visited main tabs, each visited Home feed’s loaded pages an
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
-Reply alerts currently poll while Hacx is open. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Additional HN account-management actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
+Reply alerts currently poll while Hacx is open. Discovery scans up to 15 recent HN contributions and 60 direct replies; older activity is not fully covered. Home feed selection currently resets on a full reload. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Additional HN account-management actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
 
 ## Hosting
 
