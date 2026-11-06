@@ -27,7 +27,9 @@ export function captureScroll(root: HTMLElement | null): ScrollPosition {
   const rows = root?.querySelectorAll<HTMLElement>(
     "[data-screen]:not([hidden]) [data-item-id]",
   );
-  const header = root?.querySelector("[data-screen]:not([hidden]) .page-header");
+  const header = Array.from(
+    root?.querySelectorAll<HTMLElement>("[data-screen]:not([hidden]) .page-header") || [],
+  ).find((element) => element.getClientRects().length > 0);
   const inset = header?.getBoundingClientRect().bottom || 0;
   const row = Array.from(rows || []).find((element) => {
     const box = element.getBoundingClientRect();
@@ -47,7 +49,7 @@ export function restoreScroll(root: HTMLElement | null, position?: ScrollPositio
     "[data-screen]:not([hidden]) [data-item-id]",
   );
   const row = Array.from(rows || []).find(
-    (element) => element.dataset.itemId === position.item,
+    (element) => element.dataset.itemId === position.item && element.getClientRects().length > 0,
   );
   if (row) window.scrollBy(0, row.getBoundingClientRect().top - (position.offset || 0));
 }

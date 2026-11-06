@@ -45,7 +45,7 @@ HN's official API is read-only. Hacx forwards human-initiated login and account 
 
 Guest library entries are device-local. Signed-in entries sync through D1 with a durable offline queue. Queue entries are bound to the expected username so an account switch cannot apply another user's pending changes. Hacx quotes/reposts are separate from HN submissions.
 
-Navigation retains visited main tabs and the four most recent discussion/profile screens. Account switches reset this in-memory screen cache. Older details reopen through the public-data cache and reading history.
+Navigation retains visited main tabs, each visited Home feed’s loaded pages and reading position, and the four most recent discussion/profile screens. Hidden Home feeds pause their effects and polling. Account switches reset this in-memory screen cache. Older details reopen through the public-data cache and reading history.
 
 ## Verification limits
 

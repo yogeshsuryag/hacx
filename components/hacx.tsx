@@ -36,7 +36,7 @@ import {
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
-import { Feed, RightRail } from "@/components/feed";
+import { HomeFeed, RightRail } from "@/components/feed";
 import {
   Explore,
   Profile,
@@ -566,7 +566,7 @@ export default function Hacx({
           <ScreenCache key={user?.id || "guest"} view={view}>
             {(screen, active) =>
               screen.screen === "home" ? (
-                <Feed feed={feed} setFeed={setFeed} initialItems={initialItems} />
+                <HomeFeed feed={feed} setFeed={setFeed} initialItems={initialItems} active={active} />
               ) : screen.screen === "post" ? (
                 <Discussion
                   id={screen.id!}

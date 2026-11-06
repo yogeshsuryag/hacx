@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { Activity, useState, useEffect, useRef } from "react";
 import {
   Search,
   UserRound,
@@ -14,11 +14,55 @@ import {
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
 import { FeedResponse, HacxPost, api, read } from "@/lib/client";
+import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
 
-export function Feed({
+export function HomeFeed({
+  feed,
+  setFeed,
+  initialItems = [],
+  active,
+}: {
+  feed: string;
+  setFeed: (feed: string) => void;
+  initialItems?: Item[];
+  active: boolean;
+}) {
+  const [visited, setVisited] = useState([feed]);
+  const positions = useRef<Record<string, ScrollPosition>>({});
+  const current = useRef({ feed, active });
+  current.current = { feed, active };
+  let tabs = visited;
+  if (!visited.includes(feed)) {
+    tabs = [...visited, feed];
+    setVisited(tabs);
+  }
+  function switchFeed(next: string) {
+    if (next === feed) return;
+    const main = document.getElementById("main");
+    positions.current[feed] = captureScroll(main);
+    setFeed(next);
+    requestAnimationFrame(() => {
+      if (current.current.feed === next && current.current.active)
+        restoreScroll(main, positions.current[next]);
+    });
+  }
+  return tabs.map((tab) => (
+    <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
+      <div data-feed={tab}>
+        <Feed
+          feed={tab}
+          setFeed={switchFeed}
+          initialItems={tab === "foryou" ? initialItems : []}
+        />
+      </div>
+    </Activity>
+  ));
+}
+
+function Feed({
   feed,
   setFeed,
   initialItems = [],
@@ -42,21 +86,20 @@ export function Feed({
       ...(user ? [user.id] : []),
     ]),
   ];
-  const firstLoad = useRef(true),
-    previousFeed = useRef(feed);
+  const lastReset = useRef(publication),
+    lastLoad = useRef<{ key: string; time: number } | null>(null);
   useEffect(() => {
+    const key = JSON.stringify([
+      feed, page, refresh, publication, prefs.interests, followed,
+    ]);
+    // Activity replays effects on reveal; keep recent loaded pages immediately usable.
+    if (
+      lastLoad.current?.key === key &&
+      (Date.now() - lastLoad.current.time < 60000 || !navigator.onLine)
+    ) return;
     let active = true;
-    const keepInitial =
-      firstLoad.current && initialItems.length > 0 && feed === "foryou";
-    firstLoad.current = false;
-    const sameFeed = previousFeed.current === feed;
-    previousFeed.current = feed;
     setLoading(true);
     setError("");
-    if (page === 0) {
-      if (!keepInitial && !sameFeed) setData([]);
-      setSocial([]);
-    }
     const load = async (): Promise<FeedResponse & { posts?: HacxPost[] }> => {
       if (feed === "following") {
         if (!followed.length) return { items: [], more: false };
@@ -111,6 +154,7 @@ export function Feed({
     void load()
       .then((d) => {
         if (!active) return;
+        lastLoad.current = { key, time: Date.now() };
         setSocial((prev) =>
           page === 0
             ? d.posts || []
@@ -145,9 +189,11 @@ export function Feed({
     prefs.interests.join(","), followed.join(","),
   ]);
   useEffect(() => {
+    if (lastReset.current === publication) return;
+    lastReset.current = publication;
     setPage(0);
     setNewCount(0);
-  }, [feed, publication]);
+  }, [publication]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (feed === "foryou" || feed === "top")
@@ -195,10 +241,7 @@ export function Feed({
             aria-selected={feed === key}
             className={feed === key ? "active" : ""}
             key={key}
-            onClick={() => {
-              setPage(0);
-              setFeed(key);
-            }}
+            onClick={() => setFeed(key)}
           >
             {label}
           </button>

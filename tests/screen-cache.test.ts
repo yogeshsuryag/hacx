@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { retainScreens, screenKey } from "../lib/screen-cache.ts";
+import { retainScreens, screenKey, captureScroll, restoreScroll } from "../lib/screen-cache.ts";
 import type { View } from "../lib/client.ts";
 
 test("recent details are bounded without evicting navigation tabs", () => {
@@ -20,4 +20,42 @@ test("search routes update one retained tab and unknown routes share About", () 
   const views = retainScreens([{ screen: "explore", q: "old" }], { screen: "explore", q: "new" });
   assert.deepEqual(views, [{ screen: "explore", q: "new" }]);
   assert.equal(screenKey({ screen: "unrecognized" }), "about");
+});
+
+
+test("scroll anchors ignore hidden copies of a story in other feed tabs", () => {
+  const priorWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const calls: unknown[] = [];
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    scrollY: 500,
+    innerHeight: 720,
+    scrollTo: (position: unknown) => calls.push(position),
+    scrollBy: (x: number, y: number) => calls.push([x, y]),
+  } });
+  const hidden = {
+    dataset: { itemId: "42" },
+    getClientRects: () => [],
+    getBoundingClientRect: () => ({ top: 0, bottom: 0 }),
+  };
+  const visible = {
+    dataset: { itemId: "42" },
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ top: 210, bottom: 430 }),
+  };
+  const header = {
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ bottom: 80 }),
+  };
+  const root = { querySelectorAll: (selector: string) =>
+    selector.includes("page-header") ? [header] : [hidden, visible] };
+  try {
+    assert.deepEqual(Reflect.apply(captureScroll, null, [root]), {
+      top: 500, item: "42", offset: 210,
+    });
+    Reflect.apply(restoreScroll, null, [root, { top: 500, item: "42", offset: 110 }]);
+    assert.deepEqual(calls, [{ top: 500 }, [0, 100]]);
+  } finally {
+    if (priorWindow) Object.defineProperty(globalThis, "window", priorWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });
