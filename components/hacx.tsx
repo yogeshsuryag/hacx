@@ -3,6 +3,7 @@ import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-
 import { homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
+import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive } from "@/lib/push-client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Home,
@@ -133,7 +134,7 @@ export default function Hacx({
     if (sessionEpoch.current !== epoch || currentUser.current?.id !== u.id) return;
     setSaved(remote.saved);
     if (Object.keys(remote.preferences).length)
-      setPrefs(normalizePreferences(remote.preferences));
+      setPrefs(previous => ({ ...normalizePreferences(remote.preferences), notifications: previous.notifications }));
   }
   useEffect(() => {
     let initial = viewFromURL();
@@ -156,8 +157,11 @@ export default function Hacx({
     setOnline(navigator.onLine);
     setReady(true);
     const epoch = sessionEpoch.current;
-    void api<{ user: { id: string } | null }>("/api/account")
-      .then(async (d) => {
+    void (async () => {
+        const pushRevision = await capturePushRevision();
+        const d = await api<{ user: { id: string } | null }>("/api/account");
+        if (sessionEpoch.current !== epoch) return;
+        await reconcilePushIdentity(d.user?.id || null, pushRevision);
         if (sessionEpoch.current !== epoch) return;
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
@@ -165,7 +169,7 @@ export default function Hacx({
           setSaved(stored(`hacx-library-${d.user.id}`, []));
           await sync(d.user);
         }
-      })
+      })()
       .catch(() => {});
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
@@ -238,6 +242,38 @@ export default function Hacx({
     if (ready) saveLocal(`hacx-library-${user?.id || "guest"}`, saved);
   }, [saved, user, ready]);
   useEffect(() => {
+    const pushChanged = (event: Event) => {
+      if ((event as CustomEvent<{ foregroundOff?: boolean }>).detail?.foregroundOff)
+        setPrefs(previous => ({ ...previous, notifications: false }));
+    };
+    addEventListener("hacx-push-change", pushChanged);
+    return () => removeEventListener("hacx-push-change", pushChanged);
+  }, []);
+  useEffect(() => {
+    let request = 0, disposed = false;
+    const refreshIdentity = async () => {
+      const id = ++request, epoch = sessionEpoch.current;
+      try {
+        const revision = await capturePushRevision();
+        const result = await api<{ user: { id: string } | null }>("/api/account", undefined, true);
+        if (disposed || request !== id || sessionEpoch.current !== epoch) return;
+        await reconcilePushIdentity(result.user?.id || null, revision);
+        if (disposed || request !== id || sessionEpoch.current !== epoch || result.user?.id === currentUser.current?.id) return;
+        sessionEpoch.current++;
+        currentUser.current = result.user;
+        setUser(result.user); saveLocal("hacx-identity", result.user);
+        setVotes({}); setItemUpdates({}); setComposer(null);
+        setPrefs(previous => ({ ...previous, notifications: false }));
+        setSaved(stored(`hacx-library-${result.user?.id || "guest"}`, []));
+        if (result.user) await sync(result.user);
+      } catch { /* Retain the current account view while offline; account mutations still verify ownership. */ }
+    };
+    const storage = (event: StorageEvent) => { if (event.key === "hacx-identity") void refreshIdentity(); };
+    const focus = () => { void refreshIdentity(); };
+    addEventListener("storage", storage); addEventListener("focus", focus);
+    return () => { disposed = true; removeEventListener("storage", storage); removeEventListener("focus", focus); };
+  }, []);
+  useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
         (e.target instanceof HTMLElement &&
@@ -287,21 +323,27 @@ export default function Hacx({
   useEffect(() => {
     if (!user || !prefs.notifications || !("Notification" in window) ||
         Notification.permission !== "granted") return;
-    const owner = user.id, controller = new AbortController();
+    const owner = user.id, controller = new AbortController(), epoch = sessionEpoch.current;
     const key = `hacx-reply-alerts-${owner}`;
-    const journal = stored<{ through: number; seen: [number, number][] } | null>(key, null);
+    const journal = stored<{ through: number; seen: [number, number][]; background?: boolean } | null>(key, null);
     const now = Math.floor(Date.now() / 1000);
     // Closed-app delivery is separate; a fresh visit establishes a recent baseline.
     const recent = journal && Number.isSafeInteger(journal.through) &&
       journal.through > now - 600 && journal.through <= now;
     let through = recent ? journal.through : now;
-    let baseline = !recent;
+    let baseline = !recent || journal?.background === true;
     const seen = new Map<number, number>(Array.isArray(journal?.seen)
       ? journal.seen.filter(entry => Array.isArray(entry) && entry.length === 2 &&
         entry.every(Number.isSafeInteger)) : []);
     let timer: ReturnType<typeof setTimeout>;
+    const pauseForPush = () => {
+      baseline = true; through = Math.floor(Date.now() / 1000);
+      saveLocal(key, { through, seen: [], background: true });
+      if (!controller.signal.aborted) timer = setTimeout(() => void check(), 120000);
+    };
     const check = async () => {
       try {
+        if (await backgroundPushActive(owner)) { pauseForPush(); return; }
         const fresh: Item[] = [];
         let before;
         const after = Math.max(0, through - 300);
@@ -316,16 +358,17 @@ export default function Hacx({
           }
           before = page.next;
         } while (before);
-        if (controller.signal.aborted || currentUser.current?.id !== owner) return;
+        if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch) return;
         if (fresh.length && !baseline) {
           const item = fresh[0];
           const title = fresh.length === 1 ? `${item.by} replied on Hacker News`
             : `${fresh.length} new replies on Hacker News`;
           const url = fresh.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
           const options = { body: plain(item.text).slice(0, 180),
-            icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url } };
+            icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url, owner, hacx: true } };
           const registration = await navigator.serviceWorker?.getRegistration();
-          if (controller.signal.aborted || currentUser.current?.id !== owner) return;
+          if (await backgroundPushActive(owner)) { pauseForPush(); return; }
+          if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch) return;
           if (registration) await registration.showNotification(title, options);
           else {
             const notification = new Notification(title, options);
@@ -466,10 +509,11 @@ export default function Hacx({
   function update(p: Partial<Preferences>) {
     const next = { ...prefs, ...p };
     setPrefs(next);
-    if (user) {
+    if (user && Object.keys(p).some(key => key !== "notifications")) {
+      const { notifications: _localAlerts, ...preferences } = next;
       queueSync(user.id, {
         action: "preferences",
-        preferences: next,
+        preferences,
       });
       void flushSyncQueue(user.id).catch(() =>
         notice("Preferences saved here. Sync will resume when you reconnect."),
@@ -483,9 +527,14 @@ export default function Hacx({
     } else setInstallHelp(true);
   }
   async function logout() {
+    const owner = user?.id;
+    if (!owner) return;
+    sessionEpoch.current++;
+    setPrefs(previous => ({ ...previous, notifications: false }));
+    const pushRevision = await suspendDevicePush(owner).catch(() => undefined);
     try {
-      await api("/api/account", { action: "logout", owner: user?.id });
-      sessionEpoch.current++;
+      await api("/api/account", { action: "logout", owner });
+      void cleanupSuspendedPush(owner, pushRevision).then(() => reconcilePushIdentity(null, pushRevision)).catch(() => {});
       setUser(null);
       saveLocal("hacx-identity", null);
       setVotes({});

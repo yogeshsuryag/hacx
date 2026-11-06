@@ -9,6 +9,7 @@ import { restorePublicationAttempt, hasPublicationAttempt, publicationDraft } fr
 import type { PublicationAttempt, PublicationResult } from "@/lib/publication-types";
 import { useApp } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
+import { capturePushRevision, reconcilePushIdentity } from "@/lib/push-client";
 
 export function Login({
   close,
@@ -26,12 +27,14 @@ export function Login({
     setBusy(true);
     setError("");
     try {
+      const pushRevision = await capturePushRevision();
       const d = await api<{ user: { id: string } }>("/api/account", {
         action: "login",
         username: name.trim(),
         password,
       });
       setPassword("");
+      await reconcilePushIdentity(d.user.id, pushRevision);
       await onLogin(d.user);
       close();
     } catch (e) {

@@ -81,9 +81,10 @@ export function enablePushState(owner, expectedRevision, device, registered) {
     ? { owner, revision: crypto.randomUUID(), enabled: true, device, registered } : null);
 }
 
-/** @param {string} owner */
-export function disablePushState(owner) {
-  return changeState(current => current?.owner === owner
+/** @param {string} owner @param {string} [expectedRevision] */
+export function disablePushState(owner, expectedRevision) {
+  return changeState(current => current?.owner === owner &&
+    (expectedRevision === undefined || current.revision === expectedRevision)
     ? { ...current, revision: crypto.randomUUID(), enabled: false } : null);
 }
 
