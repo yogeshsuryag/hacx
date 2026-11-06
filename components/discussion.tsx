@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,6 +12,8 @@ import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
+import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
+import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 
 export function Discussion({
   id,
@@ -22,7 +24,10 @@ export function Discussion({
   initialItem?: Item;
   active?: boolean;
 }) {
-  const { nav, compose, markRead, loadVotes, saved, publication, itemUpdates } = useApp();
+  const { nav, compose, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
+  const lastPublication = useRef(publication);
+  const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
+  visible.current = active;
   const resume = useRef(
     (
       saved.find((s) => s.kind === "read" && s.target === String(id))?.data as
@@ -36,20 +41,20 @@ export function Discussion({
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
+    [requested, setRequested] = useState<number[]>([]),
     [sort, setSort] = useState("ranked"),
     [extra, setExtra] = useState(false);
   useEffect(() => {
     let active = true;
-    setData(initialItem ? { item: initialItem, comments: [], loaded: 0 } : null);
     setError("");
-    setRelated([]);
     read<{ item: Item; comments: Item[]; loaded?: number }>(
       `/api/hn?action=item&id=${id}`,
       attempt > 0,
     )
       .then((d) => {
         if (!active) return;
-        setData(d);
+        setData(previous => previous ? { ...d, comments: mergeRetainedItems(previous.comments, d.comments) } : d);
+        setRequested(previous => [...new Set([...previous, ...(d.item.kids || []).slice(0, d.loaded ?? 30)])]);
         markRead(d.item);
         const words = plain(d.item.title || "")
           .replace(/^(Show|Ask) HN:\s*/, "")
@@ -73,7 +78,25 @@ export function Discussion({
     return () => {
       active = false;
     };
-  }, [id, attempt, publication]);
+  }, [id, attempt]);
+  useEffect(() => {
+    if (lastPublication.current === publication) return;
+    lastPublication.current = publication;
+    if (!publicationParent) return;
+    let active = true;
+    void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${id}`, true)
+      .then(fresh => {
+        if (!active) return;
+        if (visible.current) anchor.current = captureScroll(document.getElementById("main"));
+        setData(previous => previous ? { ...fresh, comments: mergeRetainedItems(previous.comments, fresh.comments) } : fresh);
+        setRequested(previous => [...new Set([...previous, ...(fresh.item.kids || []).slice(0, fresh.loaded ?? 30)])]);
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [id, publication, publicationParent]);
+  useLayoutEffect(() => {
+    if (anchor.current && visible.current) restoreScroll(document.getElementById("main"), anchor.current);
+    anchor.current = null;
+  }, [data]);
   useEffect(() => {
     loadVotes(id);
   }, [id, loadVotes]);
@@ -96,7 +119,7 @@ export function Discussion({
     };
   }, [data, markRead, active]);
   const item = data?.item ? displayedItem(data.item, itemUpdates[data.item.id]) : undefined;
-  const consumed = data?.loaded ?? Math.min(30, item?.kids?.length || 0);
+  const remaining = remainingIds(item?.kids, requested);
   return (
     <>
       <header className="page-header">
@@ -119,7 +142,7 @@ export function Discussion({
           <RefreshCw size={18} />
         </button>
       </header>
-      {error ? (
+      {error && !data ? (
         <Failure message={error} retry={() => setAttempt((x) => x + 1)} />
       ) : !data ? (
         <Loading />
@@ -139,7 +162,7 @@ export function Discussion({
                   </button>
                 )}
               </div>
-              <Comment item={item} />
+              <Comment item={item} detail />
             </>
           ) : (
             <Story item={item!} detail />
@@ -167,20 +190,23 @@ export function Discussion({
           ) : (
             <Empty icon={MessageCircle} title="Start the conversation" />
           )}
-          {(item?.kids?.length || 0) > consumed && (
+          {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
+          {remaining.length > 0 && (
             <button
               className="load-more"
               disabled={extra}
               onClick={async () => {
                 setExtra(true);
                 try {
-                  const ids = item!.kids!.slice(consumed, consumed + 30);
+                  const ids = remaining.slice(0, 30);
                   const r = await read<{ items: Item[] }>(
                     `/api/hn?action=children&ids=${ids.join(",")}`,
                   );
                   setData((d) =>
-                    d ? { ...d, comments: [...d.comments, ...r.items], loaded: consumed + ids.length } : d,
+                    d ? { ...d, comments: mergeRetainedItems(d.comments, r.items) } : d,
                   );
+                  setRequested(previous => [...new Set([...previous, ...ids])]);
+                  setError("");
                 } catch (e) {
                   setError((e as Error).message);
                 }

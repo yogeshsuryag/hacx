@@ -22,6 +22,7 @@ import { type Item, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
+import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 
 export function Story({
   item: original,
@@ -204,28 +205,49 @@ export function Story({
   );
 }
 
-export function Comment({ item: original, depth = 0 }: { item: Item; depth?: number }) {
-  const { nav, vote, compose, votes, itemUpdates } = useApp();
-  const item = displayedItem(original, itemUpdates[original.id]);
+export function Comment({ item: original, depth = 0, detail = false }: { item: Item; depth?: number; detail?: boolean }) {
+  const { nav, vote, compose, votes, itemUpdates, publication, publicationParent } = useApp();
+  const [fresh, setFresh] = useState<{ source: Item; item: Item }>();
+  const item = displayedItem(fresh?.source === original ? fresh.item : original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
   const [collapsed, setCollapsed] = useState(false),
     [children, setChildren] = useState<Item[]>([]),
-    [loaded, setLoaded] = useState(0),
+    [requested, setRequested] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [more, setMore] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const lastPublication = useRef(publication);
+  const loaded = useRef({ children, requested });
+  loaded.current = { children, requested };
   useDismissMenu(more, () => setMore(false), menuRef);
+  useEffect(() => {
+    if (lastPublication.current === publication) return;
+    lastPublication.current = publication;
+    if (detail || publicationParent !== original.id) return;
+    let active = true;
+    void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${original.id}`, true)
+      .then(result => {
+        if (!active) return;
+        setFresh({ source: original, item: result.item });
+        if (loaded.current.requested.length) {
+          setChildren(previous => mergeRetainedItems(previous, result.comments));
+          setRequested(previous => [...new Set([...previous, ...(result.item.kids || []).slice(0, result.loaded ?? 30)])]);
+        }
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [publication, publicationParent, original.id, detail]);
+  const remaining = remainingIds(item.kids, requested);
   async function load() {
     setBusy(true);
     setError("");
     try {
-      const ids = (item.kids || []).slice(loaded, loaded + 15);
+      const ids = remaining.slice(0, 15);
       const d = await read<{ items: Item[] }>(
         `/api/hn?action=children&ids=${ids.join(",")}`,
       );
-      setChildren((x) => [...x, ...d.items]);
-      setLoaded((x) => x + ids.length);
+      setChildren((x) => mergeRetainedItems(x, d.items));
+      setRequested(previous => [...new Set([...previous, ...ids])]);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -289,7 +311,7 @@ export function Comment({ item: original, depth = 0 }: { item: Item; depth?: num
               ))}
             </div>
           )}
-          {(item.kids?.length || 0) > loaded && (
+          {!detail && remaining.length > 0 && (
             <button
               className="load-replies"
               onClick={() => void load()}
@@ -302,7 +324,7 @@ export function Comment({ item: original, depth = 0 }: { item: Item; depth?: num
               )}
               {busy
                 ? "Loading…"
-                : `Show ${(item.kids?.length || 0) - loaded} ${loaded ? "more " : ""}replies`}
+                : `Show ${remaining.length} ${requested.length ? "more " : ""}replies`}
             </button>
           )}
           {error && <p className="inline-error">{error}</p>}

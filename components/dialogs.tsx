@@ -186,7 +186,7 @@ export function Compose({
         : dead ? "HN received this post; it is marked dead"
         : existing ? "This link is already on Hacker News"
         : item ? "Reply confirmed on Hacker News" : "Post confirmed on Hacker News");
-      close(); published(location);
+      close(); published(location, !quote ? item?.id : undefined);
     } catch (e) { if (live.current) setError((e as Error).message); }
     finally { working.current = false; if (live.current) setBusy(false); }
   }

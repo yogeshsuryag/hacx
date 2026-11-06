@@ -6,9 +6,10 @@ import { Saved, Preferences, View, ItemUpdate } from "@/lib/client";
 export type AppContext = {
   user: { id: string } | null;
   publication: number;
+  publicationParent?: number;
   itemUpdates: Record<number, ItemUpdate>;
   updated: (item: Item, owner: string) => boolean;
-  published: (location?: string) => void;
+  published: (location?: string, parent?: number) => void;
   saved: Saved[];
   prefs: Preferences;
   nav: (v: View) => void;

@@ -1,5 +1,6 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import {
   Search,
   Bookmark,
@@ -261,19 +262,29 @@ export function Profile({ name }: { name: string }) {
     [tab, setTab] = useState("posts"),
     [attempt, setAttempt] = useState(0),
     [social, setSocial] = useState<HacxPost[]>([]),
-    [page, setPage] = useState(0),
+    [requested, setRequested] = useState<number[]>([]),
+    [pendingItems, setPendingItems] = useState<Item[]>([]),
+    [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
     [loadingMore, setLoadingMore] = useState(false);
+  const loaded = useRef({ data, social });
+  const lastPublication = useRef(publication);
+  loaded.current = { data, social };
   useEffect(() => {
     let active = true;
     setData(null);
-    setPage(0);
+    setRequested([]);
+    setPendingItems([]);
+    setPendingSocial([]);
     setError("");
     void read<{ user: HNUser; items: Item[]; more?: boolean }>(
       `/api/hn?action=user&name=${encodeURIComponent(name)}`,
       attempt > 0,
     )
       .then((d) => {
-        if (active) setData(d);
+        if (active) {
+          setData(d);
+          setRequested((d.user.submitted || []).slice(0, 24));
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -281,16 +292,39 @@ export function Profile({ name }: { name: string }) {
     return () => {
       active = false;
     };
-  }, [name, attempt, publication]);
+  }, [name, attempt]);
   useEffect(() => {
+    let active = true;
     void api<{ posts: HacxPost[] }>(
       `/api/social?profile=${encodeURIComponent(name)}`,
     )
-      .then((d) => setSocial(d.posts))
+      .then((d) => { if (active) setSocial(d.posts); })
       .catch(() => {});
-  }, [name, attempt, publication]);
+    return () => { active = false; };
+  }, [name, attempt]);
+  useEffect(() => {
+    if (lastPublication.current === publication) return;
+    lastPublication.current = publication;
+    if (user?.id !== name) return;
+    let active = true;
+    void Promise.all([
+      read<{ user: HNUser; items: Item[] }>(`/api/hn?action=user&name=${encodeURIComponent(name)}`, true),
+      api<{ posts: HacxPost[] }>(`/api/social?profile=${encodeURIComponent(name)}`),
+    ]).then(([fresh, quotes]) => {
+      if (!active) return;
+      const current = loaded.current;
+      setPendingItems(previous => mergeRetainedItems(previous, fresh.items.filter(item => !current.data?.items.some(old => old.id === item.id))));
+      setPendingSocial(previous => mergeRetainedItems(previous, quotes.posts.filter(item => !current.social.some(old => old.id === item.id))));
+      setRequested(previous => [...new Set([...previous, ...(fresh.user.submitted || []).slice(0, 24)])]);
+      setData(previous => previous ? { ...previous, user: fresh.user, items: refreshRetainedItems(previous.items, fresh.items) } : { ...fresh });
+      setSocial(previous => refreshRetainedItems(previous, quotes.posts));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [publication, name, user?.id]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
+  const remaining = remainingIds(data?.user.submitted, requested);
+  const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
       <header className="page-header">
@@ -385,6 +419,12 @@ export function Profile({ name }: { name: string }) {
               </button>
             ))}
           </div>
+          {newCount > 0 && <button className="new-posts" onClick={() => {
+            setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
+            setSocial(previous => mergeRetainedItems(pendingSocial, previous));
+            setPendingItems([]); setPendingSocial([]);
+            window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          }}>{newCount} new {newCount === 1 ? "post" : "posts"}</button>}
           {tab === "hacx"
             ? social.map((p) => (
                 <SocialPost
@@ -417,26 +457,24 @@ export function Profile({ name }: { name: string }) {
             !data.items.some((i) =>
               tab === "replies" ? i.type === "comment" : i.type !== "comment",
             ) && <Empty icon={PenLine} title="No posts yet" />}
-          {tab !== "hacx" && data.more && (
+          {tab !== "hacx" && remaining.length > 0 && (
             <button
               className="load-more"
               disabled={loadingMore}
               onClick={async () => {
                 setLoadingMore(true);
                 try {
-                  const next = await read<{ items: Item[]; more: boolean }>(
-                    `/api/hn?action=user&name=${encodeURIComponent(name)}&page=${page + 1}`,
-                  );
+                  const ids = remaining.slice(0, 24);
+                  const next = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
                   setData((d) =>
                     d
                       ? {
                           ...d,
-                          items: [...d.items, ...next.items],
-                          more: next.more,
+                          items: mergeRetainedItems(d.items, next.items.filter(item => !item.deleted)),
                         }
                       : d,
                   );
-                  setPage((p) => p + 1);
+                  setRequested(previous => [...new Set([...previous, ...ids])]);
                 } catch (e) {
                   notice((e as Error).message);
                 }

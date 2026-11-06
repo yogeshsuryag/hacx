@@ -68,6 +68,7 @@ export default function Hacx({
   const [view, setView] = useState<View>(initialView),
     [feed, setFeed] = useState<FeedName>(initialFeed),
     [publication, setPublication] = useState(0),
+    [publicationParent, setPublicationParent] = useState<number>(),
     [itemUpdates, setItemUpdates] = useState<Record<number, ItemUpdate>>({}),
     [user, setUser] = useState<{ id: string } | null>(null),
     [saved, setSaved] = useState<Saved[]>([]),
@@ -497,7 +498,8 @@ export default function Hacx({
       notice((e as Error).message);
     }
   }
-  function published(location?: string) {
+  function published(location?: string, parent?: number) {
+    setPublicationParent(parent);
     setPublication((n) => n + 1);
     const id = postIdFromLocation(location);
     if (
@@ -518,6 +520,7 @@ export default function Hacx({
   }
   const ctx: AppContext = {
     publication,
+    publicationParent,
     itemUpdates,
     updated,
     published,

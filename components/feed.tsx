@@ -13,7 +13,9 @@ import {
   EyeOff,
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
-import { FeedResponse, HacxPost, api, read } from "@/lib/client";
+import { FeedResponse, HacxPost, read } from "@/lib/client";
+import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
+import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
@@ -74,94 +76,41 @@ function Feed({
       ...(user ? [user.id] : []),
     ]),
   ];
-  const lastReset = useRef(publication),
+  const lastPublication = useRef(publication),
+    content = useRef({ data, social }),
     lastLoad = useRef<{ key: string; time: number } | null>(null);
+  content.current = { data, social };
+  const load = (index: number, fresh = false) => loadHomeFeed(feed, index, prefs.interests, followed, fresh);
+  function countNew(fresh: HomeFeedPage) {
+    return fresh.items.filter(item => !content.current.data.some(old => old.id === item.id)).length
+      + (fresh.posts || []).filter(item => !content.current.social.some(old => old.id === item.id)).length;
+  }
   useEffect(() => {
     const key = JSON.stringify([
-      feed, page, refresh, publication, prefs.interests, followed,
+      feed, page, refresh, prefs.interests, followed,
     ]);
     // Activity replays effects on reveal; keep recent loaded pages immediately usable.
     if (
       lastLoad.current?.key === key &&
       (Date.now() - lastLoad.current.time < 60000 || !navigator.onLine)
     ) return;
+    const revalidating = lastLoad.current?.key === key;
     let active = true;
-    setLoading(true);
+    setLoading(!revalidating);
     setError("");
-    const load = async (): Promise<FeedResponse & { posts?: HacxPost[] }> => {
-      if (feed === "following") {
-        if (!followed.length) return { items: [], more: false };
-        const [d, quotes] = await Promise.all([
-          read<FeedResponse>(
-            `/api/hn?action=following&names=${encodeURIComponent(followed.join(","))}&page=${page}`,
-            refresh > 0,
-          ),
-          api<{ posts: HacxPost[]; more: boolean }>(
-            `/api/social?authors=${encodeURIComponent(followed.join(","))}&page=${page}`,
-          ),
-        ]);
-        return { ...d, posts: quotes.posts, more: d.more || quotes.more };
-      }
-      if (feed === "foryou") {
-        const live = await read<FeedResponse>(
-          `/api/hn?feed=top&page=${page}`,
-          refresh > 0,
-        );
-        const interest =
-          prefs.interests[page % Math.max(1, prefs.interests.length)];
-        const archive = await read<FeedResponse>(
-          `/api/hn?action=search&q=${encodeURIComponent(interest ? topicQuery[interest] : "programming")}&page=${page}`,
-        ).catch(() => ({ items: [] }));
-        const seen = new Set<number>();
-        const mixed: Item[] = [];
-        const ranked = [...live.items].sort(
-          (a, b) =>
-            (prefs.interests.includes(category(b)) ? 1 : 0) -
-            (prefs.interests.includes(category(a)) ? 1 : 0),
-        );
-        ranked.forEach((i, n) => {
-          if (!seen.has(i.id)) {
-            mixed.push(i);
-            seen.add(i.id);
-          }
-          if (n % 5 === 4) {
-            const old = archive.items[Math.floor(n / 5)];
-            if (old && !seen.has(old.id)) {
-              mixed.push(old);
-              seen.add(old.id);
-            }
-          }
-        });
-        return { items: mixed, more: live.more };
-      }
-      return read<FeedResponse>(
-        `/api/hn?feed=${feed}&page=${page}`,
-        refresh > 0,
-      );
-    };
-    void load()
+    void load(revalidating ? 0 : page, refresh > 0 || revalidating)
       .then((d) => {
         if (!active) return;
         lastLoad.current = { key, time: Date.now() };
-        setSocial((prev) =>
-          page === 0
-            ? d.posts || []
-            : [
-                ...prev,
-                ...(d.posts || []).filter(
-                  (p) => !prev.some((old) => old.id === p.id),
-                ),
-              ],
-        );
-        setData((prev) =>
-          page === 0
-            ? d.items
-            : [
-                ...prev,
-                ...d.items.filter((i) => !prev.some((p) => p.id === i.id)),
-              ],
-        );
-        setMore(Boolean(d.more));
+        if (revalidating) {
+          setSocial(prev => refreshRetainedItems(prev, d.posts || []));
+          setData(prev => refreshRetainedItems(prev, d.items));
+          setNewCount(countNew(d));
+        } else {
+          setSocial(prev => page === 0 ? d.posts || [] : mergeRetainedItems(prev, d.posts || []));
+          setData(prev => page === 0 ? d.items : mergeRetainedItems(prev, d.items));
+          setMore(Boolean(d.more));
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -173,28 +122,25 @@ function Feed({
       active = false;
     };
   }, [
-    feed, page, refresh, publication,
+    feed, page, refresh,
     prefs.interests.join(","), followed.join(","),
   ]);
   useEffect(() => {
-    if (lastReset.current === publication) return;
-    lastReset.current = publication;
-    setPage(0);
-    setNewCount(0);
-  }, [publication]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (feed === "foryou" || feed === "top")
-        void read<FeedResponse>("/api/hn?feed=top", true)
-          .then((r) =>
-            setNewCount(
-              r.items.filter((i) => !data.some((d) => d.id === i.id)).length,
-            ),
-          )
-          .catch(() => {});
-    }, 120000);
-    return () => clearInterval(timer);
-  }, [feed, data]);
+    let active = true;
+    const check = () => {
+      if (!navigator.onLine) return;
+      void load(0, true).then(fresh => {
+        if (!active) return;
+        lastPublication.current = publication;
+        setNewCount(countNew(fresh));
+        setData(previous => refreshRetainedItems(previous, fresh.items));
+        setSocial(previous => refreshRetainedItems(previous, fresh.posts || []));
+      }).catch(() => {});
+    };
+    if (lastPublication.current !== publication) check();
+    const timer = setInterval(check, 120000);
+    return () => { active = false; clearInterval(timer); };
+  }, [feed, publication, prefs.interests.join(","), followed.join(",")]);
   const items = data.filter(
     (i) =>
       !saved.some((s) => s.kind === "hidden" && s.target === String(i.id)) &&
@@ -242,17 +188,14 @@ function Feed({
             setPage(0);
             setRefresh((x) => x + 1);
             setNewCount(0);
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }}
         >
           <ArrowUp size={15} />
-          {newCount} new stories
+          {newCount} new {newCount === 1 ? "post" : "posts"}
         </button>
       )}
-      {error ? (
-        <Failure message={error} retry={() => setRefresh((x) => x + 1)} />
-      ) : (
-        <>
+      <>
           {feed === "following" &&
             social.map((p) => (
               <SocialPost
@@ -282,8 +225,9 @@ function Feed({
               />
             ),
           )}
+          {error && <Failure message={error} retry={() => setRefresh((x) => x + 1)} />}
           {loading && <Loading />}
-          {!loading && !items.length && !social.length && (
+          {!loading && !error && !items.length && !social.length && (
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}
               title={
@@ -299,14 +243,13 @@ function Feed({
               }
             />
           )}
-          {!loading && more && (
+          {!loading && !error && more && (
             <button className="load-more" onClick={() => setPage((x) => x + 1)}>
               Show more stories
               <ChevronDown size={16} />
             </button>
           )}
-        </>
-      )}
+      </>
     </>
   );
 }
