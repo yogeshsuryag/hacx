@@ -96,3 +96,14 @@ test("server startup renders the remembered Home feed and explicit URLs override
   assert.equal(explicit.status, 200);
   assert.match(await explicit.text(), /data-feed="show"/);
 });
+
+
+test("reply discovery requires the signed-in owner and never enters public caches", async () => {
+  for (const path of ["/api/notifications?owner=pg", "/api/hn?action=notifications&name=pg"]) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const data = await response.json();
+    assert.equal(data.items, undefined);
+  }
+});

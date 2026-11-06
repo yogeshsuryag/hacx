@@ -1,3 +1,4 @@
+import { notificationResponse } from "@/lib/notification-api";
 import { getItem, getItems, upstream, type Item } from "@/lib/hn";
 export async function GET(req: Request) {
   try {
@@ -70,20 +71,7 @@ export async function GET(req: Request) {
         more: ids.length > (page + 1) * 24,
       };
     } else if (action === "notifications") {
-      const name = p.get("name") || "";
-      if (!/^[\w-]{1,32}$/.test(name))
-        return Response.json({ error: "Invalid username." }, { status: 400 });
-      const author = await source<{ submitted: number[] } | null>(
-        `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
-      );
-      const own = await itemsById((author?.submitted || []).slice(0, 15));
-      const ids = own.flatMap((i) => i.kids || []).slice(0, 60);
-      const replies = await itemsById(ids);
-      result = {
-        items: replies
-          .filter((i) => i.by !== name)
-          .sort((a, b) => b.time - a.time),
-      };
+      return notificationResponse(req);
     } else if (action === "search") {
       const q = (p.get("q") || "").slice(0, 300),
         page = Math.max(0, Math.min(100, Number(p.get("page")) || 0)),

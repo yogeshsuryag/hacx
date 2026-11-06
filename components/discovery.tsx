@@ -2,7 +2,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Search,
-  Bell,
   Bookmark,
   ArrowLeft,
   ArrowUpRight,
@@ -13,11 +12,9 @@ import {
   Check,
   ChevronRight,
   ChevronDown,
-  RefreshCw,
   PenLine,
   Sparkles,
   Clock,
-  CheckCheck,
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
@@ -514,91 +511,6 @@ export function Library() {
             </button>
           }
         />
-      )}
-    </>
-  );
-}
-
-export function Notifications() {
-  const { user, nav, login } = useApp();
-  const [items, setItems] = useState<Item[]>([]),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
-    [refresh, setRefresh] = useState(0);
-  useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    setLoading(true);
-    void read<{ items: Item[] }>(
-      `/api/hn?action=notifications&name=${encodeURIComponent(user.id)}`,
-      true,
-    )
-      .then((d) => {
-        if (active) {
-          setItems(d.items);
-          saveLocal("hacx-notifications-checked", Date.now());
-        }
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user, refresh]);
-  return (
-    <>
-      <header className="page-header">
-        <h1>Notifications</h1>
-        <button
-          className="icon-button"
-          aria-label="Refresh notifications"
-          onClick={() => setRefresh((x) => x + 1)}
-        >
-          <RefreshCw size={18} />
-        </button>
-      </header>
-      {!user ? (
-        <Empty
-          icon={Bell}
-          title="Notifications"
-          action={
-            <button className="primary" onClick={login}>
-              Sign in with Hacker News
-            </button>
-          }
-        />
-      ) : error ? (
-        <Failure message={error} retry={() => setRefresh((x) => x + 1)} />
-      ) : loading ? (
-        <Loading />
-      ) : items.length ? (
-        items.map((i) => (
-          <button
-            className="notification"
-            key={i.id}
-            onClick={() => nav({ screen: "post", id: i.id })}
-          >
-            <MessageCircle size={23} />
-            <div>
-              <Avatar name={i.by} size={32} />
-              <p>
-                <strong>{i.by}</strong> replied to your conversation{" "}
-                <span>· <Timestamp time={i.time} /></span>
-              </p>
-              <p className="muted">{plain(i.text).slice(0, 220)}</p>
-            </div>
-            <ChevronRight size={17} />
-          </button>
-        ))
-      ) : (
-        <Empty icon={CheckCheck} title="You’re all caught up" />
       )}
     </>
   );

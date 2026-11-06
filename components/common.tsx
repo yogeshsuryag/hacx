@@ -99,7 +99,7 @@ export function Empty({
   action,
 }: {
   icon?: typeof Search;
-  title: string;
+  title?: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
 }) {
@@ -108,16 +108,16 @@ export function Empty({
       <div className="empty-icon">
         <Icon size={30} />
       </div>
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {children && <p>{children}</p>}
       {action}
     </div>
   );
 }
 
-export function Loading() {
+export function Loading({ label = "Loading stories" }: { label?: string }) {
   return (
-    <div className="skeletons" aria-label="Loading stories" role="status">
+    <div className="skeletons" aria-label={label} role="status">
       {[1, 2, 3, 4].map((n) => (
         <div className="skeleton" key={n}>
           <i />

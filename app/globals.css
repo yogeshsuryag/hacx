@@ -2622,3 +2622,21 @@ kbd {
     min-height: 170px;
   }
 }
+
+.notification-progress {
+  padding: 16px;
+}
+.notification-progress progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  accent-color: var(--orange);
+}
+
+.notification-refresh {
+  min-width: 44px;
+  min-height: 44px;
+}
+.notification-signin {
+  min-height: 44px;
+}

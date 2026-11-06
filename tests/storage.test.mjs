@@ -73,6 +73,16 @@ test("two devices sync personal state, and other accounts cannot change it", asy
   try {
     const auth = await call(tokens[0], "/api/account");
     assert.equal(auth.data.user?.id, name);
+    assert.equal((await call(tokens[2], `/api/notifications?owner=${name}`)).status, 401);
+    for (const query of ["beforeTime=1", "through=999999999999", "after=10&scan=p1", "scan=t1"]) {
+      const invalid = await call(tokens[0], `/api/notifications?owner=${name}&${query}`);
+      assert.equal(invalid.status, 400);
+      assert.equal(invalid.data.items, undefined);
+    }
+    const noReplies = await call(tokens[0], `/api/notifications?owner=${name}`);
+    assert.equal(noReplies.status, 200);
+    assert.deepEqual(noReplies.data.items, []);
+    assert.equal(noReplies.data.nextScan, undefined);
     const feed = await fetch(base + "/api/hn?feed=top").then((r) => r.json()),
       item = feed.items[0];
     assert.equal(

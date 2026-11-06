@@ -35,6 +35,7 @@ npm run build
 - `lib/hn.ts`, `hn-forms.ts`: public HN data and parsing for user-directed account actions.
 - `lib/account.ts`, `session-crypto.ts`: same-origin checks, bounded request parsing, opaque sessions and AES-GCM encryption.
 - `app/api/hn`: public reads from HN Firebase and Algolia search.
+- `app/api/notifications`, `lib/reply-search.ts`, `lib/notification-batch.ts`: owner-bound reply discovery across HN contribution history, verified against HN, with resumable scans and stable pagination.
 - `app/api/account`: HN sign-in, logout, vote state, votes, replies and submissions.
 - `app/api/social`: Hacx library, preferences, follows, quotes and reposts.
 - `db/schema.ts`, `drizzle/`: durable data and schema migrations.
@@ -52,7 +53,7 @@ Navigation retains visited main tabs, each visited Home feed’s loaded pages an
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
-Reply alerts currently poll while Hacx is open. Discovery scans up to 15 recent HN contributions and 60 direct replies; older activity is not fully covered. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Additional HN account-management actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
+Reply discovery scans all submitted contribution IDs in resumable batches and offers older replies. Candidates come from Algolia’s index and are checked against HN for ownership and moderation; indexing delays can delay discovery, and inaccessible index pages produce an error rather than a complete-history claim. Progress is preserved visually during scans; interrupted scans restart the current page. Reply alerts poll while Hacx is open with a five-minute overlap and deduplication. A fresh visit establishes a recent baseline rather than delivering a backlog of OS alerts; the in-app list covers older indexed activity. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Additional HN account-management actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
 
 ## Hosting
 

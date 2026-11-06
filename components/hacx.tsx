@@ -43,8 +43,9 @@ import {
   Explore,
   Profile,
   Library,
-  Notifications,
 } from "@/components/discovery";
+import { Notifications } from "@/components/notifications";
+import { loadNotificationPage } from "@/lib/notifications-client";
 import { ScreenCache } from "@/components/screen-cache";
 import { Discussion } from "@/components/discussion";
 import { PreferencesScreen, About } from "@/components/settings";
@@ -265,37 +266,82 @@ export default function Hacx({
     return () => removeEventListener("keydown", key);
   }, [nav, user]);
   useEffect(() => {
-    if (!user || !prefs.notifications) return;
-    let last = Date.now() / 1000;
+    const openNotification = (event: MessageEvent) => {
+      if (event.data?.type !== "hacx-navigate") return;
+      try {
+        const url = new URL(event.data.url, location.origin);
+        if (url.origin === location.origin) {
+          nav(viewFromURL(url.search));
+          event.ports[0]?.postMessage("navigated");
+        }
+      } catch { /* Ignore an invalid notification destination. */ }
+    };
+    navigator.serviceWorker?.addEventListener("message", openNotification);
+    return () => navigator.serviceWorker?.removeEventListener("message", openNotification);
+  }, [nav]);
+  useEffect(() => {
+    if (!user || !prefs.notifications || !("Notification" in window) ||
+        Notification.permission !== "granted") return;
+    const owner = user.id, controller = new AbortController();
+    const key = `hacx-reply-alerts-${owner}`;
+    const journal = stored<{ through: number; seen: [number, number][] } | null>(key, null);
+    const now = Math.floor(Date.now() / 1000);
+    // Closed-app delivery is separate; a fresh visit establishes a recent baseline.
+    const recent = journal && Number.isSafeInteger(journal.through) &&
+      journal.through > now - 600 && journal.through <= now;
+    let through = recent ? journal.through : now;
+    let baseline = !recent;
+    const seen = new Map<number, number>(Array.isArray(journal?.seen)
+      ? journal.seen.filter(entry => Array.isArray(entry) && entry.length === 2 &&
+        entry.every(Number.isSafeInteger)) : []);
+    let timer: ReturnType<typeof setTimeout>;
     const check = async () => {
       try {
-        const d = await read<{ items: Item[] }>(
-          `/api/hn?action=notifications&name=${user.id}`,
-          true,
-        );
-        for (const i of d.items.filter((i) => i.time > last)) {
-          if (
-            "Notification" in window &&
-            Notification.permission === "granted"
-          ) {
-            const n = new Notification(`${i.by} replied on Hacker News`, {
-              body: plain(i.text).slice(0, 180),
-              icon: "/icons/icon-192.png",
-              tag: String(i.id),
-            });
-            n.onclick = () => {
+        const fresh: Item[] = [];
+        let before;
+        const after = Math.max(0, through - 300);
+        let snapshot = through;
+        do {
+          const page = await loadNotificationPage(owner, {
+            after, before, fresh: true, signal: controller.signal,
+          });
+          snapshot = page.through;
+          for (const item of page.items) {
+            if (!seen.has(item.id)) fresh.push(item);
+          }
+          before = page.next;
+        } while (before);
+        if (controller.signal.aborted || currentUser.current?.id !== owner) return;
+        if (fresh.length && !baseline) {
+          const item = fresh[0];
+          const title = fresh.length === 1 ? `${item.by} replied on Hacker News`
+            : `${fresh.length} new replies on Hacker News`;
+          const url = fresh.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
+          const options = { body: plain(item.text).slice(0, 180),
+            icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url } };
+          const registration = await navigator.serviceWorker?.getRegistration();
+          if (controller.signal.aborted || currentUser.current?.id !== owner) return;
+          if (registration) await registration.showNotification(title, options);
+          else {
+            const notification = new Notification(title, options);
+            notification.onclick = () => {
               window.focus();
-              nav({ screen: "post", id: i.id });
-              n.close();
+              nav(fresh.length === 1 ? { screen: "post", id: item.id } : { screen: "notifications" });
+              notification.close();
             };
           }
         }
-        last = Date.now() / 1000;
-      } catch {}
+        for (const item of fresh) seen.set(item.id, item.time);
+        through = snapshot;
+        baseline = false;
+        for (const [id, time] of seen) if (time < through - 600) seen.delete(id);
+        saveLocal(key, { through, seen: [...seen] });
+      } catch { /* Keep the watermark so transient failures are retried. */ }
+      if (!controller.signal.aborted) timer = setTimeout(() => void check(), 120000);
     };
-    const t = setInterval(() => void check(), 120000);
-    return () => clearInterval(t);
-  }, [user, prefs.notifications, nav]);
+    void check();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [user?.id, prefs.notifications, nav]);
   useEffect(() => {
     if (!user) return;
     const reconnect = () => {
@@ -600,7 +646,7 @@ export default function Hacx({
               ) : screen.screen === "bookmarks" ? (
                 <Library />
               ) : screen.screen === "notifications" ? (
-                <Notifications />
+                <Notifications active={active} />
               ) : screen.screen === "settings" ? (
                 <PreferencesScreen update={update} install={() => void install()} />
               ) : (
