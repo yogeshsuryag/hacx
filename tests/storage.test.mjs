@@ -79,6 +79,12 @@ test("two devices sync personal state, and other accounts cannot change it", asy
       assert.equal(invalid.status, 400);
       assert.equal(invalid.data.items, undefined);
     }
+    const authorSwitched = await call(tokens[2], `/api/account/manage?owner=${name}&id=1`);
+    assert.equal(authorSwitched.status,401);
+    const authorInvalid = await call(tokens[0], `/api/account/manage?owner=${name}&id=-1`);
+    assert.equal(authorInvalid.status,400);
+    const authorChanged = await call(tokens[2], "/api/account/manage",{action:"edit",owner:name,id:1,fields:{text:"x"},original:{text:"y"}});
+    assert.equal(authorChanged.status,401);
     const noReplies = await call(tokens[0], `/api/notifications?owner=${name}`);
     assert.equal(noReplies.status, 200);
     assert.deepEqual(noReplies.data.items, []);

@@ -1,11 +1,13 @@
 "use client";
 import { createContext, useContext } from "react";
 import { type Item } from "@/lib/hn";
-import { Saved, Preferences, View } from "@/lib/client";
+import { Saved, Preferences, View, ItemUpdate } from "@/lib/client";
 
 export type AppContext = {
   user: { id: string } | null;
   publication: number;
+  itemUpdates: Record<number, ItemUpdate>;
+  updated: (item: Item, owner: string) => boolean;
   published: (location?: string) => void;
   saved: Saved[];
   prefs: Preferences;

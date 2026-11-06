@@ -14,6 +14,7 @@ test("real feed, archive and discussion endpoints return HN data", async () => {
   ).then((r) => r.json());
   assert.equal(post.item.id, data.items[0].id);
   assert.ok(Array.isArray(post.comments));
+  assert.equal(post.loaded, Math.min(30, post.item.kids?.length || 0));
   const fresh = await fetch(`${base}/api/hn?action=children&ids=${data.items[0].id}&refresh=1`);
   assert.equal(fresh.status, 200);
   assert.equal(fresh.headers.get("cache-control"), "no-store");
@@ -105,5 +106,21 @@ test("reply discovery requires the signed-in owner and never enters public cache
     assert.equal(response.headers.get("cache-control"), "no-store");
     const data = await response.json();
     assert.equal(data.items, undefined);
+  }
+});
+
+
+test("author actions require authentication and same-origin JSON requests", async () => {
+  const response = await fetch(base + "/api/account/manage?id=1&owner=pg");
+  assert.equal(response.status,401);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  for (const origin of [base,"https://evil.example"]) {
+    const result = await fetch(base + "/api/account/manage",{
+      method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},
+      body:JSON.stringify({action:"delete",id:1,owner:"pg",confirmed:true}),
+    });
+    assert.equal(result.status,origin===base?401:403);
+    assert.equal(result.headers.get("cache-control"),"no-store");
+    await result.arrayBuffer();
   }
 });

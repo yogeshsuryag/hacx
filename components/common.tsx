@@ -26,7 +26,7 @@ export function Avatar({
         } as React.CSSProperties
       }
       onClick={onClick}
-      aria-label={`View ${name}'s profile`}
+      aria-label={onClick ? `View ${name}'s profile` : undefined}
     >
       <span>{name.slice(0, 2).toUpperCase()}</span>
     </Tag>
@@ -229,4 +229,25 @@ export function Dialog({
       </div>
     </dialog>
   );
+}
+
+
+export function useDismissMenu(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const pointer = (event: PointerEvent) => {
+      if (!document.querySelector("dialog[open]") && !ref.current?.contains(event.target as Node)) close();
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        close(); ref.current?.querySelector("button")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", pointer);
+    document.addEventListener("keydown", keyboard);
+    return () => {
+      document.removeEventListener("pointerdown", pointer);
+      document.removeEventListener("keydown", keyboard);
+    };
+  }, [open, close, ref]);
 }

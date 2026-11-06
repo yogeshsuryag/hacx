@@ -1,7 +1,8 @@
 "use client";
+import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Bookmark,
   MoreHorizontal,
@@ -18,12 +19,12 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { type Item, plain, safeUrl } from "@/lib/hn";
-import { HacxPost, api, read } from "@/lib/client";
+import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Avatar, Rich } from "@/components/common";
+import { Avatar, Rich, useDismissMenu } from "@/components/common";
 
 export function Story({
-  item,
+  item: original,
   detail = false,
   reason,
 }: {
@@ -31,10 +32,13 @@ export function Story({
   detail?: boolean;
   reason?: string;
 }) {
-  const { nav, saved, bookmark, vote, compose, notice, votes } = useApp();
+  const { nav, saved, bookmark, vote, compose, notice, votes, itemUpdates } = useApp();
+  const item = displayedItem(original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
   const [voting, setVoting] = useState(false),
     [more, setMore] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismissMenu(more, () => setMore(false), menuRef);
   const isSaved = saved.some(
     (s) => s.kind === "bookmark" && s.target === String(item.id),
   );
@@ -63,6 +67,7 @@ export function Story({
       }
     } catch {}
   }
+  if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
     <article data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
       {reason && (
@@ -87,7 +92,7 @@ export function Story({
             <span className="handle">@{item.by || "hn"}</span>
             <span>·</span>
             <Timestamp time={item.time} />
-            <div className="story-menu">
+            <div className="story-menu" ref={menuRef}>
               <button
                 className="icon-button"
                 aria-label="Post options"
@@ -98,6 +103,7 @@ export function Story({
               </button>
               {more && (
                 <div className="popover">
+                  <AuthorActions item={item} close={() => setMore(false)} />
                   <button
                     onClick={() => {
                       bookmark(item);
@@ -198,14 +204,18 @@ export function Story({
   );
 }
 
-export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
-  const { nav, vote, compose, votes } = useApp();
+export function Comment({ item: original, depth = 0 }: { item: Item; depth?: number }) {
+  const { nav, vote, compose, votes, itemUpdates } = useApp();
+  const item = displayedItem(original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
   const [collapsed, setCollapsed] = useState(false),
     [children, setChildren] = useState<Item[]>([]),
     [loaded, setLoaded] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [more, setMore] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismissMenu(more, () => setMore(false), menuRef);
   async function load() {
     setBusy(true);
     setError("");
@@ -225,19 +235,24 @@ export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
     <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`}>
       <div className="comment-head">
         <Avatar
-          name={item.by}
+          name={item.deleted ? "?" : item.by}
           size={28}
-          onClick={() => nav({ screen: "profile", name: item.by })}
+          onClick={item.by && !item.deleted ? () => nav({ screen: "profile", name: item.by }) : undefined}
         />
-        <button
+        {item.deleted ? <span className="author">[deleted]</span> : <button
           className="author"
           onClick={() => nav({ screen: "profile", name: item.by })}
         >
           {item.by || "[deleted]"}
-        </button>
-        <span>· <Timestamp time={item.time} /></span>
+        </button>}
+        {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
+        {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
+          <button className="icon-button" aria-label="Reply options" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
+          {more && <div className="popover"><AuthorActions item={item} close={() => setMore(false)} /><a href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
+        </div>}
         <button
-          className="collapse"
+          className="comment-collapse"
+          aria-label={collapsed ? "Expand reply" : "Collapse reply"}
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
@@ -246,8 +261,8 @@ export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
       </div>
       {!collapsed && (
         <>
-          <Rich html={item.text} />
-          <div className="comment-actions">
+          {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
+          {!item.deleted && <div className="comment-actions">
             <button onClick={() => compose(item)}>
               <MessageCircle size={14} />
               Reply
@@ -266,7 +281,7 @@ export function Comment({ item, depth = 0 }: { item: Item; depth?: number }) {
               <ArrowUpRight size={14} />
               Thread
             </button>
-          </div>
+          </div>}
           {children.length > 0 && (
             <div className="comment-children">
               {children.map((c) => (

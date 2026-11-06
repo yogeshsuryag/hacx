@@ -7,6 +7,7 @@ export async function GET(req: Request) {
     const fresh = p.get("refresh") === "1";
     const itemById = (id: number) => getItem(id, fresh);
     const itemsById = (ids: number[]) => getItems(ids, fresh);
+    const commentsById = (ids: number[]) => getItems(ids, fresh, { includeDeletedComments: true });
     const source = <T>(url: string) => upstream<T>(url, 60000, fresh);
     let result: unknown;
     if (action === "item") {
@@ -21,7 +22,8 @@ export async function GET(req: Request) {
         );
       result = {
         item,
-        comments: await itemsById((item.kids || []).slice(0, 30)),
+        comments: await commentsById((item.kids || []).slice(0, 30)),
+        loaded: Math.min(30, item.kids?.length || 0),
       };
     } else if (action === "children") {
       const ids = (p.get("ids") || "")
@@ -29,7 +31,7 @@ export async function GET(req: Request) {
         .map(Number)
         .filter((n) => Number.isSafeInteger(n) && n > 0)
         .slice(0, 30);
-      result = { items: await itemsById(ids) };
+      result = { items: await commentsById(ids) };
     } else if (action === "user") {
       const name = p.get("name") || "";
       if (!/^[\w-]{1,32}$/.test(name))

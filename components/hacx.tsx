@@ -22,6 +22,7 @@ import {
 import { type Item, plain } from "@/lib/hn";
 import {
   Saved,
+  ItemUpdate,
   Preferences,
   View,
   Composer,
@@ -35,6 +36,8 @@ import {
   queueSync,
   flushSyncQueue,
   syncAccount,
+  invalidatePublicReads,
+  updateSavedItem,
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
@@ -65,6 +68,7 @@ export default function Hacx({
   const [view, setView] = useState<View>(initialView),
     [feed, setFeed] = useState<FeedName>(initialFeed),
     [publication, setPublication] = useState(0),
+    [itemUpdates, setItemUpdates] = useState<Record<number, ItemUpdate>>({}),
     [user, setUser] = useState<{ id: string } | null>(null),
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
@@ -484,6 +488,7 @@ export default function Hacx({
       setUser(null);
       saveLocal("hacx-identity", null);
       setVotes({});
+      setItemUpdates({});
       setSaved(stored("hacx-library-guest", []));
       setMenu(false);
       nav({ screen: "home" });
@@ -501,8 +506,20 @@ export default function Hacx({
     )
       nav({ screen: "post", id });
   }
+  function updated(item: Item, owner: string) {
+    if (currentUser.current?.id !== owner) return false;
+    const revision = invalidatePublicReads(item.id);
+    setItemUpdates(previous => ({ ...previous, [item.id]: { item, revision } }));
+    const previous = savedRef.current;
+    updateSavedItem(previous, item).forEach((entry, index) => {
+      if (entry !== previous[index]) persist(entry);
+    });
+    return true;
+  }
   const ctx: AppContext = {
     publication,
+    itemUpdates,
+    updated,
     published,
     user,
     saved,
@@ -709,6 +726,7 @@ export default function Hacx({
           close={() => setLogin(false)}
           onLogin={async (u) => {
             sessionEpoch.current++;
+            setItemUpdates({});
             setUser(u);
             setSaved(stored(`hacx-library-${u.id}`, []));
             try {

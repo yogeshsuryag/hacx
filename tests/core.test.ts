@@ -1,9 +1,10 @@
-import { draftKey, normalizeDraft } from "../lib/drafts.ts";
+import { draftKey, normalizeDraft, restoreEditDraft } from "../lib/drafts.ts";
 import { normalizePreferences } from "../lib/preferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   postIdFromLocation,
+  decode,
   attributes,
   formFields,
   voteLink,
@@ -149,4 +150,28 @@ test("publication destinations only open real HN item URLs", () => {
   assert.equal(postIdFromLocation("item?id=123"), 123);
   for (const location of [undefined, "/newest", "/item?id=-1", "/item?id=no", "https://evil.test/item?id=123", "javascript:alert(1)"])
     assert.equal(postIdFromLocation(location), undefined);
+});
+
+
+test("form text decodes entities once without changing literal HN markup", () => {
+  assert.equal(decode("&amp;lt; &#x1F680; &#8217; &lt;code&gt;"), "&lt; 🚀 ’ <code>");
+  assert.equal(decode("&#0; &#xD800;"), "� �");
+});
+
+
+test("reopened edit drafts show concurrent HN changes before offering restoration", () => {
+  const draft = { fields: { text: "my draft" }, original: { text: "before" } };
+  assert.deepEqual(restoreEditDraft({text:"before"},draft), { fields:{text:"my draft"},conflict:null });
+  assert.deepEqual(restoreEditDraft({text:"changed elsewhere"},draft), {
+    fields:{text:"changed elsewhere"},conflict:{text:"my draft"},
+  });
+  assert.deepEqual(restoreEditDraft({text:"latest"},null),{fields:{text:"latest"},conflict:null});
+});
+
+
+test("unchanged edit drafts follow the latest HN version and restore only modified fields", () => {
+  const latest={title:"New title",text:"before"};
+  assert.deepEqual(restoreEditDraft(latest,{fields:{title:"Old title",text:"before"},original:{title:"Old title",text:"before"}}),{fields:latest,conflict:null});
+  const restored=restoreEditDraft(latest,{fields:{title:"Old title",text:"my draft"},original:{title:"Old title",text:"before"}});
+  assert.deepEqual(restored.conflict,{title:"New title",text:"my draft"});
 });

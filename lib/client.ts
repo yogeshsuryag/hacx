@@ -8,6 +8,15 @@ export type Saved = {
   created: number;
 };
 
+export function updateSavedItem(saved: Saved[], item: Item): Saved[] {
+  return saved.map(entry => {
+    if (!["bookmark", "read"].includes(entry.kind) || entry.target !== String(item.id)) return entry;
+    const metadata = entry.data && typeof entry.data === "object" ? entry.data as { scroll?: number } : {};
+    const data = { ...item, ...(entry.kind === "read" && typeof metadata.scroll === "number" ? { scroll: metadata.scroll } : {}) };
+    return { ...entry, data };
+  });
+}
+
 export type { Preferences } from "./preferences.ts";
 
 export type { View } from "./navigation.ts";
@@ -47,12 +56,24 @@ export const memory = new Map<string, { data: unknown; time: number }>();
 
 const invalidated = new Map<string, number>();
 let publication = 0;
+const itemRevisions = new WeakMap<Item, number>();
+export type ItemUpdate = { item: Item; revision: number };
+export function displayedItem(original: Item, update?: ItemUpdate): Item {
+  return update && (itemRevisions.get(original) ?? 0) < update.revision ? update.item : original;
+}
+function stampPublicItems(data: unknown, revision: number) {
+  if (!data || typeof data !== "object") return;
+  const value = data as { item?: Item; items?: Item[]; comments?: Item[] };
+  for (const item of [value.item, ...(value.items || []), ...(value.comments || [])])
+    if (item && typeof item === "object") itemRevisions.set(item, revision);
+}
 
 export function invalidatePublicReads(id?: number) {
   publication++;
   for (const url of new Set([...memory.keys(), ...pending.keys()]))
     if (url.startsWith("/api/hn?")) invalidated.set(url, publication);
   if (id) invalidated.set(`/api/hn?action=item&id=${id}`, publication);
+  return publication;
 }
 
 export const pending = new Map<string, Promise<unknown>>();
@@ -94,8 +115,10 @@ export async function read<T>(url: string, force = false): Promise<T> {
   }
   const target =
     force && url.startsWith("/api/hn?") ? `${url}&refresh=1` : url;
+  const contentRevision = publication;
   const task = api<T>(target, undefined, force)
     .then((data) => {
+      if (url.startsWith("/api/hn?")) stampPublicItems(data, contentRevision);
       if (memory.size > 500) {
         memory.clear();
         invalidated.clear();

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { upstream } from "../lib/hn.ts";
+import { upstream, getItems } from "../lib/hn.ts";
 
 test("concurrent readers share a request and recover from a temporary upstream failure", async () => {
   const original = globalThis.fetch;
@@ -71,4 +71,22 @@ test("fresh reads bypass a cached thread and never disguise an outage with old r
   } finally {
     globalThis.fetch = original;
   }
+});
+
+
+test("deleted comment placeholders retain descendants while feeds still filter them", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const id = Number(String(input).match(/item\/(\d+)\.json/)?.[1]);
+    return Response.json(id === 70001 ? { id, type:"comment", deleted:true, kids:[70004] }
+      : id === 70002 ? { id, type:"comment", dead:true, kids:[70005] }
+      : { id, type:"story", deleted:true });
+  };
+  try {
+    assert.deepEqual(await getItems([70001,70002,70003],true),[]);
+    const comments = await getItems([70001,70002,70003],true,{includeDeletedComments:true});
+    assert.deepEqual(comments.map(item => item.id),[70001]);
+    assert.deepEqual(comments[0].kids,[70004]);
+    assert.equal(comments[0].text,undefined);
+  } finally { globalThis.fetch = original; }
 });

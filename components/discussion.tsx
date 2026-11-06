@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
-import { FeedResponse, read } from "@/lib/client";
+import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
@@ -22,7 +22,7 @@ export function Discussion({
   initialItem?: Item;
   active?: boolean;
 }) {
-  const { nav, compose, markRead, loadVotes, saved, publication } = useApp();
+  const { nav, compose, markRead, loadVotes, saved, publication, itemUpdates } = useApp();
   const resume = useRef(
     (
       saved.find((s) => s.kind === "read" && s.target === String(id))?.data as
@@ -30,8 +30,8 @@ export function Discussion({
         | undefined
     )?.scroll || 0,
   );
-  const [data, setData] = useState<{ item: Item; comments: Item[] } | null>(
-      initialItem ? { item: initialItem, comments: [] } : null,
+  const [data, setData] = useState<{ item: Item; comments: Item[]; loaded?: number } | null>(
+      initialItem ? { item: initialItem, comments: [], loaded: 0 } : null,
     ),
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
@@ -40,10 +40,10 @@ export function Discussion({
     [extra, setExtra] = useState(false);
   useEffect(() => {
     let active = true;
-    setData(initialItem ? { item: initialItem, comments: [] } : null);
+    setData(initialItem ? { item: initialItem, comments: [], loaded: 0 } : null);
     setError("");
     setRelated([]);
-    read<{ item: Item; comments: Item[] }>(
+    read<{ item: Item; comments: Item[]; loaded?: number }>(
       `/api/hn?action=item&id=${id}`,
       attempt > 0,
     )
@@ -95,7 +95,8 @@ export function Discussion({
       removeEventListener("scroll", onScroll);
     };
   }, [data, markRead, active]);
-  const item = data?.item;
+  const item = data?.item ? displayedItem(data.item, itemUpdates[data.item.id]) : undefined;
+  const consumed = data?.loaded ?? Math.min(30, item?.kids?.length || 0);
   return (
     <>
       <header className="page-header">
@@ -144,10 +145,10 @@ export function Discussion({
             <Story item={item!} detail />
           )}
           {!!item?.parts?.length && <Poll ids={item.parts} />}
-          <button className="reply-prompt" onClick={() => compose(item)}>
+          {!item?.deleted && <button className="reply-prompt" onClick={() => compose(item)}>
             <span>Join the conversation</span>
             <span className="small-primary">Reply</span>
-          </button>
+          </button>}
           <div className="section-label">
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
             <select
@@ -161,23 +162,24 @@ export function Discussion({
           </div>
           {data.comments.length ? (
             [...data.comments]
-              .sort((a, b) => (sort === "new" ? b.time - a.time : 0))
+              .sort((a, b) => (sort === "new" ? (b.time || 0) - (a.time || 0) : 0))
               .map((c) => <Comment key={c.id} item={c} />)
           ) : (
             <Empty icon={MessageCircle} title="Start the conversation" />
           )}
-          {(item?.kids?.length || 0) > data.comments.length && (
+          {(item?.kids?.length || 0) > consumed && (
             <button
               className="load-more"
               disabled={extra}
               onClick={async () => {
                 setExtra(true);
                 try {
+                  const ids = item!.kids!.slice(consumed, consumed + 30);
                   const r = await read<{ items: Item[] }>(
-                    `/api/hn?action=children&ids=${item!.kids!.slice(data.comments.length, data.comments.length + 30).join(",")}`,
+                    `/api/hn?action=children&ids=${ids.join(",")}`,
                   );
                   setData((d) =>
-                    d ? { ...d, comments: [...d.comments, ...r.items] } : d,
+                    d ? { ...d, comments: [...d.comments, ...r.items], loaded: consumed + ids.length } : d,
                   );
                 } catch (e) {
                   setError((e as Error).message);

@@ -150,14 +150,14 @@ export const getItem = (id: number, fresh = false) =>
     60000,
     fresh,
   );
-export async function getItems(ids: number[], fresh = false) {
+export async function getItems(ids: number[], fresh = false, options: { includeDeletedComments?: boolean } = {}) {
   const result: Item[] = [];
   for (let i = 0; i < ids.length; i += 6) {
     const chunk = await Promise.all(
       ids.slice(i, i + 6).map((id) => getItem(id, fresh)),
     );
     result.push(
-      ...chunk.filter((x): x is Item => Boolean(x && !x.deleted && !x.dead)),
+      ...chunk.filter((x): x is Item => Boolean(x && !x.dead && (!x.deleted || (options.includeDeletedComments && x.type === "comment")))),
     );
   }
   return result;
