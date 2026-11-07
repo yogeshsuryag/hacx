@@ -6,7 +6,7 @@
 - `public/push-store.js` is shared by the page and module service worker. It stores account/device state and shared foreground/background reply receipts, supports bulk receipt reads/writes, and uses revision-checked identity and enable operations to fence stale account responses. Corrupt or unavailable storage fails closed. The service worker validates the payload and local account/device state, verifies the current session through the private account API, rechecks state after verification, serializes push events, and records successful displays.
 - Active settings refresh on focus, online, service-worker controller changes, and cross-tab push changes. Account identity reconciliation uses authoritative account responses and captured revisions so stale responses cannot replace newer state.
 - `drizzle/0004_concerned_menace.sql` adds session-bound push-operation revisions with cascading session cleanup. Device registrations and encrypted subscriptions are bound to active Hacx sessions; logout and session expiry remove them.
-- The protected dispatch endpoint, encrypted Web Push transport, resumable discovery/outbox, retry handling, and scheduled-only Worker are implemented. Dispatch requires configured secrets and `PUSH_ENABLED=true`; production alerts remain disabled. The scheduler is not deployed and actual Cron execution is unverified.
+- The protected dispatch endpoint, encrypted Web Push transport, resumable discovery/outbox, retry handling, and scheduled-only Worker are implemented. The scheduler is deployed with `*/2 * * * *`, both scheduler secrets are stored, and Site VAPID/dispatch secrets are configured. `PUSH_ENABLED=true` is set for verification; it takes effect on the next Site deployment. A live heartbeat and actual Cron execution remain to be verified.
 
 ## Verification and limits
 
@@ -14,14 +14,14 @@ On 7 November, the combined checkout passed 180 unit tests, typechecking, a prod
 
 No real HN login, live push delivery, OS notification, physical phone behavior, hosted dispatch, or production Cron execution has been verified. Do not request notification permission or create a subscription merely to test.
 
-Cloudflare signup is complete; OAuth consent is pending. CLI authorization, secrets, scheduler deployment, and production configuration are not complete. Keep credentials outside Git and preserve the existing HN session key.
+Cloudflare signup and Wrangler authorization are complete. The account uses `account:read`, `user:read`, `workers_scripts:write`, and refresh access. The older generic `workers:write` scope did not authorize deployment. Opening Workers & Pages initialized the required account subdomain; the scheduler itself has no public route or workers.dev URL. Keep credentials outside Git and preserve the existing HN session key.
 
 ## Remaining evidence and deployment work
 
 1. Verify real HN sign-in/account-switch behavior when credentials are available; no public test posts or replies.
-2. Complete user-authorized OAuth consent, then obtain only the required Wrangler access. Provision VAPID keys and a separate random 32-byte hex dispatch key outside Git. Configure Site secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `PUSH_DISPATCH_KEY`; preserve `HN_SESSION_KEY`.
-3. Configure the scheduler's `HACX_DISPATCH_KEY` to match `PUSH_DISPATCH_KEY` and its supported private-Site access credential as `HACX_SITE_ACCESS`. Keep values out of files, arguments, and logs. Verify the Site credential's unattended validity; local authoring-session success is not sufficient.
-4. Deploy `scheduler/wrangler.json` and read back Worker and Cron configuration. Once the complete path is configured, set Site `PUSH_ENABLED=true` so dispatch can run; verify an authenticated dispatch and `push_state.checked`, then a later heartbeat caused by an actual Cron event. Disable the flag if verification fails. The settings offer background setup only while the dispatch heartbeat is less than five minutes old.
+2. Preserve the configured VAPID and dispatch keys and `HN_SESSION_KEY`; keep credential values outside Git, files, arguments, and logs.
+3. Verify the scheduler's supported private-Site access works unattended; local authoring-session success is not sufficient.
+4. Apply the Site environment revision and read back Worker and Cron configuration. Verify an authenticated dispatch and `push_state.checked`, then a later heartbeat caused by an actual Cron event. Disable `PUSH_ENABLED` if verification fails. The settings offer background setup only while the dispatch heartbeat is less than five minutes old.
 5. Verify user-enabled delivery and OS behavior on desktop, Android, and iPhone. Report only platforms actually exercised. Provider acceptance alone does not prove device delivery.
 
 ## Delivery semantics

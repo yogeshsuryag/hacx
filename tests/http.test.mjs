@@ -37,6 +37,12 @@ test("account responses are private, and mutations require same-origin authentic
   const state = await fetch(`${base}/api/account`);
   assert.equal(state.headers.get("cache-control"), "no-store");
   assert.deepEqual(await state.json(), { user: null });
+  for (const query of ["item=126809", "item=126809&owner=pg"]) {
+    const privateVotes = await fetch(`${base}/api/account?${query}`);
+    assert.equal(privateVotes.status, 401);
+    assert.equal(privateVotes.headers.get("cache-control"), "no-store");
+    await privateVotes.arrayBuffer();
+  }
   const request = async (path, body, origin = base) => {
     const response = await fetch(base + path, {
       method: "POST",

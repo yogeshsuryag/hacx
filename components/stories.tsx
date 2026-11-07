@@ -2,7 +2,7 @@
 import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Bookmark,
   MoreHorizontal,
@@ -11,6 +11,7 @@ import {
   Repeat2,
   Heart,
   Share2,
+  Check,
   ExternalLink,
   Sparkles,
   Link2,
@@ -333,14 +334,22 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
 }
 
 export function Poll({ ids }: { ids: number[] }) {
-  const { vote, votes } = useApp();
+  const { vote, votes, user } = useApp();
   const [items, setItems] = useState<Item[]>([]),
-    [busy, setBusy] = useState<number[]>([]),
+    [busy, setBusy] = useState<string[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [reload, setReload] = useState(0);
-  const pending = useRef(new Set<number>());
+  const pending = useRef(new Set<string>());
+  const firstChoice = useRef<HTMLButtonElement>(null), retryFocus = useRef(false);
+  const owner = user?.id || "guest";
   const idsKey = ids.join(",");
+  useLayoutEffect(() => {
+    if (loading || error || !retryFocus.current) return;
+    retryFocus.current = false;
+    if (document.activeElement === document.body && firstChoice.current?.getClientRects().length)
+      firstChoice.current.focus({ preventScroll: true });
+  }, [loading, error]);
   useEffect(() => {
     let active = true;
     const optionIds = idsKey;
@@ -367,14 +376,15 @@ export function Poll({ ids }: { ids: number[] }) {
   const scores = items.map((item) => votes[item.id]?.score ?? item.score ?? 0);
   const total = scores.reduce((sum, score) => sum + score, 0);
   async function choose(item: Item) {
-    if (pending.current.has(item.id)) return;
-    pending.current.add(item.id);
-    setBusy((previous) => [...previous, item.id]);
+    const key = `${owner}:${item.id}`;
+    if (pending.current.has(key)) return;
+    pending.current.add(key);
+    setBusy((previous) => [...previous, key]);
     try {
-      await vote(item);
+      await vote(item, votes[item.id]?.liked || false);
     } finally {
-      pending.current.delete(item.id);
-      setBusy((previous) => previous.filter((id) => id !== item.id));
+      pending.current.delete(key);
+      setBusy((previous) => previous.filter((value) => value !== key));
     }
   }
   return (
@@ -383,19 +393,24 @@ export function Poll({ ids }: { ids: number[] }) {
       {error && (
         <div className="inline-error" role="alert">
           <span>{error}</span>
-          <button onClick={() => setReload((value) => value + 1)}>Retry</button>
+          <button onClick={(event) => {
+            retryFocus.current = document.activeElement === event.currentTarget;
+            setReload((value) => value + 1);
+          }}>Retry</button>
         </div>
       )}
       {!loading && !error && items.map((item, index) => {
         const score = scores[index];
         const liked = votes[item.id]?.liked || false;
-        const voting = busy.includes(item.id);
+        const voting = busy.includes(`${owner}:${item.id}`);
         return (
           <button
             key={item.id}
+            ref={index === 0 ? firstChoice : undefined}
             disabled={voting}
+            aria-busy={voting}
             aria-pressed={liked}
-            aria-label={`${plain(item.text)}${liked ? ", upvoted" : ", vote on Hacker News"}`}
+            aria-label={`${plain(item.text)}${liked ? ", remove vote on Hacker News" : ", vote on Hacker News"}`}
             onClick={() => void choose(item)}
           >
             <span
@@ -403,7 +418,7 @@ export function Poll({ ids }: { ids: number[] }) {
               style={{ width: `${total ? (score / total) * 100 : 0}%` }}
             />
             <span>
-              {plain(item.text)} {liked && <Heart size={14} fill="currentColor" />}
+              {plain(item.text)} {liked && <Check size={14} />}
               {voting && <LoaderCircle size={14} className="spin" />}
             </span>
             <b>{score}</b>

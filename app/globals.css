@@ -1298,6 +1298,7 @@ kbd {
   gap: 9px;
 }
 .poll > button {
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
   position: relative;

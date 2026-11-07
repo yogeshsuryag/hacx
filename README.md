@@ -70,6 +70,8 @@ Typography uses a platform UI font stack instead of externally hosted fonts, fol
 
 ## Verification limits
 
+The 7 November voting check passed 183 unit tests, typechecking, a production build, and nine local Worker HTTP checks. Vote reads require the expected account, and client results are fenced by account and session epoch. A synthetic browser fixture verified existing poll selections, confirmed score changes, pending controls, account-specific selection state, error recovery, and keyboard focus after Retry. The fixture forwarded no HN writes; authenticated voting remains unverified.
+
 `node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/` for IndexedDB transactions and the module service-worker protocol-version-2 handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and does not request notification permission or create a push subscription. Harness coverage is not proof of real OS notification delivery. Background implementation and production evidence gaps are summarized in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
