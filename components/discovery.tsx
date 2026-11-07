@@ -30,15 +30,17 @@ import { Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
+import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
-export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
+export function Explore({ initialQuery = "", initialType, initialSort, initialPeriod }: { initialQuery?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
   const { nav, saved, notice, user } = useApp();
   const searchInput = useRef<HTMLInputElement>(null);
+  const previousQuery = useRef(initialQuery);
   const [query, setQuery] = useState(initialQuery),
     [search, setSearch] = useState(initialQuery),
-    [type, setType] = useState("story"),
-    [sort, setSort] = useState("relevance"),
-    [period, setPeriod] = useState("all"),
+    [type, setType] = useState<ExploreSearchState["type"]>(initialType || "story"),
+    [sort, setSort] = useState<ExploreSearchState["sort"]>(initialSort || "relevance"),
+    [period, setPeriod] = useState<ExploreSearchState["period"]>(initialPeriod || "all"),
     [items, setItems] = useState<Item[]>([]),
     [page, setPage] = useState(0),
     [pages, setPages] = useState(0),
@@ -46,10 +48,25 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
-    setQuery(initialQuery);
-    setSearch(initialQuery);
+    const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
+    if (previousQuery.current !== state.q) setQuery(state.q);
+    previousQuery.current = state.q;
+    setSearch(state.q);
+    setType(state.type);
+    setSort(state.sort);
+    setPeriod(state.period);
     setPage(0);
-  }, [initialQuery]);
+  }, [initialQuery, initialType, initialSort, initialPeriod]);
+  function updateSearchState(next: ExploreSearchState, preserveDraft = false) {
+    const state = exploreSearchState(next);
+    if (!preserveDraft) setQuery(state.q);
+    setSearch(state.q);
+    setType(state.type);
+    setSort(state.sort);
+    setPeriod(state.period);
+    setPage(0);
+    nav({ screen: "explore", ...state }, { focus: false });
+  }
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -78,7 +95,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
     e.preventDefault();
     setSearch(query.trim());
     setPage(0);
-    nav({ screen: "explore", q: query.trim() });
+    nav({ screen: "explore", ...exploreSearchState({ q: query.trim(), type, sort, period }) }, { focus: false });
   }
   return (
     <>
@@ -109,7 +126,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
                 setQuery("");
                 setSearch("");
                 setPage(0);
-                nav({ screen: "explore", q: "" }, { focus: false });
+                nav({ screen: "explore", ...exploreSearchState({ q: "", type, sort, period }) }, { focus: false });
                 searchInput.current?.focus({ preventScroll: true });
               }}
             >
@@ -124,9 +141,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
             className={search === topicQuery[t] ? "selected" : ""}
             key={t}
             onClick={() => {
-              setQuery(topicQuery[t]);
-              setSearch(topicQuery[t]);
-              setPage(0);
+              updateSearchState({ q: topicQuery[t], type, sort, period });
             }}
           >
             {t}
@@ -139,10 +154,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
             <button
               className={type === t ? "active" : ""}
               key={t}
-              onClick={() => {
-                setType(t);
-                setPage(0);
-              }}
+              onClick={() => updateSearchState({ q: search, type: t as ExploreSearchState["type"], sort, period }, true)}
             >
               {t === "story" ? "Stories" : "Comments"}
             </button>
@@ -151,10 +163,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
         <select
           aria-label="Search ordering"
           value={sort}
-          onChange={(e) => {
-            setSort(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => updateSearchState({ q: search, type, sort: e.target.value as ExploreSearchState["sort"], period }, true)}
         >
           <option value="relevance">Most relevant</option>
           <option value="new">Most recent</option>
@@ -162,10 +171,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
         <select
           aria-label="Search period"
           value={period}
-          onChange={(e) => {
-            setPeriod(e.target.value);
-            setPage(0);
-          }}
+          onChange={(e) => updateSearchState({ q: search, type, sort, period: e.target.value as ExploreSearchState["period"] }, true)}
         >
           <option value="all">All time</option>
           <option value="day">24 hours</option>
@@ -213,9 +219,7 @@ export function Explore({ initialQuery = "" }: { initialQuery?: string }) {
               <button
                 key={s.target}
                 onClick={() => {
-                  setQuery(s.target);
-                  setSearch(s.target);
-                  setPage(0);
+                  updateSearchState({ q: s.target, type, sort, period });
                 }}
               >
                 <Clock size={13} />

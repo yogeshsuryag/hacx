@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
+import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
@@ -93,6 +93,7 @@ export default function Hacx({
     positions = useRef<Record<string, ScrollPosition>>({}),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
+    lastExploreState = useRef(exploreSearchState(initialView)),
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
     savedRef = useRef(saved),
@@ -114,8 +115,10 @@ export default function Hacx({
       rememberHomeFeed(selected);
     }
     if (v.screen === "explore") {
-      if (v.q === undefined) v = { ...v, q: lastSearch.current };
-      else lastSearch.current = v.q;
+      const state = exploreSearchState({ ...lastExploreState.current, ...v, q: v.q === undefined ? lastSearch.current : v.q });
+      v = { ...v, ...state };
+      lastSearch.current = state.q;
+      lastExploreState.current = state;
     }
     positions.current[viewURL(currentView.current)] = captureScroll(main.current);
     history.pushState({ hacx: true }, "", viewURL(v));
@@ -185,7 +188,12 @@ export default function Hacx({
         setFeed(v.feed);
         rememberHomeFeed(v.feed);
       }
-      if (v.screen === "explore") lastSearch.current = v.q || "";
+      if (v.screen === "explore") {
+        const state = exploreSearchState(v);
+        Object.assign(v, state);
+        lastSearch.current = state.q;
+        lastExploreState.current = state;
+      }
       currentView.current = v;
       setView(v);
       requestAnimationFrame(() => {
@@ -707,7 +715,7 @@ export default function Hacx({
                   initialItem={initialItem?.id === screen.id ? initialItem : undefined}
                 />
               ) : screen.screen === "explore" ? (
-                <Explore initialQuery={screen.q || ""} />
+                <Explore initialQuery={screen.q || ""} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} />
               ) : screen.screen === "profile" ? (
                 <Profile name={screen.name || user?.id || "dang"} />
               ) : screen.screen === "bookmarks" ? (

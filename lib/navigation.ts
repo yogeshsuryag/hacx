@@ -1,6 +1,22 @@
 export const homeFeeds = ["foryou", "following", "top", "new", "best", "ask", "show", "job"] as const;
 export type FeedName = typeof homeFeeds[number];
-export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName };
+export const exploreTypes = ["story", "comment"] as const;
+export const exploreSorts = ["relevance", "new"] as const;
+export const explorePeriods = ["all", "day", "week", "year"] as const;
+export type ExploreType = typeof exploreTypes[number];
+export type ExploreSort = typeof exploreSorts[number];
+export type ExplorePeriod = typeof explorePeriods[number];
+export type ExploreSearchState = { q: string; type: ExploreType; sort: ExploreSort; period: ExplorePeriod };
+export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName; type?: ExploreType; sort?: ExploreSort; period?: ExplorePeriod };
+
+export function exploreSearchState(view: Partial<ExploreSearchState> = {}): ExploreSearchState {
+  return {
+    q: typeof view.q === "string" ? view.q : "",
+    type: exploreTypes.find((value) => value === view.type) || "story",
+    sort: exploreSorts.find((value) => value === view.sort) || "relevance",
+    period: explorePeriods.find((value) => value === view.period) || "all",
+  };
+}
 
 export function homeFeed(value: unknown): FeedName | undefined {
   return homeFeeds.find((feed) => feed === value);
@@ -10,11 +26,22 @@ export function viewFromURL(search = location.search): View {
   const p = new URLSearchParams(search);
   if (p.has("post")) return { screen: "post", id: Number(p.get("post")) };
   if (p.has("user")) return { screen: "profile", name: p.get("user")! };
-  return {
-    screen: p.get("view") || "home",
+  const screen = p.get("view") || "home";
+  const view: View = {
+    screen,
     q: p.get("q") || "",
     feed: homeFeed(p.get("feed")),
   };
+  if (screen === "explore") {
+    const state = exploreSearchState({
+      q: view.q,
+      type: p.get("type") as ExploreType | null || undefined,
+      sort: p.get("sort") as ExploreSort | null || undefined,
+      period: p.get("period") as ExplorePeriod | null || undefined,
+    });
+    Object.assign(view, state);
+  }
+  return view;
 }
 
 export function viewURL(view: View) {
@@ -24,6 +51,12 @@ export function viewURL(view: View) {
   else if (view.screen !== "home") p.set("view", view.screen);
   else if (view.feed) p.set("feed", view.feed);
   if (view.q) p.set("q", view.q);
+  if (view.screen === "explore") {
+    const state = exploreSearchState(view);
+    if (state.type !== "story") p.set("type", state.type);
+    if (state.sort !== "relevance") p.set("sort", state.sort);
+    if (state.period !== "all") p.set("period", state.period);
+  }
   return p.size ? `/?${p}` : "/";
 }
 
