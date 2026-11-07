@@ -60,6 +60,7 @@ async function verifyWorker(registration: Registration | undefined) {
 }
 
 export function createPushClient(deps: PushClientDependencies) {
+  let foregroundEpoch = 0;
   const readServer = async (owner: string) => serverState(await deps.request(owner));
   const own = (state: PushState, owner: string, revision: string) =>
     state?.owner === owner && state.revision === revision;
@@ -149,6 +150,7 @@ export function createPushClient(deps: PushClientDependencies) {
     });
   }
   async function suspend(owner: string) {
+    foregroundEpoch++;
     deps.changed(owner);
     const store = await deps.store(), off = await store.disablePushState(owner);
     deps.changed(off ? owner : undefined); await closeNotifications(owner);
@@ -177,9 +179,35 @@ export function createPushClient(deps: PushClientDependencies) {
       }
       // Native unsubscribe and the disabled local guard complete device opt-out even when server cleanup is unavailable.
       if (serverError && !registration) throw serverError;
+      await closeNotifications(owner);
     });
   }
+  async function foreground<T extends { id: number }>(owner: string, candidates: T[], display: (items: T[]) => Promise<boolean>) {
+    const epoch = foregroundEpoch;
+    const unique = [...new Map(candidates.filter(item => Number.isSafeInteger(item.id) && item.id > 0).map(item => [item.id, item])).values()];
+    const run = async (): Promise<"shown" | "none" | "background" | "stale"> => {
+      if (!unique.length) return "none";
+      if (epoch !== foregroundEpoch) return "stale";
+      let store: PushStore, local: PushState;
+      try { store = await deps.store(); local = await store.readPushState(); }
+      catch { return epoch === foregroundEpoch && await display(unique) ? "shown" : "stale"; }
+      if (epoch !== foregroundEpoch || local?.owner !== owner) return "stale";
+      if (local.enabled) return "background";
+      const key = (id: number) => `reply:${owner}:${id}`;
+      const unseen = new Set(await store.unseenPushKeys(unique.map(item => key(item.id)), Date.now()));
+      const fresh = unique.filter(item => unseen.has(key(item.id)));
+      if (!fresh.length) return "none";
+      const current = await store.readPushState();
+      if (epoch !== foregroundEpoch || current?.owner !== owner) return "stale";
+      if (current.enabled) return "background";
+      if (!await display(fresh)) return "stale";
+      await store.markPushesSeen(fresh.map(item => key(item.id)), Date.now()).catch(() => {});
+      return "shown";
+    };
+    return deps.supported() ? deps.lock(run) : run();
+  }
   return { inspect, enable, captureRevision, reconcileIdentity, suspend,
+    foreground, invalidateForeground: () => { foregroundEpoch++; },
     disable: async (owner: string) => cleanup(owner, await suspend(owner), true),
     cleanupSuspended: (owner: string, revision: string | undefined) => cleanup(owner, revision, false),
     active: async (owner: string) => {
@@ -193,7 +221,10 @@ let channel: BroadcastChannel | undefined;
 function bridge() {
   if (!channel && typeof BroadcastChannel !== "undefined" && typeof window !== "undefined") {
     channel = new BroadcastChannel("hacx-push");
-    channel.onmessage = event => window.dispatchEvent(new CustomEvent("hacx-push-change", { detail: event.data }));
+    channel.onmessage = event => {
+      if (event.data?.foregroundOff) browserClient.invalidateForeground();
+      window.dispatchEvent(new CustomEvent("hacx-push-change", { detail: event.data }));
+    };
   }
 }
 export function notificationPermission(): NotificationPermission | "unsupported" {
@@ -231,6 +262,7 @@ const browserClient = createPushClient({
   supported: supportsDevicePush, permission: notificationPermission,
   changed: owner => {
     if (owner) {
+      browserClient.invalidateForeground();
       try { localStorage.setItem(`hacx-reply-alerts-${owner}`, JSON.stringify({ through: Math.floor(Date.now() / 1000), seen: [], background: true })); }
       catch { /* The enabled device guard still prevents duplicate foreground delivery. */ }
     }
@@ -248,3 +280,4 @@ export const reconcilePushIdentity = browserClient.reconcileIdentity;
 export const suspendDevicePush = browserClient.suspend;
 export const cleanupSuspendedPush = browserClient.cleanupSuspended;
 export const backgroundPushActive = browserClient.active;
+export const deliverForegroundReplies = browserClient.foreground;

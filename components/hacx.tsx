@@ -3,7 +3,7 @@ import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-
 import { homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
-import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive } from "@/lib/push-client";
+import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Home,
@@ -360,24 +360,22 @@ export default function Hacx({
         } while (before);
         if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch) return;
         if (fresh.length && !baseline) {
-          const item = fresh[0];
-          const title = fresh.length === 1 ? `${item.by} replied on Hacker News`
-            : `${fresh.length} new replies on Hacker News`;
-          const url = fresh.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
-          const options = { body: plain(item.text).slice(0, 180),
-            icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url, owner, hacx: true } };
-          const registration = await navigator.serviceWorker?.getRegistration();
-          if (await backgroundPushActive(owner)) { pauseForPush(); return; }
-          if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch) return;
-          if (registration) await registration.showNotification(title, options);
-          else {
-            const notification = new Notification(title, options);
-            notification.onclick = () => {
-              window.focus();
-              nav(fresh.length === 1 ? { screen: "post", id: item.id } : { screen: "notifications" });
-              notification.close();
-            };
-          }
+          const outcome = await deliverForegroundReplies(owner, fresh, async visible => {
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch || Notification.permission !== "granted") return false;
+            const item = visible[0];
+            const title = visible.length === 1 ? `${item.by} replied on Hacker News` : `${visible.length} new replies on Hacker News`;
+            const url = visible.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
+            const options = { body: plain(item.text).slice(0, 180), icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url, owner, hacx: true } };
+            if (registration) await registration.showNotification(title, options);
+            else {
+              const notification = new Notification(title, options);
+              notification.onclick = () => { window.focus(); nav(visible.length === 1 ? { screen: "post", id: item.id } : { screen: "notifications" }); notification.close(); };
+            }
+            return true;
+          });
+          if (outcome === "background") { pauseForPush(); return; }
+          if (outcome === "stale") throw new Error("Notification context changed.");
         }
         for (const item of fresh) seen.set(item.id, item.time);
         through = snapshot;

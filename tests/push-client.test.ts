@@ -30,6 +30,8 @@ type MemoryStore = {
   enablePushState(owner: string, expectedRevision: string, device: string, registered: number): Promise<State | null>;
   disablePushState(owner: string, expectedRevision?: string): Promise<State | null>;
   snapshot(): State | null;
+  unseenPushKeys(keys: string[], now: number): Promise<string[]>;
+  markPushesSeen(keys: string[], now: number): Promise<void>;
 };
 type NotificationFake = {
   data: { owner?: string } | null;
@@ -66,6 +68,7 @@ function memoryStore(initial: State | null = {
 }): MemoryStore {
   let state = copyState(initial);
   let sequence = 1;
+  const receipts = new Map<string, number>();
   const freshRevision = () => `local-revision-${++sequence}`;
   return {
     async readPushState() {
@@ -88,6 +91,8 @@ function memoryStore(initial: State | null = {
       return copyState(state);
     },
     snapshot: () => copyState(state),
+    async unseenPushKeys(keys, now) { return [...new Set(keys)].filter(key => (receipts.get(key) || 0) <= now); },
+    async markPushesSeen(keys, now) { for (const key of keys) receipts.set(key, now + 172800000); },
   };
 }
 
@@ -119,6 +124,7 @@ function fixture(options: {
   let subscribeHook: ((subscription: FakeSubscription) => Promise<void> | void) | undefined;
   let requestHook: RequestHook | undefined;
   let serverState: ServerState = { ...(options.server ?? SERVER) };
+  let lock = Promise.resolve();
 
   const makeSubscription = (endpoint = ENDPOINT): FakeSubscription => {
     let unsubscribeCount = 0;
@@ -182,7 +188,11 @@ function fixture(options: {
       // Only this narrow fake boundary stands in for the browser's Registration interface.
       return registration as unknown as NonNullable<Awaited<ReturnType<PushClientDependencies["registration"]>>>;
     },
-    lock: async (action) => action(),
+    lock: action => {
+      const result = lock.then(action);
+      lock = result.then(() => {}, () => {});
+      return result;
+    },
     supported: () => true,
     permission: () => { permissionReads++; return "default"; },
     changed: () => { changedCalls++; },
@@ -452,6 +462,49 @@ test("a repeated enable verifies the current session and native registration ins
   await assert.rejects(stale.client.enable(OWNER, Promise.resolve("granted")), /account or notification settings changed/);
   assert.equal(stale.store.snapshot()?.enabled, false);
   assert.equal(stale.subscribeCalls, 0);
+});
+
+test("foreground delivery shares per-reply receipts and serializes concurrent app windows", async () => {
+  const f = fixture(), shown: number[][] = [];
+  await f.store.markPushesSeen([`reply:${OWNER}:100`], Date.now());
+  const display = async (items: { id: number }[]) => { shown.push(items.map(item => item.id)); return true; };
+  await Promise.all([
+    f.client.foreground(OWNER, [{ id: 100 }, { id: 101 }], display),
+    f.client.foreground(OWNER, [{ id: 101 }, { id: 102 }], display),
+  ]);
+  assert.deepEqual(shown, [[101], [102]]);
+  assert.equal(await f.client.foreground(OWNER, [{ id: 102 }], display), "none");
+});
+
+test("foreground delivery yields to active push and does not mark cancelled display as seen", async () => {
+  const active = fixture({ state: enabledState() });
+  assert.equal(await active.client.foreground(OWNER, [{ id: 123 }], async () => assert.fail("Push owns delivery")), "background");
+  const f = fixture();
+  assert.equal(await f.client.foreground(OWNER, [{ id: 123 }], async () => false), "stale");
+  assert.deepEqual(await f.store.unseenPushKeys([`reply:${OWNER}:123`], Date.now()), [`reply:${OWNER}:123`]);
+});
+
+test("foreground alerts remain usable when optional device storage is denied", async () => {
+  const f = fixture();
+  f.store.readPushState = async () => { throw new Error("Storage denied"); };
+  let shown = 0;
+  assert.equal(await f.client.foreground(OWNER, [{ id: 123 }], async () => { shown++; return true; }), "shown");
+  assert.equal(shown, 1);
+});
+
+test("logout invalidates foreground work waiting for display and closes late display requests", async () => {
+  const f = fixture();
+  let show!: () => void, entered!: () => void, visible = false;
+  const waiting = new Promise<void>(resolve => { entered = resolve; });
+  const display = f.client.foreground(OWNER, [{ id: 123 }], async () => {
+    entered(); await new Promise<void>(resolve => { show = resolve; }); visible = true; return true;
+  });
+  await waiting;
+  f.notifications.push({ data: { owner: OWNER }, tag: "late", close: () => { visible = false; }, get closed() { return !visible; } });
+  const revision = await f.client.suspend(OWNER);
+  const cleanup = f.client.cleanupSuspended(OWNER, revision);
+  show(); await display; await cleanup;
+  assert.equal(visible, false);
 });
 
 test("inspect invalidates a server/native mismatch only if its local revision is unchanged", async (t) => {
