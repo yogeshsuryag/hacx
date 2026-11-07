@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeFeed, homeFeeds, viewFromURL, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
+import { homeFeed, homeFeeds, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
 
 test("every Home feed has a canonical reloadable URL", () => {
   for (const feed of homeFeeds) {
@@ -26,6 +26,42 @@ test("feed selection does not alter post, profile, or search destinations", () =
   const url = viewURL({ screen: "explore", q: query, feed: "new" });
   assert.equal(viewFromURL(url.slice(1)).q, query);
   assert.equal(viewFromURL(url.slice(1)).feed, undefined);
+});
+
+test("Explore search state round-trips canonical query and filters in stable order", () => {
+  const query = "C++ / Rust & Go";
+  const view = { screen: "explore", q: query, type: "comment" as const, sort: "new" as const, period: "week" as const };
+  const url = viewURL(view);
+  assert.equal(url, "/?view=explore&q=C%2B%2B+%2F+Rust+%26+Go&type=comment&sort=new&period=week");
+  assert.deepEqual(viewFromURL(url.slice(1)), { ...view, feed: undefined });
+});
+
+test("server search params initialize direct Explore links and reload state", () => {
+  const query = "C++ / Rust & Go";
+  assert.deepEqual(viewFromSearchParams({
+    view: "explore", q: query, type: "comment", sort: "new", period: "week",
+  }), {
+    screen: "explore", q: query, feed: undefined,
+    type: "comment", sort: "new", period: "week",
+  });
+  assert.deepEqual(viewFromSearchParams({ view: "explore", type: ["comment", "story"], sort: "new", period: "day" }), {
+    screen: "explore", q: "", feed: undefined,
+    type: "comment", sort: "new", period: "day",
+  });
+  assert.deepEqual(viewFromSearchParams({ post: "not-an-id", user: "alice", view: "explore", q: "saved" }), {
+    screen: "profile", name: "alice",
+  });
+  assert.deepEqual(viewFromSearchParams({ post: "9007199254740992", view: "explore", q: "saved" }), {
+    screen: "explore", q: "saved", feed: undefined,
+    type: "story", sort: "relevance", period: "all",
+  });
+});
+
+test("Explore defaults, invalid fields and old query-only URLs remain safe", () => {
+  assert.deepEqual(viewFromURL("?view=explore"), { screen: "explore", q: "", feed: undefined, type: "story", sort: "relevance", period: "all" });
+  assert.deepEqual(viewFromURL("?view=explore&q=old+link"), { screen: "explore", q: "old link", feed: undefined, type: "story", sort: "relevance", period: "all" });
+  assert.deepEqual(viewFromURL("?view=explore&type=unknown&sort=hot&period=forever"), { screen: "explore", q: "", feed: undefined, type: "story", sort: "relevance", period: "all" });
+  assert.equal(viewURL({ screen: "explore", q: "", type: "story", sort: "relevance", period: "all" }), "/?view=explore");
 });
 
 test("feed preference uses a secure same-site cookie and tolerates disabled storage", () => {
