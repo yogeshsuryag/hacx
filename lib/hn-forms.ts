@@ -35,17 +35,30 @@ export function formFields(html: string, marker: string) {
     throw new Error("Unexpected Hacker News form.");
   return { fields, action: action.href };
 }
+function voteTarget(href: string): URL | undefined {
+  try {
+    const url = new URL(href, "https://news.ycombinator.com/");
+    const ids = url.searchParams.getAll("id"),
+      actions = url.searchParams.getAll("how"),
+      tokens = url.searchParams.getAll("auth");
+    const id = Number(ids[0]);
+    if (url.origin === "https://news.ycombinator.com" && url.pathname === "/vote" &&
+        !url.username && !url.password && !url.hash &&
+        ids.length === 1 && Number.isSafeInteger(id) && id > 0 && ids[0] === String(id) &&
+        actions.length === 1 && (actions[0] === "up" || actions[0] === "un") &&
+        tokens.length === 1 && tokens[0].trim()) return url;
+  } catch { /* Ignore unrelated or malformed links in the upstream page. */ }
+}
+
 export function voteLink(html: string, id: number, how: "up" | "un") {
   for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
     const a = attributes(tag);
     if (!a.href) continue;
-    const u = new URL(a.href, "https://news.ycombinator.com/");
+    const u = voteTarget(a.href);
     if (
-      u.origin === "https://news.ycombinator.com" &&
-      u.pathname === "/vote" &&
+      u &&
       u.searchParams.get("id") === String(id) &&
-      u.searchParams.get("how") === how &&
-      u.searchParams.has("auth")
+      u.searchParams.get("how") === how
     )
       return u.href;
   }
@@ -72,13 +85,8 @@ export function voteState(html: string) {
   for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
     const a = attributes(tag);
     if (!a.href) continue;
-    const u = new URL(a.href, "https://news.ycombinator.com/");
-    if (
-      u.origin !== "https://news.ycombinator.com" ||
-      u.pathname !== "/vote" ||
-      !u.searchParams.has("auth")
-    )
-      continue;
+    const u = voteTarget(a.href);
+    if (!u) continue;
     const id = Number(u.searchParams.get("id")),
       how = u.searchParams.get("how");
     if (Number.isSafeInteger(id) && id > 0 && (how === "up" || how === "un"))

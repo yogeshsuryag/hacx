@@ -80,6 +80,25 @@ test("session encryption is authenticated, randomized, and requires a key", asyn
   await assert.rejects(seal(value, ""));
 });
 
+test("vote parsing ignores malformed and ambiguous permission links", () => {
+  for (const href of [
+    "http://[",
+    "https://other:secret@news.ycombinator.com/vote?id=12&how=up&auth=token",
+    "vote?id=12&id=13&how=up&auth=token",
+    "vote?id=012&how=up&auth=token",
+    "vote?id=12&how=up&how=un&auth=token",
+    "vote?id=12&how=up&auth=token&auth=other",
+    "vote?id=12&how=up&auth=",
+  ]) {
+    const html = `<a href="${href}">up</a>`;
+    assert.deepEqual(voteState(html), {}, href);
+    assert.throws(() => voteLink(html, 12, "up"), /not available/, href);
+  }
+  const html = '<a href="http://[">broken</a><a href="vote?id=12&how=up&auth=ok">up</a>';
+  assert.equal(voteState(html)[12].liked, false);
+  assert.equal(new URL(voteLink(html, 12, "up")).searchParams.get("auth"), "ok");
+});
+
 test("vote state comes from HN permissions and scores", () => {
   const html =
     '<a href="vote?id=12&amp;how=un&amp;auth=abc">unvote</a><span class="score" id="score_12">123 points</span><a href="vote?id=13&amp;how=up&amp;auth=def">up</a>';
