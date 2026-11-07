@@ -4,14 +4,13 @@ Scheduled-only Worker for the existing private Hacx Site. There is no public fet
 
 ## Provision and verify
 
-The user authorized Cloudflare account creation and scheduler setup. Signup succeeded; CLI authorization, deployment and actual scheduled execution are still unverified. Preserve the private Site audience and avoid paid-plan purchases. The user must complete security-sensitive OAuth consent in the browser.
+Cloudflare signup is complete; security-sensitive OAuth consent is pending. CLI authorization, deployment, and actual scheduled execution are unverified. Preserve the private Site audience and avoid paid-plan purchases.
 
-1. Finish and verify the device settings and service-worker account guards before enabling production alerts.
-2. Generate VAPID keys once outside Git. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and a separate random 32-byte hex `PUSH_DISPATCH_KEY` through Sites runtime secrets. Preserve `HN_SESSION_KEY`.
-3. Obtain supported private Site service access from `get_site`. Its `siwc_bypass_bearer_token` goes only to the exact Hacx Site as `OAI-Sites-Authorization`. Verify its unattended validity; a local authoring-session success does not establish durability. Keep all credential values out of files, arguments and logs.
-4. Authorize Wrangler in the intended user account with the required Worker scopes. Deploy using `scheduler/wrangler.json`; configure Worker secrets `HACX_DISPATCH_KEY` (same value as the Site's `PUSH_DISPATCH_KEY`) and `HACX_SITE_ACCESS` (the supported Site credential) through hidden stdin. Read back the Worker and Cron configuration. Dry-run bundling alone does not prove registration.
-5. Set the Site's `PUSH_ENABLED=true` only after the complete path is ready. Execute an authenticated dispatch using the scheduler's intended service access, and read back `push_state.checked`. Observe an actual Cron event and a newer persisted heartbeat. Account settings only offer background setup while that heartbeat is less than five minutes old.
-6. Verify real, user-enabled delivery on desktop, Android and iPhone. Never grant notification permission just for a test or publish test HN contributions. Only claim the platforms actually exercised.
+1. Generate VAPID keys once outside Git. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and a separate random 32-byte hex `PUSH_DISPATCH_KEY` through Sites runtime secrets. Preserve `HN_SESSION_KEY`.
+2. Obtain supported private Site service access from `get_site`. Its `siwc_bypass_bearer_token` goes only to the exact Hacx Site as `OAI-Sites-Authorization`. Verify its unattended validity; a local authoring-session success does not establish durability. Keep all credential values out of files, arguments and logs.
+3. Complete OAuth consent, then authorize Wrangler in the intended user account with the required Worker scopes. Deploy using `scheduler/wrangler.json`; configure Worker secrets `HACX_DISPATCH_KEY` (same value as the Site's `PUSH_DISPATCH_KEY`) and `HACX_SITE_ACCESS` (the supported Site credential) through hidden stdin. Read back the Worker and Cron configuration. Dry-run bundling alone does not prove registration.
+4. Set the Site's `PUSH_ENABLED=true` only after the complete path is ready. Execute an authenticated dispatch using the scheduler's intended service access, and read back `push_state.checked`. Observe an actual Cron event and a newer persisted heartbeat. Account settings only offer background setup while that heartbeat is less than five minutes old.
+5. Verify real, user-enabled delivery on desktop, Android and iPhone. Never grant notification permission just for a test or publish test HN contributions. Only claim the platforms actually exercised.
 
 ## Delivery semantics
 
