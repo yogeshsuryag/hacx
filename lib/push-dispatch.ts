@@ -163,7 +163,7 @@ export async function dispatchReplies(db: D1Database, secret: string, services: 
     await commit([
       db.prepare(`DELETE FROM push_missing WHERE item IN (SELECT item FROM push_missing WHERE created <= ? LIMIT 100) AND ${fence}`).bind(end - DAY, lease, end),
       db.prepare(`DELETE FROM push_outbox WHERE rowid IN (SELECT rowid FROM push_outbox q WHERE created <= ? OR
-        NOT EXISTS (SELECT 1 FROM push_devices p WHERE p.id = q.device AND p.session_hash = q.session_hash AND p.username = q.username) LIMIT 100) AND ${fence}`)
+        NOT EXISTS (SELECT 1 FROM push_devices p WHERE p.id = q.device AND p.session_hash = q.session_hash AND p.username = q.username AND p.after_item < q.reply) LIMIT 100) AND ${fence}`)
         .bind(end - DAY, lease, end),
     ]);
     const due = await db.prepare("SELECT 1 AS found FROM push_outbox WHERE status = 'pending' AND due <= ? AND created > ? LIMIT 1").bind(end, end - DAY).first();

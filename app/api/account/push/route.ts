@@ -40,10 +40,11 @@ export async function POST(req: Request) {
     const revision = typeof suppliedRevision === "string" ? suppliedRevision.toLowerCase() : null;
     if (body.action === "disable") {
       const registered = body.registered;
-      if (typeof body.device !== "string" || !/^[a-f0-9]{64}$/.test(body.device) ||
-        typeof registered !== "number" || !Number.isSafeInteger(registered) || registered <= 0)
+      const empty = body.device === null && registered === null;
+      if (!empty && (typeof body.device !== "string" || !/^[a-f0-9]{64}$/.test(body.device) ||
+        typeof registered !== "number" || !Number.isSafeInteger(registered) || registered <= 0))
         return apiError(new Error("Invalid device registration."));
-      await revokePushDevice(database(), owner, { id: body.device, registered }, revision);
+      await revokePushDevice(database(), owner, empty ? undefined : { id: body.device, registered }, revision);
       return json({ ok: true });
     }
     if (!configured()) return apiError(new Error("Closed-app reply alerts are not available yet."), 503);

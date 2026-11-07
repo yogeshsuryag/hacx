@@ -248,3 +248,15 @@ test("a CAS miss preserves the device baseline, cursor and dispatch lease", asyn
     assert.deepEqual(await loadPushDevice(db, id, secret, now), input);
   } finally { sql.close(); }
 });
+
+test("opting out before first registration fences a delayed initial enable", async () => {
+  const { db, sql } = fixture();
+  try {
+    await revokePushDevice(db, alice, undefined, null, now);
+    const revision = await sessionPushRevision(db, alice, now);
+    assert.ok(revision);
+    await assert.rejects(registerPushDevice(db, alice, subscription("late-first-enable"), 100, secret, now, null), PushRevisionConflict);
+    assert.equal(await sessionPushDevice(db, alice, now), null);
+    assert.equal(await sessionPushRevision(db, alice, now), revision);
+  } finally { sql.close(); }
+});

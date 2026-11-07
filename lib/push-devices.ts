@@ -95,7 +95,7 @@ export async function sessionPushDevice(db: D1Database, owner: Owner, now = Date
   return db.prepare(`SELECT p.id,p.created AS registered,
       CASE WHEN (SELECT q.status FROM push_outbox q
         WHERE q.device = p.id AND q.session_hash = p.session_hash AND q.username = p.username
-          AND q.status IN ('accepted','rejected') ORDER BY q.reply DESC LIMIT 1) = 'rejected'
+          AND q.reply > p.after_item AND q.status IN ('accepted','rejected') ORDER BY q.reply DESC LIMIT 1) = 'rejected'
         THEN 'delivery_rejected' ELSE NULL END AS issue
     FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
     WHERE p.session_hash = ? AND p.username = ? AND s.expires > ?`)

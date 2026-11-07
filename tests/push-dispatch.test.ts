@@ -221,3 +221,18 @@ test("fresh scans, retries and old queued jobs fit the 50-request free-plan budg
     assert.equal(f.requests(), 45); assert.equal(f.sent.length, 4);
   } finally { f.sql.close(); }
 });
+
+test("same-session key rotation removes older queued work instead of reporting a permanent backlog", async () => {
+  const f = await fixture();
+  try {
+    f.max(101); f.items.set(101, reply(101)); f.outcome({ kind: "retry", retryAt: start + 60000 }); await f.run();
+    f.tick(1);
+    await registerPushDevice(f.db, alice, { ...f.input, keys: {
+      p256dh: generateVAPIDKeys().publicKey, auth: randomBytes(16).toString("base64url"),
+    } }, 101, secret, f.now());
+    f.tick(60000);
+    assert.equal((await f.run()).more, false);
+    assert.equal(f.sent.length, 1);
+    assert.equal(f.sql.prepare("SELECT count(*) AS n FROM push_outbox").get()!.n, 0);
+  } finally { f.sql.close(); }
+});
