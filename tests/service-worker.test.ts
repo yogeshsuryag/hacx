@@ -15,8 +15,9 @@ function worker(clients: Record<string, unknown> = {}, response = Response.json(
   remove?: () => Promise<boolean>;
   fetch?: typeof fetch;
   pushState?: () => Promise<unknown>;
-  seenPush?: () => Promise<boolean>;
-  markPushSeen?: () => Promise<void>;
+  seenPush?: (key: string) => Promise<boolean>;
+  markPushSeen?: (key: string) => Promise<void>;
+  locks?: { request: (name: string, callback: () => Promise<void>) => Promise<void> };
   showNotification?: (title: string, options: unknown) => Promise<void>;
 } = {}) {
   const handlers = new Map<string, (event: any) => void>();
@@ -25,6 +26,7 @@ function worker(clients: Record<string, unknown> = {}, response = Response.json(
   runInNewContext(source, {
     self: { addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
       registration: { showNotification: storage.showNotification || (async () => {}) },
+      navigator: storage.locks ? { locks: storage.locks } : undefined,
       skipWaiting: () => { skips++; }, clients: { claim: async () => { claims++; } } },
     location: { origin: "https://hacx.test" }, URL, Response, MessageChannel, setTimeout, clearTimeout, AbortSignal,
     readPushState: storage.pushState || (async () => null),
@@ -229,9 +231,35 @@ test("push verifies current session and registration, then displays a stable non
       shown++; assert.equal(title, push.title); assert.equal(value.body, push.body);
       assert.equal(value.tag, push.tag); assert.equal(value.renotify, false); assert.equal(value.data.owner, "alice");
     },
-    markPushSeen: async () => { marked++; },
+    seenPush: async key => { assert.equal(key, "reply:alice:123"); return false; },
+    markPushSeen: async key => { assert.equal(key, "reply:alice:123"); marked++; },
   });
   await pushed(instance, push); assert.equal(shown, 1); assert.equal(marked, 1);
+});
+
+test("a shared foreground receipt suppresses the background notification", async () => {
+  let shown = 0, checked = "";
+  const instance = worker({}, undefined, { pushState: async () => pushState,
+    seenPush: async key => { checked = key; return true; },
+    fetch: async () => assert.fail("A seen reply must not verify or display"),
+    showNotification: async () => { shown++; } });
+  await pushed(instance, push);
+  assert.equal(checked, "reply:alice:123");
+  assert.equal(shown, 0);
+});
+
+test("worker acquires the origin-wide foreground lock before checking and displaying", async () => {
+  const order: string[] = [];
+  const instance = worker({}, undefined, {
+    locks: { request: async (name, callback) => { order.push(`lock:${name}`); await callback(); } },
+    pushState: async () => pushState,
+    seenPush: async key => { order.push(`seen:${key}`); return false; },
+    fetch: async () => { order.push("verify"); return Response.json({ device: push.device, registered: 1000 }); },
+    showNotification: async () => { order.push("display"); },
+    markPushSeen: async key => { order.push(`mark:${key}`); },
+  });
+  await pushed(instance, push);
+  assert.deepEqual(order, ["lock:hacx-push-device", "seen:reply:alice:123", "verify", "display", "mark:reply:alice:123"]);
 });
 
 test("concurrent duplicate pushes are serialized and remembered after display", async () => {

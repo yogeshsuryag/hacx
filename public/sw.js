@@ -63,12 +63,12 @@ function validReplyPush(d){
   typeof d.body==='string'&&d.body.length<=300;
 }
 const matchesPush=(state,d)=>state?.enabled&&state.owner===d.owner&&state.device===d.device&&state.registered===d.registered;
-async function showReplyPush(d){
+async function deliverReplyPush(d){
  if(!validReplyPush(d))return;
  let state;
  try{state=await readPushState();}catch{return;}
  if(!matchesPush(state,d))return;
- const key=`${d.owner}:${d.registered}:${d.device}:${d.tag}`;
+ const key=`reply:${d.owner}:${d.url.slice(7)}`;
  try{
   if(await seenPush(key,Date.now()))return;
   const response=await fetch(`/api/account/push?owner=${encodeURIComponent(d.owner)}`,{
@@ -83,6 +83,14 @@ async function showReplyPush(d){
    tag:d.tag,renotify:false,data:{url:d.url,owner:d.owner,device:d.device,registered:d.registered,hacx:true}});
   await markPushSeen(key,Date.now());
  }catch{/* Reject unverifiable or expired ownership; never display another account's content. */}
+}
+async function showReplyPush(d){
+ const locks=self.navigator?.locks;
+ if(typeof locks?.request==='function'){
+  await locks.request('hacx-push-device',()=>deliverReplyPush(d));
+  return;
+ }
+ await deliverReplyPush(d);
 }
 self.addEventListener('push',event=>{
  let d;try{d=event.data.json();}catch{return;}
