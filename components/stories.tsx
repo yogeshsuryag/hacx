@@ -333,7 +333,7 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
 }
 
 export function Poll({ ids }: { ids: number[] }) {
-  const { vote, votes, loadVotes } = useApp();
+  const { vote, votes } = useApp();
   const [items, setItems] = useState<Item[]>([]),
     [busy, setBusy] = useState<number[]>([]),
     [loading, setLoading] = useState(true),
@@ -355,7 +355,6 @@ export function Poll({ ids }: { ids: number[] }) {
       .then((d) => {
         if (!active) return;
         setItems(d.items);
-        d.items.forEach((item) => loadVotes(item.id));
       })
       .catch((e) => {
         if (active) setError((e as Error).message || "Could not load poll options");
@@ -364,7 +363,7 @@ export function Poll({ ids }: { ids: number[] }) {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [idsKey, reload, loadVotes]);
+  }, [idsKey, reload]);
   const scores = items.map((item) => votes[item.id]?.score ?? item.score ?? 0);
   const total = scores.reduce((sum, score) => sum + score, 0);
   async function choose(item: Item) {
