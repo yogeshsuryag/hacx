@@ -11,7 +11,6 @@ import {
   Repeat2,
   Heart,
   Share2,
-  Check,
   ExternalLink,
   Sparkles,
   Link2,
@@ -334,37 +333,85 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
 }
 
 export function Poll({ ids }: { ids: number[] }) {
-  const { vote } = useApp();
+  const { vote, votes, loadVotes } = useApp();
   const [items, setItems] = useState<Item[]>([]),
-    [done, setDone] = useState<number>();
+    [busy, setBusy] = useState<number[]>([]),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [reload, setReload] = useState(0);
+  const pending = useRef(new Set<number>());
+  const idsKey = ids.join(",");
   useEffect(() => {
-    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`)
-      .then((d) => setItems(d.items))
-      .catch(() => {});
-  }, [ids]);
-  const total = items.reduce((n, i) => n + (i.score || 0), 0);
+    let active = true;
+    const optionIds = idsKey;
+    setItems([]);
+    setLoading(true);
+    setError("");
+    if (!optionIds) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${optionIds}`)
+      .then((d) => {
+        if (!active) return;
+        setItems(d.items);
+        d.items.forEach((item) => loadVotes(item.id));
+      })
+      .catch((e) => {
+        if (active) setError((e as Error).message || "Could not load poll options");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [idsKey, reload, loadVotes]);
+  const scores = items.map((item) => votes[item.id]?.score ?? item.score ?? 0);
+  const total = scores.reduce((sum, score) => sum + score, 0);
+  async function choose(item: Item) {
+    if (pending.current.has(item.id)) return;
+    pending.current.add(item.id);
+    setBusy((previous) => [...previous, item.id]);
+    try {
+      await vote(item);
+    } finally {
+      pending.current.delete(item.id);
+      setBusy((previous) => previous.filter((id) => id !== item.id));
+    }
+  }
   return (
     <div className="poll">
-      {items.map((i) => (
-        <button
-          key={i.id}
-          onClick={async () => {
-            if (await vote(i)) {
-              setDone(i.id);
-            }
-          }}
-        >
-          <span
-            className="poll-bar"
-            style={{ width: `${total ? ((i.score || 0) / total) * 100 : 0}%` }}
-          />
-          <span>
-            {plain(i.text)} {done === i.id && <Check size={14} />}
-          </span>
-          <b>{i.score || 0}</b>
-        </button>
-      ))}
-      <small>{total} votes on Hacker News</small>
+      {loading && <p>Loading poll…</p>}
+      {error && (
+        <div className="inline-error" role="alert">
+          <span>{error}</span>
+          <button onClick={() => setReload((value) => value + 1)}>Retry</button>
+        </div>
+      )}
+      {!loading && !error && items.map((item, index) => {
+        const score = scores[index];
+        const liked = votes[item.id]?.liked || false;
+        const voting = busy.includes(item.id);
+        return (
+          <button
+            key={item.id}
+            disabled={voting}
+            aria-pressed={liked}
+            aria-label={`${plain(item.text)}${liked ? ", upvoted" : ", vote on Hacker News"}`}
+            onClick={() => void choose(item)}
+          >
+            <span
+              className="poll-bar"
+              style={{ width: `${total ? (score / total) * 100 : 0}%` }}
+            />
+            <span>
+              {plain(item.text)} {liked && <Heart size={14} fill="currentColor" />}
+              {voting && <LoaderCircle size={14} className="spin" />}
+            </span>
+            <b>{score}</b>
+          </button>
+        );
+      })}
+      {!loading && !error && <small>{total} votes on Hacker News</small>}
     </div>
   );
 }
