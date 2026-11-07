@@ -1,5 +1,6 @@
 import { notificationResponse } from "@/lib/notification-api";
-import { getItem, getItems, upstream, type Item } from "@/lib/hn";
+import { getItem, getItems, upstream } from "@/lib/hn";
+import { canonicalSearchResults } from "@/lib/search-results";
 export async function GET(req: Request) {
   try {
     const p = new URL(req.url).searchParams,
@@ -98,21 +99,7 @@ export async function GET(req: Request) {
         `https://hn.algolia.com/api/v1/${p.get("sort") === "new" ? "search_by_date" : "search"}?${params}`,
       );
       result = {
-        items: data.hits.map(
-          (h) =>
-            ({
-              id: Number(h.objectID),
-              type: tags,
-              by: h.author,
-              title: h.title || h.story_title,
-              text: h.comment_text || h.story_text,
-              url: h.url,
-              time: h.created_at_i,
-              score: h.points,
-              descendants: h.num_comments,
-              parent: h.parent_id,
-            }) as Item,
-        ),
+        items: await canonicalSearchResults(data.hits, itemsById),
         pages: data.nbPages,
         total: data.nbHits,
       };
