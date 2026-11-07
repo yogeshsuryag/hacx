@@ -12,6 +12,7 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_massive_colossus.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_tan_mystique.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_shocking_human_cannonball.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_concerned_menace.sql
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
@@ -34,7 +35,7 @@ npm run build
 - `components/screen-cache.tsx`, `lib/screen-cache.ts`: retained navigation state, bounded recent details, and anchored scroll restoration.
 - `components/feed.tsx`, `discovery.tsx`, `discussion.tsx`: feeds, search, profiles, library, replies.
 - `components/stories.tsx`, `common.tsx`: posts, nested comments, safe rich text, dialogs and shared controls.
-- `components/settings.tsx`, `dialogs.tsx`: preferences, account sign-in, posting.
+- `components/settings.tsx`, `components/device-alerts.tsx`, `dialogs.tsx`: preferences, device notification lifecycle, account sign-in, posting.
 - `lib/client.ts`: public-data cache, durable sync queue, and local-storage helpers.
 - `lib/navigation.ts`: feed validation, canonical view URLs, and the non-secret Home preference cookie.
 - `lib/hn.ts`, `hn-forms.ts`: public HN data and parsing for user-directed account actions.
@@ -47,7 +48,7 @@ npm run build
 - `app/api/social`: Hacx library, preferences, follows, quotes and reposts.
 - `db/schema.ts`, `drizzle/`: durable data and schema migrations.
 - `public/sw.js`: public content and shell caching; never caches account or personal-state endpoints.
-- `lib/web-push.ts`: validated, encrypted Web Push transport; closed-app integration remains in progress in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
+- `lib/web-push.ts`, `lib/push-client.ts`, `public/push-store.js`: encrypted Web Push transport and shared foreground/background device receipts. Implementation and deployment status: [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 
 Offline cache storage is optional. Cache read, write, quota, and cleanup failures cannot replace a successful network response; writes run in the service worker's background lifetime. Eviction preserves the launch shell. Previously cached public content remains available during network failures, while account, personal-state, and explicit fresh requests bypass the public cache.
 
@@ -69,19 +70,13 @@ Typography uses a platform UI font stack instead of externally hosted fonts, fol
 
 ## Verification limits
 
-`node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/`. Run its storage checks to exercise real IndexedDB transactions and the module service-worker handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and never requests notification permission or creates a push subscription. It does not establish real notification delivery.
+`node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/` for IndexedDB transactions and the module service-worker protocol-version-2 handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and does not request notification permission or create a push subscription. Harness coverage is not proof of real OS notification delivery. Background implementation and production evidence gaps are summarized in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
-The 6 November continuity check used the production build with an isolated loopback HN fixture: 48 retained feed rows, own-profile pagination beyond 48 contributions, expanded/collapsed nested replies, and all 107 comment rows without duplicates after a reply. Native button input preserved the feed's visible item and pixel offset across publication/back; explicit refresh showed new content at a 390×844 viewport without horizontal overflow. Locator/browser-back automation intermittently remounted the whole document, so those runs do not establish continuity. Physical-device behavior and real HN writes remain unverified.
+Earlier isolated browser and fixture checks covered retained navigation state, offline-cache fallback, article rendering, typography and touch-target sizing at desktop phone-sized viewports. They do not establish installed PWA behavior or physical-device continuity. Real HN account actions and physical-device behavior remain unverified. These historical observations are not a current acceptance run; the last all-unit run passed 177 tests before recent URL changes, and the root project will rerun it. No later result is claimed here.
 
-The 7 November offline check loaded a real HN discussion in the production preview, stopped the preview server, reloaded its deep link with 25 cached comments, and returned to a feed with 24 cached posts. A failed fresh request retained the discussion; restarting the server and refreshing returned HTTP 200 with the comments still present. This simulates an unavailable origin, not the OS offline state or installed behavior on a physical phone. Service-worker regression tests exercise storage denial, quota errors, slow writes, offline shell fallback, eviction, and private-response exclusions.
-
-The 7 November article-preview check compared a real no-image post before and after, then used isolated fixtures for actual images, broken images, long domains, keyboard focus, Compact feed, and dark appearance. At a 390×844 viewport the fixtures had no horizontal overflow and real images kept their 170px media area. Mobbin reference search required a paid plan, so this change follows the user's instruction to remove redundant decoration and text; it is not a verified comparison with current X screens. Physical-device behavior remains unverified.
-
-The 7 November typography check used guest and signed-in fixtures with writes blocked. At a 320px viewport, search fields and filters computed to 16px, filters and post/comment actions reached 44px, and no horizontal overflow appeared. Sign-in fields computed to 16px; composer title/text/URL fields computed to 17/16/16px. Clear-search focus and an empty query survived reload and tab switching. Link and text drafts survived closing and reopening the composer. These desktop viewport checks do not establish iPhone keyboard zoom, virtual-keyboard behavior, or physical-device font rendering; those still require device verification.
-
-Reply discovery scans all submitted contribution IDs in resumable batches and offers older replies. Candidates come from Algolia’s index and are checked against HN for ownership and moderation; indexing delays can delay discovery, and inaccessible index pages produce an error rather than a complete-history claim. Progress is preserved visually during scans; interrupted scans restart the current page. Reply alerts poll while Hacx is open with a five-minute overlap and deduplication. A fresh visit establishes a recent baseline rather than delivering a backlog of OS alerts; the in-app list covers older indexed activity. Background Web Push delivery and reader mode are not configured. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Author forms, publication matching, lost-response recovery, concurrent attempts, and confirmation logic have structural fixture tests. Authenticated HN forms and real mutations have not been exercised with a real account. Index delays, unavailable edit forms, or an unmatched upstream result may leave a publication pending; checks never resend it. Other HN account-management and moderation actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
+Reply discovery scans submitted contribution IDs in resumable batches. Candidates come from Algolia and are checked against HN for ownership and moderation; indexing delays or inaccessible pages can delay or limit discovery. Foreground alerts poll while Hacx is open; background push is implemented but production delivery is not configured. See [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md) for current implementation and evidence gaps. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Author forms, publication matching, lost-response recovery, concurrent attempts, and confirmation logic have structural fixture coverage. Authenticated HN forms and real mutations have not been exercised with a real account. An unmatched upstream result may leave a publication pending; checks never resend it. Other HN account-management and moderation actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
 
 ## Hosting
 
