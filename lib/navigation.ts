@@ -24,7 +24,8 @@ export function homeFeed(value: unknown): FeedName | undefined {
 
 export function viewFromURL(search = location.search): View {
   const p = new URLSearchParams(search);
-  if (p.has("post")) return { screen: "post", id: Number(p.get("post")) };
+  const id = Number(p.get("post"));
+  if (p.has("post") && Number.isSafeInteger(id) && id > 0) return { screen: "post", id };
   if (p.has("user")) return { screen: "profile", name: p.get("user")! };
   const screen = p.get("view") || "home";
   const view: View = {
@@ -42,6 +43,15 @@ export function viewFromURL(search = location.search): View {
     Object.assign(view, state);
   }
   return view;
+}
+
+export function viewFromSearchParams(params: Record<string, string | string[] | undefined>): View {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) search.set(key, first);
+  }
+  return viewFromURL(search.toString());
 }
 
 export function viewURL(view: View) {

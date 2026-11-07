@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { homeFeed } from "@/lib/navigation";
+import { homeFeed, viewFromSearchParams } from "@/lib/navigation";
 import Hacx from "@/components/hacx";
 import { ClockProvider } from "@/components/time";
 import { getItem, getItems, upstream, plain, frontPage } from "@/lib/hn";
@@ -49,17 +49,8 @@ export default async function Home({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const p = await searchParams,
-    id = Number(p.post);
-  const initialView =
-    Number.isSafeInteger(id) && id > 0
-      ? { screen: "post", id }
-      : typeof p.user === "string"
-        ? { screen: "profile", name: p.user }
-        : {
-            screen: typeof p.view === "string" ? p.view : "home",
-            q: typeof p.q === "string" ? p.q : undefined,
-          };
+  const p = await searchParams;
+  const initialView = viewFromSearchParams(p);
   const jar = await cookies();
   const initialFeed =
     homeFeed(Array.isArray(p.feed) ? p.feed[0] : p.feed) ||
@@ -72,7 +63,7 @@ export default async function Home({
           .then((ids) => getItems(ids.slice(0, 24)))
           .catch(() => []);
   const initialItem =
-    initialView.screen === "post" ? await getItem(id).catch(() => null) : null;
+    initialView.screen === "post" ? await getItem(initialView.id!).catch(() => null) : null;
   return (
     <ClockProvider initialNow={Date.now()}>
       <Hacx

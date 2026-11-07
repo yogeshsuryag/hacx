@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeFeed, homeFeeds, viewFromURL, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
+import { homeFeed, homeFeeds, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
 
 test("every Home feed has a canonical reloadable URL", () => {
   for (const feed of homeFeeds) {
@@ -34,6 +34,27 @@ test("Explore search state round-trips canonical query and filters in stable ord
   const url = viewURL(view);
   assert.equal(url, "/?view=explore&q=C%2B%2B+%2F+Rust+%26+Go&type=comment&sort=new&period=week");
   assert.deepEqual(viewFromURL(url.slice(1)), { ...view, feed: undefined });
+});
+
+test("server search params initialize direct Explore links and reload state", () => {
+  const query = "C++ / Rust & Go";
+  assert.deepEqual(viewFromSearchParams({
+    view: "explore", q: query, type: "comment", sort: "new", period: "week",
+  }), {
+    screen: "explore", q: query, feed: undefined,
+    type: "comment", sort: "new", period: "week",
+  });
+  assert.deepEqual(viewFromSearchParams({ view: "explore", type: ["comment", "story"], sort: "new", period: "day" }), {
+    screen: "explore", q: "", feed: undefined,
+    type: "comment", sort: "new", period: "day",
+  });
+  assert.deepEqual(viewFromSearchParams({ post: "not-an-id", user: "alice", view: "explore", q: "saved" }), {
+    screen: "profile", name: "alice",
+  });
+  assert.deepEqual(viewFromSearchParams({ post: "9007199254740992", view: "explore", q: "saved" }), {
+    screen: "explore", q: "saved", feed: undefined,
+    type: "story", sort: "relevance", period: "all",
+  });
 });
 
 test("Explore defaults, invalid fields and old query-only URLs remain safe", () => {
