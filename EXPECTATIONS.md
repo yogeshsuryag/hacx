@@ -40,9 +40,9 @@ Research technology for this use case, especially navigation latency, state rete
 
 Apply the UX/DX/AX decision rule already recorded in `AGENTS.md`: intuitive behavior for users, maintainable implementation for developers, and predictable interfaces that agents can inspect and operate. Verify existing behavior after changes. Use Git checkpoints and keep credentials outside the repository. The user authorized creating an HN account with connected Gmail if necessary; that authorization is not evidence that account creation succeeded. Inspect current account state before repeating signup attempts.
 
-## Delegation and token use
+## Delegation
 
-- Follow the delegation rule in `AGENTS.md`: prefer Pi fanout in separate Git worktrees when it improves completion speed and efficiency, then review, verify, and merge the results. The user's latest instruction replaces the earlier token-savings-only restriction. Keep small or tightly coupled work local.
+- Follow the delegation rule in `AGENTS.md`: prefer Pi fanout in separate Git worktrees when it improves completion speed and efficiency, then review, verify, and merge the results. Keep small or tightly coupled work local.
 - Give Pi bounded work within its available tools. Verify the installed command syntax rather than inventing flags. If Pi has no fanout flag, launch independent Pi processes in their assigned worktrees. Use Pi's configured model and thinking settings unless the task warrants an explicit change.
 - Keep connector-dependent and account operations in the chat that owns those capabilities. Pi may not have the same connectors; pass the necessary non-secret material instead of assuming access.
 - If Pi cannot handle the task, use Codex subagents when delegation is faster and more efficient. Explicitly select **Luna (`gpt-6-luna`) or Terra (`gpt-6.1-terra`) only**. Choose reasoning effort to suit the task; do not inherit a different model by default.
