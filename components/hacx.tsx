@@ -54,7 +54,7 @@ import { ScreenCache } from "@/components/screen-cache";
 import { Discussion } from "@/components/discussion";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
-import { runOwnedVoteOperation } from "@/lib/vote-operation";
+import { createVoteOrdering } from "@/lib/vote-operation";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -99,7 +99,8 @@ export default function Hacx({
     main = useRef<HTMLElement>(null),
     savedRef = useRef(saved),
     currentUser = useRef(user),
-    sessionEpoch = useRef(0);
+    sessionEpoch = useRef(0),
+    voteOrdering = useRef(createVoteOrdering());
   savedRef.current = saved;
   currentUser.current = user;
   const notice = useCallback((s: string) => {
@@ -481,13 +482,14 @@ export default function Hacx({
       return false;
     }
     const session = { owner: user.id, epoch: sessionEpoch.current };
-    return runOwnedVoteOperation({
+    return voteOrdering.current.runWrite({
       session,
       isCurrent: (expected) => sessionEpoch.current === expected.epoch && currentUser.current?.id === expected.owner,
       run: () => api<{ voted: boolean; score?: number }>(
         "/api/account",
         { action: undo ? "unvote" : "vote", id: i.id, owner: session.owner },
       ),
+      item: i.id,
       onSuccess: (result) => {
         setVotes((prev) => ({ ...prev, [i.id]: { liked: result.voted, score: result.score } }));
         notice(undo ? "Upvote removed" : "Upvoted on Hacker News");
@@ -499,7 +501,7 @@ export default function Hacx({
     (id: number) => {
       if (!user || !navigator.onLine) return;
       const session = { owner: user.id, epoch: sessionEpoch.current };
-      void runOwnedVoteOperation({
+      void voteOrdering.current.runRead({
         session,
         isCurrent: (expected) => sessionEpoch.current === expected.epoch && currentUser.current?.id === expected.owner,
         run: () => api<{ votes: Record<number, { liked: boolean; score?: number }> }>(
