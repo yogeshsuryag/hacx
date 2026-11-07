@@ -2,7 +2,7 @@
 <style>body{font:16px system-ui;max-width:700px;margin:32px}button{font:inherit;padding:12px}pre{white-space:pre-wrap}</style>
 <h1>Hacx notification storage checks</h1><button id="run">Run storage checks</button><pre id="result" role="status">Ready</pre>
 <script type="module">
-import * as store from '/push-store.js';
+import * as store from '/push-store.js?v=2';
 const result=document.querySelector('#result'), button=document.querySelector('#run');
 const check=(ok,message)=>{if(!ok)throw Error(message);result.textContent+='\nPASS '+message;};
 const removeDB=()=>new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase('hacx-push');r.onsuccess=resolve;r.onerror=reject;r.onblocked=()=>reject(Error('Database cleanup blocked'));});
@@ -15,7 +15,7 @@ button.onclick=async()=>{
   registration=await navigator.serviceWorker.register('/sw.js',{type:'module',updateViaCache:'none'});
   await navigator.serviceWorker.ready;
   const capability=await new Promise((resolve,reject)=>{const c=new MessageChannel();const t=setTimeout(()=>reject(Error('Handshake timeout')),3000);c.port1.onmessage=e=>{clearTimeout(t);c.port1.close();resolve(e.data.version);};registration.active.postMessage({type:'hacx-push-capabilities'},[c.port2]);});
-  check(capability===1,'Actual module service worker installed and answered handshake');
+  check(capability===2,'Actual module service worker installed and answered handshake');
   check(await store.readPushState()===null,'Fresh storage is empty');
   const a=await store.setPushIdentity('alice',null);
   check(a.owner==='alice'&&!a.enabled,'Identity starts disabled');

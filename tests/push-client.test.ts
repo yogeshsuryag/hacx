@@ -149,7 +149,7 @@ function fixture(options: {
         handshakeCalls++;
         const port = transfer[0] as MessagePort | undefined;
         assert.ok(port, "worker capability handshake transfers a MessagePort");
-        port.postMessage({ version: 1 });
+        port.postMessage({ version: 2 });
         port.close();
       },
     },

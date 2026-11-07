@@ -30,6 +30,7 @@ function worker(clients: Record<string, unknown> = {}, response = Response.json(
       skipWaiting: () => { skips++; }, clients: { claim: async () => { claims++; } } },
     location: { origin: "https://hacx.test" }, URL, Response, MessageChannel, setTimeout, clearTimeout, AbortSignal,
     readPushState: storage.pushState || (async () => null),
+    PUSH_STORE_VERSION: 2,
     seenPush: storage.seenPush || (async () => false), markPushSeen: storage.markPushSeen || (async () => {}),
     clients,
     fetch: storage.fetch || (async () => response),
@@ -312,5 +313,5 @@ test("failed notification display does not mark a reply as delivered", async () 
 test("service worker advertises the guarded push protocol", () => {
   const instance = worker(); let version = 0;
   instance.handlers.get("message")!({ data: { type: "hacx-push-capabilities" }, ports: [{ postMessage: (data: { version: number }) => { version = data.version; } }] });
-  assert.equal(version, 1);
+  assert.equal(version, 2);
 });

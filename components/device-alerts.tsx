@@ -173,10 +173,12 @@ export function DeviceAlerts({
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("hacx-push-change", refresh);
+    navigator.serviceWorker?.addEventListener("controllerchange", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       window.removeEventListener("hacx-push-change", refresh);
+      navigator.serviceWorker?.removeEventListener("controllerchange", refresh);
     };
   }, [active, readSettings]);
 

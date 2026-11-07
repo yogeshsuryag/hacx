@@ -52,7 +52,7 @@ async function verifyWorker(registration: Registration | undefined) {
       if (ok) resolve(); else reject(new Error("Reload Hacx to update notification support."));
     };
     const timer = setTimeout(() => finish(false), 2000);
-    channel.port1.onmessage = event => finish(event.data?.version === 1);
+    channel.port1.onmessage = event => finish(event.data?.version === 2);
     try { registration.active!.postMessage({ type: "hacx-push-capabilities" }, [channel.port2]); }
     catch { channel.port2.close(); finish(false); }
   });
@@ -237,9 +237,9 @@ export function supportsDevicePush() {
 const browserClient = createPushClient({
   async store() {
     bridge();
-    const url = new URL("/push-store.js", location.origin).href;
+    const url = new URL("/push-store.js?v=2", location.origin).href;
     const store: PushStore = await import(/* @vite-ignore */ url);
-    if (store.PUSH_STORE_VERSION !== 1) throw new Error("Reload Hacx to update notification support.");
+    if (store.PUSH_STORE_VERSION !== 2) throw new Error("Reload Hacx to update notification support.");
     return store;
   },
   async request(owner, body) {

@@ -1,4 +1,4 @@
-export const PUSH_STORE_VERSION = 1;
+export const PUSH_STORE_VERSION = 2;
 /** @typedef {{owner:string|null,revision:string,enabled:boolean,device:string|null,registered:number|null}} PushState */
 function validState(state) {
   return state && typeof state.revision === "string" && /^[a-f0-9-]{36}$/.test(state.revision) &&

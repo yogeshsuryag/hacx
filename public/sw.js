@@ -1,4 +1,4 @@
-import { readPushState, seenPush, markPushSeen } from './push-store.js';
+import { PUSH_STORE_VERSION, readPushState, seenPush, markPushSeen } from './push-store.js?v=2';
 const VERSION='hacx-v2';
 const SHELL=['/','/favicon.svg','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png'];
 self.addEventListener('install',event=>{
@@ -53,7 +53,7 @@ self.addEventListener('fetch',event=>{
 });
 let pushChain=Promise.resolve();
 self.addEventListener('message',event=>{
- if(event.data?.type==='hacx-push-capabilities')event.ports[0]?.postMessage({version:1});
+ if(event.data?.type==='hacx-push-capabilities')event.ports[0]?.postMessage({version:PUSH_STORE_VERSION});
 });
 function validReplyPush(d){
  return d&&typeof d.owner==='string'&&/^[\w-]{1,32}$/.test(d.owner)&&
