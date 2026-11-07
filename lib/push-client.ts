@@ -9,7 +9,7 @@ type Registration = {
 type ServerState = { configured: boolean; publicKey: string | null; device: string | null; registered: number | null;
   issue: "delivery_rejected" | null; revision: string | null };
 export type PushSnapshot = Pick<ServerState, "configured" | "issue"> & {
-  enabled: boolean; supported: boolean; permission: NotificationPermission | "unsupported";
+  enabled: boolean; supported: boolean; permission: NotificationPermission | "unsupported"; localRevision: string;
 };
 export type PushClientDependencies = {
   store(): Promise<PushStore>;
@@ -104,16 +104,20 @@ export function createPushClient(deps: PushClientDependencies) {
       local = await store.readPushState();
       deps.changed();
     }
-    return { configured: server.configured, issue: server.issue, enabled, supported, permission: deps.permission() };
+    if (!local || local.owner !== owner) throw changedAccount();
+    return { configured: server.configured, issue: server.issue, enabled, supported, permission: deps.permission(), localRevision: local.revision };
   }
-  async function enable(owner: string, permission: Promise<NotificationPermission>) {
+  async function enable(owner: string, permission: Promise<NotificationPermission>, expectedRevision: string) {
     // The caller starts this permission promise synchronously in the explicit click handler.
     if (await permission !== "granted") throw new Error("Allow Hacx notifications in your browser settings, then try again.");
     if (!deps.supported()) throw new Error("Push notifications aren’t supported in this browser.");
     await deps.lock(async () => {
       const store = await deps.store(), initial = await store.readPushState();
-      if (initial?.owner !== owner) throw changedAccount();
-      if (initial.enabled) return;
+      if (initial?.owner !== owner || initial.revision !== expectedRevision) throw changedAccount();
+      if (initial.enabled) {
+        if ((await inspect(owner)).enabled) return;
+        throw changedAccount();
+      }
       const server = await readServer(owner);
       if (!server.configured) throw new Error("Reply delivery is temporarily unavailable. Try again shortly.");
       const key = applicationKey(server.publicKey);
@@ -145,6 +149,7 @@ export function createPushClient(deps: PushClientDependencies) {
     });
   }
   async function suspend(owner: string) {
+    deps.changed(owner);
     const store = await deps.store(), off = await store.disablePushState(owner);
     deps.changed(off ? owner : undefined); await closeNotifications(owner);
     return off?.revision;

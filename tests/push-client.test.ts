@@ -188,8 +188,10 @@ function fixture(options: {
     changed: () => { changedCalls++; },
   };
   const client = createPushClient(deps);
+  const controlledClient = { ...client, enable: (owner: string, permission: Promise<NotificationPermission>, revision = store.snapshot()?.revision || "") =>
+    client.enable(owner, permission, revision) };
   return {
-    client,
+    client: controlledClient,
     store,
     requests,
     notifications,
@@ -339,6 +341,17 @@ test("a disable revision change while registration is pending cannot resurrect l
   assert.equal(f.subscriptions[0].unsubscribeCount, 1);
 });
 
+test("a permission prompt resolved after logout cannot adopt the newer suspended revision", async () => {
+  const f = fixture();
+  let grant!: (permission: NotificationPermission) => void;
+  const pending = f.client.enable(OWNER, new Promise(resolve => { grant = resolve; }));
+  await f.client.suspend(OWNER);
+  grant("granted");
+  await assert.rejects(pending, /account or notification settings changed/);
+  assert.equal(f.store.snapshot()?.enabled, false);
+  assert.equal(f.subscribeCalls, 0);
+});
+
 test("disable closes only this owner's alerts and guards locally before conditional server revocation", async () => {
   const f = fixture({
     state: enabledState(),
@@ -428,6 +441,17 @@ test("background delivery is active only for the matching enabled owner", async 
   assert.ok(await f.store.setPushIdentity("bob", current.revision));
   assert.equal(await f.client.active(OWNER), false);
   assert.equal(await f.client.active("bob"), false);
+});
+
+test("a repeated enable verifies the current session and native registration instead of trusting local opt-in", async () => {
+  const valid = fixture({ state: enabledState(), initialEndpoint: ENDPOINT, server: { ...SERVER, device: DEVICE, registered: REGISTERED } });
+  await valid.client.enable(OWNER, Promise.resolve("granted"));
+  assert.equal(valid.requests.length, 1);
+  assert.equal(valid.subscribeCalls, 0);
+  const stale = fixture({ state: enabledState(), initialEndpoint: ENDPOINT });
+  await assert.rejects(stale.client.enable(OWNER, Promise.resolve("granted")), /account or notification settings changed/);
+  assert.equal(stale.store.snapshot()?.enabled, false);
+  assert.equal(stale.subscribeCalls, 0);
 });
 
 test("inspect invalidates a server/native mismatch only if its local revision is unchanged", async (t) => {

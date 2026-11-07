@@ -717,7 +717,7 @@ export default function Hacx({
               ) : screen.screen === "notifications" ? (
                 <Notifications active={active} />
               ) : screen.screen === "settings" ? (
-                <PreferencesScreen update={update} install={() => void install()} />
+                <PreferencesScreen update={update} install={() => void install()} active={active} />
               ) : (
                 <About />
               )

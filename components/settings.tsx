@@ -21,9 +21,11 @@ import { DeviceAlerts } from "@/components/device-alerts";
 export function PreferencesScreen({
   update,
   install,
+  active = true,
 }: {
   update: (p: Partial<Preferences>) => void;
   install: () => void;
+  active?: boolean;
 }) {
   const { prefs, user, nav, saved, login } = useApp();
   function exportData() {
@@ -126,7 +128,7 @@ export function PreferencesScreen({
           <Plus size={16} />
           Install Hacx
         </button>
-        <DeviceAlerts update={update} />
+        <DeviceAlerts update={update} active={active} />
       </section>
       <section className="settings-section">
         <div className="setting-title">

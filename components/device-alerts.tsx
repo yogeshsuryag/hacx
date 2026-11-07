@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Preferences } from "@/lib/client";
 import {
   disableDevicePush,
@@ -41,13 +41,17 @@ function errorText(error: unknown, fallback: string) {
 
 export function DeviceAlerts({
   update,
+  active = true,
 }: {
   update: (p: Partial<Preferences>) => void;
+  active?: boolean;
 }) {
   const { user, prefs, login, notice } = useApp();
   const owner = user?.id ?? null;
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   const [device, setDevice] = useState<{
     owner: string;
@@ -62,14 +66,17 @@ export function DeviceAlerts({
     previous: boolean;
   } | null>(null);
   const busyRef = useRef(false);
+  const pendingKind = useRef<"push" | "foreground" | null>(null);
   const readId = useRef(0);
   const actionId = useRef(0);
   const lastOwner = useRef<string | null | undefined>(undefined);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retryFocus = useRef<HTMLElement | null>(null);
   const [, setPermissionRevision] = useState(0);
 
   const readSettings = useCallback(
     async (targetOwner: string, clearRetryable = false) => {
-      if (ownerRef.current !== targetOwner) return;
+      if (!activeRef.current || ownerRef.current !== targetOwner) return;
       const requestId = ++readId.current;
       setReadingOwner(targetOwner);
       try {
@@ -114,6 +121,7 @@ export function DeviceAlerts({
       lastOwner.current = owner;
       actionId.current++;
       busyRef.current = false;
+      pendingKind.current = null;
       setBusy(false);
       setPendingPush(null);
       setReadingOwner(null);
@@ -121,13 +129,42 @@ export function DeviceAlerts({
       setReadError(null);
       setActionError(null);
     }
-    if (owner) void readSettings(owner);
+    if (owner && active) void readSettings(owner);
     return () => {
       readId.current++;
+      retryFocus.current = null;
     };
-  }, [owner, readSettings]);
+  }, [owner, active, readSettings]);
 
   useEffect(() => {
+    const cancelForeground = (event: Event) => {
+      if ((event as CustomEvent<{ foregroundOff?: boolean }>).detail?.foregroundOff && pendingKind.current === "foreground") {
+        actionId.current++;
+        pendingKind.current = null;
+        busyRef.current = false;
+        setBusy(false);
+      }
+    };
+    window.addEventListener("hacx-push-change", cancelForeground);
+    return () => {
+      actionId.current++;
+      window.removeEventListener("hacx-push-change", cancelForeground);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const section = retryFocus.current;
+    if (!section || readingOwner === owner || readError || actionError) return;
+    retryFocus.current = null;
+    if (section.getClientRects().length && document.activeElement === document.body) {
+      const target = section.querySelector<HTMLButtonElement>('[aria-label="Push notifications"]:not(:disabled)') ||
+        section.querySelector<HTMLButtonElement>('[aria-label="Reply alerts while Hacx is open"]:not(:disabled)');
+      target?.focus({ preventScroll: true });
+    }
+  }, [device, readingOwner, owner, readError, actionError]);
+
+  useEffect(() => {
+    if (!active) return;
     const refresh = () => {
       setPermissionRevision((revision) => revision + 1);
       const currentOwner = ownerRef.current;
@@ -141,11 +178,12 @@ export function DeviceAlerts({
       window.removeEventListener("online", refresh);
       window.removeEventListener("hacx-push-change", refresh);
     };
-  }, [readSettings]);
+  }, [active, readSettings]);
 
-  function beginAction() {
+  function beginAction(kind: "push" | "foreground") {
     if (busyRef.current) return null;
     busyRef.current = true;
+    pendingKind.current = kind;
     const id = ++actionId.current;
     setBusy(true);
     return id;
@@ -158,6 +196,7 @@ export function DeviceAlerts({
   function finishAction(targetOwner: string, id: number) {
     if (!isCurrentAction(targetOwner, id)) return;
     busyRef.current = false;
+    pendingKind.current = null;
     setBusy(false);
   }
 
@@ -170,6 +209,8 @@ export function DeviceAlerts({
   }
 
   function retrySettings() {
+    if (document.activeElement === retryButton.current)
+      retryFocus.current = retryButton.current?.closest<HTMLElement>(".settings-section") || null;
     setPermissionRevision((revision) => revision + 1);
     if (owner) void readSettings(owner, true);
   }
@@ -183,13 +224,15 @@ export function DeviceAlerts({
     setActionError(null);
 
     if (!enabled) {
-      const id = beginAction();
+      const id = beginAction("push");
       if (id === null) return;
       setPendingPush({ owner, previous: true });
       void (async () => {
         try {
           await disableDevicePush(owner);
           if (!isCurrentAction(owner, id)) return;
+          setDevice(current => current?.owner === owner
+            ? { ...current, snapshot: { ...current.snapshot, enabled: false } } : current);
           setDevice((current) =>
             current?.owner === owner
               ? {
@@ -218,6 +261,11 @@ export function DeviceAlerts({
     }
 
     const snapshot = device?.owner === owner ? device.snapshot : null;
+    if (readError?.owner === owner || readingOwner === owner) {
+      setActionFeedback(owner, "Verify reply alert settings before enabling push notifications.", true);
+      void readSettings(owner);
+      return;
+    }
     if (!snapshot?.configured) {
       setActionFeedback(
         owner,
@@ -247,7 +295,7 @@ export function DeviceAlerts({
       return;
     }
 
-    const id = beginAction();
+    const id = beginAction("push");
     if (id === null) return;
     setPendingPush({ owner, previous: false });
     let permissionPromise: Promise<NotificationPermission>;
@@ -273,8 +321,10 @@ export function DeviceAlerts({
 
     void (async () => {
       try {
-        await enableDevicePush(owner, permissionPromise);
+        await enableDevicePush(owner, permissionPromise, snapshot.localRevision);
         if (!isCurrentAction(owner, id)) return;
+        setDevice(current => current?.owner === owner
+          ? { ...current, snapshot: { ...current.snapshot, enabled: true, permission: notificationPermission() } } : current);
         setDevice((current) =>
           current?.owner === owner
             ? {
@@ -330,7 +380,7 @@ export function DeviceAlerts({
       return;
     }
 
-    const id = beginAction();
+    const id = beginAction("foreground");
     if (id === null) return;
     let permissionPromise: Promise<NotificationPermission>;
     try {
@@ -401,18 +451,21 @@ export function DeviceAlerts({
       : null);
   const reading = readingOwner === owner;
   const showForeground = !pushOn;
+  const inspecting = Boolean(owner && !snapshot && readError?.owner !== owner);
 
   return (
     <>
-      {snapshot && (snapshot.configured || snapshot.enabled) && (
+      {inspecting && <Toggle checked={false} onChange={() => {}} title="Reply alerts" busy />}
+      {!inspecting && snapshot && (snapshot.configured || snapshot.enabled) && (
         <Toggle
           checked={currentPendingPush ? currentPendingPush.previous : snapshot.enabled}
           onChange={changePush}
           title="Push notifications"
           busy={busy}
+          disabled={!pushOn && (reading || readError?.owner === owner)}
         />
       )}
-      {showForeground && (
+      {!inspecting && showForeground && (
         <Toggle
           checked={foregroundOn}
           onChange={changeForeground}
@@ -425,6 +478,7 @@ export function DeviceAlerts({
           <p className="inline-error">{feedback.message}</p>
           {feedback.retry && (
             <button
+              ref={retryButton}
               type="button"
               className="text-link"
               aria-label="Retry notification settings"
