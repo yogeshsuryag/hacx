@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPushState, setPushIdentity, enablePushState, seenPush, markPushSeen } from "../public/push-store.js";
+import { readPushState, setPushIdentity, enablePushState, seenPush, markPushSeen, unseenPushKeys, markPushesSeen } from "../public/push-store.js";
 
 test("notification storage denial produces an actionable error for every operation", async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
@@ -9,7 +9,8 @@ test("notification storage denial produces an actionable error for every operati
   } });
   try {
     for (const operation of [readPushState, () => setPushIdentity("alice", null),
-      () => seenPush("fixture", 1), () => markPushSeen("fixture", 1)])
+      () => seenPush("fixture", 1), () => markPushSeen("fixture", 1),
+      () => unseenPushKeys(["fixture"], 1), () => markPushesSeen(["fixture"], 1)])
       await assert.rejects(operation(), /^Error: Device notification storage is unavailable\.$/);
   } finally {
     if (previous) Object.defineProperty(globalThis, "indexedDB", previous);

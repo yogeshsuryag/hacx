@@ -88,25 +88,41 @@ export function disablePushState(owner, expectedRevision) {
     ? { ...current, revision: crypto.randomUUID(), enabled: false } : null);
 }
 
-/** @param {string} key @param {number} now @returns {Promise<boolean>} */
-export async function seenPush(key, now) {
+/** @param {string[]} keys @param {number} now @returns {Promise<string[]>} */
+export async function unseenPushKeys(keys, now) {
+  const requested = [...new Set(keys)];
+  if (!requested.length) return [];
   const db = await openStore();
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction("seen"), read = tx.objectStore("seen").get(key);
-      read.onsuccess = () => resolve(Boolean(read.result && read.result.expires > now));
+      const tx = db.transaction("seen"), store = tx.objectStore("seen");
+      const unseen = new Set(requested);
+      for (const key of requested) {
+        const read = store.get(key);
+        read.onsuccess = () => {
+          if (read.result && read.result.expires > now) unseen.delete(key);
+        };
+      }
+      tx.oncomplete = () => resolve(requested.filter(key => unseen.has(key)));
       tx.onabort = tx.onerror = () => reject(new Error("Device notification storage is unavailable."));
     });
   } finally { db.close(); }
 }
 
-/** @param {string} key @param {number} now */
-export async function markPushSeen(key, now) {
+/** @param {string} key @param {number} now @returns {Promise<boolean>} */
+export async function seenPush(key, now) {
+  return !(await unseenPushKeys([key], now)).includes(key);
+}
+
+/** @param {string[]} keys @param {number} now */
+export async function markPushesSeen(keys, now) {
+  const unique = [...new Set(keys)];
+  if (!unique.length) return;
   const db = await openStore();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction("seen", "readwrite"), store = tx.objectStore("seen");
-      store.put({ key, expires: now + 172800000 });
+      for (const key of unique) store.put({ key, expires: now + 172800000 });
       const old = store.index("expires").openCursor(IDBKeyRange.upperBound(now));
       let removed = 0;
       old.onsuccess = () => {
@@ -117,4 +133,9 @@ export async function markPushSeen(key, now) {
       tx.onabort = tx.onerror = () => reject(new Error("Device notification storage is unavailable."));
     });
   } finally { db.close(); }
+}
+
+/** @param {string} key @param {number} now */
+export function markPushSeen(key, now) {
+  return markPushesSeen([key], now);
 }

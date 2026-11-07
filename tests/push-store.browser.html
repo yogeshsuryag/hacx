@@ -34,6 +34,9 @@ button.onclick=async()=>{
   await store.markPushSeen('fixture',1000);
   check(await store.seenPush('fixture',1001),'Shown reply receipt persists');
   check(!await store.seenPush('fixture',172801001),'Old reply receipt expires');
+  await store.markPushesSeen(['reply:alice:1','reply:alice:2','reply:alice:1'],2000);
+  check(JSON.stringify(await store.unseenPushKeys(['reply:alice:2','reply:alice:3','reply:alice:1','reply:alice:3'],2001))===JSON.stringify(['reply:alice:3']),'Batch reads deduplicate input and preserve unseen order');
+  check(JSON.stringify(await store.unseenPushKeys(['reply:alice:2','reply:alice:3','reply:alice:1'],172802001))===JSON.stringify(['reply:alice:2','reply:alice:3','reply:alice:1']),'Batch receipt expiry is preserved');
   await new Promise((resolve,reject)=>{const r=indexedDB.open('hacx-push',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('state','readwrite');tx.objectStore('state').put({invalid:true},'device');tx.oncomplete=()=>{db.close();resolve();};tx.onabort=reject;};r.onerror=reject;});
   check(await store.readPushState()===null,'Corrupt state fails closed');
   check((await store.setPushIdentity(null,null)).enabled===false,'Explicit setup repairs corrupt state');
