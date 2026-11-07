@@ -8,7 +8,7 @@ export async function runReplySchedule(env: SchedulerEnv, fetcher: typeof fetch 
   for (let i = 0; i < 8; i++) {
     let response: Response;
     try {
-      response = await fetcher(TARGET, { method: "POST", redirect: "error", signal: AbortSignal.timeout(90000), headers: {
+      response = await fetcher(TARGET, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(90000), headers: {
         Authorization: `Bearer ${env.HACX_DISPATCH_KEY}`,
         "OAI-Sites-Authorization": `Bearer ${env.HACX_SITE_ACCESS}`,
       } });

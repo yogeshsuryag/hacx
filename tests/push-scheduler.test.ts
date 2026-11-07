@@ -9,7 +9,7 @@ test("scheduler sends both credentials only to the exact private dispatch URL an
   const result = await runReplySchedule(env, async (url, init) => {
     requests++;
     assert.equal(url, "https://hacx.fastgnome256.chatgpt.site/api/push/dispatch");
-    assert.equal(init?.method, "POST"); assert.equal(init?.redirect, "error");
+    assert.equal(init?.method, "POST"); assert.equal(init?.redirect, "manual");
     assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${env.HACX_DISPATCH_KEY}`);
     assert.equal(new Headers(init?.headers).get("OAI-Sites-Authorization"), `Bearer ${env.HACX_SITE_ACCESS}`);
     assert.ok(init?.signal);
@@ -28,6 +28,7 @@ test("scheduler stops when another dispatcher holds the lease", async () => {
 test("scheduler rejects login pages, failures and malformed receipts without echoing credentials", async () => {
   const secretError = new Error(JSON.stringify(env));
   for (const fetcher of [
+    async () => new Response(null, { status: 302, headers: { Location: "https://other.example/" } }),
     async () => new Response("login", { headers: { "Content-Type": "text/html" } }),
     async () => new Response("private error", { status: 503 }),
     async () => Response.json({ busy: false, more: true, scanned: 1000, accepted: 0 }),

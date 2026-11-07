@@ -4,7 +4,7 @@ Scheduled-only Worker for the existing private Hacx Site. There is no public fet
 
 ## Provision and verify
 
-Cloudflare signup, Wrangler authorization, Worker deployment, and secret provisioning are complete. Cron is registered as `*/2 * * * *`. Hosted dispatch and actual scheduled execution still need verification. Preserve the private Site audience and avoid paid-plan purchases.
+Cloudflare signup, Wrangler authorization, Worker deployment, and secret provisioning are complete. Cron is registered as `*/2 * * * *`. On 7 November at 10:10:40 UTC, scheduler version `15069e47-abfa-44bf-a437-f176369d8344` completed an automatic invocation and advanced the Site's D1 heartbeat. It had no subscribed devices, so this verifies unattended dispatch rather than notification delivery. Worker and preview URLs are disabled. Preserve the private Site audience and avoid paid-plan purchases. Read current state before repeating setup; preserve the configured keys.
 
 1. Generate VAPID keys once outside Git. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and a separate random 32-byte hex `PUSH_DISPATCH_KEY` through Sites runtime secrets. Preserve `HN_SESSION_KEY`.
 2. Obtain supported private Site service access from `get_site`. Its `siwc_bypass_bearer_token` goes only to the exact Hacx Site as `OAI-Sites-Authorization`. Verify its unattended validity; a local authoring-session success does not establish durability. Keep all credential values out of files, arguments and logs.

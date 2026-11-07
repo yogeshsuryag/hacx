@@ -6,13 +6,17 @@
 - `public/push-store.js` is shared by the page and module service worker. It stores account/device state and shared foreground/background reply receipts, supports bulk receipt reads/writes, and uses revision-checked identity and enable operations to fence stale account responses. Corrupt or unavailable storage fails closed. The service worker validates the payload and local account/device state, verifies the current session through the private account API, rechecks state after verification, serializes push events, and records successful displays.
 - Active settings refresh on focus, online, service-worker controller changes, and cross-tab push changes. Account identity reconciliation uses authoritative account responses and captured revisions so stale responses cannot replace newer state.
 - `drizzle/0004_concerned_menace.sql` adds session-bound push-operation revisions with cascading session cleanup. Device registrations and encrypted subscriptions are bound to active Hacx sessions; logout and session expiry remove them.
-- The protected dispatch endpoint, encrypted Web Push transport, resumable discovery/outbox, retry handling, and scheduled-only Worker are implemented. The scheduler is deployed with `*/2 * * * *`, both scheduler secrets are stored, and Site VAPID/dispatch secrets are configured. `PUSH_ENABLED=true` is set for verification; it takes effect on the next Site deployment. A live heartbeat and actual Cron execution remain to be verified.
+- The protected dispatch endpoint, encrypted Web Push transport, resumable discovery/outbox, retry handling, and scheduled-only Worker are implemented. The scheduler runs `*/2 * * * *`, its secrets and the Site VAPID/dispatch secrets are configured, and `PUSH_ENABLED=true` is active. An actual scheduled invocation and its persisted heartbeat were verified.
 
 ## Verification and limits
 
 On 7 November, the combined checkout passed 180 unit tests, typechecking, a production build, and nine local Worker HTTP checks. The real IndexedDB/module-service-worker harness passed all sixteen checks, including shared receipt batches and the version 2 handshake, without changing notification permission or creating a subscription. A read-only account fixture verified cached Settings refresh, service-error recovery, and restored keyboard focus after Retry. Explore checks verified filter deep links, reload, browser back, and unsubmitted-draft retention across filters and tab navigation.
 
-No real HN login, live push delivery, OS notification, physical phone behavior, hosted dispatch, or production Cron execution has been verified. Do not request notification permission or create a subscription merely to test.
+The latest combined check passed 187 automated tests, typechecking, a production build, and nine Worker HTTP checks. A private hosted dispatch returned HTTP 200 and persisted a heartbeat at 10:03:29 UTC. At 10:10:40 UTC, Cloudflare Cron invoked scheduler version `15069e47-abfa-44bf-a437-f176369d8344` successfully and advanced D1 `push_state.checked` to `1794046240159`, without another local request. This verifies stored scheduler credentials and unattended private-Site access. Both were empty batches: no device was subscribed and no provider delivery was attempted. API readback confirmed the Cron expression and disabled Worker/preview URLs.
+
+The first scheduled invocation exposed Workers' unsupported `redirect: "error"` mode. The actual scheduler failed a Workers-runtime regression before the fix and passed afterward. Server fetches now use `manual` and reject non-success statuses, preserving the exact credential destination. Browser-only requests retain their supported redirect policy.
+
+No real HN login, live push delivery, OS notification, or physical phone behavior has been verified. Do not request notification permission or create a subscription merely to test.
 
 Cloudflare signup and Wrangler authorization are complete. The account uses `account:read`, `user:read`, `workers_scripts:write`, and refresh access. The older generic `workers:write` scope did not authorize deployment. Opening Workers & Pages initialized the required account subdomain; the scheduler itself has no public route or workers.dev URL. Keep credentials outside Git and preserve the existing HN session key.
 
@@ -20,9 +24,9 @@ Cloudflare signup and Wrangler authorization are complete. The account uses `acc
 
 1. Verify real HN sign-in/account-switch behavior when credentials are available; no public test posts or replies.
 2. Preserve the configured VAPID and dispatch keys and `HN_SESSION_KEY`; keep credential values outside Git, files, arguments, and logs.
-3. Verify the scheduler's supported private-Site access works unattended; local authoring-session success is not sufficient.
-4. Apply the Site environment revision and read back Worker and Cron configuration. Verify an authenticated dispatch and `push_state.checked`, then a later heartbeat caused by an actual Cron event. Disable `PUSH_ENABLED` if verification fails. The settings offer background setup only while the dispatch heartbeat is less than five minutes old.
-5. Verify user-enabled delivery and OS behavior on desktop, Android, and iPhone. Report only platforms actually exercised. Provider acceptance alone does not prove device delivery.
+3. Verify user-enabled delivery and OS behavior on desktop, Android, and iPhone. Report only platforms actually exercised. Provider acceptance alone does not prove device delivery.
+
+The settings offer background setup only while the dispatch heartbeat is less than five minutes old. Check that guard when diagnosing scheduler or credential failures; a successful tick does not establish permanent credential validity.
 
 ## Delivery semantics
 

@@ -8,7 +8,7 @@ import type { Item } from "@/lib/hn";
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 async function readHN<T>(path: string): Promise<T> {
   const response = await fetch(`https://hacker-news.firebaseio.com/v0/${path}.json`, {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
