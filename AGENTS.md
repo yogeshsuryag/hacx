@@ -13,4 +13,4 @@
 - Read `PRODUCT.md` when deciding product behavior or checking scope. Read `README.md` when running, testing, or publishing the app.
 - Preserve real HN authorship and permissions. Account actions must report the upstream result accurately; account verification must not create public test posts or replies.
 - Commit concrete checkpoints to Git. Keep credentials and local account state outside the repository.
-- Delegate only when total token use falls. Prefer Pi fanout within its tool scope; otherwise explicitly select Luna or Terra for Codex subagents, with task-appropriate reasoning. Keep connector and account operations in the owning chat.
+- Use Pi fanout in separate Git worktrees when parallel work will finish faster and more efficiently. Give workers independent tasks, review their changes, and merge improvements after verification. Keep small or tightly coupled work local. For tasks outside Pi’s scope, use Codex subagents with Luna or Terra and task-appropriate reasoning. Keep connector and account operations in the owning chat.

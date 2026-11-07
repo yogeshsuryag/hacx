@@ -42,8 +42,8 @@ Apply the UX/DX/AX decision rule already recorded in `AGENTS.md`: intuitive beha
 
 ## Delegation and token use
 
-- Delegate only when the expected total token cost is lower after counting task setup, duplicated context, coordination, and review. Keep small or tightly coupled work local.
-- Prefer Pi for bounded work within its available tools. Use Pi fanout for independent tasks when the installed interface supports it and parallel work actually saves tokens. Verify the installed command syntax rather than inventing flags. Use Pi's configured model and thinking settings unless the task warrants an explicit change.
+- Follow the delegation rule in `AGENTS.md`: prefer Pi fanout in separate Git worktrees when it improves completion speed and efficiency, then review, verify, and merge the results. The user's latest instruction replaces the earlier token-savings-only restriction. Keep small or tightly coupled work local.
+- Give Pi bounded work within its available tools. Verify the installed command syntax rather than inventing flags. If Pi has no fanout flag, launch independent Pi processes in their assigned worktrees. Use Pi's configured model and thinking settings unless the task warrants an explicit change.
 - Keep connector-dependent and account operations in the chat that owns those capabilities. Pi may not have the same connectors; pass the necessary non-secret material instead of assuming access.
-- If Pi cannot handle the task, Codex subagents may be used when delegation still saves tokens. Explicitly select **Luna (`gpt-6-luna`) or Terra (`gpt-6.1-terra`) only**. Choose reasoning effort to suit the task; do not inherit a different model by default.
+- If Pi cannot handle the task, use Codex subagents when delegation is faster and more efficient. Explicitly select **Luna (`gpt-6-luna`) or Terra (`gpt-6.1-terra`) only**. Choose reasoning effort to suit the task; do not inherit a different model by default.
 - Give each worker a bounded question, the minimum relevant context, a clear output, and explicit file ownership when editing. Review the result before integrating it. Avoid overlapping edits and repeated whole-chat handoffs.
