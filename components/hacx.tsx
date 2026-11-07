@@ -54,6 +54,7 @@ import { ScreenCache } from "@/components/screen-cache";
 import { Discussion } from "@/components/discussion";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
+import { runOwnedVoteOperation } from "@/lib/vote-operation";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -166,6 +167,7 @@ export default function Hacx({
         if (sessionEpoch.current !== epoch) return;
         await reconcilePushIdentity(d.user?.id || null, pushRevision);
         if (sessionEpoch.current !== epoch) return;
+        currentUser.current = d.user;
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
         if (d.user) {
@@ -478,30 +480,33 @@ export default function Hacx({
       notice("Connect to the internet to vote");
       return false;
     }
-    try {
-      const result = await api<{ voted: boolean; score?: number }>(
+    const session = { owner: user.id, epoch: sessionEpoch.current };
+    return runOwnedVoteOperation({
+      session,
+      isCurrent: (expected) => sessionEpoch.current === expected.epoch && currentUser.current?.id === expected.owner,
+      run: () => api<{ voted: boolean; score?: number }>(
         "/api/account",
-        { action: undo ? "unvote" : "vote", id: i.id, owner: user.id },
-      );
-      setVotes((prev) => ({
-        ...prev,
-        [i.id]: { liked: result.voted, score: result.score },
-      }));
-      notice(undo ? "Upvote removed" : "Upvoted on Hacker News");
-      return true;
-    } catch (e) {
-      notice((e as Error).message);
-      return false;
-    }
+        { action: undo ? "unvote" : "vote", id: i.id, owner: session.owner },
+      ),
+      onSuccess: (result) => {
+        setVotes((prev) => ({ ...prev, [i.id]: { liked: result.voted, score: result.score } }));
+        notice(undo ? "Upvote removed" : "Upvoted on Hacker News");
+      },
+      onFailure: (error) => notice((error as Error).message),
+    });
   }
   const loadVotes = useCallback(
     (id: number) => {
       if (!user || !navigator.onLine) return;
-      void api<{ votes: Record<number, { liked: boolean; score?: number }> }>(
-        `/api/account?item=${id}`,
-      )
-        .then((d) => setVotes((prev) => ({ ...prev, ...d.votes })))
-        .catch(() => {});
+      const session = { owner: user.id, epoch: sessionEpoch.current };
+      void runOwnedVoteOperation({
+        session,
+        isCurrent: (expected) => sessionEpoch.current === expected.epoch && currentUser.current?.id === expected.owner,
+        run: () => api<{ votes: Record<number, { liked: boolean; score?: number }> }>(
+          `/api/account?item=${id}&owner=${encodeURIComponent(session.owner)}`,
+        ),
+        onSuccess: (d) => setVotes((prev) => ({ ...prev, ...d.votes })),
+      });
     },
     [user],
   );
@@ -541,6 +546,7 @@ export default function Hacx({
     try {
       await api("/api/account", { action: "logout", owner });
       void cleanupSuspendedPush(owner, pushRevision).then(() => reconcilePushIdentity(null, pushRevision)).catch(() => {});
+      currentUser.current = null;
       setUser(null);
       saveLocal("hacx-identity", null);
       setVotes({});
@@ -784,6 +790,9 @@ export default function Hacx({
           close={() => setLogin(false)}
           onLogin={async (u) => {
             sessionEpoch.current++;
+            const changedOwner = currentUser.current?.id !== u.id;
+            currentUser.current = u;
+            if (changedOwner) setVotes({});
             setItemUpdates({});
             setUser(u);
             setSaved(stored(`hacx-library-${u.id}`, []));

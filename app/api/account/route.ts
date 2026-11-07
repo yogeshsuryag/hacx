@@ -14,9 +14,15 @@ import {
 import { voteLink, voteState } from "@/lib/hn-forms";
 export async function GET(req: Request) {
   try {
+    const url = new URL(req.url);
     const s = await session(req);
-    const id = Number(new URL(req.url).searchParams.get("item"));
-    if (s && Number.isSafeInteger(id) && id > 0) {
+    const id = Number(url.searchParams.get("item"));
+    if (url.searchParams.has("item")) {
+      const owner = url.searchParams.get("owner");
+      if (!owner || !s || owner !== s.username)
+        return apiError(new Error("The signed-in account has changed. Please reload Hacx."), 401);
+      if (!Number.isSafeInteger(id) || id < 1)
+        throw new Error("Invalid post.");
       const r = await hnFetch(`/item?id=${id}`, s.hn_cookie);
       if (r.status !== 200)
         throw new Error("Hacker News could not load your voting state.");
