@@ -217,6 +217,11 @@ export function Story({
 function ItemAccountActions({ item, close }: { item: Item; close: () => void }) {
   const { user, notice } = useApp();
   const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState("");
+  useEffect(() => {
+    if (!confirm) return;
+    const timer = setTimeout(() => setConfirm(""), 4000);
+    return () => clearTimeout(timer);
+  }, [confirm]);
   const current = useRef({ owner: user?.id || "", epoch: 0 }), pending = useRef(false);
   if (current.current.owner !== (user?.id || "")) current.current = { owner: user?.id || "", epoch: current.current.epoch + 1 };
   useEffect(() => {
@@ -256,6 +261,7 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
       if (!href) return null;
       const desired = new URL(href).pathname === onPath;
       return <button key={action} disabled={busy} onClick={() => {
+        if (!(desired && action === "flag")) setConfirm("");
         if (desired && action === "flag") {
           if (confirm === action) void perform(action, desired);
           else setConfirm(action);
@@ -264,8 +270,9 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
         void perform(action, desired);
       }}>{confirm === action ? `Confirm ${onLabel.toLowerCase()}` : desired ? onLabel : offLabel}</button>;
     })}
-    {path("/vouch") && <button disabled={busy} onClick={() => void perform("vouch")}>Vouch</button>}
+    {path("/vouch") && <button disabled={busy} onClick={() => { setConfirm(""); void perform("vouch"); }}>Vouch</button>}
     {path("/vote") && new URL(path("/vote")!).searchParams.get("how") === "down" && <button disabled={busy} onClick={() => {
+      if (confirm && confirm !== "downvote") setConfirm("");
       if (confirm === "downvote") void perform("downvote");
       else setConfirm("downvote");
     }}>{confirm === "downvote" ? "Confirm downvote" : "Downvote"}</button>}
