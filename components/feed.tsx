@@ -43,7 +43,7 @@ export function HomeFeed({
       <div data-feed={tab}>
         <Feed
           feed={tab}
-          setFeed={(next) => { if (next !== feed) setFeed(next); }}
+          setFeed={(next) => setFeed(next)}
           initialItems={tab === initialFeed ? initialItems : []}
         />
       </div>
