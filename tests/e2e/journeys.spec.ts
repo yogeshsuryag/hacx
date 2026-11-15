@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const externalHnRequests: string[] = [];
+const nestedParagraphErrors: string[] = [];
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
 
 async function authenticateFixture(page: import('@playwright/test').Page) {
@@ -15,7 +16,7 @@ async function readFixtureState(page: import('@playwright/test').Page) {
 async function openApp(page: import('@playwright/test').Page) {
   page.on('console', message => {
     if (message.type() === 'error' && message.text().includes('cannot contain a nested <p>')) {
-      throw new Error(`Unexpected nested paragraph hydration error: ${message.text()}`);
+      nestedParagraphErrors.push(message.text());
     }
   });
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
@@ -25,6 +26,7 @@ async function openApp(page: import('@playwright/test').Page) {
 
 test.beforeEach(async ({ page }) => {
   externalHnRequests.length = 0;
+  nestedParagraphErrors.length = 0;
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (blockedHnHosts.has(url.hostname)) {
@@ -38,6 +40,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => {
   expect(externalHnRequests, `Unexpected external Hacker News requests: ${externalHnRequests.join(', ')}`).toEqual([]);
+  expect(nestedParagraphErrors, 'Unexpected nested paragraph hydration errors').toEqual([]);
 });
 
 test('tab navigation, deep links, search URL, responsive and reduced motion', async ({ page }) => {
@@ -80,13 +83,21 @@ test('Home separates primary tabs from HN feeds and preserves feed history', asy
   await categories.selectOption('ask');
   await expect(page).toHaveURL(/feed=ask/);
   await expect(categories).toHaveValue('ask');
+  await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'Following' })).not.toHaveAttribute('aria-selected', 'true');
+  await expect(forYou).toHaveAttribute('tabindex', '0');
   await page.goBack();
   await expect(page).not.toHaveURL(/feed=ask/);
-  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
+  await expect(categories).toHaveValue('');
 
   await page.goto('/?feed=ask');
   await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('ask');
-  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'For you' })).not.toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Following' })).not.toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('tabindex', '0');
+  await page.getByRole('tab', { name: 'For you' }).click();
+  await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('');
 });
 
 test('mobile More reaches Settings and Escape restores focus', async ({ page }) => {
