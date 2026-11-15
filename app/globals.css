@@ -492,6 +492,10 @@ select {
 .story:hover {
   background: color-mix(in srgb, var(--soft) 50%, var(--bg));
 }
+.comment {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
 .story-layout {
   display: flex;
   gap: 11px;

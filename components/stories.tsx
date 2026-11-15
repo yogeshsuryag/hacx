@@ -19,7 +19,7 @@ import {
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { type Item, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -279,14 +279,16 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
   </>;
 }
 
-export function Comment({ item: original, depth = 0, detail = false, postId }: { item: Item; depth?: number; detail?: boolean; postId?: number }) {
+export function Comment({ item: original, depth = 0, detail = false, postId, initialThread }: { item: Item; depth?: number; detail?: boolean; postId?: number; initialThread?: ThreadNode }) {
   const { nav, vote, compose, votes, itemUpdates, publication, publicationParent } = useApp();
   const [fresh, setFresh] = useState<{ source: Item; item: Item }>();
   const item = displayedItem(fresh?.source === original ? fresh.item : original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
   const [collapsed, setCollapsed] = useState(() => postId ? getDiscussionUI(postId).collapsed.includes(original.id) : false),
-    [children, setChildren] = useState<Item[]>([]),
-    [requested, setRequested] = useState<number[]>([]),
+    [children, setChildren] = useState<Item[]>(() => initialThread?.children.map(node => node.item) || []),
+    [threadNodes, setThreadNodes] = useState<ThreadNode[]>(() => initialThread?.children || []),
+    [threadMore, setThreadMore] = useState(initialThread?.more),
+    [requested, setRequested] = useState<number[]>(() => initialThread?.children.map(node => node.item.id) || []),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [more, setMore] = useState(false);
@@ -316,12 +318,18 @@ export function Comment({ item: original, depth = 0, detail = false, postId }: {
     setBusy(true);
     setError("");
     try {
-      const ids = remaining.slice(0, 15);
-      const d = await read<{ items: Item[] }>(
-        `/api/hn?action=children&ids=${ids.join(",")}`,
-      );
-      setChildren((x) => mergeRetainedItems(x, d.items));
-      setRequested(previous => [...new Set([...previous, ...ids])]);
+      if (threadMore) {
+        const d = await read<ThreadNode & { more?: string }>(`/api/hn?action=thread&cursor=${encodeURIComponent(threadMore)}`);
+        setChildren(x => mergeRetainedItems(x, d.children.map(node => node.item)));
+        setThreadNodes(nodes => [...nodes, ...d.children]);
+        setThreadMore(d.more);
+        setRequested(previous => [...new Set([...previous, ...d.children.map(node => node.item.id)])]);
+      } else {
+        const ids = remaining.slice(0, 15);
+        const d = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+        setChildren(x => mergeRetainedItems(x, d.items));
+        setRequested(previous => [...new Set([...previous, ...ids])]);
+      }
     } catch (e) {
       setError((e as Error).message);
     }
@@ -386,11 +394,11 @@ export function Comment({ item: original, depth = 0, detail = false, postId }: {
           {children.length > 0 && (
             <div className="comment-children">
               {children.map((c) => (
-                <Comment key={c.id} item={c} depth={depth + 1} postId={postId} />
+                <Comment key={c.id} item={c} depth={depth + 1} postId={postId} initialThread={threadNodes.find(node => node.item.id === c.id)} />
               ))}
             </div>
           )}
-          {!detail && remaining.length > 0 && (
+          {!detail && (threadMore || remaining.length > 0) && (
             <button
               className="load-replies"
               onClick={() => void load()}
@@ -403,7 +411,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId }: {
               )}
               {busy
                 ? "Loading…"
-                : `Show ${remaining.length} ${requested.length ? "more " : ""}replies`}
+                : threadMore ? "Show more replies" : `Show ${remaining.length} ${requested.length ? "more " : ""}replies`}
             </button>
           )}
           {error && <p className="inline-error">{error}</p>}
