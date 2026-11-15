@@ -21,7 +21,13 @@ export function Reader({ id }: { id: number }) {
   const fallback = article?.url || source;
   return <section className="reader-screen" aria-label="Reader">
     <header className="reader-header">
-      <button className="icon-button" aria-label="Back to post" onClick={() => nav({ screen: "post", id })}><ArrowLeft size={20} /></button>
+      <button className="icon-button" aria-label="Back to post" onClick={() => {
+        if (history.state?.hacx) history.back();
+        else {
+          history.replaceState({ ...(history.state || {}), hacx: true }, "", `/?post=${id}`);
+          nav({ screen: "post", id });
+        }
+      }}><ArrowLeft size={20} /></button>
       <strong>Reader</strong>
       {fallback && <a className="icon-button" href={fallback} target="_blank" rel="noopener noreferrer" aria-label="Open source"><ExternalLink size={18} /></a>}
     </header>
