@@ -60,6 +60,21 @@ test('desktop shell keeps a readable timeline without horizontal scrolling at 12
   expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
+test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  await search.fill('fixture');
+  await search.press('Enter');
+  await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
+  await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
+  await page.getByText(/^Fixture story \d+$/).first().click();
+  await page.goBack();
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture');
+  await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
+});
+
 test('open a post and browser back restores Home', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
