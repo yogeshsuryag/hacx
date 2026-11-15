@@ -5,6 +5,7 @@ import "./motion.css";
 import "./shortcuts.css";
 import "./pwa.css";
 import "./gestures.css";
+import "./x-composer.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",

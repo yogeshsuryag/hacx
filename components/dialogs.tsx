@@ -1,7 +1,7 @@
 "use client";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowUpRight, LoaderCircle, X } from "lucide-react";
+import { ArrowUpRight, Globe2, LoaderCircle, X } from "lucide-react";
 import { plain } from "@/lib/hn";
 import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
 import { normalizePublication } from "@/lib/publication-match";
@@ -165,6 +165,7 @@ export function Compose({
     [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : ""),
     [confirmDiscard, setConfirmDiscard] = useState(false);
   const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dragStart = useRef<{ y: number; x: number } | null>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview)), [key, text, title, url, mode, attempt, snapshot, needsReview]);
   const locked = busy || Boolean(attempt) || needsReview;
@@ -224,31 +225,25 @@ export function Compose({
     <>
     <ComposerSurface inline={inline} close={requestClose} label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}>
       <form className="composer" onSubmit={submit}>
-        <div className="composer-heading">
-          <span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span>
-          {inline && <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>}
-          <span className="composer-destination">
-            {quote ? "Hacx" : "Hacker News"}
-            <ArrowUpRight size={13} />
-          </span>
+        <div className="composer-heading" onPointerDown={event => { if (!inline && !(event.target as Element).closest("button")) { dragStart.current = { y: event.clientY, x: event.clientX }; event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={event => {
+          const start = dragStart.current; dragStart.current = null;
+          if (start && event.clientY - start.y > 90 && Math.abs(event.clientX - start.x) < 60) requestClose();
+        }}>
+          {inline ? <><span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span><button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button></> : <>
+            <button className="composer-cancel" type="button" onClick={requestClose}>Cancel</button>
+            <span className="composer-destination">{quote ? "Hacx" : item ? "Reply" : ""}</span>
+            <button className="primary composer-post" type="submit" disabled={busy || needsReview || (!attempt && !item && (!title.trim() || (mode === "link" && !url.trim()))) || (!attempt && Boolean(item && !quote) && !text.trim())}>{busy ? <LoaderCircle size={16} className="spin" /> : attempt ? "Check status" : "Post"}</button>
+          </>}
         </div>
         <div className="compose-body">
           <Avatar name={user?.id} />
           <div className="compose-inputs">
             {!item && (
               <>
-                <div className="compose-mode" role="tablist" aria-label="Post type">
-                  {(["link", "text"] as const).map(value => <button key={value} type="button" role="tab" aria-selected={mode === value}
-                    disabled={locked} tabIndex={mode === value ? 0 : -1} onKeyDown={event => {
-                      if (locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-                      event.preventDefault(); const next = value === "link" ? "text" : "link"; setMode(next);
-                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next === "link" ? 0 : 1]?.focus();
-                    }} onClick={() => setMode(value)}>{value === "link" ? "Link" : "Text"}</button>)}
-                </div>
                 <input
                   className="compose-title"
                   aria-label="Post title"
-                  placeholder="A clear, descriptive title"
+                  placeholder="Title"
                   value={title}
                   readOnly={locked}
                   autoFocus
@@ -256,17 +251,19 @@ export function Compose({
                   onChange={(e) => setTitle(e.target.value)}
                   required
                 />
-                {mode === "link" && <input
+                {mode === "link" ? <><input
                   aria-label="Article URL"
                   type="url"
-                  placeholder="Article URL"
+                  placeholder="https://"
                   readOnly={locked}
                   required
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                />}
+                /><button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("text")}>Add text instead</button></> : null}
+                <div className="composer-audience"><Globe2 size={16} /><span>Posting to Hacker News</span></div>
               </>
             )}
+            {mode === "text" && !item && <button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("link")}>Add link instead</button>}
             {(item || mode === "text") && <textarea
               ref={textareaRef}
               readOnly={locked}
@@ -292,18 +289,18 @@ export function Compose({
             )}
           </div>
         </div>
-        {confirmDiscard && <div className="author-confirm" role="group" aria-label="Discard draft confirmation">
-          <div className="author-confirm-actions">
-            <button className="outline" type="button" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => textareaRef.current?.focus()); }}>Keep editing</button>
-            <button className="primary" type="button" onClick={() => { saveLocal(key, null); setConfirmDiscard(false); close(); }}>Discard</button>
-          </div>
-        </div>}
+        {confirmDiscard && <div className="composer-sheet-scrim"><div className="composer-action-sheet" role="group" aria-label="Discard draft confirmation">
+          <button className="composer-delete" type="button" aria-label="Discard" onClick={() => { saveLocal(key, null); setConfirmDiscard(false); close(); }}>Delete</button>
+          <button type="button" onClick={() => { setConfirmDiscard(false); close(); }}>Save draft</button>
+          <button type="button" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => textareaRef.current?.focus()); }}>Cancel</button>
+        </div></div>}
         {error && (
           <p className="inline-error" role="alert">
             {error}
           </p>
         )}
         {(attempt || needsReview) && <div className="publication-actions"><button className="outline" type="button" disabled={busy} onClick={() => setRestart(true)}>Start another attempt</button></div>}
+        {!inline && !item && <div className="composer-toolbar" aria-label="Post tools"><span className="composer-counter" aria-label={`${title.length} of 80 title characters`}><span>{80 - title.length}</span></span></div>}
         <div className="composer-bottom">
           {item || mode === "text" ? <small>
             {text.length.toLocaleString()} / {quote ? "5,000" : "10,000"}
