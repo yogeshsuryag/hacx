@@ -65,6 +65,17 @@ test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
   }
 });
 
+test('fixture profile fits a 360px viewport and exposes accessible tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openApp(page);
+  await page.getByRole('button', { name: 'fixture', exact: true }).first().click();
+  await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Replies', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Replies', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
 test('desktop shell keeps a readable timeline without horizontal scrolling at 1280px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
