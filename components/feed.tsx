@@ -141,6 +141,19 @@ function Feed({
     const timer = setInterval(check, 120000);
     return () => { active = false; clearInterval(timer); };
   }, [feed, publication, prefs.interests.join(","), followed.join(",")]);
+  const refreshNewPosts = () => {
+    setPage(0);
+    setRefresh((x) => x + 1);
+    setNewCount(0);
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<{ feed?: string }>).detail?.feed === feed) refreshNewPosts();
+    };
+    addEventListener("hacx-refresh-feed", refresh);
+    return () => removeEventListener("hacx-refresh-feed", refresh);
+  }, [feed]);
   const items = data.filter(
     (i) =>
       !saved.some((s) => s.kind === "hidden" && s.target === String(i.id)) &&
@@ -184,12 +197,7 @@ function Feed({
       {newCount > 0 && (
         <button
           className="new-posts"
-          onClick={() => {
-            setPage(0);
-            setRefresh((x) => x + 1);
-            setNewCount(0);
-            window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-          }}
+          onClick={refreshNewPosts}
         >
           <ArrowUp size={15} />
           {newCount} new {newCount === 1 ? "post" : "posts"}
