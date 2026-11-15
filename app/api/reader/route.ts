@@ -1,9 +1,12 @@
 import { getItem } from "@/lib/hn";
 import { fetchArticle } from "@/lib/reader";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const cache = new Map<number, { article: Awaited<ReturnType<typeof fetchArticle>>; expires: number }>();
 
 export async function GET(request: Request) {
+  const limited = await enforceRateLimit(request, "read");
+  if (limited) return limited;
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id < 1) return Response.json({ error: "Invalid post." }, { status: 400 });
   const hit = cache.get(id);

@@ -3,6 +3,7 @@ import { getItems } from "@/lib/hn";
 import { favoriteItemIds } from "@/lib/hn-forms";
 import { actionConfirmed, actionState, actionTarget } from "@/lib/hn-actions";
 import { scoreFromPage, type HNItemAction } from "@/lib/hn-forms";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const actions = new Set<HNItemAction>(["favorite", "hide", "flag", "vouch", "downvote"]);
 function validId(value: string | null) {
@@ -19,6 +20,8 @@ async function ownedPage(id: number, hnCookie: string) {
 }
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     const params = new URL(req.url).searchParams;
     if (params.get("action") === "favorites") {
       const name = params.get("name") || "";
@@ -38,6 +41,8 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     requireOrigin(req);
     const body = await readBody(req, 4000);
     const account = await session(req);
