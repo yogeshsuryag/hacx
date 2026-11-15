@@ -67,3 +67,14 @@ test('guest composer action opens Hacker News sign-in', async ({ page }) => {
   await compose.click();
   await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });
+
+test('post detail shows an attached reply entry that prompts guests to sign in', async ({ page }) => {
+  await openApp(page);
+  await page.getByText(/^Fixture story \d+$/).first().click();
+  await expect(page.locator('.story-detail')).toBeVisible();
+  const reply = page.getByRole('button', { name: /Post your reply/ });
+  await expect(reply).toBeVisible();
+  expect(await reply.evaluate(element => element.previousElementSibling?.classList.contains('story-detail'))).toBeTruthy();
+  await reply.click();
+  await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
+});

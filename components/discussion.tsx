@@ -12,6 +12,7 @@ import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
+import { Compose } from "@/components/dialogs";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
 import { backPolicy } from "@/lib/history";
@@ -25,7 +26,7 @@ export function Discussion({
   initialItem?: Item;
   active?: boolean;
 }) {
-  const { nav, compose, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
+  const { nav, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
   visible.current = active;
@@ -44,7 +45,8 @@ export function Discussion({
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
     [sort, setSort] = useState("ranked"),
-    [extra, setExtra] = useState(false);
+    [extra, setExtra] = useState(false),
+    [inlineReply, setInlineReply] = useState(false);
   useEffect(() => {
     let active = true;
     setError("");
@@ -172,10 +174,14 @@ export function Discussion({
             <Story item={item!} detail />
           )}
           {!!item?.parts?.length && <Poll ids={item.parts} />}
-          {!item?.deleted && <button className="reply-prompt" onClick={() => compose(item)}>
-            <span>Join the conversation</span>
-            <span className="small-primary">Reply</span>
-          </button>}
+          {!item?.deleted && (inlineReply ? (
+            <Compose config={{ item }} close={() => setInlineReply(false)} inline />
+          ) : (
+            <button className="reply-prompt" onClick={() => user ? setInlineReply(true) : compose(item)}>
+              <span>Post your reply</span>
+              <span className="small-primary">Reply</span>
+            </button>
+          ))}
           <div className="section-label">
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
             <select

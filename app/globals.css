@@ -1157,6 +1157,8 @@ kbd {
   color: var(--muted);
   font-size: 14px;
   text-align: left;
+  min-height: 64px;
+  background: var(--panel);
 }
 .small-primary {
   padding: 8px 18px;
@@ -1776,6 +1778,33 @@ kbd {
 }
 .composer {
   padding: 15px 25px 22px;
+}
+.inline-composer {
+  max-height: min(520px, calc(var(--composer-viewport-height, 100dvh) - 120px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.inline-composer .composer {
+  padding: 14px 24px;
+}
+.inline-composer .composer-heading {
+  margin-bottom: 8px;
+}
+.inline-composer .composer-heading .icon-button {
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+.inline-composer .compose-inputs > textarea {
+  min-height: 100px;
+}
+.inline-composer .composer-bottom {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 .composer-heading {
   display: flex;

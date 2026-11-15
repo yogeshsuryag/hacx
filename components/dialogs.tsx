@@ -1,7 +1,7 @@
 "use client";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowUpRight, LoaderCircle } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, X } from "lucide-react";
 import { plain } from "@/lib/hn";
 import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
 import { normalizePublication } from "@/lib/publication-match";
@@ -117,12 +117,29 @@ export function Login({
   );
 }
 
+function ComposerSurface({ inline, close, label, children }: { inline: boolean; close: () => void; label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!inline) return;
+    const viewport = window.visualViewport;
+    const sync = () => ref.current?.style.setProperty("--composer-viewport-height", `${viewport?.height || window.innerHeight}px`);
+    sync();
+    viewport?.addEventListener("resize", sync);
+    viewport?.addEventListener("scroll", sync);
+    return () => { viewport?.removeEventListener("resize", sync); viewport?.removeEventListener("scroll", sync); };
+  }, [inline]);
+  return inline ? <div ref={ref} className="inline-composer">{children}</div>
+    : <Dialog close={close} label={label} className="composer-dialog">{children}</Dialog>;
+}
+
 export function Compose({
   config,
   close,
+  inline = false,
 }: {
   config: Composer;
   close: () => void;
+  inline?: boolean;
 }) {
   const { user, notice, published } = useApp();
   const { item, quote } = config,
@@ -206,14 +223,11 @@ export function Compose({
   }, [attempt, busy, restart]);
   return (
     <>
-    <Dialog
-      close={requestClose}
-      label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}
-      className="composer-dialog"
-    >
+    <ComposerSurface inline={inline} close={requestClose} label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}>
       <form className="composer" onSubmit={submit}>
         <div className="composer-heading">
           <span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span>
+          {inline && <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>}
           <span className="composer-destination">
             {quote ? "Hacx" : "Hacker News"}
             <ArrowUpRight size={13} />
@@ -321,7 +335,7 @@ export function Compose({
           </button>
         </div>
       </form>
-    </Dialog>
+    </ComposerSurface>
     {restart && <Dialog label="Start another publication attempt" close={() => setRestart(false)}>
       <div className="author-confirm">
         <h2>Post again?</h2>
