@@ -55,6 +55,7 @@ import { Discussion } from "@/components/discussion";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
+import { Install } from "@/components/install";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -103,6 +104,7 @@ export default function Hacx({
     voteOrdering = useRef(createVoteOrdering());
   savedRef.current = saved;
   currentUser.current = user;
+  const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string) => {
     setToast(s);
     clearTimeout(toastTimer.current);
@@ -236,14 +238,6 @@ export default function Hacx({
             ? "dark"
             : "light"
           : prefs.theme;
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute(
-          "content",
-          document.documentElement.dataset.theme === "dark"
-            ? "#101112"
-            : "#ffffff",
-        );
     };
     apply();
     mq.addEventListener("change", apply);
@@ -810,6 +804,7 @@ export default function Hacx({
           }}
         />
       )}
+      <Install onCompose={openComposer} hasDraft={!!composer} />
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}

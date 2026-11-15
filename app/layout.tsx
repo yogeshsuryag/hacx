@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./pwa.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Hacx" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Hacx" },
   icons: { icon: "/favicon.svg", apple: "/icons/apple-touch-icon.png" },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
 };
 export default function RootLayout({
   children,
@@ -20,6 +20,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#101112" media="(prefers-color-scheme: dark)" />
+      </head>
       <body>{children}</body>
     </html>
   );

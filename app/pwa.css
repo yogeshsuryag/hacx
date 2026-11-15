@@ -1,0 +1,7 @@
+@media (display-mode: standalone) {
+  .chrome-control, nav button, [role="navigation"] button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
