@@ -51,7 +51,7 @@ export async function unsealWithRotation(value: string, keys: KeySet) {
         await key(secret, ["decrypt"]),
         bytes.slice(12),
       );
-      return { value: new TextDecoder().decode(raw), needsReseal: secret !== keys.current };
+      return { value: new TextDecoder().decode(raw), needsReseal: !versioned || secret !== keys.current };
     } catch {
       // Try the optional previous key for legacy ciphertext without an embedded key ID.
     }
