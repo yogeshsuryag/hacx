@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { seal, unseal } from "./session-crypto";
+import { seal, unsealWithRotation } from "./session-crypto";
 export const encryptCookie = (value: string) =>
   seal(value, env.HN_SESSION_KEY || "");
 export function database() {
@@ -39,10 +39,18 @@ export async function session(req: Request) {
     .first<Session>();
   if (!row) return null;
   try {
-    return {
-      ...row,
-      hn_cookie: await unseal(row.hn_cookie, env.HN_SESSION_KEY || ""),
-    };
+    const opened = await unsealWithRotation(row.hn_cookie, {
+      current: env.HN_SESSION_KEY || "",
+      previous: env.HN_SESSION_KEY_PREVIOUS,
+    });
+    if (opened.needsReseal) {
+      const resealed = await seal(opened.value, env.HN_SESSION_KEY || "");
+      await database()
+        .prepare("UPDATE sessions SET hn_cookie = ? WHERE token_hash = ? AND hn_cookie = ?")
+        .bind(resealed, row.token_hash, row.hn_cookie)
+        .run();
+    }
+    return { ...row, hn_cookie: opened.value };
   } catch {
     return null;
   }

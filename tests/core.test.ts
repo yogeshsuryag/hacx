@@ -11,7 +11,7 @@ import {
   voteState,
   scoreFromPage,
 } from "../lib/hn-forms.ts";
-import { seal, unseal } from "../lib/session-crypto.ts";
+import { seal, unseal, unsealWithRotation } from "../lib/session-crypto.ts";
 import { safeUrl, plain, domain, age } from "../lib/hn.ts";
 test("only http(s) source URLs are navigable", () => {
   for (const url of [
@@ -74,10 +74,28 @@ test("session encryption is authenticated, randomized, and requires a key", asyn
     two = await seal(value, key);
   assert.notEqual(one, two);
   assert.equal(await unseal(one, key), value);
+  assert.match(one, /^v1:[a-f0-9]{64}:/);
   assert.ok(!one.includes("test"));
   await assert.rejects(unseal(one.slice(0, -2) + "ff", key));
   await assert.rejects(unseal(one, "b2".repeat(32)));
   await assert.rejects(seal(value, ""));
+});
+
+test("session encryption rotates current, previous, and legacy ciphertext", async () => {
+  const current = "a1".repeat(32), previous = "b2".repeat(32), value = "legacy session";
+  const oldKey = await crypto.subtle.importKey("raw", Uint8Array.from(previous.match(/../g)!, x => parseInt(x, 16)), "AES-GCM", false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, oldKey, new TextEncoder().encode(value));
+  const legacy = [...iv, ...new Uint8Array(encrypted)].map(x => x.toString(16).padStart(2, "0")).join("");
+  const oldSealed = await seal(value, previous);
+  assert.equal(await unseal(oldSealed, current, previous), value);
+  assert.equal((await unsealWithRotation(oldSealed, { current, previous })).needsReseal, true);
+  assert.equal(await unseal(legacy, previous), value);
+  assert.equal(await unseal(legacy, current, previous), value);
+  assert.equal((await unsealWithRotation(legacy, { current: current, previous })).needsReseal, true);
+  await assert.rejects(unseal(legacy, current));
+  await assert.rejects(unseal(oldSealed, current));
+  await assert.rejects(unsealWithRotation(oldSealed, { current }));
 });
 
 test("vote parsing ignores malformed and ambiguous permission links", () => {

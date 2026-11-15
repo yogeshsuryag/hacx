@@ -1,5 +1,6 @@
 import { getItem, safeUrl, plain } from "@/lib/hn";
 import { attributes } from "@/lib/hn-forms";
+import { enforceRateLimit } from "@/lib/rate-limit";
 // Restrict server-side source fetching to known public hosts; arbitrary HN URLs
 // must never turn this endpoint into a proxy to private network resources.
 const hosts = new Set([
@@ -62,6 +63,8 @@ async function limitedHTML(response: Response) {
 }
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "read");
+    if (limited) return limited;
     const id = Number(new URL(req.url).searchParams.get("id"));
     if (!Number.isSafeInteger(id) || id < 1)
       return Response.json({ error: "Invalid post." }, { status: 400 });

@@ -8,8 +8,11 @@ import {
   session,
 } from "@/lib/account";
 import { getItems } from "@/lib/hn";
+import { enforceRateLimit } from "@/lib/rate-limit";
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     const p = new URL(req.url).searchParams;
     if (p.has("profile") || p.has("authors")) {
       const names = [
@@ -90,6 +93,8 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     requireOrigin(req);
     const s = await session(req);
     if (!s)

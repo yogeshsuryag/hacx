@@ -1,6 +1,7 @@
 import { apiError, discardUnreadBody, hnFetch, readBody, requireOrigin, session } from "@/lib/account";
 import { getItem } from "@/lib/hn";
 import { managementState, updateOwnItem, ManagementError, type ManagementCommand } from "@/lib/hn-management";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 async function account(req: Request, owner: unknown) {
   const current = await session(req);
@@ -22,6 +23,8 @@ function failure(error: unknown) {
 }
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     const query = new URL(req.url).searchParams;
     const { owner, deps } = await account(req, query.get("owner"));
     const result = await managementState(owner, identifier(query.get("id")), query.get("mode") === "edit", deps);
@@ -30,6 +33,8 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     try { requireOrigin(req); } catch (error) { return apiError(error, 403); }
     let body;
     try { body = await readBody(req, 100000); } catch (error) { return apiError(error); }

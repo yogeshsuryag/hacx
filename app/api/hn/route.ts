@@ -1,8 +1,11 @@
 import { notificationResponse } from "@/lib/notification-api";
 import { continueThread, getItem, getItems, getThread, upstream } from "@/lib/hn";
 import { canonicalSearchResults } from "@/lib/search-results";
+import { enforceRateLimit } from "@/lib/rate-limit";
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "read");
+    if (limited) return limited;
     const p = new URL(req.url).searchParams,
       action = p.get("action") || "feed";
     const fresh = p.get("refresh") === "1";

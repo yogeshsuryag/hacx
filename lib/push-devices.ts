@@ -1,4 +1,4 @@
-import { seal, unseal } from "./session-crypto.ts";
+import { seal, unsealWithRotation } from "./session-crypto.ts";
 import { parseDeviceSubscription, type DeviceSubscription } from "./web-push.ts";
 
 type Owner = { username: string; sessionHash: string };
@@ -122,13 +122,19 @@ export async function revokePushDevice(db: D1Database, owner: Owner, expected?: 
   if (expected && results[1].meta.changes !== 1 && explicitRevision) throw new PushRevisionConflict();
 }
 
-export async function loadPushDevice(db: D1Database, id: string, secret: string, now = Date.now(), owner?: Owner): Promise<DeviceSubscription | null> {
+export async function loadPushDevice(db: D1Database, id: string, secret: string, now = Date.now(), owner?: Owner, previous?: string): Promise<DeviceSubscription | null> {
   const row = await db.prepare(`SELECT p.* FROM push_devices p JOIN sessions s ON s.token_hash = p.session_hash AND s.username = p.username
     WHERE p.id = ? AND s.expires > ?`).bind(id, now).first<DeviceRow>();
   if (!row) return null;
   if (owner && (row.username !== owner.username || row.session_hash !== owner.sessionHash)) return null;
   try {
-    const decoded = JSON.parse(await unseal(row.sealed, secret));
+    const opened = await unsealWithRotation(row.sealed, { current: secret, previous });
+    const decoded = JSON.parse(opened.value);
+    if (opened.needsReseal) {
+      const sealed = await seal(opened.value, secret);
+      await db.prepare("UPDATE push_devices SET sealed = ? WHERE id = ? AND sealed = ?")
+        .bind(sealed, row.id, row.sealed).run();
+    }
     if (decoded.username !== row.username || decoded.sessionHash !== row.session_hash) throw new Error();
     const subscription = parseDeviceSubscription(decoded.subscription);
     if (await digest(subscription.endpoint) !== row.id || await keyHash(subscription) !== row.key_hash) throw new Error();

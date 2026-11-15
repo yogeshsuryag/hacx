@@ -2,6 +2,8 @@ declare namespace Cloudflare {
   interface Env {
     DB?: D1Database;
     HN_SESSION_KEY?: string;
+    HN_SESSION_KEY_PREVIOUS?: string;
+    HACX_RATE_LIMIT?: RateLimit;
     PUSH_ENABLED?: string;
     VAPID_PUBLIC_KEY?: string;
     VAPID_PRIVATE_KEY?: string;
