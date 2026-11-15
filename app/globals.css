@@ -379,6 +379,28 @@ select {
   background: var(--orange);
   border-radius: 3px;
 }
+.feed-category-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.feed-category-control select {
+  max-width: 170px;
+  min-height: 34px;
+  padding: 4px 28px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
 .welcome {
   margin: 22px 22px 0;
   background: var(--soft);

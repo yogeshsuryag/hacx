@@ -171,27 +171,53 @@ function Feed({
           <SlidersHorizontal size={19} />
         </button>
       </header>
-      <div className="feed-tabs home-feed-tabs" role="tablist" aria-label="Feed">
+      <div
+        className="feed-tabs home-feed-tabs"
+        role="tablist"
+        aria-label="Home feed"
+        onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+          const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+            : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          tabs[next]?.focus();
+          tabs[next]?.click();
+        }}
+      >
         {[
           ["foryou", "For you"],
           ["following", "Following"],
-          ["top", "Top"],
-          ["new", "Latest"],
-          ["best", "Best"],
-          ["ask", "Ask HN"],
-          ["show", "Show HN"],
-          ["job", "Jobs"],
         ].map(([key, label]) => (
           <button
             role="tab"
-            aria-selected={feed === key}
-            className={feed === key ? "active" : ""}
+            tabIndex={(feed === "following" ? key === "following" : key === "foryou") ? 0 : -1}
+            aria-selected={(feed === "following") === (key === "following")}
+            className={(feed === "following") === (key === "following") ? "active" : ""}
             key={key}
             onClick={() => setFeed(key)}
           >
             {label}
           </button>
         ))}
+      </div>
+      <div className="feed-category-control">
+        <label htmlFor="home-feed-category">HN feeds</label>
+        <select
+          id="home-feed-category"
+          aria-label="Hacker News feed"
+          value={["top", "new", "best", "ask", "show", "job"].includes(feed) ? feed : ""}
+          onChange={(event) => { if (event.target.value) setFeed(event.target.value); }}
+        >
+          <option value="">Explore</option>
+          <option value="top">Top</option>
+          <option value="new">Latest</option>
+          <option value="best">Best</option>
+          <option value="ask">Ask HN</option>
+          <option value="show">Show HN</option>
+          <option value="job">Jobs</option>
+        </select>
       </div>
       {newCount > 0 && (
         <button
