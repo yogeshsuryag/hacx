@@ -68,6 +68,52 @@ export function voteLink(html: string, id: number, how: "up" | "un") {
       : "This item has no active upvote to undo.",
   );
 }
+const accountActionPaths = {
+  favorite: ["/fave", "/unfave"],
+  hide: ["/hide", "/unhide"],
+  flag: ["/flag", "/unflag"],
+  vouch: ["/vouch"],
+  downvote: ["/vote"],
+} as const;
+export type HNItemAction = keyof typeof accountActionPaths;
+
+export function itemActionLinks(html: string, id: number): Partial<Record<HNItemAction, string>> {
+  const result: Partial<Record<HNItemAction, string>> = {};
+  for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
+    const href = attributes(tag).href;
+    if (!href) continue;
+    let url: URL;
+    try { url = new URL(href, "https://news.ycombinator.com/"); } catch { continue; }
+    if (url.origin !== "https://news.ycombinator.com" || url.username || url.password || url.hash ||
+        url.searchParams.getAll("id").length !== 1 || url.searchParams.get("id") !== String(id)) continue;
+    for (const action of Object.keys(accountActionPaths) as HNItemAction[]) {
+      const paths = accountActionPaths[action];
+      if (action === "downvote" ? url.pathname === "/vote" && url.searchParams.get("how") === "down" && url.searchParams.getAll("how").length === 1 && Boolean(url.searchParams.get("auth")?.trim()) && url.searchParams.getAll("auth").length === 1 : (paths as readonly string[]).includes(url.pathname)) {
+        result[action] ||= url.href;
+      }
+    }
+  }
+  return result;
+}
+
+export function favoriteItemIds(html: string): number[] {
+  const ids: number[] = [];
+  const seen = new Set<number>();
+  for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
+    const href = attributes(tag).href;
+    if (!href) continue;
+    try {
+      const url = new URL(href, "https://news.ycombinator.com/");
+      const values = url.searchParams.getAll("id"), id = Number(values[0]);
+      if (url.origin === "https://news.ycombinator.com" && url.pathname === "/item" &&
+          values.length === 1 && Number.isSafeInteger(id) && id > 0 && values[0] === String(id) && !seen.has(id)) {
+        seen.add(id); ids.push(id);
+      }
+    } catch { /* Ignore unrelated or malformed links. */ }
+  }
+  return ids;
+}
+
 export function scoreFromPage(html: string, id: number) {
   for (const match of html.matchAll(/<span\b([^>]*)>([^<]*)<\/span>/gi)) {
     if (attributes(match[1]).id === `score_${id}`) {

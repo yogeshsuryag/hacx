@@ -275,6 +275,10 @@ export function Profile({ name }: { name: string }) {
     [tab, setTab] = useState("posts"),
     [attempt, setAttempt] = useState(0),
     [social, setSocial] = useState<HacxPost[]>([]),
+    [favorites, setFavorites] = useState<Item[]>([]),
+    [favoritesMore, setFavoritesMore] = useState(false),
+    [favoritesError, setFavoritesError] = useState(""),
+    [favoritesPage, setFavoritesPage] = useState(0),
     [requested, setRequested] = useState<number[]>([]),
     [pendingItems, setPendingItems] = useState<Item[]>([]),
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
@@ -305,6 +309,14 @@ export function Profile({ name }: { name: string }) {
     return () => {
       active = false;
     };
+  }, [name, attempt]);
+  useEffect(() => {
+    let active = true;
+    setFavorites([]); setFavoritesPage(0); setFavoritesMore(false); setFavoritesError("");
+    void api<{ items: Item[]; more?: boolean }>(`/api/account/actions?action=favorites&name=${encodeURIComponent(name)}&page=0`)
+      .then(result => { if (active) { setFavorites(result.items); setFavoritesMore(Boolean(result.more)); } })
+      .catch(e => { if (active) setFavoritesError((e as Error).message); });
+    return () => { active = false; };
   }, [name, attempt]);
   useEffect(() => {
     let active = true;
@@ -418,7 +430,7 @@ export function Profile({ name }: { name: string }) {
             </a>
           </div>
           <div className="feed-tabs profile-tabs">
-            {["posts", "replies", "hacx"].map((t) => (
+            {["posts", "replies", "favorites", "hacx"].map((t) => (
               <button
                 className={tab === t ? "active" : ""}
                 key={t}
@@ -428,7 +440,7 @@ export function Profile({ name }: { name: string }) {
                   ? "Posts"
                   : t === "replies"
                     ? "Replies"
-                    : "Reposts & quotes"}
+                    : t === "favorites" ? "Favorites" : "Reposts & quotes"}
               </button>
             ))}
           </div>
@@ -438,7 +450,7 @@ export function Profile({ name }: { name: string }) {
             setPendingItems([]); setPendingSocial([]);
             window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }}>{newCount} new {newCount === 1 ? "post" : "posts"}</button>}
-          {tab === "hacx"
+          {tab === "favorites" && favoritesError ? <Failure message={favoritesError} retry={() => { setAttempt(value => value + 1); }} /> : tab === "favorites" ? favorites.map(item => <Story key={item.id} item={item} />) : tab === "hacx"
             ? social.map((p) => (
                 <SocialPost
                   key={p.id}
@@ -466,11 +478,23 @@ export function Profile({ name }: { name: string }) {
           {tab === "hacx" && !social.length && (
             <Empty icon={Repeat2} title="No reposts or quotes" />
           )}
-          {tab !== "hacx" &&
+          {tab === "favorites" && !favoritesError && !favorites.length && <Empty icon={Bookmark} title="No favorites" />}
+          {tab !== "hacx" && tab !== "favorites" &&
             !data.items.some((i) =>
               tab === "replies" ? i.type === "comment" : i.type !== "comment",
             ) && <Empty icon={PenLine} title="No posts yet" />}
-          {tab !== "hacx" && remaining.length > 0 && (
+          {tab === "favorites" && favoritesMore && (
+            <button className="load-more" disabled={loadingMore} onClick={async () => {
+              setLoadingMore(true);
+              try {
+                const page = favoritesPage + 1;
+                const next = await api<{ items: Item[]; more?: boolean }>(`/api/account/actions?action=favorites&name=${encodeURIComponent(name)}&page=${page}`);
+                setFavorites(previous => mergeRetainedItems(previous, next.items)); setFavoritesPage(page); setFavoritesMore(Boolean(next.more));
+              } catch (e) { notice((e as Error).message); }
+              setLoadingMore(false);
+            }}>{loadingMore ? "Loading…" : "More favorites"}<ChevronDown size={16} /></button>
+          )}
+          {tab !== "hacx" && tab !== "favorites" && remaining.length > 0 && (
             <button
               className="load-more"
               disabled={loadingMore}
