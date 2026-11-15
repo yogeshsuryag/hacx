@@ -1043,7 +1043,7 @@ kbd {
   letter-spacing: -0.8px;
   line-height: 1.25;
 }
-.empty p {
+.empty-description {
   font-size: 13px;
   line-height: 1.7;
   color: var(--muted);

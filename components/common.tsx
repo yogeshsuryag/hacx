@@ -109,7 +109,7 @@ export function Empty({
         <Icon size={30} />
       </div>
       {title && <h2>{title}</h2>}
-      {children && <p>{children}</p>}
+      {children && <div className="empty-description">{children}</div>}
       {action}
     </div>
   );
