@@ -52,6 +52,7 @@ import { Notifications } from "@/components/notifications";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { ScreenCache } from "@/components/screen-cache";
 import { Discussion } from "@/components/discussion";
+import { Reader } from "@/components/reader";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
@@ -722,6 +723,8 @@ export default function Hacx({
                   active={active}
                   initialItem={initialItem?.id === screen.id ? initialItem : undefined}
                 />
+              ) : screen.screen === "reader" ? (
+                <Reader id={screen.id!} />
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} />
               ) : screen.screen === "profile" ? (
