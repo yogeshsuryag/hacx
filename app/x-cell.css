@@ -1,0 +1,153 @@
+.story:not(.story-detail) {
+  padding: 12px 16px;
+  border-bottom-width: .5px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease-out;
+}
+.story:not(.story-detail):hover {
+  background: transparent;
+}
+.story:not(.story-detail):active {
+  background: #f7f9f9;
+}
+:root[data-theme="dark"] .story:not(.story-detail):active {
+  background: #16181c;
+}
+.story:not(.story-detail) .story-layout {
+  gap: 12px;
+}
+.story:not(.story-detail) .story-side {
+  position: relative;
+  display: flex;
+  flex: 0 0 40px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.story:not(.story-detail) .story-side > .avatar {
+  width: 40px !important;
+  height: 40px !important;
+  font-size: 12px;
+}
+.story:not(.story-detail) .story-context-icon {
+  color: #536471;
+  flex: none;
+}
+.story:not(.story-detail) .story-reason {
+  margin: 0 0 2px;
+  color: #536471;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.story:not(.story-detail) .story-meta {
+  min-height: 22px;
+  gap: 5px;
+  font-size: 15px;
+  line-height: 20px;
+  color: #536471;
+}
+.story:not(.story-detail) .author {
+  max-width: min(52vw, 220px);
+  font-size: 15px;
+  line-height: 20px;
+  color: #0f1419;
+}
+.story:not(.story-detail) .story-menu {
+  margin: -7px -8px 0 auto;
+}
+.story:not(.story-detail) .story-menu .icon-button {
+  width: 36px;
+  height: 36px;
+  color: #536471;
+}
+.story:not(.story-detail) .story-title {
+  padding: 0 0 8px;
+  color: #0f1419;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.story:not(.story-detail) .story-title:hover {
+  text-decoration: none;
+}
+.story:not(.story-detail) .rich.story-excerpt,
+.story:not(.story-detail) .story-main > .rich {
+  color: #0f1419;
+  font-size: 15px;
+  line-height: 20px;
+}
+.story:not(.story-detail) .link-card {
+  border-radius: 16px;
+  border-color: #cfd9de;
+  background: transparent;
+  color: #0f1419;
+}
+.story:not(.story-detail) .link-footer {
+  min-height: 42px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.story:not(.story-detail) .source-caption > p {
+  font-size: 15px;
+  line-height: 20px;
+}
+.story:not(.story-detail) .story-source {
+  margin-top: 4px;
+  color: #536471;
+  font-size: 13px;
+  line-height: 18px;
+}
+.story:not(.story-detail) .story-actions {
+  margin: 0 -8px -6px;
+  color: #536471;
+}
+.story:not(.story-detail) .story-actions > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  gap: 5px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.story:not(.story-detail) .story-actions > button:nth-child(-n+3) {
+  flex: 1 1 0;
+  justify-content: flex-start;
+}
+.story:not(.story-detail) .story-actions > button:nth-last-child(-n+2) {
+  flex: 0 0 44px;
+}
+.story:not(.story-detail) .story-actions svg {
+  width: 19px;
+  height: 19px;
+}
+.story:not(.story-detail) .story-actions > button.liked {
+  color: var(--orange) !important;
+}
+.story:not(.story-detail) .story-actions > button.bookmarked {
+  color: var(--orange);
+}
+:root[data-theme="dark"] .story:not(.story-detail) .story-meta,
+:root[data-theme="dark"] .story:not(.story-detail) .story-context-icon,
+:root[data-theme="dark"] .story:not(.story-detail) .story-reason,
+:root[data-theme="dark"] .story:not(.story-detail) .story-menu .icon-button,
+:root[data-theme="dark"] .story:not(.story-detail) .story-source,
+:root[data-theme="dark"] .story:not(.story-detail) .story-actions {
+  color: #71767b;
+}
+:root[data-theme="dark"] .story:not(.story-detail) .author,
+:root[data-theme="dark"] .story:not(.story-detail) .story-title,
+:root[data-theme="dark"] .story:not(.story-detail) .rich.story-excerpt,
+:root[data-theme="dark"] .story:not(.story-detail) .story-main > .rich {
+  color: #e7e9ea;
+}
+:root[data-theme="dark"] .story:not(.story-detail) .link-card {
+  border-color: #2f3336;
+  color: #e7e9ea;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story:not(.story-detail) {
+    transition: none;
+  }
+}

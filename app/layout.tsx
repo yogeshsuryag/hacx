@@ -4,7 +4,11 @@ import "./reader.css";
 import "./motion.css";
 import "./shortcuts.css";
 import "./pwa.css";
+import "./x-profile.css";
 import "./gestures.css";
+import "./x-nav.css";
+import "./x-cell.css";
+import "./x-detail.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",

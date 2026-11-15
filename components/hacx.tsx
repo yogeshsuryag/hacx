@@ -63,6 +63,7 @@ import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
 import { Toast } from "@/components/toast";
+import { SideDrawer } from "@/components/side-drawer";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -90,6 +91,7 @@ export default function Hacx({
     [online, setOnline] = useState(true),
     [menu, setMenu] = useState(false),
     [moreOpen, setMoreOpen] = useState(false),
+    [drawerOpen, setDrawerOpen] = useState(false),
     [installEvent, setInstallEvent] = useState<
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
@@ -107,7 +109,8 @@ export default function Hacx({
     main = useRef<HTMLElement>(null),
     accountMenuRef = useRef<HTMLDivElement>(null),
     moreMenuRef = useRef<HTMLDivElement>(null),
-    mobileMoreMenuRef = useRef<HTMLDivElement>(null),
+    drawerTrigger = useRef<HTMLButtonElement>(null),
+    drawerOpenRef = useRef(drawerOpen),
     savedRef = useRef(saved),
     currentUser = useRef(user),
     sessionEpoch = useRef(0),
@@ -115,9 +118,9 @@ export default function Hacx({
     chromeHidden = useRef(false);
   savedRef.current = saved;
   currentUser.current = user;
+  drawerOpenRef.current = drawerOpen;
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
-  useDismissMenu(moreOpen, () => setMoreOpen(false), mobileMoreMenuRef);
   useEffect(() => {
     let swipe: Swipe | null = null;
     let pull: PullRefresh | null = null;
@@ -154,7 +157,7 @@ export default function Hacx({
       return false;
     };
     const down = (event: PointerEvent) => {
-      if (event.pointerType !== "touch" || finePointer.matches) return;
+      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || event.pointerType !== "touch" || finePointer.matches) return;
       if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target)))
         swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
     };
@@ -205,7 +208,7 @@ export default function Hacx({
       if (swipe && swipe.start.x <= 20 && swipe.current.x - swipe.start.x > 10 && Math.abs(swipe.current.y - swipe.start.y) <= swipe.current.x - swipe.start.x) main.current?.classList.add("suppress-edge-click");
     };
     const touchStart = (event: TouchEvent) => {
-      if (view.screen !== "home" || event.touches.length !== 1) return;
+      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || view.screen !== "home" || event.touches.length !== 1) return;
       const touch = event.touches[0];
       pull = startPullRefresh(touch.clientX, touch.clientY, window.scrollY <= 2);
     };
@@ -288,6 +291,9 @@ export default function Hacx({
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
+    chromeHidden.current = false;
+    document.querySelector(".app-shell")?.classList.remove("chrome-hidden");
+    document.querySelector(".mobile-nav")?.classList.remove("chrome-hidden");
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
       v = { ...v, feed: selected };
@@ -799,6 +805,7 @@ export default function Hacx({
     });
     return true;
   }
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const ctx: AppContext = {
     publication,
     publicationParent,
@@ -969,13 +976,18 @@ export default function Hacx({
         </main>
         <RightRail onLogin={() => setLogin(true)} />
       </div>
-      <nav className="mobile-nav" aria-label="Mobile navigation" ref={mobileMoreMenuRef}>
-        {links
-          .filter((l) => l.id !== "profile")
-          .map(({ id, label, icon: Icon }) => (
+      {["home", "explore", "notifications", "bookmarks"].includes(view.screen) && <div className={`mobile-topbar ${view.screen === "home" ? "mobile-topbar-home" : ""}`}>
+        <button ref={drawerTrigger} className="mobile-avatar-trigger" aria-label="Open navigation menu" onClick={() => setDrawerOpen(true)}>
+          {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
+        </button>
+        <strong>{view.screen === "home" ? <span className="hacx-mark">hacx<span>↗</span></span> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
+        <span className="mobile-topbar-spacer" />
+      </div>}
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {links.slice(0, 4).map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              aria-label={label}
+              aria-label={id === "explore" ? "Search" : label}
               aria-current={view.screen === id ? "page" : undefined}
               className={view.screen === id ? "active" : ""}
               onClick={() => {
@@ -986,39 +998,13 @@ export default function Hacx({
                 } else nav({ screen: id });
               }}
             >
-              <Icon
-                size={22}
-                fill={
-                  view.screen === id && id === "home" ? "currentColor" : "none"
-                }
-              />
-              <span>{label}</span>
+              <Icon size={26} fill={view.screen === id ? "currentColor" : "none"} strokeWidth={view.screen === id ? 2.2 : 1.8} />
             </button>
           ))}
-        <button
-          aria-label="Profile"
-          aria-current={view.screen === "profile" ? "page" : undefined}
-          className={view.screen === "profile" ? "active" : ""}
-          onClick={() => {
-            if (user && view.screen === "profile") {
-              window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-            } else if (user) nav({ screen: "profile", name: user.id });
-            else setLogin(true);
-          }}
-        >
-          <UserRound size={22} />
-          <span>Profile</span>
-        </button>
-        <button aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} aria-current={view.screen === "settings" || view.screen === "about" ? "page" : undefined} className={moreOpen || view.screen === "settings" || view.screen === "about" ? "active" : ""} onClick={() => setMoreOpen(!moreOpen)}>
-          <MoreHorizontal size={22} /><span>More</span>
-        </button>
-        {moreOpen && <div className="popover mobile-more-menu" role="menu">
-          <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
-          <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
-        </div>}
       </nav>
+      <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
       <button
-        className="mobile-compose"
+        className={`mobile-compose ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
         onClick={() => compose()}
       >

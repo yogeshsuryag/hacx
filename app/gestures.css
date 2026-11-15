@@ -40,6 +40,8 @@ html {
   box-shadow: 0 2px 8px #0003;
 }
 .main-column { position: relative; overflow-x: clip; }
+.side-drawer { touch-action: pan-y; transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.side-drawer.is-swiping { animation: none; transition: none; transform: translateX(var(--drawer-swipe, 0px)); }
 .main-column .screen-motion[data-active="true"] { transform: translateY(var(--pull-content, 0px)); }
 .main-column.pull-refreshing .screen-motion[data-active="true"] { transform: none; }
 .main-column:not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
