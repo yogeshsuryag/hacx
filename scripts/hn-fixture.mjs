@@ -31,7 +31,7 @@ const server = http.createServer(async (req, res) => {
   if (/\/v0\/(top|new|best|ask|show|job)stories\.json$/.test(url.pathname)) data = ids;
   else if (/\/v0\/item\/\d+\.json$/.test(url.pathname)) {
     const id = Number(url.pathname.match(/item\/(\d+)/)[1]);
-    data = id === 101 ? { id, type: 'comment', by: 'fixture', text: 'A fixture reply', time: 1710000001, kids: [] } : item(id);
+    data = id === 101 ? { id, type: 'comment', by: 'fixture', text: 'A fixture reply', time: 1710000001, parent: 1000, kids: [103] } : id === 103 ? { id, type: 'comment', by: 'nested-fixture', text: 'Nested fixture reply', time: 1710000002, parent: 101, kids: [] } : item(id);
   } else if (/\/v0\/user\//.test(url.pathname)) data = { id: 'fixture', created: 1, karma: 10, submitted: ids };
   else if (url.pathname === '/v0/maxitem.json') data = 1000;
   else if (url.pathname.includes('/api/v1/')) data = { hits: ids.map(id => ({ objectID: String(id), title: `Fixture story ${id}`, author: 'fixture', points: 42, num_comments: 2, created_at_i: 1710000000, url: 'https://example.test/story' })), nbPages: 2, nbHits: ids.length };
