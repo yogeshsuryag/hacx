@@ -24,6 +24,7 @@ import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
+import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 
 export function Story({
   item: original,
@@ -183,6 +184,7 @@ export function Story({
               disabled={voting}
               aria-pressed={liked}
               aria-label={liked ? "Undo upvote" : "Upvote on Hacker News"}
+              data-kbd="vote"
               onClick={() => void like()}
             >
               {voting ? (
@@ -258,12 +260,12 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
   </>;
 }
 
-export function Comment({ item: original, depth = 0, detail = false }: { item: Item; depth?: number; detail?: boolean }) {
+export function Comment({ item: original, depth = 0, detail = false, postId }: { item: Item; depth?: number; detail?: boolean; postId?: number }) {
   const { nav, vote, compose, votes, itemUpdates, publication, publicationParent } = useApp();
   const [fresh, setFresh] = useState<{ source: Item; item: Item }>();
   const item = displayedItem(fresh?.source === original ? fresh.item : original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
-  const [collapsed, setCollapsed] = useState(false),
+  const [collapsed, setCollapsed] = useState(() => postId ? getDiscussionUI(postId).collapsed.includes(original.id) : false),
     [children, setChildren] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
@@ -329,7 +331,11 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
           className="comment-collapse"
           aria-label={collapsed ? "Expand reply" : "Collapse reply"}
           aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={() => {
+            const next = !collapsed;
+            setCollapsed(next);
+            if (postId) setCommentCollapsed(postId, item.id, next);
+          }}
         >
           {collapsed ? `+ ${item.kids?.length || ""}` : "−"}
         </button>
@@ -338,11 +344,12 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
         <>
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
-            <button onClick={() => compose(item)}>
+            <button data-kbd="reply" onClick={() => compose(item)}>
               <MessageCircle size={14} />
               Reply
             </button>
             <button
+              data-kbd="vote"
               aria-pressed={liked}
               className={liked ? "liked" : ""}
               onClick={async () => {
@@ -360,7 +367,7 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
           {children.length > 0 && (
             <div className="comment-children">
               {children.map((c) => (
-                <Comment key={c.id} item={c} depth={depth + 1} />
+                <Comment key={c.id} item={c} depth={depth + 1} postId={postId} />
               ))}
             </div>
           )}

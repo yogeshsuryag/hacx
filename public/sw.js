@@ -4,7 +4,7 @@ const SHELL=['/','/favicon.svg','/manifest.webmanifest','/icons/icon-192.png','/
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   try{await (await caches.open(VERSION)).addAll(SHELL);}catch{}
-  await self.skipWaiting();
+  // Wait for the page to offer an update.
  })());
 });
 self.addEventListener('activate',event=>{
@@ -54,6 +54,7 @@ self.addEventListener('fetch',event=>{
 let pushChain=Promise.resolve();
 self.addEventListener('message',event=>{
  if(event.data?.type==='hacx-push-capabilities')event.ports[0]?.postMessage({version:PUSH_STORE_VERSION});
+ if(event.data?.type==='hacx-activate-update')void self.skipWaiting();
 });
 function validReplyPush(d){
  return d&&typeof d.owner==='string'&&/^[\w-]{1,32}$/.test(d.owner)&&
