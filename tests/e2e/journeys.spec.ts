@@ -211,6 +211,20 @@ test('open a post and browser back restores Home', async ({ page }) => {
 test.describe('touch navigation', () => {
   test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
 
+  test('the side drawer closes with a left swipe', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Drawer swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    await page.getByRole('button', { name: 'Open navigation menu' }).tap();
+    const drawer = page.getByRole('dialog', { name: 'Account menu' });
+    await expect(drawer).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(drawer).toHaveCount(0);
+    await cdp.detach();
+  });
+
   test('re-tapping Home returns the feed to the top', async ({ page }) => {
     await openApp(page);
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
