@@ -42,6 +42,8 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture query');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.screen-motion').first()).toHaveCSS('animation-name', 'none');
+  expect(await page.locator('.screen-motion').first().evaluate(el => getComputedStyle(el).transitionDuration)).toMatch(/^(0s|0ms)$/);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator('body')).toBeVisible();

@@ -367,8 +367,8 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {collapsed ? `+ ${item.kids?.length || ""}` : "−"}
         </button>
       </div>
-      {!collapsed && (
-        <>
+      <div className={`comment-subtree${collapsed ? " is-collapsed" : ""}`} inert={collapsed}>
+        <div className="comment-subtree-content">
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
             <button data-kbd="reply" onClick={() => compose(item)}>
@@ -415,8 +415,8 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
             </button>
           )}
           {error && <p className="inline-error">{error}</p>}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
