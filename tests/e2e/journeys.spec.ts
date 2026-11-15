@@ -1,18 +1,45 @@
 import { test, expect } from '@playwright/test';
 
+const externalHnRequests: string[] = [];
+const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
+
+async function openApp(page: import('@playwright/test').Page) {
+  const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
+  await page.goto('/');
+  await accountResponse;
+}
+
+test.beforeEach(async ({ page }) => {
+  externalHnRequests.length = 0;
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (blockedHnHosts.has(url.hostname)) {
+      externalHnRequests.push(url.href);
+      await route.abort('blockedbyclient');
+      return;
+    }
+    await route.continue();
+  });
+});
+
+test.afterEach(() => {
+  expect(externalHnRequests, `Unexpected external Hacker News requests: ${externalHnRequests.join(', ')}`).toEqual([]);
+});
+
 test('tab navigation, deep links, search URL, responsive and reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
+  const navigation = page.getByRole('navigation', { name: 'Mobile navigation' });
   for (const tab of ['Home', 'Explore', 'Notifications', 'Home', 'Explore', 'Notifications']) {
-    await page.getByRole('button', { name: tab, exact: true }).click();
+    await navigation.getByRole('button', { name: tab, exact: true }).click();
   }
-  await page.getByRole('button', { name: 'Explore', exact: true }).click();
-  const search = page.getByRole('textbox', { name: 'Search Hacker News' });
+  await navigation.getByRole('button', { name: 'Explore', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture query');
   await search.press('Enter');
   await expect(page).toHaveURL(/q=fixture%20query|q=fixture\+query/);
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Search Hacker News' })).toHaveValue('fixture query');
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture query');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [320, 390, 1280]) {
@@ -24,22 +51,17 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
 
 test('open a post and browser back restores Home', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
+  await openApp(page);
   await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
-  await page.getByText('Fixture story').first().click();
+  await page.getByText(/^Fixture story \d+$/).first().click();
   await page.goBack();
-  await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home', exact: true })).toBeVisible();
 });
 
-test('composer retains unsent draft when closed and reopened', async ({ page }) => {
-  await page.goto('/');
-  const compose = page.getByRole('button', { name: /post|compose/i }).first();
+test('guest composer action opens Hacker News sign-in', async ({ page }) => {
+  await openApp(page);
+  const compose = page.getByRole('button', { name: 'Create post' }).first();
   await expect(compose).toBeVisible();
   await compose.click();
-  const editor = page.locator('textarea').first();
-  await expect(editor).toBeVisible();
-  await editor.fill('journey draft');
-  await page.keyboard.press('Escape');
-  await compose.click();
-  await expect(editor).toHaveValue('journey draft');
+  await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });

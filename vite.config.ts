@@ -14,7 +14,11 @@ export default defineConfig(async ({ command }) => {
   const sitesTarget = process.env.HACX_TARGET !== "cloudflare";
   const hostingConfig = sitesTarget ? (await import("./.openai/hosting.json")).default : { d1: "DB", r2: null };
   const { d1, r2 } = hostingConfig;
+  const e2eFixtureUrl = command === "serve" && process.env.HACX_E2E === "1"
+    ? process.env.HACX_HN_FIXTURE_URL
+    : undefined;
   const localBindingConfig = {
+    ...(e2eFixtureUrl ? { vars: { HACX_HN_FIXTURE_URL: e2eFixtureUrl } } : {}),
     main: "./worker/index.ts",
     compatibility_flags: ["nodejs_compat"],
     d1_databases: d1 ? [{ binding: d1, database_name: sitesTarget ? "site-creator-d1" : "hacx", database_id: process.env.HACX_D1_DATABASE_ID || PLACEHOLDER_DATABASE_ID }] : [],

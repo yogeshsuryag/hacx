@@ -9,6 +9,6 @@ export default defineConfig({
   ],
   webServer: [
     { command: 'node scripts/hn-fixture.mjs', url: 'http://127.0.0.1:4179', reuseExistingServer: false },
-    { command: 'HACX_HN_FIXTURE_URL=http://127.0.0.1:4179 npm run dev -- --host 127.0.0.1 --port 5173', url: 'http://127.0.0.1:5173', reuseExistingServer: false, timeout: 120_000 },
+    { command: 'HACX_E2E=1 HACX_HN_FIXTURE_URL=http://127.0.0.1:4179 npm run dev -- --host 127.0.0.1 --port 5173', url: 'http://127.0.0.1:5173', reuseExistingServer: false, timeout: 120_000 },
   ],
 });

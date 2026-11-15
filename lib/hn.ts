@@ -94,9 +94,8 @@ export function category(item: Item) {
 const cache = new Map<string, { expires: number; data: unknown }>();
 
 // Local journey tests may redirect public HN reads to a loopback-only fixture.
-export function hnUrl(url: string): string {
-  const fixture = process.env.HACX_HN_FIXTURE_URL;
-  if (!fixture) return url;
+export function hnFixtureUrl(url: string, fixture: string | undefined, development: boolean): string {
+  if (!development || !fixture) return url;
   const source = new URL(url);
   const target = new URL(fixture);
   if (target.hostname !== "127.0.0.1" && target.hostname !== "localhost" && target.hostname !== "[::1]") {
@@ -105,6 +104,13 @@ export function hnUrl(url: string): string {
   target.pathname = source.pathname;
   target.search = source.search;
   return target.toString();
+}
+let runtimeFixtureUrl: string | undefined;
+export function configureHnFixture(fixture: string | undefined, development: boolean) {
+  runtimeFixtureUrl = development ? fixture : undefined;
+}
+function hnUrl(url: string): string {
+  return hnFixtureUrl(url, runtimeFixtureUrl, import.meta.env?.DEV === true);
 }
 const inFlight = new Map<string, Promise<unknown>>();
 export async function upstream<T>(
