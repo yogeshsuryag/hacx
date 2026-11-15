@@ -224,6 +224,27 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
 });
 
+test('nested reply opens its own post without bubbling to its parent', async ({ page }) => {
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  const nested = page.locator('.comment[data-item-id="103"]');
+  await expect(nested).toBeVisible({ timeout: 15000 });
+  await nested.locator('.comment-subtree-content').click();
+  await expect(page).toHaveURL(/post=103/);
+  await expect(page.locator('.story-detail')).toHaveAttribute('data-item-id', '103');
+});
+
+test('share reply falls back to clipboard with confirmation', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+  });
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  await page.locator('.comment[data-item-id="101"]').getByRole('button', { name: 'Share reply' }).click();
+  await expect(page.getByRole('status').getByText('Copied to clipboard')).toBeVisible();
+});
+
 test('open a post and browser back restores Home', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
