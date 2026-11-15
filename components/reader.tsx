@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { api, read } from "@/lib/client";
 import type { Item } from "@/lib/hn";
 import { useApp } from "@/components/app-context";
+import { backPolicy } from "@/lib/history";
 
 type Article = { title: string; author: string; content: string; url: string };
 
@@ -22,11 +23,7 @@ export function Reader({ id }: { id: number }) {
   return <section className="reader-screen" aria-label="Reader">
     <header className="reader-header">
       <button className="icon-button" aria-label="Back to post" onClick={() => {
-        if (history.state?.hacx) history.back();
-        else {
-          history.replaceState({ ...(history.state || {}), hacx: true }, "", `/?post=${id}`);
-          nav({ screen: "post", id });
-        }
+        backPolicy(history.state, () => history.back(), () => nav({ screen: "post", id }, { replace: true }));
       }}><ArrowLeft size={20} /></button>
       <strong>Reader</strong>
       {fallback && <a className="icon-button" href={fallback} target="_blank" rel="noopener noreferrer" aria-label="Open source"><ExternalLink size={18} /></a>}

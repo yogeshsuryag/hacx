@@ -324,8 +324,7 @@ export function Profile({ name }: { name: string }) {
       .then(result => { if (active) { setFavorites(result.items); setFavoritesMore(Boolean(result.more)); setFavoritesLoaded(true); } })
       .catch(e => { if (active) setFavoritesError((e as Error).message); });
     return () => { active = false; };
-    return () => { active = false; };
-  }, [name, attempt]);
+  }, [name, attempt, tab, favoritesLoaded]);
   useEffect(() => {
     let active = true;
     void api<{ posts: HacxPost[] }>(
