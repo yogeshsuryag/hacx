@@ -33,20 +33,22 @@
 .x-detail .detail-sort { position:relative; }
 .x-detail .detail-sort > button { display:flex; align-items:center; gap:3px; min-height:44px; color:var(--xd-text); font-size:14px; }
 .x-detail .detail-sort .popover { right:0; left:auto; z-index:10; }
-.x-detail .comment { display:flex; gap:10px; padding:12px 16px; border-bottom:1px solid var(--xd-line); position:relative; }
-.x-detail .comment-head { display:contents; }
-.x-detail .comment-head > .avatar { width:40px;height:40px; flex:none; }
+.x-detail .comment { display:block; padding:12px 16px; border-bottom:1px solid var(--xd-line); position:relative; content-visibility:visible; contain-intrinsic-size:auto; }
+.x-detail .comment-head { display:flex; gap:6px; min-height:40px; padding-left:50px; justify-content:flex-start; margin-bottom:0; }
+.x-detail .comment-head > .avatar { position:absolute; left:16px; top:12px; width:40px;height:40px; }
 .x-detail .comment-head > .author, .x-detail .comment-head > span { align-self:flex-start; margin-top:9px; font-size:14px; color:var(--xd-muted); }
 .x-detail .comment-head > .author { color:var(--xd-text); font-weight:700; }
 .x-detail .comment-menu { margin-left:auto; align-self:flex-start; }
 .x-detail .comment-collapse { display:none; }
-.x-detail .comment-subtree { min-width:0; flex:1; margin-left:-50px; padding:44px 0 0 50px; }
+.x-detail .comment-subtree { min-width:0; margin:0; padding:0 0 0 50px; }
+.x-detail .comment-subtree-content { min-width:0; }
 .x-detail .comment-subtree-content > .rich, .x-detail .comment-subtree-content > p { font-size:15px; line-height:20px; margin:0 0 8px; }
 .x-detail .comment-actions { display:flex; justify-content:space-between; max-width:360px; margin-left:-6px; }
 .x-detail .comment-actions button { display:grid;place-items:center; width:44px;height:44px; color:var(--xd-muted); }
-.x-detail .comment-children { border-left:2px solid var(--xd-line); margin:0 0 0 19px; padding-left:10px; }
+.x-detail .comment-children { border-left:2px solid var(--xd-line); margin:0 0 0 -31px; padding-left:12px; }
 .x-detail .comment-children .comment { padding-left:4px; padding-right:0; border:0; }
-.x-detail .comment-children .comment-subtree { margin-left:-50px; }
+.x-detail .comment-children .comment-head > .avatar { left:4px; }
+.x-detail .comment-children .comment-subtree { margin-left:0; }
 .x-detail .load-replies { color:var(--orange); min-height:44px; }
 .x-detail .load-replies .thread-line { display:none; }
 .mobile-compose.detail-hidden, body:has(.x-detail) .mobile-compose { display:none!important; }
