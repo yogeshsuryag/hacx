@@ -137,7 +137,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
           )}
         </form>
       </div>
-      <div className="topic-pills">
+      {!search && <div className="topic-pills explore-topics">
         {topics.map((t) => (
           <button
             className={search === topicQuery[t] ? "selected" : ""}
@@ -149,8 +149,10 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
             {t}
           </button>
         ))}
-      </div>
-      <div className="search-controls">
+      </div>}
+      <details className="explore-filter-sheet">
+        <summary>Filters <span>{type === "story" ? "Stories" : "Comments"} · {sort === "relevance" ? "Relevant" : "Recent"} · {period === "all" ? "All time" : period === "day" ? "24 hours" : period === "week" ? "This week" : "This year"}</span></summary>
+        <div className="search-controls">
         <div className="segmented">
           {["story", "comment"].map((t) => (
             <button
@@ -180,7 +182,8 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
           <option value="week">This week</option>
           <option value="year">This year</option>
         </select>
-      </div>
+        </div>
+      </details>
       <div className="section-label">
         <span>
           {search
@@ -214,7 +217,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
         )}
       </div>
       {!search && saved.some((s) => s.kind === "search") && (
-        <div className="topic-pills">
+        <div className="topic-pills explore-saved-searches">
           {saved
             .filter((s) => s.kind === "search")
             .map((s) => (
