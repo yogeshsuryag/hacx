@@ -13,7 +13,7 @@ export type AppContext = {
   saved: Saved[];
   prefs: Preferences;
   nav: (v: View, options?: { focus?: boolean; replace?: boolean }) => void;
-  notice: (s: string) => void;
+  notice: (s: string, action?: { label: string; undo: () => void }) => void;
   login: () => void;
   bookmark: (item: Item) => void;
   follow: (name: string) => void;

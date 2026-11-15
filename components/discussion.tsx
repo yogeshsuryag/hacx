@@ -7,7 +7,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { type Item, plain } from "@/lib/hn";
+import { type Item, type ThreadTree, plain } from "@/lib/hn";
 import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
@@ -36,8 +36,8 @@ export function Discussion({
         | undefined
     )?.scroll || 0,
   );
-  const [data, setData] = useState<{ item: Item; comments: Item[]; loaded?: number } | null>(
-      initialItem ? { item: initialItem, comments: [], loaded: 0 } : null,
+  const [data, setData] = useState<{ item: Item; comments: Item[]; thread?: ThreadTree } | null>(
+      initialItem ? { item: initialItem, comments: [], thread: { item: initialItem, children: [] } } : null,
     ),
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
@@ -48,14 +48,14 @@ export function Discussion({
   useEffect(() => {
     let active = true;
     setError("");
-    read<{ item: Item; comments: Item[]; loaded?: number }>(
-      `/api/hn?action=item&id=${id}`,
+    read<ThreadTree>(
+      `/api/hn?action=thread&id=${id}`,
       attempt > 0,
     )
       .then((d) => {
         if (!active) return;
-        setData(previous => previous ? { ...d, comments: mergeRetainedItems(previous.comments, d.comments) } : d);
-        setRequested(previous => [...new Set([...previous, ...(d.item.kids || []).slice(0, d.loaded ?? 30)])]);
+        setData(previous => previous ? { item: d.item, thread: d, comments: mergeRetainedItems(previous.comments, d.children.map(child => child.item)) } : { item: d.item, thread: d, comments: d.children.map(child => child.item) });
+        setRequested(previous => [...new Set([...previous, ...d.children.map(child => child.item.id)])]);
         markRead(d.item);
         const words = plain(d.item.title || "")
           .replace(/^(Show|Ask) HN:\s*/, "")
@@ -85,12 +85,12 @@ export function Discussion({
     lastPublication.current = publication;
     if (!publicationParent) return;
     let active = true;
-    void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${id}`, true)
+    void read<ThreadTree>(`/api/hn?action=thread&id=${id}`, true)
       .then(fresh => {
         if (!active) return;
         if (visible.current) anchor.current = captureScroll(document.getElementById("main"));
-        setData(previous => previous ? { ...fresh, comments: mergeRetainedItems(previous.comments, fresh.comments) } : fresh);
-        setRequested(previous => [...new Set([...previous, ...(fresh.item.kids || []).slice(0, fresh.loaded ?? 30)])]);
+        setData(previous => previous ? { item: fresh.item, thread: fresh, comments: mergeRetainedItems(previous.comments, fresh.children.map(child => child.item)) } : { item: fresh.item, thread: fresh, comments: fresh.children.map(child => child.item) });
+        setRequested(previous => [...new Set([...previous, ...fresh.children.map(child => child.item.id)])]);
       }).catch(() => {});
     return () => { active = false; };
   }, [id, publication, publicationParent]);
@@ -190,26 +190,31 @@ export function Discussion({
           {data.comments.length ? (
             [...data.comments]
               .sort((a, b) => (sort === "new" ? (b.time || 0) - (a.time || 0) : 0))
-              .map((c) => <Comment key={c.id} item={c} postId={id} />)
+              .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
           ) : (
             <Empty icon={MessageCircle} title="Start the conversation" />
           )}
           {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
-          {remaining.length > 0 && (
+          {(remaining.length > 0 || data.thread?.more) && (
             <button
               className="load-more"
               disabled={extra}
               onClick={async () => {
                 setExtra(true);
                 try {
-                  const ids = remaining.slice(0, 30);
-                  const r = await read<{ items: Item[] }>(
-                    `/api/hn?action=children&ids=${ids.join(",")}`,
-                  );
-                  setData((d) =>
-                    d ? { ...d, comments: mergeRetainedItems(d.comments, r.items) } : d,
-                  );
-                  setRequested(previous => [...new Set([...previous, ...ids])]);
+                  let loaded: Item[];
+                  if (data.thread?.more) {
+                    const branch = await read<ThreadTree>(`/api/hn?action=thread&cursor=${encodeURIComponent(data.thread.more)}`);
+                    loaded = branch.children.map(child => child.item);
+                    setData(d => d ? { ...d, thread: { ...d.thread!, children: [...d.thread!.children, ...branch.children], more: branch.more }, comments: mergeRetainedItems(d.comments, loaded) } : d);
+                  } else {
+                    const ids = remaining.slice(0, 30);
+                    const r = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+                    loaded = r.items;
+                    setData(d => d ? { ...d, comments: mergeRetainedItems(d.comments, loaded) } : d);
+                    setRequested(previous => [...new Set([...previous, ...ids])]);
+                  }
+                  setRequested(previous => [...new Set([...previous, ...loaded.map(comment => comment.id)])]);
                   setError("");
                 } catch (e) {
                   setError((e as Error).message);
@@ -217,7 +222,7 @@ export function Discussion({
                 setExtra(false);
               }}
             >
-              Load more replies
+              {extra ? "Loading…" : "Load more replies"}
             </button>
           )}
           {related.length > 0 && (

@@ -61,6 +61,7 @@ import { createVoteOrdering } from "@/lib/vote-operation";
 import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector } from "@/lib/shortcuts";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
+import { Toast } from "@/components/toast";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -84,7 +85,7 @@ export default function Hacx({
     [login, setLogin] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
-    [toast, setToast] = useState(""),
+    [toast, setToast] = useState<{ message: string; id: number; action?: { label: string; undo: () => void } } | null>(null),
     [online, setOnline] = useState(true),
     [menu, setMenu] = useState(false),
     [installEvent, setInstallEvent] = useState<
@@ -95,10 +96,7 @@ export default function Hacx({
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
     >({});
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-      undefined,
-    ),
-    positions = useRef<Record<string, ScrollPosition>>({}),
+  const positions = useRef<Record<string, ScrollPosition>>({}),
     currentEntry = useRef<ReturnType<typeof hacxEntry>>(undefined),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
@@ -177,11 +175,7 @@ export default function Hacx({
     };
   }, [view.screen, feed]);
   const openComposer = useCallback(() => setComposer({}), []);
-  const notice = useCallback((s: string) => {
-    setToast(s);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 5000);
-  }, []);
+  const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
@@ -574,7 +568,7 @@ export default function Hacx({
       { kind: "bookmark", target: String(i.id), data: i, created: Date.now() },
       remove,
     );
-    notice(remove ? "Bookmark removed" : "Saved to your library");
+    notice(remove ? "Bookmark removed" : "Saved to your library", remove ? { label: "Undo", undo: () => setSaved(current => current.some(s => s.kind === "bookmark" && s.target === String(i.id)) ? current : [...current, { kind: "bookmark", target: String(i.id), data: i, created: Date.now() }]) } : undefined);
     if (!remove) void read(`/api/hn?action=item&id=${i.id}`).catch(() => {});
   }
   function follow(name: string) {
@@ -902,15 +896,7 @@ export default function Hacx({
       >
         <Plus size={27} />
       </button>
-      {toast && (
-        <div className="toast" role="status">
-          <Check size={17} />
-          {toast}
-          <button aria-label="Dismiss message" onClick={() => setToast("")}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      <Toast message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {login && (
         <Login
           close={() => setLogin(false)}
