@@ -2449,8 +2449,14 @@ kbd {
   .dialog.composer-dialog .dialog-inner {
     min-height: 100%;
   }
+  .dialog:not(.composer-dialog) {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
   .login-content {
-    padding: 15px 25px 30px;
+    padding: 10px 20px 20px;
+  }
+  .login-content > .brand {
+    margin-bottom: 12px;
   }
   .login-content h2 {
     font-size: 25px;

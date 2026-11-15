@@ -202,6 +202,22 @@ test('toast timeout pauses while hovered', async ({ page }) => {
   await expect(toast).toBeHidden({ timeout: 6000 });
 });
 
+test('sign-in fits a narrow phone viewport and focuses username', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openApp(page);
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
+  const username = page.getByLabel('Username');
+  await expect(username).toBeFocused();
+  const dialog = page.locator('dialog[open]');
+  const metrics = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(metrics.width).toBeLessThanOrEqual(metrics.viewport);
+  await expect(dialog).toBeVisible();
+});
+
 test('guest composer action opens Hacker News sign-in', async ({ page }) => {
   await openApp(page);
   const compose = page.getByRole('button', { name: 'Create post' }).first();
