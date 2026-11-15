@@ -19,7 +19,7 @@ import {
   CalendarDays,
   MoreHorizontal,
   Share2,
-  Settings2,
+  Settings,
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
@@ -155,7 +155,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
           )}
         </form>
         {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
-        <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings2 size={20} /></button>
+        <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
       {!search || topicSearch ? <div className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];

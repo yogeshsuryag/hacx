@@ -212,6 +212,12 @@ test('Explore uses topic tabs, a filter sheet and Top/Latest search tabs', async
   await page.setViewportSize({ width: 393, height: 852 });
   await openApp(page);
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveAttribute('placeholder', 'Search');
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
+  await expect(page.locator('.explore-screen')).not.toContainText('Filters');
+  await expect(page.locator('.explore-trend-context').first()).toHaveText('Trending on Hacker News');
+  await expect(page.locator('.explore-trend-meta').first()).toContainText('points ·');
   const topics = page.getByRole('tablist', { name: 'Explore topics' });
   await expect(topics.getByRole('tab').first()).toHaveText('For you');
   await expect(topics.getByRole('tab', { name: 'AI & ML' })).toBeVisible();

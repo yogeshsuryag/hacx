@@ -21,7 +21,7 @@
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: var(--soft);
+  background: #eff3f4;
   color: var(--muted);
 }
 .explore-search .search-field:focus-within { border: 0; box-shadow: none; }
@@ -64,6 +64,7 @@
 .explore-filter-sheet .segmented { display: flex; width: 100%; }
 .explore-filter-sheet .segmented button { min-height: 44px; flex: 1; }
 @keyframes explore-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+[data-theme="dark"] .explore-search .search-field { background: #202327; }
 @media (max-width: 600px) {
   body:has(.explore-screen) .mobile-topbar > strong,
   body:has(.explore-screen) .mobile-topbar-spacer { visibility: hidden; }
