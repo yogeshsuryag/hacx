@@ -1395,36 +1395,6 @@ kbd {
 .search-comment .comment {
   padding-top: 12px;
 }
-.profile-cover {
-  height: 160px;
-  position: relative;
-  overflow: hidden;
-  background: #e8eee8;
-  color: #677f64;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 25px 40px;
-}
-.profile-cover > span {
-  font-size: 32px;
-  letter-spacing: -1.5px;
-  font-weight: 800;
-  z-index: 1;
-  transform: rotate(-5deg);
-}
-.profile-cover > span > span {
-  color: var(--orange);
-  margin-left: 5px;
-}
-.cover-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(#7f937b10 1px, transparent 1px),
-    linear-gradient(90deg, #7f937b10 1px, transparent 1px);
-  background-size: 30px 30px;
-}
 .profile-info {
   padding: 0 24px 23px;
 }
@@ -1476,8 +1446,20 @@ kbd {
   color: var(--orange);
   padding: 0;
 }
+.profile-tabs {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.profile-tabs::-webkit-scrollbar {
+  display: none;
+}
 .profile-tabs > button {
   font-size: 13px;
+  flex: 0 0 auto;
+}
+.profile-tabs > button.active {
+  color: var(--text);
 }
 .end-note {
   text-align: center;
@@ -2408,13 +2390,6 @@ kbd {
     min-height: 44px;
     font-size: 14px;
     padding: 8px;
-  }
-  .profile-cover {
-    height: 140px;
-    padding: 20px;
-  }
-  .profile-cover > span {
-    font-size: 28px;
   }
   .profile-info {
     padding-inline: 18px;

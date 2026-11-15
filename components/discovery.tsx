@@ -384,9 +384,6 @@ export function Profile({ name }: { name: string }) {
         <Loading />
       ) : (
         <>
-          <div className="profile-cover">
-            <div className="cover-grid" />
-          </div>
           <div className="profile-info">
             <div className="profile-top">
               <Avatar name={name} size={80} />
@@ -395,7 +392,7 @@ export function Profile({ name }: { name: string }) {
                   className="outline"
                   onClick={() => nav({ screen: "settings" })}
                 >
-                  Edit preferences
+                  Preferences
                 </button>
               ) : (
                 <button
@@ -440,10 +437,14 @@ export function Profile({ name }: { name: string }) {
               <ArrowUpRight size={14} />
             </a>
           </div>
-          <div className="feed-tabs profile-tabs">
+          <div className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`}>
             {["posts", "replies", "favorites", "hacx"].map((t) => (
               <button
                 className={tab === t ? "active" : ""}
+                id={`profile-tab-${t}`}
+                role="tab"
+                aria-selected={tab === t}
+                tabIndex={tab === t ? 0 : -1}
                 key={t}
                 onClick={() => setTab(t)}
               >
