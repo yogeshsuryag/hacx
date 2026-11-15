@@ -139,6 +139,12 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await openApp(page);
   await page.getByRole('button', { name: 'fixture', exact: true }).first().click();
   await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.x-profile-banner')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More profile options' })).toBeVisible();
+  await page.getByRole('button', { name: 'More profile options' }).click();
+  await expect(page.getByRole('link', { name: /View on Hacker News/ })).toBeVisible();
+  await page.getByRole('button', { name: 'More profile options' }).click();
+  await expect(page.getByText(/Joined/)).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Posts', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
@@ -149,6 +155,9 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await expect(page.getByRole('tab', { name: 'Reposts & quotes' })).toBeFocused();
   await page.keyboard.press('Home');
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 220));
+  await expect(page.locator('.x-profile-collapse')).toHaveClass(/is-visible/);
+  await expect(page.getByText(/submissions$/)).toBeVisible();
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 

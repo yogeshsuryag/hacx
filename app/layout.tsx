@@ -4,6 +4,7 @@ import "./reader.css";
 import "./motion.css";
 import "./shortcuts.css";
 import "./pwa.css";
+import "./x-profile.css";
 import "./gestures.css";
 export const metadata: Metadata = {
   title: "Hacx",

@@ -15,8 +15,10 @@ import {
   ChevronRight,
   ChevronDown,
   PenLine,
-  Sparkles,
   Clock,
+  CalendarDays,
+  MoreHorizontal,
+  Share2,
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
@@ -280,7 +282,9 @@ export function Profile({ name }: { name: string }) {
     [requested, setRequested] = useState<number[]>([]),
     [pendingItems, setPendingItems] = useState<Item[]>([]),
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
-    [loadingMore, setLoadingMore] = useState(false);
+    [loadingMore, setLoadingMore] = useState(false),
+    [profileScrolled, setProfileScrolled] = useState(false),
+    [profileMenu, setProfileMenu] = useState(false);
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -349,25 +353,23 @@ export function Profile({ name }: { name: string }) {
     }).catch(() => {});
     return () => { active = false; };
   }, [publication, name, user?.id]);
+  useEffect(() => {
+    const update = () => setProfileScrolled(window.scrollY > 170);
+    update();
+    addEventListener("scroll", update, { passive: true });
+    return () => removeEventListener("scroll", update);
+  }, [name]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
   const remaining = remainingIds(data?.user.submitted, requested);
   const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
-      <header className="page-header">
-        <button
-          className="icon-button"
-          aria-label="Go back"
-          onClick={() => {
-            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }));
-          }}
-        >
+      <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
+        <button className="icon-button" aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}>
           <ArrowLeft size={21} />
         </button>
-        <div>
-          <h1>{name}</h1>
-        </div>
+        <div><strong>{name}</strong><span>{(data?.user.submitted || []).length.toLocaleString()} submissions</span></div>
       </header>
       {error ? (
         <Failure message={error} retry={() => setAttempt((x) => x + 1)} />
@@ -375,59 +377,34 @@ export function Profile({ name }: { name: string }) {
         <Loading />
       ) : (
         <>
-          <div className="profile-info">
-            <div className="profile-top">
-              <Avatar name={name} size={80} />
-              {own ? (
-                <button
-                  className="outline"
-                  onClick={() => nav({ screen: "settings" })}
-                >
-                  Preferences
-                </button>
-              ) : (
-                <button
-                  className={following ? "outline" : "primary"}
-                  onClick={() => follow(name)}
-                >
-                  {following ? (
-                    <>
-                      <Check size={16} />
-                      Following
-                    </>
-                  ) : (
-                    "Follow"
-                  )}
-                </button>
-              )}
+          <section className="x-profile" aria-label={`${name}'s profile`}>
+            <div className="x-profile-banner" style={{ "--profile-hue": `${[...name].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7) % 360}deg` } as React.CSSProperties}>
+              <button className="x-profile-round x-profile-back" aria-label="Go back" onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}><ArrowLeft size={20} /></button>
+              <div className="x-profile-tools">
+                <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
+                <div className="x-profile-menu-wrap">
+                  <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={21} /></button>
+                  {profileMenu && <div className="x-profile-menu">
+                    <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={16} /></a>
+                    <button onClick={() => { setProfileMenu(false); if (navigator.share) void navigator.share({ title: name, url: location.href }).catch(() => {}); else void navigator.clipboard?.writeText(location.href); }}>Share profile <Share2 size={16} /></button>
+                  </div>}
+                </div>
+              </div>
             </div>
-            <h2>{name}</h2>
-            <p className="muted">@{name}</p>
-            <Rich html={data.user.about} />
-            <div className="profile-facts">
-              <span>
-                <Sparkles size={15} />
-                <strong>{data.user.karma.toLocaleString()}</strong> karma
-              </span>
-              <span>
-                <Clock size={15} />
-                Joined{" "}
-                {new Date(data.user.created * 1000).toLocaleDateString("en", {
-                  month: "long",
-                  year: "numeric",
-                })}
-              </span>
+            <div className="profile-info">
+              <div className="profile-top">
+                <Avatar name={name} size={80} />
+                {own ? <button className="outline" onClick={() => nav({ screen: "settings" })}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+              </div>
+              <h2>{name}</h2>
+              <p className="muted">@{name}</p>
+              {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
+              <div className="profile-facts">
+                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span><CalendarDays size={16} />Joined {new Date(data.user.created * 1000).toLocaleDateString("en", { month: "long", year: "numeric" })}</span>}
+                <span><strong>{data.user.karma.toLocaleString()}</strong> karma</span>
+              </div>
             </div>
-            <a
-              className="text-link"
-              href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View on Hacker News
-              <ArrowUpRight size={14} />
-            </a>
-          </div>
+          </section>
           <div className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
             const index = tabs.indexOf(event.target as HTMLButtonElement);
