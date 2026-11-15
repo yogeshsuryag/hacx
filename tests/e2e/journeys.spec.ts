@@ -51,6 +51,30 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
+test('Home separates primary tabs from HN feeds and preserves feed history', async ({ page }) => {
+  await openApp(page);
+  const tabs = page.getByRole('tablist', { name: 'Home feed' });
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Following']);
+  const categories = page.getByRole('combobox', { name: 'Hacker News feed' });
+  await expect(categories).toHaveValue('');
+  const forYou = tabs.getByRole('tab', { name: 'For you' });
+  await forYou.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
+  await categories.selectOption('ask');
+  await expect(page).toHaveURL(/feed=ask/);
+  await expect(categories).toHaveValue('ask');
+  await page.goBack();
+  await expect(page).not.toHaveURL(/feed=ask/);
+  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+
+  await page.goto('/?feed=ask');
+  await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('ask');
+  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+});
+
 test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
