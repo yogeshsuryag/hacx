@@ -92,8 +92,7 @@ export function Login({
           </button>
         </form>
         <p className="privacy-note">
-          Your password is sent securely to Hacker News and never stored by
-          Hacx. Your HN session lets you vote and reply here.
+          Your credentials go to Hacker News. Hacx does not store your password.
         </p>
         <div className="login-links">
           <a
