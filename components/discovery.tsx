@@ -366,7 +366,7 @@ export function Profile({ name }: { name: string }) {
   return (
     <>
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
-        <button className="icon-button" aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}>
+        <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}>
           <ArrowLeft size={21} />
         </button>
         <div><strong>{name}</strong><span>{(data?.user.submitted || []).length.toLocaleString()} submissions</span></div>
@@ -379,7 +379,7 @@ export function Profile({ name }: { name: string }) {
         <>
           <section className="x-profile" aria-label={`${name}'s profile`}>
             <div className="x-profile-banner" style={{ "--profile-hue": `${[...name].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7) % 360}deg` } as React.CSSProperties}>
-              <button className="x-profile-round x-profile-back" aria-label="Go back" onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}><ArrowLeft size={20} /></button>
+              <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }))}><ArrowLeft size={20} /></button>
               <div className="x-profile-tools">
                 <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
                 <div className="x-profile-menu-wrap">

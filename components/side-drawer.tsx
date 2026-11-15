@@ -18,7 +18,44 @@ type Props = {
 
 export function SideDrawer({ open, user, prefs, close, nav, login, logout, update, returnFocus }: Props) {
   const panel = useRef<HTMLElement>(null);
-  const swipeStart = useRef<number | null>(null);
+  const swipe = useRef<{ id: number; start: number } | null>(null);
+  const moveSwipe = (start: number, x: number) => {
+    const delta = Math.max(-(panel.current?.offsetWidth ?? 0), Math.min(0, x - start));
+    panel.current?.classList.add("is-swiping");
+    panel.current?.style.setProperty("--drawer-swipe", `${delta}px`);
+  };
+  const clearSwipe = () => {
+    panel.current?.classList.remove("is-swiping");
+    panel.current?.style.removeProperty("--drawer-swipe");
+    swipe.current = null;
+  };
+  useEffect(() => {
+    if (!open) return;
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" || event.clientX > (panel.current?.offsetWidth ?? 0)) return;
+      swipe.current = { id: event.pointerId, start: event.clientX };
+    };
+    const move = (event: PointerEvent) => {
+      if (swipe.current?.id === event.pointerId) moveSwipe(swipe.current.start, event.clientX);
+    };
+    const end = (event: PointerEvent) => {
+      if (swipe.current?.id !== event.pointerId) return;
+      const distance = swipe.current.start - event.clientX;
+      clearSwipe();
+      if (distance > 60) close();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointermove", move, true);
+    document.addEventListener("pointerup", end, true);
+    document.addEventListener("pointercancel", clearSwipe, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointermove", move, true);
+      document.removeEventListener("pointerup", end, true);
+      document.removeEventListener("pointercancel", clearSwipe, true);
+      clearSwipe();
+    };
+  }, [open, close]);
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -40,7 +77,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
   const theme = prefs.theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : prefs.theme === "dark";
   return <div className="side-drawer-layer">
     <button className="side-drawer-scrim" aria-label="Close menu" onClick={close} />
-    <aside className="side-drawer" role="dialog" aria-modal="true" aria-label="Account menu" ref={panel} onTouchStart={event => { swipeStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={event => { const start = swipeStart.current; swipeStart.current = null; if (start !== null && start - (event.changedTouches[0]?.clientX ?? start) > 60) close(); }}>
+    <aside className="side-drawer" role="dialog" aria-modal="true" aria-label="Account menu" ref={panel}>
       <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={21} /></button>
       <div className="drawer-account"><Avatar name={user?.id || "you"} size={40} /><strong>{user?.id || "Guest"}</strong><span>{user ? `@${user.id}` : "Not signed in"}</span><span className="drawer-karma">Karma <b>—</b></span></div>
       <nav aria-label="Account menu">

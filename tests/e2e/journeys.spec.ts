@@ -234,15 +234,57 @@ test('open a post and browser back restores Home', async ({ page }) => {
 test.describe('touch navigation', () => {
   test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
 
+  test('edge swipe on a post returns to Home, including over button controls', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    const story = page.getByRole('button', { name: /^Fixture story \d+$/ }).first();
+    await expect(story).toBeVisible({ timeout: 15000 });
+    await story.click();
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const y = 320;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 80, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 236, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+    await cdp.detach();
+  });
+
+  test('horizontal Home swipes switch between For you and Following', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Home swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (fromX: number, toX: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await drag(300, 80);
+    await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+    await drag(80, 300);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    await cdp.detach();
+  });
+
   test('the side drawer closes with a left swipe', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Drawer swipe uses Chromium CDP touch events.');
+    await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);
     await page.getByRole('button', { name: 'Open navigation menu' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Account menu' });
     await expect(drawer).toBeVisible();
+    await expect.poll(() => drawer.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    const box = await drawer.boundingBox();
+    expect(box).not.toBeNull();
+    const x = Math.min(250, box!.x + box!.width - 20);
+    const y = box!.y + Math.min(400, box!.height / 2);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 400 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 100, y }] });
+    await expect(drawer).toHaveClass(/is-swiping/);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(drawer).toHaveCount(0);
     await cdp.detach();
