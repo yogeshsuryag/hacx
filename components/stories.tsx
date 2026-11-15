@@ -19,7 +19,7 @@ import {
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, domain, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -52,6 +52,12 @@ export function Story({
   const prefetch = () => {
     void read(`/api/hn?action=item&id=${item.id}`).catch(() => {});
   };
+  const avatar = (
+    <Avatar
+      name={item.by}
+      onClick={() => nav({ screen: "profile", name: item.by })}
+    />
+  );
   async function like() {
     if (voting) return;
     setVoting(true);
@@ -75,18 +81,15 @@ export function Story({
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
     <article data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
-      {reason && (
-        <div className="story-reason">
-          <Sparkles size={12} />
-          {reason}
-        </div>
-      )}
       <div className="story-layout">
-        <Avatar
-          name={item.by}
-          onClick={() => nav({ screen: "profile", name: item.by })}
-        />
+        {detail ? avatar : (
+          <div className="story-side">
+            {reason && <Sparkles className="story-context-icon" size={16} aria-hidden="true" />}
+            {avatar}
+          </div>
+        )}
         <div className="story-main">
+          {reason && <div className="story-reason">{reason}</div>}
           <div className="story-meta">
             <button
               className="author"
@@ -156,19 +159,15 @@ export function Story({
           )}
           {url && <>
             <SourcePreview item={item} />
+            {!detail && <div className="story-source">From {domain(url)}</div>}
             {detail && <button className="reader-open" onClick={openReader}><BookOpen size={16} />Read</button>}
           </>}
           {detail && (
             <div className="detail-timestamp">
-              <Timestamp time={item.time} detail />{" "}
-              ·{" "}
-              <a
-                href={`https://news.ycombinator.com/item?id=${item.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Hacker News
-              </a>
+              <time dateTime={new Date(item.time * 1000).toISOString()}>
+                {new Date(item.time * 1000).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })} · {new Date(item.time * 1000).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
+              </time>
+              {typeof item.score === "number" && <> · {item.score} points</>}
             </div>
           )}
           <div className="story-actions">
@@ -176,7 +175,7 @@ export function Story({
               aria-label={`${item.descendants || 0} replies. Open discussion`}
               onClick={open}
             >
-              <MessageCircle size={18} />
+              <MessageCircle size={19} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
             </button>
             <button
@@ -344,7 +343,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
       <div className="comment-head">
         <Avatar
           name={item.deleted ? "?" : item.by}
-          size={28}
+          size={40}
           onClick={item.by && !item.deleted ? () => nav({ screen: "profile", name: item.by }) : undefined}
         />
         {item.deleted ? <span className="author">[deleted]</span> : <button
@@ -356,7 +355,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
           <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
-          {more && <div className="popover" role="menu"><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
+          {more && <div className="popover" role="menu"><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); setMore(false); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
         </div>}
         <button
           className="comment-collapse"
@@ -375,25 +374,10 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         <div className="comment-subtree-content">
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
-            <button data-kbd="reply" onClick={() => compose(item)}>
-              <MessageCircle size={14} />
-              Reply
-            </button>
-            <button
-              data-kbd="vote"
-              aria-pressed={liked}
-              className={liked ? "liked" : ""}
-              onClick={async () => {
-                await vote(item, liked);
-              }}
-            >
-              <ArrowBigUp size={14} fill={liked ? "currentColor" : "none"} />
-              {liked ? "Upvoted" : "Upvote"}
-            </button>
-            <button onClick={() => nav({ screen: "post", id: item.id })}>
-              <ArrowUpRight size={14} />
-              Thread
-            </button>
+            <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
+            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></button>
+            <button aria-label="Share reply" onClick={async () => { const url = `${location.origin}/?post=${item.id}`; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); } } catch {} }}><Share2 size={18} /></button>
+            <button aria-label="More reply options" onClick={() => setMore(true)}><MoreHorizontal size={18} /></button>
           </div>}
           {children.length > 0 && (
             <div className="comment-children">

@@ -47,10 +47,10 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   const navigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-  for (const tab of ['Home', 'Explore', 'Notifications', 'Home', 'Explore', 'Notifications']) {
+  for (const tab of ['Home', 'Search', 'Notifications', 'Home', 'Search', 'Notifications']) {
     await navigation.getByRole('button', { name: tab, exact: true }).click();
   }
-  await navigation.getByRole('button', { name: 'Explore', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture query');
   await search.press('Enter');
@@ -100,24 +100,36 @@ test('Home separates primary tabs from HN feeds and preserves feed history', asy
   await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('');
 });
 
-test('mobile More reaches Settings and Escape restores focus', async ({ page }) => {
+test('mobile drawer reaches Settings and Escape restores focus', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
-  const more = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' });
-  await expect(more).toBeVisible();
-  await more.focus();
+  const avatar = page.getByRole('button', { name: 'Open navigation menu' });
+  await avatar.focus();
   await page.keyboard.press('Enter');
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+  const drawer = page.getByRole('dialog', { name: 'Account menu' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page');
+  await expect(drawer).toHaveCount(0);
+  await expect(avatar).toBeFocused();
+  await avatar.click();
+  await page.getByRole('dialog', { name: 'Account menu' }).getByRole('button', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/view=settings/);
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('timeline post cells use X-sized avatars and metadata', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openApp(page);
+  const story = page.locator('.story:not(.story-detail)').first();
+  await expect(story).toBeVisible({ timeout: 15000 });
+  const avatar = story.locator('.story-side > .avatar');
+  const box = await avatar.boundingBox();
+  expect(box?.width).toBe(40);
+  expect(box?.height).toBe(40);
+  await expect(story.locator('.story-meta .author')).toHaveCSS('font-size', '15px');
+  await expect(story.locator('.story-meta time')).toBeVisible();
+  await expect(story.locator('.story-actions button')).toHaveCount(5);
 });
 
 test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
@@ -139,6 +151,12 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await openApp(page);
   await page.getByRole('button', { name: 'fixture', exact: true }).first().click();
   await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.x-profile-banner')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More profile options' })).toBeVisible();
+  await page.getByRole('button', { name: 'More profile options' }).click();
+  await expect(page.getByRole('link', { name: /View on Hacker News/ })).toBeVisible();
+  await page.getByRole('button', { name: 'More profile options' }).click();
+  await expect(page.getByText(/Joined/)).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Posts', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
@@ -149,6 +167,9 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await expect(page.getByRole('tab', { name: 'Reposts & quotes' })).toBeFocused();
   await page.keyboard.press('Home');
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 220));
+  await expect(page.locator('.x-profile-collapse')).toHaveClass(/is-visible/);
+  await expect(page.getByText(/submissions$/)).toBeVisible();
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
@@ -164,7 +185,7 @@ test('desktop shell keeps a readable timeline without horizontal scrolling at 12
 test('Explore keeps previous results visible while a new search is loading', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture');
   await search.press('Enter');
@@ -188,7 +209,7 @@ test('Explore keeps previous results visible while a new search is loading', asy
 test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture');
   await search.press('Enter');
@@ -212,6 +233,20 @@ test('open a post and browser back restores Home', async ({ page }) => {
 
 test.describe('touch navigation', () => {
   test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
+
+  test('the side drawer closes with a left swipe', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Drawer swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    await page.getByRole('button', { name: 'Open navigation menu' }).tap();
+    const drawer = page.getByRole('dialog', { name: 'Account menu' });
+    await expect(drawer).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(drawer).toHaveCount(0);
+    await cdp.detach();
+  });
 
   test('re-tapping Home returns the feed to the top', async ({ page }) => {
     await openApp(page);
@@ -399,7 +434,10 @@ test('post detail shows an attached reply entry that prompts guests to sign in',
   await expect(page.locator('.story-detail')).toBeVisible();
   const reply = page.getByRole('button', { name: /Post your reply/ });
   await expect(reply).toBeVisible();
-  expect(await reply.evaluate(element => element.previousElementSibling?.classList.contains('story-detail'))).toBeTruthy();
+  await expect(page.locator('.mobile-compose')).toBeHidden();
+  await page.getByRole('button', { name: 'Sort replies' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Newest' })).toBeVisible();
+  await page.getByRole('menuitemradio', { name: 'HN ranking' }).click();
   await reply.click();
   await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });

@@ -121,7 +121,10 @@ function ComposerSurface({ inline, close, label, children }: { inline: boolean; 
   useEffect(() => {
     if (!inline) return;
     const viewport = window.visualViewport;
-    const sync = () => ref.current?.style.setProperty("--composer-viewport-height", `${viewport?.height || window.innerHeight}px`);
+    const sync = () => {
+      ref.current?.style.setProperty("--composer-viewport-height", `${viewport?.height || window.innerHeight}px`);
+      ref.current?.style.setProperty("--composer-keyboard-inset", `${Math.max(0, window.innerHeight - (viewport?.height || window.innerHeight) - (viewport?.offsetTop || 0))}px`);
+    };
     sync();
     viewport?.addEventListener("resize", sync);
     viewport?.addEventListener("scroll", sync);
@@ -229,11 +232,12 @@ export function Compose({
           const start = dragStart.current; dragStart.current = null;
           if (start && event.clientY - start.y > 90 && Math.abs(event.clientX - start.x) < 60) requestClose();
         }}>
-          {inline ? <><span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span><button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button></> : <>
+          {inline && item ? <span className="replying-to">Replying to @{item.by || "unknown"}</span> : inline ? <span>{quote ? "Quote post" : "Create post"}</span> : <>
             <button className="composer-cancel" type="button" onClick={requestClose}>Cancel</button>
             <span className="composer-destination">{quote ? "Hacx" : item ? "Reply" : ""}</span>
             <button className="primary composer-post" type="submit" disabled={busy || needsReview || (!attempt && !item && (!title.trim() || (mode === "link" && !url.trim()))) || (!attempt && Boolean(item && !quote) && !text.trim())}>{busy ? <LoaderCircle size={16} className="spin" /> : attempt ? "Check status" : "Post"}</button>
           </>}
+          {inline && <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>}
         </div>
         <div className="compose-body">
           <Avatar name={user?.id} />
