@@ -1,0 +1,27 @@
+.app-shell .page-header,
+.mobile-nav {
+  transition: transform 180ms ease;
+}
+.app-shell.chrome-hidden .page-header {
+  transform: translateY(-100%);
+}
+.mobile-nav.chrome-hidden {
+  transform: translateY(100%);
+}
+.page-header:focus-within,
+.mobile-nav:focus-within {
+  transform: translateY(0);
+}
+.main-column {
+  touch-action: pan-y pinch-zoom;
+  transform: translateX(var(--edge-swipe, 0));
+}
+.main-column.edge-swiping {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .page-header,
+  .mobile-nav {
+    transition: none;
+  }
+}

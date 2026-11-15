@@ -58,6 +58,19 @@ test('open a post and browser back restores Home', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home', exact: true })).toBeVisible();
 });
 
+test.describe('touch navigation', () => {
+  test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
+
+  test('re-tapping Home returns the feed to the top', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
+    await page.locator("article").last().scrollIntoViewIfNeeded();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Home' }).tap();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
+
 test('guest composer action opens Hacker News sign-in', async ({ page }) => {
   await openApp(page);
   const compose = page.getByRole('button', { name: 'Create post' }).first();

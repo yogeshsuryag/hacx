@@ -1,5 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
+import { edgeSwipeProgress, shouldNavigateBack, shouldRefresh, updateScrollChrome, type Swipe } from "@/lib/gestures";
 import { createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -107,9 +108,74 @@ export default function Hacx({
     savedRef = useRef(saved),
     currentUser = useRef(user),
     sessionEpoch = useRef(0),
-    voteOrdering = useRef(createVoteOrdering());
+    voteOrdering = useRef(createVoteOrdering()),
+    chromeHidden = useRef(false);
   savedRef.current = saved;
   currentUser.current = user;
+  useEffect(() => {
+    let swipe: Swipe | null = null;
+    let previousY = window.scrollY;
+    const shell = document.querySelector(".app-shell");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointer = matchMedia("(pointer: fine)");
+    const moveChrome = () => {
+      const y = window.scrollY;
+      chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY, y);
+      shell?.classList.toggle("chrome-hidden", chromeHidden.current);
+      document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current);
+      previousY = y;
+    };
+    const clearSwipe = () => {
+      swipe = null;
+      main.current?.classList.remove("edge-swiping");
+      main.current?.style.removeProperty("--edge-swipe");
+    };
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" || finePointer.matches) return;
+      if (event.clientX <= 20 && ["post", "profile", "reader"].includes(view.screen))
+        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
+      else if (view.screen === "home")
+        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
+    };
+    const move = (event: PointerEvent) => {
+      if (!swipe) return;
+      swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      if (swipe.start.x <= 20 && ["post", "profile", "reader"].includes(view.screen)) {
+        const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
+        if (progress) {
+          main.current?.classList.add("edge-swiping");
+          main.current?.style.setProperty("--edge-swipe", `${progress}px`);
+        } else clearSwipe();
+      } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
+    };
+    const up = (event: PointerEvent) => {
+      if (!swipe) return;
+      swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      const startX = swipe.start.x;
+      if (["post", "profile", "reader"].includes(view.screen) && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
+        const back = main.current?.querySelector<HTMLButtonElement>('button[aria-label^="Back"]');
+        back?.click();
+      } else if (view.screen === "home" && shouldRefresh(swipe, window.scrollY <= 2)) {
+        dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+      }
+      clearSwipe();
+    };
+    const cancel = () => clearSwipe();
+    addEventListener("scroll", moveChrome, { passive: true });
+    addEventListener("pointerdown", down, { passive: true });
+    addEventListener("pointermove", move, { passive: true });
+    addEventListener("pointerup", up, { passive: true });
+    addEventListener("pointercancel", cancel, { passive: true });
+    moveChrome();
+    return () => {
+      removeEventListener("scroll", moveChrome);
+      removeEventListener("pointerdown", down);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", cancel);
+      clearSwipe();
+    };
+  }, [view.screen, feed]);
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string) => {
     setToast(s);
@@ -801,7 +867,13 @@ export default function Hacx({
               aria-label={label}
               aria-current={view.screen === id ? "page" : undefined}
               className={view.screen === id ? "active" : ""}
-              onClick={() => nav({ screen: id })}
+              onClick={() => {
+                if (view.screen === id) {
+                  const atTop = window.scrollY <= 2;
+                  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+                  if (atTop && id === "home") dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+                } else nav({ screen: id });
+              }}
             >
               <Icon
                 size={24}
@@ -813,9 +885,12 @@ export default function Hacx({
           ))}
         <button
           aria-label={user ? "Profile" : "Sign in"}
-          onClick={() =>
-            user ? nav({ screen: "profile", name: user.id }) : setLogin(true)
-          }
+          onClick={() => {
+            if (user && view.screen === "profile") {
+              window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+            } else if (user) nav({ screen: "profile", name: user.id });
+            else setLogin(true);
+          }}
         >
           <UserRound size={24} />
         </button>
