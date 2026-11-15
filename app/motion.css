@@ -27,11 +27,13 @@
 .icon-button:active:not(:disabled),
 .comment-collapse:active,
 .comment-actions button:active:not(:disabled),
-.home-feed-tabs > button:active:not(:disabled) {
+.home-feed-tabs > button:active:not(:disabled),
+.home-feed-tabs > a:active {
   opacity: .72;
   transition: opacity 90ms ease-out;
 }
-.home-feed-tabs > button::after {
+.home-feed-tabs > button::after,
+.home-feed-tabs > a::after {
   transform: scaleX(0);
   transform-origin: center;
   transition: transform 180ms cubic-bezier(.2,.75,.25,1);
@@ -39,7 +41,8 @@
 .comment-subtree { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 180ms ease; }
 .comment-subtree > .comment-subtree-content { min-height: 0; overflow: hidden; }
 .comment-subtree.is-collapsed { grid-template-rows: 0fr; }
-.home-feed-tabs > button.active::after { transform: scaleX(1); }
+.home-feed-tabs > button.active::after,
+.home-feed-tabs > a.active::after { transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .screen-motion[data-outgoing="true"] { opacity: 0 !important; }

@@ -10,7 +10,13 @@ export function Install({ onCompose, hasDraft, username }: { onCompose: () => vo
     const safari = /Safari/i.test(ua) && !/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA)/i.test(ua);
     const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
     const dismissed = localStorage.getItem("hacx-ios-install-dismissed");
-    setIos(/iphone|ipad|ipod/i.test(ua) && safari && !standalone && !dismissed);
+    let visits = Number(localStorage.getItem("hacx-visit-count") || 0);
+    if (!sessionStorage.getItem("hacx-visit-counted")) {
+      visits += 1;
+      localStorage.setItem("hacx-visit-count", String(visits));
+      sessionStorage.setItem("hacx-visit-counted", "1");
+    }
+    setIos(/iphone|ipad|ipod/i.test(ua) && safari && !standalone && !dismissed && visits >= 2);
     const registration = navigator.serviceWorker?.getRegistration();
     void registration?.then(reg => {
       if (!reg) return;
