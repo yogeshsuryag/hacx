@@ -57,6 +57,12 @@ test('Home separates primary tabs from HN feeds and preserves feed history', asy
   await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Following']);
   const categories = page.getByRole('combobox', { name: 'Hacker News feed' });
   await expect(categories).toHaveValue('');
+  const forYou = tabs.getByRole('tab', { name: 'For you' });
+  await forYou.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
   await categories.selectOption('ask');
   await expect(page).toHaveURL(/feed=ask/);
   await expect(categories).toHaveValue('ask');

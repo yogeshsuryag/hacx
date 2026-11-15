@@ -182,8 +182,11 @@ function Feed({
           const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
           const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
             : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-          tabs[next]?.focus();
           tabs[next]?.click();
+          requestAnimationFrame(() => {
+            [...document.querySelectorAll<HTMLButtonElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
+              .find((tab) => tab.getClientRects().length)?.focus();
+          });
         }}
       >
         {[
