@@ -113,6 +113,13 @@ function hnUrl(url: string): string {
   return hnFixtureUrl(url, runtimeFixtureUrl, import.meta.env?.DEV === true);
 }
 const inFlight = new Map<string, Promise<unknown>>();
+function retryDelay(response: Response) {
+  const value = response.headers.get("Retry-After");
+  if (!value) return 100;
+  const seconds = Number(value);
+  const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  return Math.max(0, Math.min(2000, Number.isFinite(delay) ? delay : 100));
+}
 export async function upstream<T>(
   url: string,
   ttl = 60000,
@@ -130,22 +137,24 @@ export async function upstream<T>(
       "Hacker News is temporarily unavailable. Try again.",
     );
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (attempt) await new Promise((resolve) => setTimeout(resolve, 100));
       let response: Response;
       try {
         response = await fetch(hnUrl(url), {
           signal: AbortSignal.timeout(15000),
+          headers: { "User-Agent": "Hacx/1.0 (user-directed Hacker News client)" },
           ...(fresh ? { cache: "no-store" } : {}),
         });
       } catch {
-        continue;
+        if (attempt === 0) { await new Promise((resolve) => setTimeout(resolve, 100)); continue; }
+        break;
       }
       if (!response.ok) {
-        await response.body?.cancel().catch(()=>{});
+        await response.body?.cancel().catch(() => {});
         failure = new Error(
           `Hacker News is unavailable (${response.status}). Please try again.`,
         );
         if (response.status < 500 && response.status !== 429) throw failure;
+        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, [429, 503].includes(response.status) ? retryDelay(response) : 100));
         continue;
       }
       let data: unknown;

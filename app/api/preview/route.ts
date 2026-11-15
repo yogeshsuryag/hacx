@@ -1,5 +1,6 @@
 import { getItem, safeUrl, plain } from "@/lib/hn";
 import { attributes } from "@/lib/hn-forms";
+import { limitedHTML } from "@/lib/limited-html";
 // Restrict server-side source fetching to known public hosts; arbitrary HN URLs
 // must never turn this endpoint into a proxy to private network resources.
 const hosts = new Set([
@@ -38,28 +39,6 @@ const cache = new Map<
   number,
   { data: Record<string, string>; expires: number }
 >();
-async function limitedHTML(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) return "";
-  const decoder = new TextDecoder();
-  let html = "",
-    size = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > 262144) {
-      await reader.cancel();
-      break;
-    }
-    html += decoder.decode(value, { stream: true });
-    if (html.includes("</head>")) {
-      await reader.cancel();
-      break;
-    }
-  }
-  return html;
-}
 export async function GET(req: Request) {
   try {
     const id = Number(new URL(req.url).searchParams.get("id"));
@@ -83,21 +62,35 @@ export async function GET(req: Request) {
         u.password
       )
         break;
-      const r = await fetch(u, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(6000),
-        headers: {
-          "User-Agent": "Hacx/1.0 (public link previews)",
-          Accept: "text/html",
-        },
-      });
-      if (r.status >= 300 && r.status < 400) {
-        const next = r.headers.get("location");
-        url = next ? safeUrl(new URL(next, u).href) : undefined;
-        continue;
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 6000);
+      let r: Response;
+      try {
+        r = await fetch(u, {
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "User-Agent": "Hacx/1.0 (public link previews)",
+            Accept: "text/html",
+          },
+        });
+      } catch (error) {
+        clearTimeout(deadline);
+        throw error;
       }
-      if (r.ok && r.headers.get("content-type")?.includes("text/html"))
-        html = await limitedHTML(r);
+      try {
+        if (r.status >= 300 && r.status < 400) {
+          const next = r.headers.get("location");
+          url = next ? safeUrl(new URL(next, u).href) : undefined;
+          await r.body?.cancel().catch(() => {});
+        } else if (r.ok && r.headers.get("content-type")?.includes("text/html")) {
+          html = await limitedHTML(r, controller.signal);
+        } else {
+          await r.body?.cancel().catch(() => {});
+        }
+      } finally {
+        clearTimeout(deadline);
+      }
       break;
     }
     const meta: Record<string, string> = {};
