@@ -15,6 +15,11 @@ async function readFixtureState(page: import('@playwright/test').Page) {
 }
 
 async function openApp(page: import('@playwright/test').Page) {
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().includes('cannot contain a nested <p>')) {
+      throw new Error(`Unexpected nested paragraph hydration error: ${message.text()}`);
+    }
+  });
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto('/');
   await accountResponse;
