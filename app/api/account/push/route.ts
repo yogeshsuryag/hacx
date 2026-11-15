@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { apiError, database, discardUnreadBody, readBody, requireOrigin, session } from "@/lib/account";
 import { PushRevisionConflict, registerPushDevice, revokePushDevice, sessionPushDevice, sessionPushRevision } from "@/lib/push-devices";
 import { upstream } from "@/lib/hn";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const configured = () => Boolean(env.PUSH_ENABLED === "true" && env.VAPID_PUBLIC_KEY &&
   env.VAPID_PRIVATE_KEY && env.PUSH_DISPATCH_KEY && env.HN_SESSION_KEY);
@@ -9,6 +10,8 @@ const json = (value: unknown) => Response.json(value, { headers: { "Cache-Contro
 
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to manage reply alerts."), 401);
     if (new URL(req.url).searchParams.get("owner") !== s.username)
@@ -25,6 +28,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     requireOrigin(req);
     const body = await readBody(req, 10000);
     const s = await session(req);

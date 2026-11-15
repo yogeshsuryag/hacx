@@ -12,8 +12,11 @@ import {
   sessionTokenHash,
 } from "@/lib/account";
 import { voteLink, voteState } from "@/lib/hn-forms";
+import { enforceRateLimit } from "@/lib/rate-limit";
 export async function GET(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     const url = new URL(req.url);
     const s = await session(req);
     const id = Number(url.searchParams.get("item"));
@@ -47,6 +50,8 @@ export async function GET(req: Request) {
 }
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     requireOrigin(req);
     const b = await readBody(req, 20000);
     if (b.action === "login") {

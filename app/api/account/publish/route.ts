@@ -3,6 +3,7 @@ import { getItem, upstream } from "@/lib/hn";
 import { publish, PublicationError } from "@/lib/hn-publication";
 import { publicationStore } from "@/lib/publication-store";
 import type { PublicationInput } from "@/lib/publication-types";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 async function indexedCandidates(owner: string, since: number, through: number, input: PublicationInput) {
   const ids: number[] = [];
@@ -25,6 +26,8 @@ async function indexedCandidates(owner: string, since: number, through: number, 
 }
 export async function POST(req: Request) {
   try {
+    const limited = await enforceRateLimit(req, "account");
+    if (limited) return limited;
     try { requireOrigin(req); } catch (error) { return apiError(error, 403); }
     let body;
     try { body = await readBody(req, 50000); } catch (error) { return apiError(error); }

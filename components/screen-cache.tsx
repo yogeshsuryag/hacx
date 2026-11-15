@@ -13,7 +13,7 @@ export function ScreenCache({
 }) {
   const [screens, setScreens] = useState<View[]>([view]);
   const previousKey = useRef(screenKey(view));
-  const direction = useRef<"push" | "pop">("push");
+  const direction = useRef<"push" | "pop" | "neutral">("push");
   const key = screenKey(view);
   if (previousKey.current !== key) {
     direction.current = screenDirection(previousKey.current, key, screens.map(screenKey));

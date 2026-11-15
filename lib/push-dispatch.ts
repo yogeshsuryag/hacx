@@ -16,7 +16,7 @@ export type DispatchServices = {
   item(id: number): Promise<Item | null>;
   deliver(subscription: DeviceSubscription, payload: ReplyPushPayload): Promise<PushDelivery>;
 };
-type PushConfig = { PUSH_ENABLED?: string; HN_SESSION_KEY?: string; VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string };
+type PushConfig = { PUSH_ENABLED?: string; HN_SESSION_KEY?: string; HN_SESSION_KEY_PREVIOUS?: string; VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string };
 async function readHN<T>(path: string): Promise<T> {
   const response = await fetch(`https://hacker-news.firebaseio.com/v0/${path}.json`, {
     cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10000),
@@ -36,7 +36,7 @@ export async function dispatchPushReplies(db: D1Database, config: PushConfig, or
     deliver: (subscription, payload) => sendWebPush(subscription, payload, {
       subject: origin, publicKey: config.VAPID_PUBLIC_KEY!, privateKey: config.VAPID_PRIVATE_KEY!,
     }),
-  });
+  }, Date.now, config.HN_SESSION_KEY_PREVIOUS);
 }
 export async function runScheduledDispatch(dispatch: () => Promise<Awaited<ReturnType<typeof dispatchReplies>>>) {
   const results = [];
@@ -63,7 +63,7 @@ function excerpt(text = "") {
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim().slice(0, 220);
 }
 
-export async function dispatchReplies(db: D1Database, secret: string, services: DispatchServices, clock = Date.now) {
+export async function dispatchReplies(db: D1Database, secret: string, services: DispatchServices, clock = Date.now, previous?: string) {
   const started = clock(), lease = crypto.randomUUID();
   await db.prepare("INSERT INTO push_state (id) VALUES ('replies') ON CONFLICT(id) DO NOTHING").run();
   const state = await db.prepare(`UPDATE push_state SET lease = ?, lease_until = ?
@@ -166,7 +166,7 @@ export async function dispatchReplies(db: D1Database, secret: string, services: 
       }
       if (liveReply(reply, clock()) && parent && !parent.deleted && !parent.dead && parent.by === job.username && reply.by !== job.username) {
         let subscription: DeviceSubscription | null = null;
-        try { subscription = await loadPushDevice(db, job.device, secret, clock(), { username: job.username, sessionHash: job.session_hash }); }
+        try { subscription = await loadPushDevice(db, job.device, secret, clock(), { username: job.username, sessionHash: job.session_hash }, previous); }
         catch { status = "rejected"; }
         // Network delivery cannot share a database transaction; recheck after all crypto awaits.
         const current = subscription && await db.prepare(`SELECT 1 AS found FROM push_devices p

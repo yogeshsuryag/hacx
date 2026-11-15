@@ -23,6 +23,31 @@ test("concurrent readers share a request and recover from a temporary upstream f
   }
 });
 
+test("HN reads identify Hacx and honor bounded Retry-After for at most one retry", async () => {
+  const original = globalThis.fetch;
+  const url = "https://example.test/retry-after";
+  let calls = 0;
+  try {
+    globalThis.fetch = async (_input, init) => {
+      calls++;
+      assert.ok((new Headers(init?.headers).get("User-Agent") || "").startsWith("Hacx/1.0"));
+      return calls === 1 ? new Response("", { status: 429, headers: { "Retry-After": "0" } }) : Response.json({ ok: true });
+    };
+    assert.deepEqual(await upstream(url), { ok: true });
+    assert.equal(calls, 2);
+
+    calls = 0;
+    const started = Date.now();
+    globalThis.fetch = async () => {
+      calls++;
+      return new Response("", { status: 503, headers: { "Retry-After": "120" } });
+    };
+    await assert.rejects(upstream(url + "-capped"), /503/);
+    assert.equal(calls, 2);
+    assert.ok(Date.now() - started < 2600, "Retry-After delay is capped at two seconds");
+  } finally { globalThis.fetch = original; }
+});
+
 test("a recent cached response remains usable during an outage", async () => {
   const original = globalThis.fetch;
   try {

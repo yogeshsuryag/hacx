@@ -18,7 +18,19 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Restart the preview after rebuilding; a running Worker can retain an older generated module manifest.
 
-Apply the migration only once to each database. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret; rotating it invalidates existing HN sessions.
+Apply the migration only once to each database. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret. Key rotation can be staged by setting `HN_SESSION_KEY` to the new random 32-byte hex key and `HN_SESSION_KEY_PREVIOUS` to the old key; cookies and push-device records are re-sealed with the current key as they are read. Remove the previous key after migration; ciphertext sealed with a retired key will no longer decrypt.
+
+## Rate limiting
+
+An optional Cloudflare Workers Rate Limiting binding named `HACX_RATE_LIMIT` adds per-IP quotas to HN reads, previews, reader fetches, and account routes, plus per-session quotas when a session cookie is present. Denied requests return `429` with `Retry-After: 60`. Without the binding, requests proceed unchanged, including local development. Configure a Cloudflare Rate Limiting binding in the deployment's Worker configuration with a unique namespace ID and the desired limit/period, then bind it as `HACX_RATE_LIMIT`; choose thresholds appropriate to the account actions and read traffic. No binding is required for local use. Example configuration shape (use your own namespace ID and policy):
+
+```toml
+[[unsafe.bindings]]
+type = "ratelimit"
+name = "HACX_RATE_LIMIT"
+namespace_id = "<configured namespace id>"
+simple = { limit = 100, period = 60 }
+```
 
 ## Browser journeys
 
