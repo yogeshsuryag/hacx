@@ -1,17 +1,18 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Bell, MessageCircle, ChevronRight, RefreshCw, CheckCheck } from "lucide-react";
+import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
 import { loadNotificationContexts } from "@/lib/notification-context";
 import { useApp } from "@/components/app-context";
-import { Avatar, Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Loading, Failure } from "@/components/common";
 import { Timestamp } from "@/components/time";
 
 export function Notifications({ active = true }: { active?: boolean }) {
-  const { user, nav, login } = useApp();
+  const { user, nav, login, vote, votes, notice } = useApp();
+  const [tab, setTab] = useState<"all" | "mentions">("all");
   const [items, setItems] = useState<Item[]>([]);
   const [next, setNext] = useState<ReplyCursor>();
   const [loading, setLoading] = useState(false);
@@ -72,43 +73,71 @@ export function Notifications({ active = true }: { active?: boolean }) {
     }
   }, [user?.id, refresh]);
   useEffect(() => {
+    const refreshNotifications = () => { if (active && user) setRefresh(value => value + 1); };
+    addEventListener("hacx-refresh-feed", refreshNotifications);
+    return () => removeEventListener("hacx-refresh-feed", refreshNotifications);
+  }, [active, user?.id]);
+  useEffect(() => {
     if (!active) return;
     if (!user) { setLoading(false); return; }
     if (loaded.current !== refresh) void load();
     else setLoading(false);
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
+  const mentions = items.filter(item => item.parent && contexts[item.parent]?.by?.toLowerCase() === user?.id.toLowerCase());
+  const visibleItems = tab === "mentions" ? mentions : items;
+  async function share(item: Item) {
+    const url = `${location.origin}/?post=${item.parent || item.id}`;
+    try {
+      if (navigator.share) await navigator.share({ url });
+      else { await navigator.clipboard.writeText(url); notice("Link copied"); }
+    } catch {}
+  }
   return (
     <>
-      <header className="page-header">
-        <h1>Notifications</h1>
-        <button className="icon-button notification-refresh" aria-label="Refresh notifications"
-          disabled={!user || loading} onClick={() => setRefresh(value => value + 1)}>
-          <RefreshCw size={18} />
-        </button>
-      </header>
+      <h1 className="notification-title">Notifications</h1>
+      <button className="notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}>
+        <Settings size={21} />
+      </button>
       {!user ? (
-        <Empty icon={Bell} title="Verified replies to your HN conversations"
-          action={<><p>Sign in to find replies to comments you’ve written.</p>
-            <button className="primary notification-signin" onClick={login}>Sign in with Hacker News</button></>} />
+        <section className="x-notifications-empty" aria-labelledby="notifications-empty-title">
+          <h1 id="notifications-empty-title">Nothing to see here — yet</h1>
+          <p>When there’s activity, it’ll show up here.</p>
+          <button className="primary notification-signin" onClick={login}>Sign in with Hacker News</button>
+        </section>
       ) : (
         <>
-          <div aria-busy={loading}>
-            {items.map(item => (
-              <button className="notification" data-item-id={item.id} key={item.id}
-                onClick={() => nav({ screen: "post", id: item.parent || item.id })}>
-                <MessageCircle size={23} />
-                <div>
-                  <Avatar name={item.by} size={32} />
-                  <p><strong>{item.by}</strong> replied to your HN conversation{" "}
-                    <span>· <Timestamp time={item.time} /></span></p>
-                  <p className="muted">{plain(item.text).slice(0, 220)}</p>
-                  {item.parent && <p className="notification-context"><span>In reply to</span> {contexts[item.parent]
-                    ? <><strong>{contexts[item.parent].by || "deleted"}</strong>: {plain(contexts[item.parent].text || contexts[item.parent].title || "").slice(0, 160)}</>
-                    : `comment #${item.parent}`}</p>}
+          <div className="notification-tabs" role="tablist" aria-label="Notification filters" onKeyDown={event => {
+            const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+            const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
+            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+            if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
+          }}>
+            <button role="tab" aria-selected={tab === "all"} tabIndex={tab === "all" ? 0 : -1} onClick={() => setTab("all")}>All</button>
+            <button role="tab" aria-selected={tab === "mentions"} tabIndex={tab === "mentions" ? 0 : -1} onClick={() => setTab("mentions")}>Mentions</button>
+          </div>
+          <div className="x-notifications-list" aria-busy={loading}>
+            {visibleItems.map(item => (
+              <article className="notification" data-item-id={item.id} key={item.id}>
+                <Avatar name={item.by} size={40} onClick={() => nav({ screen: "profile", name: item.by })} />
+                <div className="notification-content">
+                  <button className="notification-post" aria-label={`Reply from ${item.by}, ${plain(item.text).slice(0, 120)}`} onClick={() => nav({ screen: "post", id: item.parent || item.id })}>
+                    <p className="notification-byline"><strong>{item.by}</strong><span> · <Timestamp time={item.time} /></span></p>
+                    <p className="notification-replying">Replying to @{user.id}</p>
+                    <p className="notification-text">{plain(item.text).slice(0, 220)}</p>
+                    {item.parent && <p className="notification-context"><span>In reply to</span> {contexts[item.parent]
+                      ? <><strong>{contexts[item.parent].by || "deleted"}</strong>: {plain(contexts[item.parent].text || contexts[item.parent].title || "").slice(0, 160)}</>
+                      : `comment #${item.parent}`}</p>}
+                  </button>
+                  <div className="notification-actions" aria-label="Reply actions">
+                    <button aria-label="Reply" onClick={() => nav({ screen: "post", id: item.parent || item.id })}><MessageCircle size={18} /></button>
+                    <button aria-label={votes[item.id]?.liked ? "Upvoted" : "Upvote"} aria-pressed={!!votes[item.id]?.liked} onClick={() => void vote(item, !!votes[item.id]?.liked)}><ArrowBigUp size={18} fill={votes[item.id]?.liked ? "currentColor" : "none"} /></button>
+                    <button aria-label="Share reply" onClick={() => void share(item)}><Share2 size={18} /></button>
+                  </div>
                 </div>
-                <ChevronRight size={17} />
-              </button>
+              </article>
             ))}
           </div>
           {loading && (items.length ? (
@@ -118,11 +147,9 @@ export function Notifications({ active = true }: { active?: boolean }) {
             </div>
           ) : <Loading label="Checking your HN comments for replies" />)}
           {error && <Failure message={error} retry={() => void load(failedCursor.current)} />}
-          {!loading && !error && !items.length && !next && <Empty icon={CheckCheck}
-            title="No verified replies yet">
-            <p>Replies to your Hacker News conversations will appear here.</p>
-            <button className="text-link notification-explore" onClick={() => nav({ screen: "home" })}>Back to Home</button>
-          </Empty>}
+          {!loading && !error && !items.length && !next && <section className="x-notifications-empty">
+            <h1>No notifications yet</h1><p>Replies to your Hacker News conversations will show up here.</p>
+          </section>}
           {!loading && !error && next && (
             <button className="load-more" onClick={() => void load(next)}>Older replies</button>
           )}

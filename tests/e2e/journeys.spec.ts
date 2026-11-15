@@ -361,6 +361,23 @@ test('authenticated reply submits to the fixture and notifications show fixture 
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   expect(await (await notificationsResponse).json()).toMatchObject({ items: [{ id: 202, text: 'A fixture reply to your HN conversation' }] });
   await expect(page.getByText('A fixture reply to your HN conversation')).toBeVisible();
+  await expect(page.getByText('Replying to @fixture')).toBeVisible();
+  await expect(page.locator('.notification-context')).toContainText('In reply to');
+  await expect(page.getByRole('tablist', { name: 'Notification filters' }).getByRole('tab')).toHaveText(['All', 'Mentions']);
+  await page.getByRole('tab', { name: 'Mentions' }).click();
+  await expect(page.getByText('A fixture reply to your HN conversation')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upvote' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share reply' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh notifications' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
+});
+
+test('guest notifications use the X-style sign-in empty state', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing to see here — yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Hacker News' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
 });
 
 test('keyboard shortcuts navigate and stay inactive inside inputs', async ({ page }) => {
