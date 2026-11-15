@@ -3,14 +3,31 @@ const host = process.env.HN_FIXTURE_HOST || "127.0.0.1";
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('Fixture must bind to loopback');
 const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${id}`, score: 42, descendants: 2, time: 1710000000, kids: [101, 102], url: 'https://example.test/story' });
 const ids = Array.from({ length: 48 }, (_, i) => 1000 - i);
-const server = http.createServer((req, res) => {
+const publications = [];
+const reply = { id: 202, type: 'comment', by: 'other-user', text: 'A fixture reply to your HN conversation', time: Math.floor(Date.now() / 1000), parent: 101, kids: [] };
+const send = (res, data, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+const server = http.createServer(async (req, res) => {
   const remote = req.socket.remoteAddress;
   if (!remote || !(remote === '::1' || remote === '127.0.0.1' || remote === '::ffff:127.0.0.1')) { res.writeHead(403).end(); return; }
   const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname === '/e2e/publish' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse(await new Promise((resolve, reject) => { let value = ''; req.setEncoding('utf8'); req.on('data', chunk => value += chunk); req.on('end', () => resolve(value)); req.on('error', reject); })); }
+    catch { send(res, { error: 'Invalid fixture publication.' }, 400); return; }
+    publications.push(body);
+    send(res, { status: 'confirmed', location: 'https://news.ycombinator.com/item?id=9001' });
+    return;
+  }
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+  if (url.pathname === '/') { res.writeHead(200).end('offline HN fixture'); return; }
+  if (url.pathname === '/e2e/notifications') {
+    send(res, { candidates: [{ id: reply.id, time: reply.time }], items: [reply], through: reply.time, scanned: 1, total: 1 });
+    return;
+  }
+  if (url.pathname === '/e2e/state') { send(res, { publications }); return; }
+  if (url.pathname === '/e2e/reset') { publications.length = 0; send(res, { ok: true }); return; }
   if (url.pathname.startsWith('/v0/') && /(?:^|\/)(?:login|vote|item|submit|comment|reply|delete|edit)(?:\/|$)/.test(url.pathname) && url.searchParams.has('write')) { res.writeHead(405).end(); return; }
   let data;
-  if (url.pathname === '/') { res.writeHead(200).end('offline HN fixture'); return; }
   if (/\/v0\/(top|new|best|ask|show|job)stories\.json$/.test(url.pathname)) data = ids;
   else if (/\/v0\/item\/\d+\.json$/.test(url.pathname)) {
     const id = Number(url.pathname.match(/item\/(\d+)/)[1]);

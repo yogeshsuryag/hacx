@@ -1,4 +1,5 @@
-import { apiError, session } from "./account";
+import { env } from "cloudflare:workers";
+import { apiError, e2eSession, session } from "./account";
 import { getItems, upstream } from "./hn";
 import { notificationBatch, type NotificationQuery } from "./notification-batch";
 import { searchReplies, type SearchPage } from "./reply-search";
@@ -6,6 +7,16 @@ import { searchReplies, type SearchPage } from "./reply-search";
 export async function notificationResponse(req: Request) {
   try {
     const p = new URL(req.url).searchParams;
+    const fake = e2eSession(req);
+    if (fake) {
+      if ((p.get("owner") || p.get("name") || fake.username) !== fake.username)
+        return apiError(new Error("The signed-in account has changed. Please reload Hacx."), 401);
+      const fixture = env.HACX_HN_FIXTURE_URL;
+      if (!fixture) return apiError(new Error("E2E fixture is unavailable."), 503);
+      const response = await fetch(new URL("/e2e/notifications", fixture));
+      if (!response.ok) return apiError(new Error("E2E fixture could not load replies."), 503);
+      return Response.json(await response.json(), { headers: { "Cache-Control": "no-store" } });
+    }
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to view your replies."), 401);
     const owner = p.get("owner") || p.get("name") || s.username;

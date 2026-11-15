@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { e2eAuthEnabled } from "./e2e-auth";
 import { seal, unsealWithRotation } from "./session-crypto";
 export { cookie } from "./session-cookie";
 export const encryptCookie = (value: string) =>
@@ -31,7 +32,14 @@ export async function sessionTokenHash(req: Request) {
     ?.match(/(?:^|;\s*)hacx_session=([a-f0-9]{64})(?:;|$)/)?.[1];
   return token ? hash(token) : null;
 }
+export function e2eSession(req: Request) {
+  const enabled = e2eAuthEnabled(env.HACX_E2E_AUTH, import.meta.env?.DEV === true);
+  if (!enabled || !/(?:^|;\s*)hacx_e2e_session=fixture(?:;|$)/.test(req.headers.get("cookie") || "")) return null;
+  return { token_hash: "e2e-fixture", username: "fixture", hn_cookie: "user=fixture", expires: Number.MAX_SAFE_INTEGER };
+}
 export async function session(req: Request) {
+  const fake = e2eSession(req);
+  if (fake) return fake;
   const tokenHash = await sessionTokenHash(req);
   if (!tokenHash) return null;
   const row = await database()
