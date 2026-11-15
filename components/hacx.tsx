@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, shouldNavigateBack, shouldRefresh, updateScrollChrome, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, startPullRefresh, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
 import { createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -112,15 +112,21 @@ export default function Hacx({
   currentUser.current = user;
   useEffect(() => {
     let swipe: Swipe | null = null;
+    let pull: PullRefresh | null = null;
     let previousY = window.scrollY;
     const shell = document.querySelector(".app-shell");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const finePointer = matchMedia("(pointer: fine)");
     const moveChrome = () => {
+      const viewport = window.visualViewport;
+      const editing = document.activeElement instanceof HTMLElement && document.activeElement.matches("input,textarea,select,[contenteditable=true]");
+      const keyboardOpen = (!!viewport && window.innerHeight - viewport.height > 120) || (matchMedia("(pointer: coarse)").matches && editing);
+      const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
+      if (keepVisible) chromeHidden.current = false;
       const y = window.scrollY;
-      chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY, y);
-      shell?.classList.toggle("chrome-hidden", chromeHidden.current);
-      document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current);
+      if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY, y);
+      shell?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
+      document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
       previousY = y;
     };
     const clearSwipe = () => {
@@ -128,11 +134,18 @@ export default function Hacx({
       main.current?.classList.remove("edge-swiping");
       main.current?.style.removeProperty("--edge-swipe");
     };
+    const excludedEdgeTarget = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return true;
+      if (target.closest("a,button,input,textarea,select,[contenteditable=true],[role=tablist],pre,code")) return true;
+      for (let element: Element | null = target; element && element !== main.current; element = element.parentElement) {
+        const style = getComputedStyle(element);
+        if (/(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth) return true;
+      }
+      return false;
+    };
     const down = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || finePointer.matches) return;
-      if (event.clientX <= 20 && ["post", "profile", "reader"].includes(view.screen))
-        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
-      else if (view.screen === "home")
+      if (event.clientX <= 20 && ["post", "profile", "reader"].includes(view.screen) && !excludedEdgeTarget(event.target))
         swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
     };
     const move = (event: PointerEvent) => {
@@ -153,13 +166,43 @@ export default function Hacx({
       if (["post", "profile", "reader"].includes(view.screen) && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
         const back = main.current?.querySelector<HTMLButtonElement>('button[aria-label^="Back"]');
         back?.click();
-      } else if (view.screen === "home" && shouldRefresh(swipe, window.scrollY <= 2)) {
-        dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
       }
       clearSwipe();
     };
     const cancel = () => clearSwipe();
+    const touchStart = (event: TouchEvent) => {
+      if (view.screen !== "home" || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      pull = startPullRefresh(touch.clientX, touch.clientY, window.scrollY <= 2);
+    };
+    const touchMove = (event: TouchEvent) => {
+      if (!pull || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      pull = movePullRefresh(pull, touch.clientX, touch.clientY, window.scrollY <= 2);
+      main.current?.style.setProperty("--pull-refresh", `${pull?.distance ?? 0}px`);
+      main.current?.style.setProperty("--pull-opacity", String(Math.min(1, (pull?.distance ?? 0) / 24)));
+    };
+    const touchEnd = () => {
+      if (finishPullRefresh(pull)) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+      pull = null;
+      main.current?.style.setProperty("--pull-refresh", "0px");
+      main.current?.style.setProperty("--pull-opacity", "0");
+    };
+    const touchCancel = () => {
+      pull = null;
+      main.current?.style.setProperty("--pull-refresh", "0px");
+      main.current?.style.setProperty("--pull-opacity", "0");
+    };
+    const refreshChrome = () => moveChrome();
     addEventListener("scroll", moveChrome, { passive: true });
+    addEventListener("resize", refreshChrome, { passive: true });
+    window.visualViewport?.addEventListener("resize", refreshChrome, { passive: true });
+    document.addEventListener("focusin", refreshChrome);
+    document.addEventListener("focusout", refreshChrome);
+    document.addEventListener("touchstart", touchStart, { passive: true });
+    document.addEventListener("touchmove", touchMove, { passive: true });
+    document.addEventListener("touchend", touchEnd, { passive: true });
+    document.addEventListener("touchcancel", touchCancel, { passive: true });
     addEventListener("pointerdown", down, { passive: true });
     addEventListener("pointermove", move, { passive: true });
     addEventListener("pointerup", up, { passive: true });
@@ -167,6 +210,14 @@ export default function Hacx({
     moveChrome();
     return () => {
       removeEventListener("scroll", moveChrome);
+      removeEventListener("resize", refreshChrome);
+      window.visualViewport?.removeEventListener("resize", refreshChrome);
+      document.removeEventListener("focusin", refreshChrome);
+      document.removeEventListener("focusout", refreshChrome);
+      document.removeEventListener("touchstart", touchStart);
+      document.removeEventListener("touchmove", touchMove);
+      document.removeEventListener("touchend", touchEnd);
+      document.removeEventListener("touchcancel", touchCancel);
       removeEventListener("pointerdown", down);
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);

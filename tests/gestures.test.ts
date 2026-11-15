@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, shouldNavigateBack, shouldRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -20,10 +20,19 @@ test("back requires distance or velocity and cannot be triggered by vertical tra
   assert.equal(shouldNavigateBack(swipe(120, 180), 390), false);
 });
 
-test("pull refresh requires downward travel at the top", () => {
-  assert.equal(shouldRefresh(swipe(4, 110), true), true);
-  assert.equal(shouldRefresh(swipe(4, 110), false), false);
-  assert.equal(shouldRefresh(swipe(100, 110), true), false);
+test("pull-to-refresh tracks downward distance only at the top and triggers at threshold", () => {
+  assert.equal(startPullRefresh(10, 10, false), null);
+  const start = startPullRefresh(10, 10, true)!;
+  const shortPull = movePullRefresh(start, 12, 70, true)!;
+  assert.equal(shortPull.distance, 60);
+  assert.equal(finishPullRefresh(shortPull), false);
+  const ready = movePullRefresh(shortPull, 12, 100, true)!;
+  assert.equal(ready.distance, 90);
+  assert.equal(finishPullRefresh(ready), true);
+  assert.equal(finishPullRefresh(movePullRefresh(start, 12, 0, true)), false);
+  assert.equal(movePullRefresh(start, 12, 100, false), null);
+  assert.equal(movePullRefresh(start, 120, 100, true), null);
+  assert.equal(finishPullRefresh(null), false);
 });
 
 test("scroll chrome uses direction hysteresis and stays visible at top", () => {

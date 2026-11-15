@@ -66,8 +66,26 @@ test.describe('touch navigation', () => {
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
     await page.locator("article").last().scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await expect.poll(() => page.locator('.page-header').evaluate(el => el.getBoundingClientRect().top)).toBe(0);
     await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Home' }).tap();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('downward touch pull at the top refreshes the feed', async ({ page, context }) => {
+    await openApp(page);
+    await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
+    const cdp = await context.newCDPSession(page);
+    let feedRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/hn') feedRequests++;
+    });
+    const before = feedRequests;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 225 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 245 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => feedRequests).toBeGreaterThan(before);
+    await cdp.detach();
   });
 });
 
