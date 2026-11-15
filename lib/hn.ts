@@ -170,6 +170,62 @@ export const getItem = (id: number, fresh = false) =>
     60000,
     fresh,
   );
+export type ThreadNode = { item: Item; children: ThreadNode[]; more?: string };
+export type ThreadTree = { item: Item; children: ThreadNode[]; more?: string };
+
+// Keep worst-case retries below the endpoint's 50 upstream-request budget.
+export async function getThread(id: number, fresh = false): Promise<ThreadTree | null> {
+  const item = await getItem(id, fresh);
+  if (!item) return null;
+  const root: ThreadTree = { item, children: [] };
+  const queue: { node: ThreadNode | ThreadTree; depth: number }[] = [{ node: root, depth: 0 }];
+  let fetched = 0;
+  while (queue.length && fetched < 23) {
+    const batch = queue.splice(0, queue.length);
+    for (const { node, depth } of batch) {
+      const ids = node.item.kids || [];
+      if (!ids.length) continue;
+      if (depth >= 3) {
+        node.more = `thread:${node.item.id}:0`;
+        continue;
+      }
+      const take = Math.min(ids.length - (Number(node.more?.split(":")[2]) || 0), depth === 0 ? 6 : depth === 1 ? 2 : 1, 23 - fetched);
+      const offset = Number(node.more?.split(":")[2]) || 0;
+      const selected = ids.slice(offset, offset + take);
+      const comments = await getItems(selected, fresh, { includeDeletedComments: true });
+      fetched += selected.length;
+      node.children.push(...comments.map(comment => ({ item: comment, children: [] })));
+      for (const child of node.children.slice(-comments.length)) queue.push({ node: child, depth: depth + 1 });
+      const next = offset + selected.length;
+      node.more = next < ids.length ? `thread:${node.item.id}:${next}` : undefined;
+      if (fetched >= 23) {
+        for (const pending of queue) {
+          const rest = pending.node.item.kids || [];
+          if (rest.length) pending.node.more = `thread:${pending.node.item.id}:0`;
+        }
+        break;
+      }
+    }
+  }
+  return root;
+}
+
+export async function continueThread(cursor: string, fresh = false): Promise<ThreadTree | null> {
+  const match = /^thread:(\d{1,16}):(\d{1,8})$/.exec(cursor);
+  if (!match) return null;
+  const parentId = Number(match[1]), offset = Number(match[2]);
+  if (!Number.isSafeInteger(parentId) || parentId < 1 || !Number.isSafeInteger(offset) || offset > 1000000) return null;
+  const parent = await getItem(parentId, fresh);
+  if (!parent) return null;
+  const root: ThreadTree = { item: parent, children: [] };
+  const ids = (parent.kids || []).slice(offset, offset + 23);
+  const comments = await getItems(ids, fresh, { includeDeletedComments: true });
+  root.children = comments.map(item => ({ item, children: [] }));
+  const next = offset + ids.length;
+  root.more = next < (parent.kids || []).length ? `thread:${parent.id}:${next}` : undefined;
+  return root;
+}
+
 export async function getItems(ids: number[], fresh = false, options: { includeDeletedComments?: boolean } = {}) {
   const result: Item[] = [];
   for (let i = 0; i < ids.length; i += 6) {

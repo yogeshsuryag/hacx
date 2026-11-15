@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { upstream, getItems } from "../lib/hn.ts";
+import { type ThreadNode, upstream, getItems, getThread, continueThread } from "../lib/hn.ts";
 
 test("concurrent readers share a request and recover from a temporary upstream failure", async () => {
   const original = globalThis.fetch;
@@ -73,6 +73,51 @@ test("fresh reads bypass a cached thread and never disguise an outage with old r
   }
 });
 
+
+test("thread assembly stays within the subrequest budget and exposes truncated branches", async () => {
+  const original = globalThis.fetch;
+  const fetched: number[] = [];
+  const rootId = 810001;
+  globalThis.fetch = async input => {
+    const id = Number(String(input).match(/item\/(\d+)\.json/)?.[1]);
+    fetched.push(id);
+    const kids = id === rootId ? Array.from({ length: 40 }, (_, index) => rootId + index + 1)
+      : id < rootId + 7 ? Array.from({ length: 12 }, (_, index) => rootId + 100 + (id - rootId) * 12 + index)
+      : id < rootId + 1200 ? [id + 1000] : [];
+    return Response.json({ id, type: id === rootId ? "story" : "comment", time: 1, kids });
+  };
+  try {
+    const thread = await getThread(rootId, true);
+    assert.ok(thread);
+    assert.ok(fetched.length <= 50, `made ${fetched.length} upstream attempts`);
+    assert.ok(thread.more, "root exposes a continuation cursor");
+    const visit = (node: ThreadNode, depth: number) => {
+      assert.ok(depth <= 3);
+      if (depth === 3) assert.ok(node.more, "depth-capped branch exposes a cursor");
+      node.children.forEach(child => visit(child, depth + 1));
+    };
+    thread.children.forEach(child => visit(child, 1));
+  } finally { globalThis.fetch = original; }
+});
+
+test("thread cursors continue from the next child without repeating prior children", async () => {
+  const original = globalThis.fetch;
+  const parentId = 820001;
+  const fetched: number[] = [];
+  globalThis.fetch = async input => {
+    const id = Number(String(input).match(/item\/(\d+)\.json/)?.[1]);
+    fetched.push(id);
+    return Response.json({ id, type: id === parentId ? "story" : "comment", time: 1, kids: id === parentId ? Array.from({ length: 40 }, (_, i) => parentId + i + 1) : [] });
+  };
+  try {
+    const next = await continueThread(`thread:${parentId}:6`, true);
+    assert.equal(next?.children.length, 23);
+    assert.equal(next?.children[0].item.id, parentId + 7);
+    assert.equal(next?.more, `thread:${parentId}:29`);
+    assert.ok(fetched.length <= 48);
+    assert.equal(await continueThread("thread:0:0", true), null);
+  } finally { globalThis.fetch = original; }
+});
 
 test("deleted comment placeholders retain descendants while feeds still filter them", async () => {
   const original = globalThis.fetch;

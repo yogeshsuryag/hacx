@@ -1,5 +1,5 @@
 import { notificationResponse } from "@/lib/notification-api";
-import { getItem, getItems, upstream } from "@/lib/hn";
+import { continueThread, getItem, getItems, getThread, upstream } from "@/lib/hn";
 import { canonicalSearchResults } from "@/lib/search-results";
 export async function GET(req: Request) {
   try {
@@ -11,7 +11,21 @@ export async function GET(req: Request) {
     const commentsById = (ids: number[]) => getItems(ids, fresh, { includeDeletedComments: true });
     const source = <T>(url: string) => upstream<T>(url, 60000, fresh);
     let result: unknown;
-    if (action === "item") {
+    if (action === "thread") {
+      const cursor = p.get("cursor");
+      const id = Number(p.get("id"));
+      if (cursor) {
+        const tree = await continueThread(cursor, fresh);
+        if (!tree) return Response.json({ error: "Invalid or unavailable thread cursor." }, { status: 400 });
+        result = tree;
+      } else {
+        if (!Number.isSafeInteger(id) || id < 1)
+          return Response.json({ error: "Invalid item." }, { status: 400 });
+        const tree = await getThread(id, fresh);
+        if (!tree) return Response.json({ error: "This post was not found." }, { status: 404 });
+        result = tree;
+      }
+    } else if (action === "item") {
       const id = Number(p.get("id"));
       if (!Number.isSafeInteger(id) || id < 1)
         return Response.json({ error: "Invalid item." }, { status: 400 });
