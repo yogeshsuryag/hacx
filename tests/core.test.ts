@@ -90,6 +90,10 @@ test("session encryption rotates current, previous, and legacy ciphertext", asyn
   const oldSealed = await seal(value, previous);
   assert.equal(await unseal(oldSealed, current, previous), value);
   assert.equal((await unsealWithRotation(oldSealed, { current, previous })).needsReseal, true);
+  assert.equal((await unsealWithRotation(oldSealed, { current: previous })).needsReseal, false);
+  const legacyCurrent = await unsealWithRotation(legacy, { current: previous });
+  assert.equal(legacyCurrent.value, value);
+  assert.equal(legacyCurrent.needsReseal, true);
   assert.equal(await unseal(legacy, previous), value);
   assert.equal(await unseal(legacy, current, previous), value);
   assert.equal((await unsealWithRotation(legacy, { current: current, previous })).needsReseal, true);
