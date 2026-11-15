@@ -108,6 +108,8 @@ test('mobile drawer reaches Settings and Escape restores focus', async ({ page }
   await page.keyboard.press('Enter');
   const drawer = page.getByRole('dialog', { name: 'Account menu' });
   await expect(drawer).toBeVisible();
+  await expect(drawer).not.toContainText('—');
+  await expect(drawer.getByText('Sign in', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);

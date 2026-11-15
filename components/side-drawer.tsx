@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bookmark, Info, LogIn, LogOut, Moon, Settings, Sun, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/common";
 import type { View, Preferences } from "@/lib/client";
@@ -18,6 +18,14 @@ type Props = {
 
 export function SideDrawer({ open, user, prefs, close, nav, login, logout, update, returnFocus }: Props) {
   const panel = useRef<HTMLElement>(null);
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+    else if (mounted) {
+      const timer = window.setTimeout(() => setMounted(false), 200);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, mounted]);
   const swipeStart = useRef<number | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -34,13 +42,13 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
     };
     document.addEventListener("keydown", keydown);
     return () => { document.removeEventListener("keydown", keydown); if (previous) returnFocus.current?.focus(); };
-  }, [open, close, returnFocus]);
-  if (!open) return null;
+  }, [open, mounted, close, returnFocus]);
+  if (!mounted) return null;
   const go = (view: View) => { close(); nav(view); };
   const theme = prefs.theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : prefs.theme === "dark";
-  return <div className="side-drawer-layer">
+  return <div className={`side-drawer-layer${open ? " is-open" : " is-closing"}`} aria-hidden={!open}>
     <button className="side-drawer-scrim" aria-label="Close menu" onClick={close} />
-    <aside className="side-drawer" role="dialog" aria-modal="true" aria-label="Account menu" ref={panel} onTouchStart={event => { swipeStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={event => { const start = swipeStart.current; swipeStart.current = null; if (start !== null && start - (event.changedTouches[0]?.clientX ?? start) > 60) close(); }}>
+    <aside className="side-drawer" inert={!open} role="dialog" aria-modal="true" aria-label="Account menu" ref={panel} onTouchStart={event => { swipeStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={event => { const start = swipeStart.current; swipeStart.current = null; if (start !== null && start - (event.changedTouches[0]?.clientX ?? start) > 60) close(); }}>
       <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={21} /></button>
       <div className="drawer-account">{user ? <><Avatar name={user.id} size={40} /><strong>{user.id}</strong><span>@{user.id}</span></> : <button className="drawer-sign-in" onClick={() => { close(); login(); }}><LogIn size={20} />Sign in</button>}</div>
       <nav aria-label="Account menu">

@@ -340,7 +340,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     setBusy(false);
   }
   return (
-    <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`} role="button" tabIndex={0} aria-label={`Open reply by ${item.by || "deleted user"}`} onClick={event => { if (event.defaultPrevented || (event.target as HTMLElement).closest("a,button,input,textarea,select,[contenteditable=true]")) return; if (getSelection()?.toString()) return; nav({ screen: "post", id: item.id }); }} onKeyDown={event => { if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); nav({ screen: "post", id: item.id }); }}>
+    <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`} tabIndex={0} aria-label={`Open reply by ${item.by || "deleted user"}`} onClick={event => { if (event.defaultPrevented || (event.target as HTMLElement).closest(".comment") !== event.currentTarget || (event.target as HTMLElement).closest("a,button,input,textarea,select,[contenteditable=true]")) return; if (getSelection()?.toString()) return; nav({ screen: "post", id: item.id }); }} onKeyDown={event => { if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); nav({ screen: "post", id: item.id }); }}>
       <div className="comment-head">
         <Avatar
           name={item.deleted ? "?" : item.by}
