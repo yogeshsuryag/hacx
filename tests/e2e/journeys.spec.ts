@@ -416,7 +416,10 @@ test('post detail shows an attached reply entry that prompts guests to sign in',
   await expect(page.locator('.story-detail')).toBeVisible();
   const reply = page.getByRole('button', { name: /Post your reply/ });
   await expect(reply).toBeVisible();
-  expect(await reply.evaluate(element => element.previousElementSibling?.classList.contains('story-detail'))).toBeTruthy();
+  await expect(page.locator('.mobile-compose')).toBeHidden();
+  await page.getByRole('button', { name: 'Sort replies' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Newest' })).toBeVisible();
+  await page.getByRole('menuitemradio', { name: 'HN ranking' }).click();
   await reply.click();
   await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });

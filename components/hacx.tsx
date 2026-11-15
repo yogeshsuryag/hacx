@@ -954,7 +954,7 @@ export default function Hacx({
       </nav>
       <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
       <button
-        className="mobile-compose"
+        className={`mobile-compose ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
         onClick={() => compose()}
       >
