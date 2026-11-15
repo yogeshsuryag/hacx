@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { seal, unseal } from "./session-crypto";
+export { cookie } from "./session-cookie";
 export const encryptCookie = (value: string) =>
   seal(value, env.HN_SESSION_KEY || "");
 export function database() {
@@ -103,9 +104,6 @@ export async function readBody(
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw new Error("Invalid request.");
   return data;
-}
-export function cookie(req: Request, value: string, maxAge: number) {
-  return `hacx_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${new URL(req.url).protocol === "https:" ? "; Secure" : ""}`;
 }
 export async function hnFetch(
   path: string,
