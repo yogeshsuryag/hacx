@@ -902,10 +902,7 @@ export default function Hacx({
             }
           </ScreenCache>
         </main>
-        <RightRail
-          onInstall={() => void install()}
-          onLogin={() => setLogin(true)}
-        />
+        <RightRail onLogin={() => setLogin(true)} />
       </div>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {links

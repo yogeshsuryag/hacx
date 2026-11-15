@@ -51,6 +51,15 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
+test('desktop shell keeps a readable timeline without horizontal scrolling at 1280px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page);
+  const main = page.locator('.main-column');
+  await expect(main).toBeVisible();
+  expect(await main.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(560);
+  expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
 test('open a post and browser back restores Home', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);

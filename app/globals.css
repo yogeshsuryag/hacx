@@ -142,8 +142,8 @@ select {
 }
 .app-shell {
   display: grid;
-  grid-template-columns: 250px minmax(0, 620px) 340px;
-  max-width: 1250px;
+  grid-template-columns: 200px minmax(560px, 620px) 300px;
+  max-width: 1200px;
   margin: auto;
   min-height: 100vh;
   align-items: start;
@@ -154,11 +154,11 @@ select {
   top: 0;
   display: flex;
   flex-direction: column;
-  padding: 29px 26px 18px 4px;
+  padding: 25px 18px 18px 4px;
 }
 .brand {
-  letter-spacing: -3px;
-  font-size: 43px;
+  letter-spacing: -2px;
+  font-size: 34px;
   font-weight: 800;
   line-height: 1;
   display: flex;
@@ -169,8 +169,8 @@ select {
 }
 .brand > span {
   color: var(--orange);
-  font-size: 42px;
-  letter-spacing: -5px;
+  font-size: 33px;
+  letter-spacing: -4px;
   transform: translateY(-3px);
 }
 .sidebar nav {
@@ -1966,8 +1966,8 @@ kbd {
 }
 @media (min-width: 1500px) {
   .app-shell {
-    grid-template-columns: 260px minmax(0, 640px) 350px;
-    max-width: 1280px;
+    grid-template-columns: 210px minmax(600px, 660px) 310px;
+    max-width: 1240px;
   }
   .sidebar {
     padding-right: 30px;
@@ -1981,8 +1981,8 @@ kbd {
 }
 @media (max-width: 1250px) {
   .app-shell {
-    grid-template-columns: 220px minmax(0, 600px) minmax(260px, 310px);
-    padding: 0 20px;
+    grid-template-columns: 190px minmax(560px, 1fr) 280px;
+    padding: 0 16px;
   }
   .sidebar {
     padding-right: 19px;
@@ -2012,8 +2012,8 @@ kbd {
 }
 @media (max-width: 1080px) {
   .app-shell {
-    grid-template-columns: 82px minmax(0, 600px) minmax(260px, 310px);
-    max-width: 1030px;
+    grid-template-columns: 82px minmax(0, 1fr);
+    max-width: 760px;
     padding: 0 14px;
   }
   .sidebar {
@@ -2078,7 +2078,7 @@ kbd {
     right: auto;
   }
   .right-rail {
-    padding-left: 20px;
+    display: none;
   }
   .signal-art {
     width: 110px;
