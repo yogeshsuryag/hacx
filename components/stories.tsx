@@ -44,6 +44,7 @@ export function Story({
     (s) => s.kind === "bookmark" && s.target === String(item.id),
   );
   const open = () => nav({ screen: "post", id: item.id });
+  const openReader = () => nav({ screen: "reader", id: item.id });
   const url = safeUrl(item.url);
   const prefetch = () => {
     void read(`/api/hn?action=item&id=${item.id}`).catch(() => {});
@@ -144,7 +145,10 @@ export function Story({
           {item.text && (
             <Rich html={item.text} className={detail ? "" : "story-excerpt"} />
           )}
-          {url && <SourcePreview item={item} />}
+          {url && <>
+            <SourcePreview item={item} />
+            <button className="reader-open" onClick={openReader}>Read in Hacx</button>
+          </>}
           {detail && (
             <div className="detail-timestamp">
               <Timestamp time={item.time} detail />{" "}
