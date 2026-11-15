@@ -132,7 +132,7 @@ export function Discussion({
           className="icon-button"
           aria-label="Go back"
           onClick={() => {
-            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true } as { focus?: boolean }));
+            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }));
           }}
         >
           <ArrowLeft size={21} />

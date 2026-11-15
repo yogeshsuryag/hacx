@@ -1,12 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backPolicy, createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, writeNavigationSnapshot } from "../lib/history.ts";
+import { backPolicy, createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "../lib/history.ts";
 import { getDiscussionUI, setDiscussionUI } from "../lib/screen-cache.ts";
 
 test("stamps any initial route with namespaced versioned identity and preserves other state", () => {
   const stamped = stampEntry({ other: 7 }, 0, "deep-link");
   assert.deepEqual(stamped, { other: 7, hacx: { v: 1, key: "deep-link", index: 0 } });
   assert.equal(hacxEntry(stamped)?.key, "deep-link");
+});
+
+test("popping to an index-zero deep link preserves its entry without a Home rewrite", () => {
+  const poppedURL = "/?post=123";
+  const poppedView = { screen: "discussion", id: 123 };
+  const poppedState = stampEntry({ source: "browser" }, 0, "initial-deep-link");
+  const restoredState = stateForPop(poppedState);
+  assert.equal(restoredState, poppedState);
+  assert.equal(poppedURL, "/?post=123");
+  assert.deepEqual(poppedView, { screen: "discussion", id: 123 });
+  assert.equal(hacxEntry(restoredState)?.index, 0);
+});
+
+test("an unstamped popped entry receives metadata without requiring a URL change", () => {
+  const poppedURL = "/?post=123";
+  const state = stateForPop(null);
+  assert.equal(hacxEntry(state)?.index, 0);
+  assert.equal(poppedURL, "/?post=123");
 });
 
 test("shared back policy follows an earlier Hacx entry and sends fresh routes Home", () => {

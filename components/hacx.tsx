@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { backPolicy, createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, writeNavigationSnapshot } from "@/lib/history";
+import { createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -199,20 +199,10 @@ export default function Hacx({
     history.scrollRestoration = "manual";
     const applyPop = (event: PopStateEvent) => {
       if (location.pathname !== "/") return;
-      const incoming = hacxEntry(event.state);
-      if (!incoming) {
-        const state = stampEntry(event.state, 0);
-        history.replaceState(state, "", location.href);
-        currentEntry.current = hacxEntry(state);
-      } else currentEntry.current = incoming;
+      const state = stateForPop(event.state);
+      if (state !== event.state) history.replaceState(state, "", location.href);
+      currentEntry.current = hacxEntry(state);
       const v = viewFromURL();
-      backPolicy(event.state, () => {}, () => {
-        const home: View = { screen: "home", feed: lastHomeFeed.current };
-        const state = stampEntry(history.state, 0);
-        history.replaceState(state, "", viewURL(home));
-        currentEntry.current = hacxEntry(state);
-        Object.assign(v, home);
-      });
       if (v.screen === "home") {
         v.feed = v.feed || lastHomeFeed.current;
         lastHomeFeed.current = v.feed;

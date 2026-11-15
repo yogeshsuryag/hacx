@@ -16,6 +16,11 @@ export function stampEntry(state: unknown, index: number, key = newKey()): Histo
   return { ...(state && typeof state === "object" ? state : {}), hacx: { v: 1, key, index } };
 }
 
+/** Preserve browser-selected history entries; only add metadata when absent. */
+export function stateForPop(state: unknown): HistoryState {
+  return hacxEntry(state) ? state as HistoryState : stampEntry(state, 0);
+}
+
 function newKey() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
