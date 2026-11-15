@@ -5,6 +5,7 @@ import { type Item, plain } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
+import { loadNotificationContexts } from "@/lib/notification-context";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Timestamp } from "@/components/time";
@@ -19,6 +20,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
   const [progress, setProgress] = useState(0);
   const [contexts, setContexts] = useState<Record<number, Item>>({});
   const request = useRef<AbortController | null>(null);
+  const contextRequests = useRef(new Set<number>());
   const owner = useRef(user?.id);
   const loaded = useRef(-1);
   const failedCursor = useRef<ReplyCursor | undefined>(undefined);
@@ -35,18 +37,11 @@ export function Notifications({ active = true }: { active?: boolean }) {
     failedCursor.current = undefined;
   }, [user?.id]);
   useEffect(() => {
-    const parents = [...new Set(items.map(item => item.parent).filter((id): id is number => id !== undefined))];
+    const parents = items.map(item => item.parent).filter((id): id is number => id !== undefined);
     let current = true;
-    void Promise.all(parents.map(async id => {
-      try { return (await read<{ item: Item }>(`/api/hn?action=item&id=${id}`)).item; }
-      catch { return undefined; }
-    })).then(found => {
-      if (!current) return;
-      setContexts(previous => Object.fromEntries([
-        ...Object.entries(previous).filter(([id]) => parents.includes(Number(id))),
-        ...found.filter((item): item is Item => Boolean(item)).map(item => [item.id, item]),
-      ]));
-    });
+    void loadNotificationContexts(parents, new Set(Object.keys(contexts).map(Number)), contextRequests.current,
+      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}`)).item,
+      (id, item) => { if (current && owner.current === user?.id) setContexts(previous => ({ ...previous, [id]: item })); });
     return () => { current = false; };
   }, [items]);
   const load = useCallback(async (before?: ReplyCursor) => {

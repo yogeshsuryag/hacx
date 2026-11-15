@@ -71,8 +71,15 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await page.getByRole('button', { name: 'fixture', exact: true }).first().click();
   await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Replies', exact: true }).click();
+  await page.getByRole('tab', { name: 'Posts', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Replies', exact: true })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Replies', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'profile-tab-replies');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Reposts & quotes' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeFocused();
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
