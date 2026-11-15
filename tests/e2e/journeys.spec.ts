@@ -51,6 +51,26 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
+test('mobile More reaches Settings and Escape restores focus', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openApp(page);
+  const more = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' });
+  await expect(more).toBeVisible();
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page');
+  expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
 test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);

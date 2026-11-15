@@ -100,17 +100,19 @@ export function Story({
               <button
                 className="icon-button"
                 aria-label="Post options"
+                aria-haspopup="menu"
                 aria-expanded={more}
                 onClick={() => setMore(!more)}
               >
                 <MoreHorizontal size={19} />
               </button>
               {more && (
-                <div className="popover">
+                <div className="popover" role="menu">
                   <AuthorActions item={item} close={() => setMore(false)} />
-                  {url && <button onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
+                  {url && <button role="menuitem" onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
                   <ItemAccountActions item={item} close={() => setMore(false)} />
                   <button
+                    role="menuitem"
                     onClick={() => {
                       bookmark(item);
                       setMore(false);
@@ -120,6 +122,7 @@ export function Story({
                     {isSaved ? "Remove bookmark" : "Bookmark"}
                   </button>
                   <a
+                    role="menuitem"
                     href={`https://news.ycombinator.com/item?id=${item.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -128,6 +131,7 @@ export function Story({
                     View on Hacker News
                   </a>
                   <button
+                    role="menuitem"
                     onClick={() => {
                       void share();
                       setMore(false);
@@ -351,8 +355,8 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         </button>}
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
-          <button className="icon-button" aria-label="Reply options" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
-          {more && <div className="popover"><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
+          <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
+          {more && <div className="popover" role="menu"><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
         </div>}
         <button
           className="comment-collapse"

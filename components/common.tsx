@@ -277,13 +277,24 @@ export function Dialog({
 
 export function useDismissMenu(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !ref.current?.getClientRects().length) return;
     const pointer = (event: PointerEvent) => {
       if (!document.querySelector("dialog[open]") && !ref.current?.contains(event.target as Node)) close();
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-        close(); ref.current?.querySelector("button")?.focus();
+      if (document.querySelector("dialog[open]")) return;
+      if (event.key === "Escape") {
+        close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+        event.preventDefault();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []);
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement as HTMLElement);
+        const next = index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[next].focus();
+        event.preventDefault();
       }
     };
     document.addEventListener("pointerdown", pointer);
