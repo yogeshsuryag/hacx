@@ -56,6 +56,8 @@ import { Reader } from "@/components/reader";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
+import { isTypingTarget, hasShortcutModifier, resolveKey } from "@/lib/shortcuts";
+import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -77,6 +79,7 @@ export default function Hacx({
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
     [login, setLogin] = useState(false),
+    [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
     [toast, setToast] = useState(""),
     [online, setOnline] = useState(true),
@@ -286,15 +289,30 @@ export default function Hacx({
     return () => { disposed = true; removeEventListener("storage", storage); removeEventListener("focus", focus); };
   }, []);
   useEffect(() => {
+    let pending: string | null = null, expiresAt = 0;
     function key(e: KeyboardEvent) {
-      if (
-        (e.target instanceof HTMLElement &&
-          ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) ||
-        document.querySelector("dialog[open]")
-      )
+      if (isTypingTarget(e.target) || document.querySelector("dialog[open]")) return;
+      if (hasShortcutModifier(e)) return;
+      const resolved = resolveKey(e.key, pending, Date.now(), expiresAt);
+      pending = resolved.pending; expiresAt = resolved.expiresAt;
+      if (pending) return;
+      const action = resolved.action;
+      if (action === "?") { e.preventDefault(); setShortcuts(true); return; }
+      if (action === "j" || action === "k") {
+        const screen = document.querySelector<HTMLElement>('[data-screen]:not([hidden])');
+        const items = [...(screen?.querySelectorAll<HTMLElement>("[data-item-id]") || [])];
+        const current = items.indexOf(document.activeElement as HTMLElement);
+        const next = Math.max(0, Math.min(items.length - 1, current + (action === "j" ? 1 : -1)));
+        if (items[next]) { items[next].tabIndex = 0; items[next].focus({preventScroll:true}); items[next].scrollIntoView({block:"nearest",behavior:"instant"}); }
         return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "/") {
+      }
+      if (["Enter","o","l","r","m","s"].includes(action || "")) {
+        const item = (document.activeElement as HTMLElement)?.closest<HTMLElement>("[data-item-id]");
+        const id = item?.dataset.itemId;
+        const target = id && item?.querySelector<HTMLElement>(action === "l" ? '[aria-label*="Upvote"]' : action === "m" ? '[aria-label*="Bookmark"]' : action === "s" ? '[aria-label*="Share"]' : action === "r" ? 'button[aria-label*="Reply"],button' : ".story-title");
+        if (target) { target.click(); return; }
+      }
+      if (action === "/") {
         e.preventDefault();
         nav({ screen: "explore" });
         setTimeout(
@@ -307,13 +325,16 @@ export default function Hacx({
           50,
         );
       }
-      if (e.key === "n") {
+      if (action === "n") {
         e.preventDefault();
         if (user) setComposer({});
         else setLogin(true);
       }
-      if (e.key === "h") nav({ screen: "home" });
-      if (e.key === "b") nav({ screen: "bookmarks" });
+      if (action === "h" || action === "home") nav({ screen: "home" });
+      if (action === "b" || action === "bookmarks") nav({ screen: "bookmarks" });
+      if (action === "explore") nav({ screen: "explore" });
+      if (action === "notifications") nav({ screen: "notifications" });
+      if (action === "profile") nav({ screen: "profile" });
     }
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -813,6 +834,7 @@ export default function Hacx({
           }}
         />
       )}
+      {shortcuts && <ShortcutsDialog close={() => setShortcuts(false)} />}
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}
