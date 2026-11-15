@@ -151,6 +151,11 @@ export function Compose({
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview)), [key, text, title, url, mode, attempt, snapshot, needsReview]);
   const locked = busy || Boolean(attempt) || needsReview;
+  const hasDraft = Boolean(text.trim() || title.trim() || url.trim());
+  const requestClose = () => {
+    if (hasDraft && !window.confirm("Discard this draft? It will remain saved on this device.")) return;
+    close();
+  };
   async function submit(event?: React.FormEvent, checkOnly = false) {
     event?.preventDefault();
     if (working.current || needsReview) return;
@@ -201,8 +206,9 @@ export function Compose({
   return (
     <>
     <Dialog
-      close={close}
+      close={requestClose}
       label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}
+      className="composer-dialog"
     >
       <form className="composer" onSubmit={submit}>
         <div className="composer-heading">

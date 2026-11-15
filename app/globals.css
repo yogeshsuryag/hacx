@@ -1687,6 +1687,9 @@ kbd {
   overflow: auto;
   overscroll-behavior: contain;
 }
+.dialog.composer-dialog {
+  max-height: min(90dvh, 760px);
+}
 .dialog::backdrop {
   background: #17222265;
   backdrop-filter: blur(4px);
@@ -2361,6 +2364,15 @@ kbd {
   }
   .dialog-inner {
     padding-top: 40px;
+  }
+  .dialog.composer-dialog {
+    height: var(--composer-viewport-height, 90dvh);
+    max-height: var(--composer-viewport-height, 90dvh);
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dialog.composer-dialog .dialog-inner {
+    min-height: 100%;
   }
   .login-content {
     padding: 15px 25px 30px;

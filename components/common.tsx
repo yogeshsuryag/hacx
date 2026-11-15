@@ -200,26 +200,39 @@ export function Dialog({
   close,
   children,
   label,
+  className = "",
 }: {
   close: () => void;
   children: React.ReactNode;
   label: string;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     el?.showModal();
+    const viewport = window.visualViewport;
+    const syncViewport = () => {
+      if (className.includes("composer-dialog") && viewport) {
+        el?.style.setProperty("--composer-viewport-height", `${viewport.height}px`);
+      }
+    };
+    syncViewport();
+    viewport?.addEventListener("resize", syncViewport);
+    viewport?.addEventListener("scroll", syncViewport);
     el?.querySelector<HTMLElement>('input:not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly]),select:not([disabled]),form button:not([type="button"]):not([disabled])')?.focus({ preventScroll: true });
     if (openDialogs++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      viewport?.removeEventListener("resize", syncViewport);
+      viewport?.removeEventListener("scroll", syncViewport);
       if (--openDialogs === 0) document.body.style.overflow = previousOverflow;
     };
   }, []);
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={`dialog ${className}`}
       aria-label={label}
       onCancel={(e) => {
         e.preventDefault();
