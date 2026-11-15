@@ -47,10 +47,10 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   const navigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-  for (const tab of ['Home', 'Explore', 'Notifications', 'Home', 'Explore', 'Notifications']) {
+  for (const tab of ['Home', 'Search', 'Notifications', 'Home', 'Search', 'Notifications']) {
     await navigation.getByRole('button', { name: tab, exact: true }).click();
   }
-  await navigation.getByRole('button', { name: 'Explore', exact: true }).click();
+  await navigation.getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture query');
   await search.press('Enter');
@@ -100,23 +100,21 @@ test('Home separates primary tabs from HN feeds and preserves feed history', asy
   await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('');
 });
 
-test('mobile More reaches Settings and Escape restores focus', async ({ page }) => {
+test('mobile drawer reaches Settings and Escape restores focus', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
-  const more = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' });
-  await expect(more).toBeVisible();
-  await more.focus();
+  const avatar = page.getByRole('button', { name: 'Open navigation menu' });
+  await avatar.focus();
   await page.keyboard.press('Enter');
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+  const drawer = page.getByRole('dialog', { name: 'Account menu' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page');
+  await expect(drawer).toHaveCount(0);
+  await expect(avatar).toBeFocused();
+  await avatar.click();
+  await page.getByRole('dialog', { name: 'Account menu' }).getByRole('button', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/view=settings/);
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
@@ -164,7 +162,7 @@ test('desktop shell keeps a readable timeline without horizontal scrolling at 12
 test('Explore keeps previous results visible while a new search is loading', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture');
   await search.press('Enter');
@@ -188,7 +186,7 @@ test('Explore keeps previous results visible while a new search is loading', asy
 test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture');
   await search.press('Enter');
