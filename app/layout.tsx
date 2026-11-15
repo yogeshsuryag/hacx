@@ -6,6 +6,7 @@ import "./shortcuts.css";
 import "./pwa.css";
 import "./gestures.css";
 import "./x-nav.css";
+import "./x-cell.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",

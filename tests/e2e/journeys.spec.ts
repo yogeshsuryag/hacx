@@ -118,6 +118,20 @@ test('mobile drawer reaches Settings and Escape restores focus', async ({ page }
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
+test('timeline post cells use X-sized avatars and metadata', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openApp(page);
+  const story = page.locator('.story:not(.story-detail)').first();
+  await expect(story).toBeVisible({ timeout: 15000 });
+  const avatar = story.locator('.story-side > .avatar');
+  const box = await avatar.boundingBox();
+  expect(box?.width).toBe(40);
+  expect(box?.height).toBe(40);
+  await expect(story.locator('.story-meta .author')).toHaveCSS('font-size', '15px');
+  await expect(story.locator('.story-meta time')).toBeVisible();
+  await expect(story.locator('.story-actions button')).toHaveCount(5);
+});
+
 test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
