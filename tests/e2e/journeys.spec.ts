@@ -213,6 +213,24 @@ test('open a post and browser back restores Home', async ({ page }) => {
 test.describe('touch navigation', () => {
   test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
 
+  test('edge swipe on a post returns to Home, including over button controls', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    const story = page.getByRole('button', { name: /^Fixture story \\d+$/ }).first();
+    await expect(story).toBeVisible({ timeout: 15000 });
+    await story.click();
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const y = 320;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 80, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 236, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+    await cdp.detach();
+  });
+
   test('re-tapping Home returns the feed to the top', async ({ page }) => {
     await openApp(page);
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });

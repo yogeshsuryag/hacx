@@ -1,57 +1,46 @@
-.screen-motion[data-direction="push"] {
-  animation: screen-push-in 220ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+.screen-motion[data-direction="push"][data-active="true"] {
+  animation: screen-push-in 350ms cubic-bezier(.2,.8,.2,1) both;
 }
-.screen-motion[data-direction="neutral"] {
+.screen-motion[data-direction="pop"][data-active="true"] {
+  animation: screen-pop-in 350ms cubic-bezier(.2,.8,.2,1) both;
+}
+.screen-motion[data-direction="neutral"][data-active="true"] {
   animation: screen-crossfade 120ms ease-out both;
 }
-@keyframes screen-crossfade {
-  from { opacity: 0.85; }
-  to { opacity: 1; }
+.screen-motion[data-outgoing="true"] {
+  visibility: visible;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  pointer-events: none;
+  animation: screen-underlay 350ms cubic-bezier(.2,.8,.2,1) both;
 }
-.screen-motion[data-direction="pop"] {
-  animation-name: screen-pop-in;
+.screen-motion[data-direction="pop"][data-outgoing="true"] {
+  animation-name: screen-underlay-reverse;
 }
-@keyframes screen-push-in {
-  from { opacity: 0.78; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-@keyframes screen-pop-in {
-  from { opacity: 0.78; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
+@keyframes screen-crossfade { from { opacity: .75; } to { opacity: 1; } }
+@keyframes screen-push-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes screen-pop-in { from { transform: translateX(-30%); opacity: .7; } to { transform: translateX(0); opacity: 1; } }
+@keyframes screen-underlay { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-30%); opacity: .7; } }
+@keyframes screen-underlay-reverse { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 1; } }
 
 .icon-button:active:not(:disabled),
 .comment-collapse:active,
 .comment-actions button:active:not(:disabled),
 .home-feed-tabs > button:active:not(:disabled) {
-  opacity: 0.72;
+  opacity: .72;
   transition: opacity 90ms ease-out;
 }
-
 .home-feed-tabs > button::after {
   transform: scaleX(0);
   transform-origin: center;
-  transition: transform 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition: transform 180ms cubic-bezier(.2,.75,.25,1);
 }
-
-/* Grid rows animate only the comment subtree; 0fr clips it without measuring thread height. */
-.comment-subtree {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 180ms ease;
-}
+.comment-subtree { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 180ms ease; }
 .comment-subtree > .comment-subtree-content { min-height: 0; overflow: hidden; }
 .comment-subtree.is-collapsed { grid-template-rows: 0fr; }
-.home-feed-tabs > button.active::after {
-  transform: scaleX(1);
-}
-
+.home-feed-tabs > button.active::after { transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .screen-motion[data-outgoing="true"] { opacity: 0 !important; }
 }

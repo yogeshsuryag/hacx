@@ -22,7 +22,7 @@ export function Reader({ id }: { id: number }) {
   const fallback = article?.url || source;
   return <section className="reader-screen" aria-label="Reader">
     <header className="reader-header">
-      <button className="icon-button" aria-label="Back to post" onClick={() => {
+      <button className="icon-button" data-back aria-label="Back to post" onClick={() => {
         backPolicy(history.state, () => history.back(), () => nav({ screen: "post", id }, { replace: true }));
       }}><ArrowLeft size={20} /></button>
       <strong>Reader</strong>

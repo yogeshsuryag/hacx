@@ -24,7 +24,7 @@ html {
   content: "↓";
   position: fixed;
   z-index: 30;
-  top: 8px;
+  top: calc(env(safe-area-inset-top) + 52px);
   left: 50%;
   pointer-events: none;
   transform: translate(-50%, calc(var(--pull-refresh, 0px) - 40px));
@@ -39,10 +39,40 @@ html {
   background: var(--panel);
   box-shadow: 0 2px 8px #0003;
 }
-.main-column.edge-swiping {
-  transform: translateX(var(--edge-swipe, 0));
+.main-column { position: relative; }
+.main-column .screen-motion[data-active="true"] { transform: translateY(var(--pull-content, 0px)); }
+.main-column.pull-refreshing .screen-motion[data-active="true"] { transform: none; }
+.main-column:not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
+.main-column.edge-swiping .screen-motion[data-active="true"],
+.main-column.home-swiping .screen-motion[data-active="true"] { transition: none; }
+.screen-motion[data-previous="true"] { visibility: hidden; }
+.main-column.edge-swiping .screen-motion[data-active="true"],
+.main-column.home-swiping .screen-motion[data-active="true"] {
+  transform: translateX(var(--edge-swipe, var(--home-swipe, 0)));
+  transition: none;
+  animation: none;
+}
+.main-column.edge-swiping .screen-motion[data-previous="true"] {
+  visibility: visible;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  transform: translateX(calc(-30% + var(--edge-swipe, 0) * .3));
+  opacity: calc(.7 + (var(--edge-swipe, 0) / 1000));
+}
+.main-column.edge-swiping .screen-motion[data-active="true"] { animation: none; }
+.main-column.home-swiping .screen-motion[data-active="true"] {
+  transform: translateX(var(--home-swipe, 0));
   transition: none;
 }
+.main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
+.main-column::before {
+  content: "";
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: pull-spin .7s linear infinite;
+}
+@keyframes pull-spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) {
   .app-shell .page-header,
   .mobile-nav {

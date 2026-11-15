@@ -116,6 +116,7 @@ function Feed({
       })
       .finally(() => {
         if (active) setLoading(false);
+        if (refresh > 0 && page === 0) dispatchEvent(new CustomEvent("hacx-feed-refreshed", { detail: { feed } }));
       });
     return () => {
       active = false;

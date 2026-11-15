@@ -358,6 +358,7 @@ export function Profile({ name }: { name: string }) {
       <header className="page-header">
         <button
           className="icon-button"
+          data-back
           aria-label="Go back"
           onClick={() => {
             backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }));
