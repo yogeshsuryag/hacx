@@ -1513,6 +1513,15 @@ kbd {
   font-size: 11px;
   color: var(--muted);
 }
+.notification .notification-context {
+  border-left: 2px solid var(--line);
+  padding-left: 9px;
+  color: var(--muted);
+}
+.notification-context > span {
+  color: var(--text);
+  font-weight: 600;
+}
 .settings-section {
   padding: 26px 24px;
   border-bottom: 1px solid var(--line);
@@ -2592,6 +2601,8 @@ kbd {
 
 .notification-progress {
   padding: 16px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .notification-progress progress {
   display: block;
@@ -2604,7 +2615,8 @@ kbd {
   min-width: 44px;
   min-height: 44px;
 }
-.notification-signin {
+.notification-signin,
+.notification-explore {
   min-height: 44px;
 }
 
