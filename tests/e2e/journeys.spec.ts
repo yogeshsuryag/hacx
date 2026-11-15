@@ -51,6 +51,20 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
+test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openApp(page);
+  const action = page.locator('.story-actions').first();
+  await expect(action).toBeVisible({ timeout: 15000 });
+  const buttons = action.locator('button');
+  expect(await buttons.count()).toBe(5);
+  for (const button of await buttons.all()) {
+    const box = await button.boundingBox();
+    expect(box?.width, 'action button width').toBeGreaterThanOrEqual(44);
+    expect(box?.height, 'action button height').toBeGreaterThanOrEqual(44);
+  }
+});
+
 test('desktop shell keeps a readable timeline without horizontal scrolling at 1280px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);

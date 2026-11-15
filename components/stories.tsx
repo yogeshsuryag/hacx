@@ -10,7 +10,7 @@ import {
   ArrowUpRight,
   MessageCircle,
   Repeat2,
-  Heart,
+  ArrowBigUp,
   Share2,
   Check,
   ExternalLink,
@@ -185,14 +185,14 @@ export function Story({
               className={liked ? "liked" : ""}
               disabled={voting}
               aria-pressed={liked}
-              aria-label={liked ? "Undo upvote" : "Upvote on Hacker News"}
+              aria-label={liked ? "Upvoted" : "Upvote"}
               data-kbd="vote"
               onClick={() => void like()}
             >
               {voting ? (
                 <LoaderCircle size={18} className="spin" />
               ) : (
-                <Heart size={18} fill={liked ? "currentColor" : "none"} />
+                <ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} />
               )}
               <span>{(votes[item.id]?.score ?? item.score ?? 0) || ""}</span>
             </button>
@@ -383,7 +383,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
                 await vote(item, liked);
               }}
             >
-              <Heart size={14} fill={liked ? "currentColor" : "none"} />
+              <ArrowBigUp size={14} fill={liked ? "currentColor" : "none"} />
               {liked ? "Upvoted" : "Upvote"}
             </button>
             <button onClick={() => nav({ screen: "post", id: item.id })}>
