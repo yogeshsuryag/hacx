@@ -428,7 +428,12 @@ export function Profile({ name }: { name: string }) {
               <ArrowUpRight size={14} />
             </a>
           </div>
-          <div className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`}>
+          <div className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
+            const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+            const index = tabs.indexOf(event.target as HTMLButtonElement);
+            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+            if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
+          }}>
             {["posts", "replies", "favorites", "hacx"].map((t) => (
               <button
                 className={tab === t ? "active" : ""}
@@ -447,6 +452,7 @@ export function Profile({ name }: { name: string }) {
               </button>
             ))}
           </div>
+          <div role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
           {newCount > 0 && <button className="new-posts" onClick={() => {
             setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
             setSocial(previous => mergeRetainedItems(pendingSocial, previous));
@@ -525,6 +531,7 @@ export function Profile({ name }: { name: string }) {
               <ChevronDown size={16} />
             </button>
           )}
+          </div>
         </>
       )}
     </>

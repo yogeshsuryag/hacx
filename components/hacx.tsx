@@ -160,6 +160,9 @@ export default function Hacx({
         if (progress) {
           main.current?.classList.add("edge-swiping");
           main.current?.style.setProperty("--edge-swipe", `${progress}px`);
+        } else {
+          main.current?.classList.remove("edge-swiping");
+          main.current?.style.removeProperty("--edge-swipe");
         }
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
