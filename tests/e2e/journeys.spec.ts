@@ -108,6 +108,8 @@ test('mobile drawer reaches Settings and Escape restores focus', async ({ page }
   await page.keyboard.press('Enter');
   const drawer = page.getByRole('dialog', { name: 'Account menu' });
   await expect(drawer).toBeVisible();
+  await expect(drawer).not.toContainText('—');
+  await expect(drawer.getByText('Sign in', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
@@ -222,6 +224,27 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
 });
 
+test('nested reply opens its own post without bubbling to its parent', async ({ page }) => {
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  const nested = page.locator('.comment[data-item-id="103"]');
+  await expect(nested).toBeVisible({ timeout: 15000 });
+  await nested.locator('.comment-subtree-content').click();
+  await expect(page).toHaveURL(/post=103/);
+  await expect(page.locator('.story-detail')).toHaveAttribute('data-item-id', '103');
+});
+
+test('share reply falls back to clipboard with confirmation', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+  });
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  await page.locator('.comment[data-item-id="101"]').getByRole('button', { name: 'Share reply' }).click();
+  await expect(page.getByRole('status').getByText('Copied to clipboard')).toBeVisible();
+});
+
 test('open a post and browser back restores Home', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
@@ -234,15 +257,57 @@ test('open a post and browser back restores Home', async ({ page }) => {
 test.describe('touch navigation', () => {
   test.use({ ...({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }) });
 
+  test('edge swipe on a post returns to Home, including over button controls', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    const story = page.getByRole('button', { name: /^Fixture story \d+$/ }).first();
+    await expect(story).toBeVisible({ timeout: 15000 });
+    await story.click();
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const y = 320;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 80, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 236, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+    await cdp.detach();
+  });
+
+  test('horizontal Home swipes switch between For you and Following', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Home swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (fromX: number, toX: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await drag(300, 80);
+    await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+    await drag(80, 300);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    await cdp.detach();
+  });
+
   test('the side drawer closes with a left swipe', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Drawer swipe uses Chromium CDP touch events.');
+    await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);
     await page.getByRole('button', { name: 'Open navigation menu' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Account menu' });
     await expect(drawer).toBeVisible();
+    await expect.poll(() => drawer.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    const box = await drawer.boundingBox();
+    expect(box).not.toBeNull();
+    const x = Math.min(250, box!.x + box!.width - 20);
+    const y = box!.y + Math.min(400, box!.height / 2);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 250, y: 400 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 150, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 100, y }] });
+    await expect(drawer).toHaveClass(/is-swiping/);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(drawer).toHaveCount(0);
     await cdp.detach();
