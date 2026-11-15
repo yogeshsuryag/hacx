@@ -1,6 +1,4 @@
 import http from "node:http";
-import { isIP } from "node:net";
-
 const host = process.env.HN_FIXTURE_HOST || "127.0.0.1";
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('Fixture must bind to loopback');
 const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${id}`, score: 42, descendants: 2, time: 1710000000, kids: [101, 102], url: 'https://example.test/story' });
@@ -18,6 +16,7 @@ const server = http.createServer((req, res) => {
     const id = Number(url.pathname.match(/item\/(\d+)/)[1]);
     data = id === 101 ? { id, type: 'comment', by: 'fixture', text: 'A fixture reply', time: 1710000001, kids: [] } : item(id);
   } else if (/\/v0\/user\//.test(url.pathname)) data = { id: 'fixture', created: 1, karma: 10, submitted: ids };
+  else if (url.pathname === '/v0/maxitem.json') data = 1000;
   else if (url.pathname.includes('/api/v1/')) data = { hits: ids.map(id => ({ objectID: String(id), title: `Fixture story ${id}`, author: 'fixture', points: 42, num_comments: 2, created_at_i: 1710000000, url: 'https://example.test/story' })), nbPages: 2, nbHits: ids.length };
   else { res.writeHead(404).end(); return; }
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(data));

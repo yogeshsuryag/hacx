@@ -22,7 +22,7 @@ Apply the migration only once to each database. Subsequent schema changes requir
 
 ## Browser journeys
 
-Run `npx playwright install chromium webkit` once, then `npm run test:e2e`. The offline fixture server binds to loopback on port 4179 and serves HN-shaped read data; the app's public HN read helper redirects to it only when `HACX_HN_FIXTURE_URL` is set. The fixture rejects non-loopback clients and every non-GET request. It performs no Hacker News calls or writes.
+Run `npx playwright install chromium` once, then `npm run test:e2e` (Chromium). WebKit is optional: install with `npx playwright install webkit` and run with `HACX_E2E_WEBKIT=1 npm run test:e2e`. The offline fixture server binds to loopback on port 4179 and serves HN-shaped read data; the app's public HN read helper redirects to it only when `HACX_HN_FIXTURE_URL` is set. The fixture rejects non-loopback clients and every non-GET request. It performs no Hacker News calls or writes.
 
 ## Check
 

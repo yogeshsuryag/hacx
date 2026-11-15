@@ -34,14 +34,12 @@ test('open a post and browser back restores Home', async ({ page }) => {
 test('composer retains unsent draft when closed and reopened', async ({ page }) => {
   await page.goto('/');
   const compose = page.getByRole('button', { name: /post|compose/i }).first();
-  if (await compose.count()) {
-    await compose.click();
-    const editor = page.locator('textarea').first();
-    if (await editor.count()) {
-      await editor.fill('journey draft');
-      await page.keyboard.press('Escape');
-      await compose.click();
-      await expect(page.locator('textarea').first()).toHaveValue('journey draft');
-    }
-  }
+  await expect(compose).toBeVisible();
+  await compose.click();
+  const editor = page.locator('textarea').first();
+  await expect(editor).toBeVisible();
+  await editor.fill('journey draft');
+  await page.keyboard.press('Escape');
+  await compose.click();
+  await expect(editor).toHaveValue('journey draft');
 });
