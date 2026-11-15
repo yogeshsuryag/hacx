@@ -206,6 +206,33 @@ test('Explore keeps previous results visible while a new search is loading', asy
   await expect(oldResult).toBeVisible();
 });
 
+test('Explore uses topic tabs, a filter sheet and Top/Latest search tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  const topics = page.getByRole('tablist', { name: 'Explore topics' });
+  await expect(topics.getByRole('tab').first()).toHaveText('For you');
+  await expect(topics.getByRole('tab', { name: 'AI & ML' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Search filters' }).click();
+  const filters = page.getByRole('dialog', { name: 'Search filters' });
+  await expect(filters.getByLabel('Search ordering')).toBeVisible();
+  await filters.getByLabel('Search ordering').selectOption('new');
+  await filters.getByRole('button', { name: 'Close filters' }).click();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  await search.fill('fixture');
+  await search.press('Enter');
+  const results = page.getByRole('tablist', { name: 'Search result order' });
+  await expect(results.getByRole('tab', { name: 'Latest' })).toHaveAttribute('aria-selected', 'true');
+  await results.getByRole('tab', { name: 'Top' }).click();
+  await expect(page).toHaveURL(/q=fixture/);
+  await expect(results.getByRole('tab', { name: 'Top' })).toHaveAttribute('aria-selected', 'true');
+  await search.focus();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(search).not.toBeFocused();
+});
+
 test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);

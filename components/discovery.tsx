@@ -19,6 +19,7 @@ import {
   CalendarDays,
   MoreHorizontal,
   Share2,
+  Settings2,
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
@@ -51,7 +52,10 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     [total, setTotal] = useState(0),
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
-    [attempt, setAttempt] = useState(0);
+    [attempt, setAttempt] = useState(0),
+    [focused, setFocused] = useState(false),
+    [filtersOpen, setFiltersOpen] = useState(false),
+    [exploreTab, setExploreTab] = useState("For you");
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
     if (previousQuery.current !== state.q) setQuery(state.q);
@@ -103,12 +107,10 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
   }
   return (
     <>
-      <header className="page-header">
-        <h1>Explore</h1>
-      </header>
-      <div className="explore-search">
-        <form className="search-field" onSubmit={submit}>
-          <Search size={20} />
+      <div className="explore-screen">
+      <header className="explore-search">
+        <form className="search-field" role="search" onSubmit={submit}>
+          <Search size={18} />
           <input
             ref={searchInput}
             type="search"
@@ -117,8 +119,10 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
             autoCorrect="off"
             spellCheck={false}
             aria-label="Search Hacker News"
-            placeholder="Search stories, ideas, conversations"
+            placeholder="Search"
             value={query}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onChange={(e) => setQuery(e.target.value)}
           />
           {query && (
@@ -138,22 +142,20 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
             </button>
           )}
         </form>
-      </div>
-      {!search && <div className="topic-pills explore-topics">
-        {topics.map((t) => (
-          <button
-            className={search === topicQuery[t] ? "selected" : ""}
-            key={t}
-            onClick={() => {
-              updateSearchState({ q: topicQuery[t], type, sort, period });
-            }}
-          >
-            {t}
-          </button>
-        ))}
+        {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
+        <button className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings2 size={20} /></button>
+      </header>
+      {!search ? <div className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics">
+        {["For you", "Trending", "Ask", "Show", ...topics].map(tab => <button key={tab} role="tab" aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
+          setExploreTab(tab);
+          const q = tab === "For you" || tab === "Trending" ? "" : tab === "Ask" ? "Ask HN" : tab === "Show" ? "Show HN" : topicQuery[tab] || "";
+          updateSearchState({ q, type: "story", sort, period });
+        }}>{tab}</button>)}
+      </div> : <div className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order">
+        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}>{tab.label}</button>)}
       </div>}
-      <details className="explore-filter-sheet">
-        <summary>Filters <span>{type === "story" ? "Stories" : "Comments"} · {sort === "relevance" ? "Relevant" : "Recent"} · {period === "all" ? "All time" : period === "day" ? "24 hours" : period === "week" ? "This week" : "This year"}</span></summary>
+      {filtersOpen && <div className="explore-sheet-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFiltersOpen(false); }}><section className="explore-filter-sheet" role="dialog" aria-modal="true" aria-label="Search filters">
+        <div className="explore-sheet-heading"><strong>Search filters</strong><button className="icon-button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><X size={20} /></button></div>
         <div className="search-controls">
         <div className="segmented">
           {["story", "comment"].map((t) => (
@@ -185,14 +187,14 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
           <option value="year">This year</option>
         </select>
         </div>
-      </details>
-      <div className="section-label">
+      </section></div>}
+      <div className={`section-label${search ? " has-query" : ""}`}>
         <span>
           {search
             ? loading
               ? items.length ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
               : `${total.toLocaleString()} results for “${search}”`
-            : "Popular across the archive"}
+            : ""}
         </span>
         {search && (
           <button
@@ -245,8 +247,14 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
                 </button>
                 <Comment item={i} />
               </div>
-            ) : (
+            ) : search ? (
               <Story key={i.id} item={i} />
+            ) : (
+              <div className="explore-trend-row" key={i.id}>
+                <div className="explore-trend-context">{exploreTab === "For you" || exploreTab === "Trending" ? "Trending on Hacker News" : `Trending in ${exploreTab}`}</div>
+                <Story item={i} />
+                <div className="explore-trend-meta">{(i.score || 0).toLocaleString()} points · {(i.descendants || i.kids?.length || 0).toLocaleString()} comments</div>
+              </div>
             ),
           )}
           {loading && <Loading label={page ? "Loading more search results" : "Searching Hacker News"} inline={Boolean(items.length)} />}
@@ -257,6 +265,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
               <ChevronDown size={16} />
             </button>
           )}
+      </div>
       </div>
     </>
   );

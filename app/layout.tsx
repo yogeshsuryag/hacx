@@ -9,6 +9,7 @@ import "./gestures.css";
 import "./x-nav.css";
 import "./x-cell.css";
 import "./x-detail.css";
+import "./x-explore.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",
