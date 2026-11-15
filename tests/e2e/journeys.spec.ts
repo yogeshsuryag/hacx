@@ -60,6 +60,30 @@ test('desktop shell keeps a readable timeline without horizontal scrolling at 12
   expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
+test('Explore keeps previous results visible while a new search is loading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  await search.fill('fixture');
+  await search.press('Enter');
+  const oldResult = page.locator('.explore-results .story-title:visible').filter({ hasText: 'Fixture story 1000' });
+  await expect(oldResult).toBeVisible({ timeout: 15000 });
+
+  await page.route('**/api/hn**', async route => {
+    if (new URL(route.request().url()).searchParams.get('q') === 'slow-fixture') {
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }
+    await route.continue();
+  });
+  await search.fill('slow-fixture');
+  await search.press('Enter');
+  await expect(page.locator('.explore-results')).toHaveAttribute('aria-busy', 'true');
+  await expect(oldResult).toBeVisible();
+  await expect(page.getByText(/Showing previous results while searching/)).toBeVisible();
+  await expect(oldResult).toBeVisible();
+});
+
 test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
@@ -68,8 +92,9 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await search.fill('fixture');
   await search.press('Enter');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
-  await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
-  await page.getByText(/^Fixture story \d+$/).first().click();
+  const firstResult = page.locator('.explore-results .story-title:visible').first();
+  await expect(firstResult).toBeVisible({ timeout: 15000 });
+  await firstResult.click();
   await page.goBack();
   await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();

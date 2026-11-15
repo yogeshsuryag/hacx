@@ -232,14 +232,12 @@ function Feed({
               />
             ),
           )}
-          {error && <Failure message={error} retry={() => setRefresh((x) => x + 1)} />}
-          {loading && <Loading />}
+          {error && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={() => setRefresh((x) => x + 1)} />}
+          {loading && <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} inline={Boolean(items.length || social.length)} />}
           {!loading && !error && !items.length && !social.length && (
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}
-              title={
-                feed === "following" ? "No posts yet" : "You’re all caught up"
-              }
+              title={feed === "following" ? "No stories from people you follow" : "No stories in this feed"}
               action={
                 <button
                   className="primary"
