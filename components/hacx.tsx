@@ -184,7 +184,9 @@ export default function Hacx({
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
       const startX = swipe.start.x;
       if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
-        main.current?.querySelector<HTMLButtonElement>("button[data-back]")?.click();
+        const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
+        if (back) back.click();
+        else history.back();
       } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
         const next = swipe.current.x < startX ? "following" : "foryou";
         main.current?.querySelector<HTMLButtonElement>(`.home-feed-tabs [role="tab"][aria-selected="${next === "following"}"]`)?.click();
