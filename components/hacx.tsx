@@ -58,6 +58,7 @@ import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
 import { Install } from "@/components/install";
+import { Toast } from "@/components/toast";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -91,10 +92,7 @@ export default function Hacx({
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
     >({});
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-      undefined,
-    ),
-    positions = useRef<Record<string, ScrollPosition>>({}),
+  const positions = useRef<Record<string, ScrollPosition>>({}),
     currentEntry = useRef<ReturnType<typeof hacxEntry>>(undefined),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
@@ -108,11 +106,7 @@ export default function Hacx({
   savedRef.current = saved;
   currentUser.current = user;
   const openComposer = useCallback(() => setComposer({}), []);
-  const notice = useCallback((s: string) => {
-    setToast(s);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 5000);
-  }, []);
+  const notice = useCallback((s: string) => setToast(s), []);
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
@@ -804,15 +798,7 @@ export default function Hacx({
       >
         <Plus size={27} />
       </button>
-      {toast && (
-        <div className="toast" role="status">
-          <Check size={17} />
-          {toast}
-          <button aria-label="Dismiss message" onClick={() => setToast("")}>
-            <X size={15} />
-          </button>
-        </div>
-      )}
+      <Toast message={toast} dismiss={() => setToast("")} />
       {login && (
         <Login
           close={() => setLogin(false)}
