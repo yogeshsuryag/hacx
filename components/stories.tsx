@@ -186,6 +186,7 @@ export function Story({
               disabled={voting}
               aria-pressed={liked}
               aria-label={liked ? "Undo upvote" : "Upvote on Hacker News"}
+              data-kbd="vote"
               onClick={() => void like()}
             >
               {voting ? (
@@ -355,11 +356,12 @@ export function Comment({ item: original, depth = 0, detail = false, postId }: {
         <>
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
-            <button onClick={() => compose(item)}>
+            <button data-kbd="reply" onClick={() => compose(item)}>
               <MessageCircle size={14} />
               Reply
             </button>
             <button
+              data-kbd="vote"
               aria-pressed={liked}
               className={liked ? "liked" : ""}
               onClick={async () => {
