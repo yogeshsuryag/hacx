@@ -2,11 +2,13 @@ import handler from "vinext/server/fetch-handler";
 import { database } from "../lib/account";
 import { dispatchPushReplies, runScheduledDispatch } from "../lib/push-dispatch";
 import { runWithConnectorBinding } from "../lib/connector-context";
+import { configureHnFixture } from "../lib/hn";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
-type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string };
+type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string; HACX_HN_FIXTURE_URL?: string };
 const worker = {
   fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    configureHnFixture(env.HACX_HN_FIXTURE_URL, import.meta.env.DEV);
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.
