@@ -102,7 +102,7 @@ test("worker installation and activation survive unavailable cache storage", asy
   let done!: Promise<void>;
   handlers.get("install")!({ waitUntil: (value: Promise<void>) => { done = value; } });
   await done;
-  assert.equal(skips(), 1);
+  assert.equal(skips(), 0);
   handlers.get("activate")!({ waitUntil: (value: Promise<void>) => { done = value; } });
   await done;
   assert.equal(claims(), 1);

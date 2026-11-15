@@ -1,9 +1,12 @@
 import handler from "vinext/server/fetch-handler";
+import { database } from "../lib/account";
+import { dispatchPushReplies, runScheduledDispatch } from "../lib/push-dispatch";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
+type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string };
 const worker = {
-  fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.
@@ -24,6 +27,15 @@ const worker = {
       };
     }
     return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+  },
+  async scheduled(_event: ScheduledEvent, env: AppEnv) {
+    try {
+      const result = await runScheduledDispatch(() => dispatchPushReplies(database(), env, env.HACX_ORIGIN || ""));
+      console.log(JSON.stringify({ event: "hacx_reply_tick", ...result }));
+    } catch {
+      console.error(JSON.stringify({ event: "hacx_reply_tick_failed", error: "Reply dispatch could not finish." }));
+      throw new Error("Hacx reply scheduler failed.");
+    }
   },
 };
 

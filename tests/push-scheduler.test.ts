@@ -1,44 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runReplySchedule } from "../scheduler/worker.ts";
+import { readFile } from "node:fs/promises";
+import { runScheduledDispatch } from "../lib/push-dispatch.ts";
 
-const env = { HACX_DISPATCH_KEY: "a".repeat(64), HACX_SITE_ACCESS: "fixture-site-access" };
-const answer = (more = false, busy = false) => Response.json({ more, busy, scanned: busy ? 0 : 12, accepted: busy ? 0 : 1 });
-test("scheduler sends both credentials only to the exact private dispatch URL and drains bounded batches", async () => {
-  let requests = 0;
-  const result = await runReplySchedule(env, async (url, init) => {
-    requests++;
-    assert.equal(url, "https://hacx.fastgnome256.chatgpt.site/api/push/dispatch");
-    assert.equal(init?.method, "POST"); assert.equal(init?.redirect, "manual");
-    assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${env.HACX_DISPATCH_KEY}`);
-    assert.equal(new Headers(init?.headers).get("OAI-Sites-Authorization"), `Bearer ${env.HACX_SITE_ACCESS}`);
-    assert.ok(init?.signal);
-    return answer(requests < 3);
+test("scheduled dispatch calls the shared dispatcher directly without HTTP credentials", async () => {
+  let dispatches = 0;
+  const result = await runScheduledDispatch(async () => {
+    dispatches++;
+    return { busy: false, scanned: 12, accepted: 1, more: false };
   });
-  assert.deepEqual(result, { dispatches: 3, scanned: 36, accepted: 3, more: false, busy: false });
-  requests = 0;
-  const backlog = await runReplySchedule(env, async () => { requests++; return answer(true); });
-  assert.equal(requests, 8); assert.equal(backlog.more, true);
+  assert.equal(dispatches, 1);
+  assert.deepEqual(result, { dispatches: 1, scanned: 12, accepted: 1, more: false, busy: false });
+  const worker = await readFile(new URL("../worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /scheduled\(_event: ScheduledEvent, env: AppEnv\)/);
+  assert.match(worker, /runScheduledDispatch\(\(\) => dispatchPushReplies\(database\(\), env/);
+  assert.doesNotMatch(worker, /OAI-Sites-Authorization|HACX_SITE_ACCESS|\/api\/push\/dispatch/);
+  const scheduled = worker.slice(worker.indexOf("async scheduled"));
+  assert.doesNotMatch(scheduled, /fetch\(/);
 });
-test("scheduler stops when another dispatcher holds the lease", async () => {
-  let requests = 0;
-  const result = await runReplySchedule(env, async () => { requests++; return answer(false, true); });
-  assert.equal(requests, 1); assert.equal(result.busy, true);
-});
-test("scheduler rejects login pages, failures and malformed receipts without echoing credentials", async () => {
-  const secretError = new Error(JSON.stringify(env));
-  for (const fetcher of [
-    async () => new Response(null, { status: 302, headers: { Location: "https://other.example/" } }),
-    async () => new Response("login", { headers: { "Content-Type": "text/html" } }),
-    async () => new Response("private error", { status: 503 }),
-    async () => Response.json({ busy: false, more: true, scanned: 1000, accepted: 0 }),
-    async () => Response.json({ busy: "false", more: false, scanned: 0, accepted: 0 }),
-    async () => new Response("invalid", { headers: { "Content-Type": "application/json" } }),
-    async () => { throw secretError; },
-  ]) await assert.rejects(runReplySchedule(env, fetcher), error => {
-    assert.ok(error instanceof Error);
-    assert.equal(error.message.includes(env.HACX_DISPATCH_KEY), false);
-    assert.equal(error.message.includes(env.HACX_SITE_ACCESS), false);
-    return true;
+
+test("scheduled dispatch stops on a held lease and bounds backlog draining", async () => {
+  let calls = 0;
+  const busy = await runScheduledDispatch(async () => {
+    calls++;
+    return { busy: true, scanned: 0, accepted: 0, more: false };
   });
+  assert.equal(calls, 1);
+  assert.equal(busy.busy, true);
+  calls = 0;
+  const backlog = await runScheduledDispatch(async () => {
+    calls++;
+    return { busy: false, scanned: 12, accepted: 0, more: true };
+  });
+  assert.equal(calls, 8);
+  assert.equal(backlog.more, true);
 });
