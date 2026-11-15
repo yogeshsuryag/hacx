@@ -6,6 +6,7 @@ import "./shortcuts.css";
 import "./pwa.css";
 import "./x-profile.css";
 import "./gestures.css";
+import "./x-composer.css";
 import "./x-nav.css";
 import "./x-cell.css";
 import "./x-detail.css";

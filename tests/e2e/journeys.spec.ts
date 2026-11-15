@@ -344,6 +344,11 @@ test('composer sheet opens, draft discard confirms, and authenticated post reach
   await page.keyboard.press('n');
   const title = page.getByRole('textbox', { name: 'Post title' });
   await expect(title).toBeVisible();
+  await expect(title).toHaveAttribute('placeholder', 'Title');
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create post' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+  await expect(page.getByText('Posting to Hacker News')).toBeVisible();
   await title.fill('Local draft only');
   await page.getByRole('textbox', { name: 'Article URL' }).fill('https://example.test/draft');
   await page.keyboard.press('Escape');
@@ -355,8 +360,12 @@ test('composer sheet opens, draft discard confirms, and authenticated post reach
   await page.getByRole('textbox', { name: 'Post title' }).fill('Another local draft');
   await page.getByRole('textbox', { name: 'Article URL' }).fill('https://example.test/another-draft');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Create a post' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Post title' })).toHaveValue('Another local draft');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
 
   await page.getByRole('button', { name: 'Create post' }).first().click();
   await page.getByRole('textbox', { name: 'Post title' }).fill(titleText);
