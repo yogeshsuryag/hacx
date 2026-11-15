@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const fixturePort = process.env.HACX_E2E_FIXTURE_PORT || '4294';
-const appPort = process.env.HACX_E2E_APP_PORT || '5294';
+const fixturePort = process.env.HACX_E2E_FIXTURE_PORT || '4179';
+const appPort = process.env.HACX_E2E_APP_PORT || '5173';
 
 export default defineConfig({
   testDir: './tests/e2e', timeout: 45_000, fullyParallel: false, retries: 0,
