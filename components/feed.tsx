@@ -159,7 +159,7 @@ function Feed({
           <SlidersHorizontal size={19} />
         </button>
       </header>
-      <div className="feed-tabs" role="tablist" aria-label="Feed">
+      <div className="feed-tabs home-feed-tabs" role="tablist" aria-label="Feed">
         {[
           ["foryou", "For you"],
           ["following", "Following"],

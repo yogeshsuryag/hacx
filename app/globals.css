@@ -1918,9 +1918,6 @@ kbd {
 .spin {
   animation: spin 0.8s linear infinite;
 }
-.screen-enter {
-  animation: screen-in 0.2s ease-out;
-}
 @keyframes pulse {
   50% {
     opacity: 0.5;
@@ -1945,14 +1942,6 @@ kbd {
   from {
     opacity: 0;
     bottom: 20px;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes screen-in {
-  from {
-    opacity: 0.8;
   }
   to {
     opacity: 1;

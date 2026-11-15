@@ -1,7 +1,8 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { View } from "@/lib/client";
 import { retainScreens, screenKey } from "@/lib/screen-cache";
+import { screenDirection } from "@/lib/motion";
 
 export function ScreenCache({
   view,
@@ -11,6 +12,13 @@ export function ScreenCache({
   children: (view: View, active: boolean) => ReactNode;
 }) {
   const [screens, setScreens] = useState<View[]>([view]);
+  const previousKey = useRef(screenKey(view));
+  const direction = useRef<"push" | "pop">("push");
+  const key = screenKey(view);
+  if (previousKey.current !== key) {
+    direction.current = screenDirection(previousKey.current, key, screens.map(screenKey));
+    previousKey.current = key;
+  }
   const last = screens[screens.length - 1];
   let retained = screens;
   if (screenKey(last) !== screenKey(view) || last.q !== view.q || last.feed !== view.feed || last.type !== view.type || last.sort !== view.sort || last.period !== view.period) {
@@ -20,7 +28,7 @@ export function ScreenCache({
   return retained.map((screen) => {
     const key = screenKey(screen), active = key === screenKey(view);
     return (
-      <div key={key} data-screen={key} hidden={!active} className="screen-enter">
+      <div key={key} data-screen={key} data-direction={direction.current} hidden={!active} className="screen-motion">
         {children(screen, active)}
       </div>
     );

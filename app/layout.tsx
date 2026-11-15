@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./reader.css";
+import "./motion.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",
