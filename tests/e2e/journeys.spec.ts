@@ -60,6 +60,93 @@ test('open a post and browser back restores Home', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home', exact: true })).toBeVisible();
 });
 
+test('reader renders fixture article content and Back restores the post screen', async ({ page }) => {
+  await page.route('**/api/reader?id=*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ title: 'Fixture article', author: 'Fixture author', url: 'https://example.test/story', content: '<p>Readable fixture article content.</p>' }),
+  }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page);
+  await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Read', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Reader' })).toBeVisible();
+  await expect(page.getByText('Readable fixture article content.')).toBeVisible();
+  await expect(page.locator('.reader-content')).not.toContainText('fixtureXss');
+  await page.getByRole('button', { name: 'Back to post' }).click();
+  await expect(page.getByRole('button', { name: 'Read', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
+});
+
+test('bookmarks can be removed and restored with Undo', async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByText('Fixture story 1000').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Bookmark post' }).first().click();
+  await expect(page.getByRole('status').getByText('Saved to your library')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
+  await expect(page.locator('main').getByRole('button', { name: 'Fixture story 1000', exact: true }).last()).toBeVisible();
+  await page.locator('main').getByRole('button', { name: 'Remove bookmark' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('main').getByRole('button', { name: 'Fixture story 1000', exact: true }).last()).toBeVisible();
+});
+
+test.fixme('composer sheet opens by shortcut and button; closing a draft asks before discard', async ({ page }) => {
+  // Guest composer entry intentionally requires sign-in; this journey needs an authenticated fixture account.
+
+  await openApp(page);
+  await page.getByRole('button', { name: 'Create post' }).first().focus();
+  await page.keyboard.press('n');
+  const title = page.getByRole('textbox', { name: 'Post title' });
+  await expect(title).toBeVisible();
+  await title.fill('Local draft only');
+  await page.getByRole('textbox', { name: 'Article URL' }).fill('https://example.test/draft');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: 'Discard draft confirmation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Post title' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Post title' }).fill('Another local draft');
+  await page.getByRole('textbox', { name: 'Article URL' }).fill('https://example.test/another-draft');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('dialog', { name: 'Create a post' })).toHaveCount(0);
+});
+
+test('keyboard shortcuts navigate and stay inactive inside inputs', async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+  await page.keyboard.press('/');
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  await expect(search).toBeFocused();
+  await search.press('g');
+  await search.press('h');
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home' }).focus();
+  await page.keyboard.press('g');
+  await page.keyboard.press('b');
+  await expect(page.locator('main').getByRole('heading', { name: 'Your library' })).toBeVisible();
+});
+
+test('toast timeout pauses while hovered', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Bookmark post' }).first().click();
+  const toast = page.getByRole('status');
+  await expect(toast).toBeVisible();
+  await toast.hover();
+  const hoverStarted = Date.now();
+  await expect.poll(() => Date.now() - hoverStarted, { timeout: 5000 }).toBeGreaterThan(4000);
+  await expect(toast).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(toast).toBeHidden({ timeout: 6000 });
+});
+
 test('guest composer action opens Hacker News sign-in', async ({ page }) => {
   await openApp(page);
   const compose = page.getByRole('button', { name: 'Create post' }).first();
