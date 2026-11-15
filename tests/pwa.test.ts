@@ -1,14 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-function parseSharedDraft(search: string) {
-  const params = new URLSearchParams(search);
-  if (!params.has("share")) return null;
-  const title = params.get("title") || "";
-  const text = params.get("text") || "";
-  const url = params.get("url") || "";
-  return { title, text: [text, url].filter(Boolean).join("\\n") || title, url };
-}
+import { parseSharedDraft, sharedDraftStorageKey } from "../lib/share-target.ts";
 
 test("manifest advertises install, update, and share behavior", async () => {
   const manifest = JSON.parse(await readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
@@ -18,11 +11,13 @@ test("manifest advertises install, update, and share behavior", async () => {
   assert.equal(manifest.share_target.params.url, "url");
 });
 
-test("share target URL/title/text become a composer draft", () => {
+test("share target creates the composer's actual signed-in or guest draft", () => {
   assert.deepEqual(parseSharedDraft("?share=1&title=Story&url=https%3A%2F%2Fexample.com"), {
     title: "Story", text: "https://example.com", url: "https://example.com",
   });
   assert.equal(parseSharedDraft("?title=not-shared"), null);
+  assert.equal(sharedDraftStorageKey(), "hacx-draft-guest-post");
+  assert.equal(sharedDraftStorageKey("alice"), "hacx-draft-alice-post");
 });
 
 test("update prompt never applies while a draft is present", async () => {
