@@ -13,6 +13,12 @@ test("extracts readable article blocks and strips active content and attributes"
   assert.match(article.content, /<img src="https:\/\/images\.example\.test\/a.jpg"/);
 });
 
+test("malformed relative link and image URLs are dropped without failing the article", async () => {
+  const article = await fetchArticle("https://example.test/story", async () => response(`<article><p>${"Readable article text, with useful details. ".repeat(2)}<a href="http://[">bad</a><img src="http://[" alt="bad"></p><p>${"Another paragraph with enough readable text to pass extraction heuristics. ".repeat(1)}</p></article>`));
+  assert.match(article.content, /Readable article text/);
+  assert.doesNotMatch(article.content, /<a|<img/);
+});
+
 test("empty/paywall content, non-HTML and oversized responses fail closed", async () => {
   await assert.rejects(fetchArticle("https://example.test/paywall", async () => response("<article><p>Subscribe to continue</p></article>")), /No readable/);
   await assert.rejects(fetchArticle("https://example.test/file", async () => response("binary", "application/pdf")), /not an HTML/);

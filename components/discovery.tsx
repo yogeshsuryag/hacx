@@ -280,6 +280,7 @@ export function Profile({ name }: { name: string }) {
     [favoritesMore, setFavoritesMore] = useState(false),
     [favoritesError, setFavoritesError] = useState(""),
     [favoritesPage, setFavoritesPage] = useState(0),
+    [favoritesLoaded, setFavoritesLoaded] = useState(false),
     [requested, setRequested] = useState<number[]>([]),
     [pendingItems, setPendingItems] = useState<Item[]>([]),
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
@@ -313,12 +314,17 @@ export function Profile({ name }: { name: string }) {
   }, [name, attempt]);
   useEffect(() => {
     let active = true;
-    setFavorites([]); setFavoritesPage(0); setFavoritesMore(false); setFavoritesError("");
-    void api<{ items: Item[]; more?: boolean }>(`/api/account/actions?action=favorites&name=${encodeURIComponent(name)}&page=0`)
-      .then(result => { if (active) { setFavorites(result.items); setFavoritesMore(Boolean(result.more)); } })
-      .catch(e => { if (active) setFavoritesError((e as Error).message); });
+    setFavorites([]); setFavoritesPage(0); setFavoritesMore(false); setFavoritesError(""); setFavoritesLoaded(false);
     return () => { active = false; };
   }, [name, attempt]);
+  useEffect(() => {
+    if (tab !== "favorites" || favoritesLoaded) return;
+    let active = true;
+    void api<{ items: Item[]; more?: boolean }>(`/api/account/actions?action=favorites&name=${encodeURIComponent(name)}&page=0`)
+      .then(result => { if (active) { setFavorites(result.items); setFavoritesMore(Boolean(result.more)); setFavoritesLoaded(true); } })
+      .catch(e => { if (active) setFavoritesError((e as Error).message); });
+    return () => { active = false; };
+  }, [name, attempt, tab, favoritesLoaded]);
   useEffect(() => {
     let active = true;
     void api<{ posts: HacxPost[] }>(
@@ -450,7 +456,7 @@ export function Profile({ name }: { name: string }) {
             setPendingItems([]); setPendingSocial([]);
             window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }}>{newCount} new {newCount === 1 ? "post" : "posts"}</button>}
-          {tab === "favorites" && favoritesError ? <Failure message={favoritesError} retry={() => { setAttempt(value => value + 1); }} /> : tab === "favorites" ? favorites.map(item => <Story key={item.id} item={item} />) : tab === "hacx"
+          {tab === "favorites" && favoritesError ? <Failure message={favoritesError} retry={() => { setFavoritesError(""); setFavoritesLoaded(false); }} /> : tab === "favorites" ? favorites.map(item => <Story key={item.id} item={item} />) : tab === "hacx"
             ? social.map((p) => (
                 <SocialPost
                   key={p.id}
