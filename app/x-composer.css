@@ -1,0 +1,158 @@
+/* Native-feeling full-screen post composer; scoped to the root compose sheet. */
+.dialog.composer-dialog {
+  width: 100%;
+  height: var(--composer-viewport-height, 100dvh);
+  max-width: none;
+  max-height: var(--composer-viewport-height, 100dvh);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  overflow: hidden;
+  animation: x-compose-in 280ms cubic-bezier(.2,.8,.2,1);
+}
+.dialog.composer-dialog::backdrop { background: #0008; backdrop-filter: none; }
+.dialog.composer-dialog .dialog-inner { height: 100%; padding: 0; }
+.dialog.composer-dialog .dialog-close { display: none; }
+.dialog.composer-dialog .composer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0 16px env(safe-area-inset-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dialog.composer-dialog .composer-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  min-height: calc(56px + env(safe-area-inset-top));
+  align-items: center;
+  margin: 0 -16px 12px;
+  padding: env(safe-area-inset-top) 16px 0;
+  background: var(--bg);
+}
+.composer-cancel, .composer-switch {
+  min-height: 44px;
+  padding: 0;
+  color: var(--text);
+  text-align: left;
+  font-size: 16px;
+  font-weight: 400;
+}
+.composer-switch { min-height: 40px; color: var(--orange); font-size: 14px; }
+.dialog.composer-dialog .composer-destination { justify-content: center; color: var(--muted); font-size: 13px; }
+.dialog.composer-dialog .composer-post {
+  justify-self: end;
+  min-width: 64px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.dialog.composer-dialog .composer-post:disabled { opacity: .5; }
+.dialog.composer-dialog .compose-body { gap: 12px; align-items: flex-start; }
+.dialog.composer-dialog .compose-body > .avatar { flex: 0 0 40px; width: 40px !important; height: 40px !important; }
+.dialog.composer-dialog .compose-inputs > .compose-title {
+  min-height: 48px;
+  padding: 7px 0 12px;
+  border: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.dialog.composer-dialog .compose-inputs > input:not(.compose-title) {
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  font-size: 16px;
+}
+.dialog.composer-dialog .compose-inputs > input:focus,
+.dialog.composer-dialog .compose-inputs > textarea:focus { outline: none; box-shadow: none; }
+.dialog.composer-dialog .compose-inputs > textarea {
+  min-height: 100px;
+  padding: 8px 0;
+  border: 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+.composer-audience {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  color: var(--orange);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dialog.composer-dialog .composer-toolbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 52px;
+  margin: auto -16px 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.composer-counter {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 9px;
+}
+.composer-counter > span { position: absolute; }
+.dialog.composer-dialog .composer-bottom { display: none; }
+.composer-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px 8px max(8px, env(safe-area-inset-bottom));
+  background: #0008;
+}
+.composer-action-sheet {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--panel);
+  animation: x-compose-sheet-in 220ms cubic-bezier(.2,.8,.2,1);
+}
+.composer-action-sheet button {
+  min-height: 52px;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.composer-action-sheet button:active { background: var(--hover); }
+.composer-action-sheet .composer-delete { color: #f04438; }
+@keyframes x-compose-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes x-compose-sheet-in { from { transform: translateY(30px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dialog.composer-dialog, .composer-action-sheet { animation: none; }
+}
+@media (min-width: 700px) {
+  .dialog.composer-dialog {
+    width: min(600px, calc(100% - 30px));
+    height: min(760px, calc(100dvh - 40px));
+    max-height: min(760px, calc(100dvh - 40px));
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .dialog.composer-dialog .composer { padding-top: 0; }
+}
