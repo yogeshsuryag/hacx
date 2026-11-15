@@ -84,7 +84,7 @@ export default function Hacx({
     [login, setLogin] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
-    [toast, setToast] = useState(""),
+    [toast, setToast] = useState<{ message: string; id: number; action?: { label: string; undo: () => void } } | null>(null),
     [online, setOnline] = useState(true),
     [menu, setMenu] = useState(false),
     [installEvent, setInstallEvent] = useState<
@@ -109,7 +109,7 @@ export default function Hacx({
   savedRef.current = saved;
   currentUser.current = user;
   const openComposer = useCallback(() => setComposer({}), []);
-  const notice = useCallback((s: string) => setToast(s), []);
+  const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
@@ -502,7 +502,7 @@ export default function Hacx({
       { kind: "bookmark", target: String(i.id), data: i, created: Date.now() },
       remove,
     );
-    notice(remove ? "Bookmark removed" : "Saved to your library");
+    notice(remove ? "Bookmark removed" : "Saved to your library", remove ? { label: "Undo", undo: () => setSaved(current => current.some(s => s.kind === "bookmark" && s.target === String(i.id)) ? current : [...current, { kind: "bookmark", target: String(i.id), data: i, created: Date.now() }]) } : undefined);
     if (!remove) void read(`/api/hn?action=item&id=${i.id}`).catch(() => {});
   }
   function follow(name: string) {
@@ -821,7 +821,7 @@ export default function Hacx({
       >
         <Plus size={27} />
       </button>
-      <Toast message={toast} dismiss={() => setToast("")} />
+      <Toast message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {login && (
         <Login
           close={() => setLogin(false)}
