@@ -1,14 +1,14 @@
-type SchedulerEnv = { HACX_DISPATCH_KEY: string; HACX_SITE_ACCESS: string };
-const TARGET = "https://hacx.fastgnome256.chatgpt.site/api/push/dispatch";
+type SchedulerEnv = { HACX_DISPATCH_KEY: string; HACX_SITE_ACCESS: string; HACX_ORIGIN: string };
 
 export async function runReplySchedule(env: SchedulerEnv, fetcher: typeof fetch = fetch) {
-  if (!/^[a-f0-9]{64}$/.test(env.HACX_DISPATCH_KEY || "") || !env.HACX_SITE_ACCESS)
-    throw new Error("Hacx reply scheduler secrets are missing.");
+  if (!/^[a-f0-9]{64}$/.test(env.HACX_DISPATCH_KEY || "") || !env.HACX_SITE_ACCESS || !env.HACX_ORIGIN)
+    throw new Error("Legacy Hacx reply scheduler configuration is missing.");
+  const target = new URL("/api/push/dispatch", env.HACX_ORIGIN).href;
   let scanned = 0, accepted = 0, more = false, busy = false, dispatches = 0;
   for (let i = 0; i < 8; i++) {
     let response: Response;
     try {
-      response = await fetcher(TARGET, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(90000), headers: {
+      response = await fetcher(target, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(90000), headers: {
         Authorization: `Bearer ${env.HACX_DISPATCH_KEY}`,
         "OAI-Sites-Authorization": `Bearer ${env.HACX_SITE_ACCESS}`,
       } });
