@@ -188,8 +188,8 @@ export default function Hacx({
         if (back) back.click();
         else history.back();
       } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
-        const next = swipe.current.x < startX ? "following" : "foryou";
-        main.current?.querySelector<HTMLButtonElement>(`.home-feed-tabs [role="tab"][aria-selected="${next === "following"}"]`)?.click();
+        const nextTab = swipe.current.x < startX ? 1 : 0;
+        main.current?.querySelectorAll<HTMLButtonElement>(".home-feed-tabs [role=tab]")[nextTab]?.click();
       }
       clearSwipe();
     };

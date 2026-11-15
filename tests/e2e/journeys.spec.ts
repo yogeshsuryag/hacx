@@ -231,6 +231,23 @@ test.describe('touch navigation', () => {
     await cdp.detach();
   });
 
+  test('horizontal Home swipes switch between For you and Following', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Home swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (fromX: number, toX: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y: 180 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await drag(300, 80);
+    await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+    await drag(80, 300);
+    await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+    await cdp.detach();
+  });
+
   test('re-tapping Home returns the feed to the top', async ({ page }) => {
     await openApp(page);
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });

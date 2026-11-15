@@ -65,6 +65,10 @@ html {
   transform: translateX(var(--home-swipe, 0));
   transition: none;
 }
+.main-column.home-swiping .home-feed-tabs > button.active::after {
+  transform: translateX(var(--home-swipe, 0)) scaleX(1);
+  transition: none;
+}
 .main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
 .main-column::before {
   content: "";
