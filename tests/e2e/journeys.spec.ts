@@ -437,13 +437,11 @@ test('authenticated reply submits to the fixture and notifications show fixture 
   await expect(page.getByText('A fixture reply to your HN conversation')).toBeVisible();
   await expect(page.getByText('Replying to @fixture')).toBeVisible();
   await expect(page.locator('.notification-context')).toContainText('In reply to');
-  await expect(page.getByRole('tablist', { name: 'Notification filters' }).getByRole('tab')).toHaveText(['All', 'Mentions']);
-  await page.getByRole('tab', { name: 'Mentions' }).click();
-  await expect(page.getByText('A fixture reply to your HN conversation')).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Notification filters' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Upvote' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share reply' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh notifications' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
+  await expect(page.locator('.mobile-topbar').getByRole('button', { name: 'Notification settings' })).toBeVisible();
   const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications');
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Notifications' }).click();
   expect((await refreshed).ok()).toBe(true);

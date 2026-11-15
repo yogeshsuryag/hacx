@@ -12,7 +12,6 @@ import { Timestamp } from "@/components/time";
 
 export function Notifications({ active = true }: { active?: boolean }) {
   const { user, nav, login, vote, votes, notice } = useApp();
-  const [tab, setTab] = useState<"all" | "mentions">("all");
   const [items, setItems] = useState<Item[]>([]);
   const [next, setNext] = useState<ReplyCursor>();
   const [loading, setLoading] = useState(false);
@@ -84,8 +83,6 @@ export function Notifications({ active = true }: { active?: boolean }) {
     else setLoading(false);
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
-  const mentions = items.filter(item => item.parent && contexts[item.parent]?.by?.toLowerCase() === user?.id.toLowerCase());
-  const visibleItems = tab === "mentions" ? mentions : items;
   async function share(item: Item) {
     const url = `${location.origin}/?post=${item.parent || item.id}`;
     try {
@@ -107,19 +104,8 @@ export function Notifications({ active = true }: { active?: boolean }) {
         </section>
       ) : (
         <>
-          <div className="notification-tabs" role="tablist" aria-label="Notification filters" onKeyDown={event => {
-            const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-            const index = tabs.indexOf(document.activeElement as HTMLButtonElement);
-            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
-              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
-              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-            if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-          }}>
-            <button role="tab" aria-selected={tab === "all"} tabIndex={tab === "all" ? 0 : -1} onClick={() => setTab("all")}>All</button>
-            <button role="tab" aria-selected={tab === "mentions"} tabIndex={tab === "mentions" ? 0 : -1} onClick={() => setTab("mentions")}>Mentions</button>
-          </div>
           <div className="x-notifications-list" aria-busy={loading}>
-            {visibleItems.map(item => (
+            {items.map(item => (
               <article className="notification" data-item-id={item.id} key={item.id}>
                 <Avatar name={item.by} size={40} onClick={() => nav({ screen: "profile", name: item.by })} />
                 <div className="notification-content">
