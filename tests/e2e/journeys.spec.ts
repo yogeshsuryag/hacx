@@ -379,6 +379,9 @@ test('authenticated reply submits to the fixture and notifications show fixture 
   await expect(page.getByRole('button', { name: 'Share reply' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh notifications' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications');
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Notifications' }).click();
+  expect((await refreshed).ok()).toBe(true);
 });
 
 test('guest notifications use the X-style sign-in empty state', async ({ page }) => {

@@ -944,7 +944,7 @@ export default function Hacx({
                 if (view.screen === id) {
                   const atTop = window.scrollY <= 2;
                   window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-                  if (atTop && id === "home") dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+                  if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
                 } else nav({ screen: id });
               }}
             >
