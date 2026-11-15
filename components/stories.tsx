@@ -5,6 +5,7 @@ import { SourcePreview } from "./source-preview";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Bookmark,
+  BookOpen,
   MoreHorizontal,
   ArrowUpRight,
   MessageCircle,
@@ -107,6 +108,7 @@ export function Story({
               {more && (
                 <div className="popover">
                   <AuthorActions item={item} close={() => setMore(false)} />
+                  {url && <button onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
                   <ItemAccountActions item={item} close={() => setMore(false)} />
                   <button
                     onClick={() => {
@@ -150,7 +152,7 @@ export function Story({
           )}
           {url && <>
             <SourcePreview item={item} />
-            <button className="reader-open" onClick={openReader}>Read in Hacx</button>
+            {detail && <button className="reader-open" onClick={openReader}><BookOpen size={16} />Read</button>}
           </>}
           {detail && (
             <div className="detail-timestamp">
@@ -184,6 +186,7 @@ export function Story({
               disabled={voting}
               aria-pressed={liked}
               aria-label={liked ? "Undo upvote" : "Upvote on Hacker News"}
+              data-kbd="vote"
               onClick={() => void like()}
             >
               {voting ? (
@@ -213,7 +216,7 @@ export function Story({
 
 function ItemAccountActions({ item, close }: { item: Item; close: () => void }) {
   const { user, notice } = useApp();
-  const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
+  const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState("");
   const current = useRef({ owner: user?.id || "", epoch: 0 }), pending = useRef(false);
   if (current.current.owner !== (user?.id || "")) current.current = { owner: user?.id || "", epoch: current.current.epoch + 1 };
   useEffect(() => {
@@ -252,10 +255,20 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
       const href = path(onPath) || path(offPath);
       if (!href) return null;
       const desired = new URL(href).pathname === onPath;
-      return <button key={action} disabled={busy} onClick={() => void perform(action, desired)}>{desired ? onLabel : offLabel}</button>;
+      return <button key={action} disabled={busy} onClick={() => {
+        if (desired && action === "flag") {
+          if (confirm === action) void perform(action, desired);
+          else setConfirm(action);
+          return;
+        }
+        void perform(action, desired);
+      }}>{confirm === action ? `Confirm ${onLabel.toLowerCase()}` : desired ? onLabel : offLabel}</button>;
     })}
     {path("/vouch") && <button disabled={busy} onClick={() => void perform("vouch")}>Vouch</button>}
-    {path("/vote") && new URL(path("/vote")!).searchParams.get("how") === "down" && <button disabled={busy} onClick={() => void perform("downvote")}>Downvote</button>}
+    {path("/vote") && new URL(path("/vote")!).searchParams.get("how") === "down" && <button disabled={busy} onClick={() => {
+      if (confirm === "downvote") void perform("downvote");
+      else setConfirm("downvote");
+    }}>{confirm === "downvote" ? "Confirm downvote" : "Downvote"}</button>}
   </>;
 }
 
@@ -343,11 +356,12 @@ export function Comment({ item: original, depth = 0, detail = false, postId }: {
         <>
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
-            <button onClick={() => compose(item)}>
+            <button data-kbd="reply" onClick={() => compose(item)}>
               <MessageCircle size={14} />
               Reply
             </button>
             <button
+              data-kbd="vote"
               aria-pressed={liked}
               className={liked ? "liked" : ""}
               onClick={async () => {

@@ -92,6 +92,26 @@ export function category(item: Item) {
   return "Programming";
 }
 const cache = new Map<string, { expires: number; data: unknown }>();
+
+// Local journey tests may redirect public HN reads to a loopback-only fixture.
+export function hnFixtureUrl(url: string, fixture: string | undefined, development: boolean): string {
+  if (!development || !fixture) return url;
+  const source = new URL(url);
+  const target = new URL(fixture);
+  if (target.hostname !== "127.0.0.1" && target.hostname !== "localhost" && target.hostname !== "[::1]") {
+    throw new Error("HN fixture URL must use loopback.");
+  }
+  target.pathname = source.pathname;
+  target.search = source.search;
+  return target.toString();
+}
+let runtimeFixtureUrl: string | undefined;
+export function configureHnFixture(fixture: string | undefined, development: boolean) {
+  runtimeFixtureUrl = development ? fixture : undefined;
+}
+function hnUrl(url: string): string {
+  return hnFixtureUrl(url, runtimeFixtureUrl, import.meta.env?.DEV === true);
+}
 const inFlight = new Map<string, Promise<unknown>>();
 export async function upstream<T>(
   url: string,
@@ -113,7 +133,7 @@ export async function upstream<T>(
       if (attempt) await new Promise((resolve) => setTimeout(resolve, 100));
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await fetch(hnUrl(url), {
           signal: AbortSignal.timeout(15000),
           ...(fresh ? { cache: "no-store" } : {}),
         });

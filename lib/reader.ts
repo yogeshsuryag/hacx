@@ -33,6 +33,10 @@ function escapeAttribute(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
+function safeRelativeReaderURL(target: string, base: string) {
+  try { return safeReaderURL(new URL(target, base).href); } catch { return undefined; }
+}
+
 export function sanitizeArticle(html: string, base: string) {
   const allowed = new Set(["p", "h1", "h2", "h3", "h4", "blockquote", "ul", "ol", "li", "em", "strong", "b", "i", "a", "img", "figure", "figcaption", "pre", "code", "br", "hr"]);
   return html
@@ -45,14 +49,14 @@ export function sanitizeArticle(html: string, base: string) {
       if (name === "a") {
         const href = rawAttrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
         const target = href?.[1] ?? href?.[2] ?? href?.[3];
-        const safe = target && safeReaderURL(new URL(target, base).href);
+        const safe = target && safeRelativeReaderURL(target, base);
         return safe ? `<a href="${escapeAttribute(safe.href)}" rel="noopener noreferrer">` : "";
       }
       if (name === "img") {
         const src = rawAttrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
         const alt = rawAttrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
         const target = src?.[1] ?? src?.[2] ?? src?.[3];
-        const safe = target && safeReaderURL(new URL(target, base).href);
+        const safe = target && safeRelativeReaderURL(target, base);
         return safe ? `<img src="${escapeAttribute(safe.href)}" alt="${escapeAttribute(alt?.[1] ?? alt?.[2] ?? alt?.[3] ?? "")}" loading="lazy" referrerpolicy="no-referrer">` : "";
       }
       return `<${name}>`;
