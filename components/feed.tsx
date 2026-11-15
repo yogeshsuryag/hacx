@@ -196,8 +196,8 @@ function Feed({
           <button
             role="tab"
             tabIndex={(feed === "following" ? key === "following" : key === "foryou") ? 0 : -1}
-            aria-selected={(feed === "following") === (key === "following")}
-            className={(feed === "following") === (key === "following") ? "active" : ""}
+            aria-selected={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou")}
+            className={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou") ? "active" : ""}
             key={key}
             onClick={() => setFeed(key)}
           >
