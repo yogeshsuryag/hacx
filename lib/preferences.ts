@@ -7,7 +7,7 @@ export type Preferences = {
   notifications: boolean;
 };
 export const defaultPreferences: Preferences = {
-  theme: "light",
+  theme: "system",
   interests: [],
   compact: false,
   hideRead: false,
@@ -19,7 +19,7 @@ export function normalizePreferences(input: unknown): Preferences {
       ? (input as Record<string, unknown>)
       : {};
   return {
-    theme: p.theme === "dark" || p.theme === "system" ? p.theme : "light",
+    theme: p.theme === "dark" || p.theme === "light" ? p.theme : "system",
     interests: Array.isArray(p.interests)
       ? [
           ...new Set(
