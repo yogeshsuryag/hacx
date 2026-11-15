@@ -97,10 +97,11 @@ test.describe('touch navigation', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test('downward touch pull at the top refreshes the feed', async ({ page, context }) => {
+  test('downward touch pull at the top refreshes the feed', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Pull-to-refresh currently uses Chromium CDP touch events.');
     await openApp(page);
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
-    const cdp = await context.newCDPSession(page);
+    const cdp = await page.context().newCDPSession(page);
     let feedRequests = 0;
     page.on('request', request => {
       if (new URL(request.url()).pathname === '/api/hn') feedRequests++;
