@@ -68,8 +68,9 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await search.fill('fixture');
   await search.press('Enter');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
-  await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
-  await page.getByText(/^Fixture story \d+$/).first().click();
+  const result = page.locator('article:visible').getByRole('button', { name: /^Fixture story \d+$/ }).first();
+  await expect(result).toBeVisible({ timeout: 15000 });
+  await result.click();
   await page.goBack();
   await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
