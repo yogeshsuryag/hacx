@@ -19,6 +19,7 @@ import {
   Check,
   WifiOff,
   Settings,
+  Info,
   LogOut,
   PenLine,
 } from "lucide-react";
@@ -43,7 +44,7 @@ import {
   updateSavedItem,
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
-import { Avatar, Dialog } from "@/components/common";
+import { Avatar, Dialog, useDismissMenu } from "@/components/common";
 import { HomeFeed, RightRail } from "@/components/feed";
 import {
   Explore,
@@ -88,6 +89,7 @@ export default function Hacx({
     [toast, setToast] = useState<{ message: string; id: number; action?: { label: string; undo: () => void } } | null>(null),
     [online, setOnline] = useState(true),
     [menu, setMenu] = useState(false),
+    [moreOpen, setMoreOpen] = useState(false),
     [installEvent, setInstallEvent] = useState<
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
@@ -103,6 +105,9 @@ export default function Hacx({
     lastExploreState = useRef(exploreSearchState(initialView)),
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
+    accountMenuRef = useRef<HTMLDivElement>(null),
+    moreMenuRef = useRef<HTMLDivElement>(null),
+    mobileMoreMenuRef = useRef<HTMLDivElement>(null),
     savedRef = useRef(saved),
     currentUser = useRef(user),
     sessionEpoch = useRef(0),
@@ -110,6 +115,9 @@ export default function Hacx({
     chromeHidden = useRef(false);
   savedRef.current = saved;
   currentUser.current = user;
+  useDismissMenu(menu, () => setMenu(false), accountMenuRef);
+  useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
+  useDismissMenu(moreOpen, () => setMoreOpen(false), mobileMoreMenuRef);
   useEffect(() => {
     let swipe: Swipe | null = null;
     let pull: PullRefresh | null = null;
@@ -787,11 +795,12 @@ export default function Hacx({
           >
             hacx<span>↗</span>
           </button>
-          <nav aria-label="Main navigation">
+          <nav aria-label="Main navigation" ref={moreMenuRef}>
             {links.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 aria-label={label}
+                aria-current={view.screen === id ? "page" : undefined}
                 className={`nav-item ${view.screen === id ? "active" : ""}`}
                 onClick={() =>
                   id === "profile" && !user
@@ -816,12 +825,18 @@ export default function Hacx({
             ))}
             <button
               aria-label="More"
-              className={`nav-item ${view.screen === "settings" ? "active" : ""}`}
-              onClick={() => nav({ screen: "settings" })}
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              className={`nav-item ${view.screen === "settings" || view.screen === "about" ? "active" : ""}`}
+              onClick={() => setMoreOpen(!moreOpen)}
             >
               <MoreHorizontal size={25} />
               <span>More</span>
             </button>
+            {moreOpen && <div className="popover more-menu" role="menu">
+              <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
+              <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
+            </div>}
           </nav>
           <button
             className="post-button"
@@ -832,7 +847,7 @@ export default function Hacx({
             <PenLine size={22} />
           </button>
           <div className="sidebar-foot">
-            <div className="account-wrap">
+            <div className="account-wrap" ref={accountMenuRef}>
               <button
                 className="account-button"
                 aria-label={
@@ -840,6 +855,8 @@ export default function Hacx({
                     ? `Account menu for ${user.id}`
                     : "Sign in with Hacker News"
                 }
+                aria-haspopup={user ? "menu" : undefined}
+                aria-expanded={user ? menu : undefined}
                 onClick={() => (user ? setMenu(!menu) : setLogin(true))}
               >
                 <Avatar name={user?.id || "you"} size={38} />
@@ -850,12 +867,12 @@ export default function Hacx({
                 <MoreHorizontal size={19} />
               </button>
               {menu && (
-                <div className="popover account-menu">
-                  <button onClick={() => nav({ screen: "settings" })}>
+                <div className="popover account-menu" role="menu">
+                  <button role="menuitem" onClick={() => { setMenu(false); nav({ screen: "settings" }); }}>
                     <Settings size={16} />
                     Settings
                   </button>
-                  <button onClick={() => void logout()}>
+                  <button role="menuitem" onClick={() => { setMenu(false); void logout(); }}>
                     <LogOut size={16} />
                     Sign out @{user?.id}
                   </button>
@@ -907,7 +924,7 @@ export default function Hacx({
         </main>
         <RightRail onLogin={() => setLogin(true)} />
       </div>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
+      <nav className="mobile-nav" aria-label="Mobile navigation" ref={mobileMoreMenuRef}>
         {links
           .filter((l) => l.id !== "profile")
           .map(({ id, label, icon: Icon }) => (
@@ -925,15 +942,18 @@ export default function Hacx({
               }}
             >
               <Icon
-                size={24}
+                size={22}
                 fill={
                   view.screen === id && id === "home" ? "currentColor" : "none"
                 }
               />
+              <span>{label}</span>
             </button>
           ))}
         <button
-          aria-label={user ? "Profile" : "Sign in"}
+          aria-label="Profile"
+          aria-current={view.screen === "profile" ? "page" : undefined}
+          className={view.screen === "profile" ? "active" : ""}
           onClick={() => {
             if (user && view.screen === "profile") {
               window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -941,8 +961,16 @@ export default function Hacx({
             else setLogin(true);
           }}
         >
-          <UserRound size={24} />
+          <UserRound size={22} />
+          <span>Profile</span>
         </button>
+        <button aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} aria-current={view.screen === "settings" || view.screen === "about" ? "page" : undefined} className={moreOpen || view.screen === "settings" || view.screen === "about" ? "active" : ""} onClick={() => setMoreOpen(!moreOpen)}>
+          <MoreHorizontal size={22} /><span>More</span>
+        </button>
+        {moreOpen && <div className="popover mobile-more-menu" role="menu">
+          <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
+          <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
+        </div>}
       </nav>
       <button
         className="mobile-compose"
