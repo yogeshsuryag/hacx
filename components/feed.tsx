@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   SlidersHorizontal,
   ChevronDown,
-  Download,
   Flame,
   ArrowUp,
   Hash,
@@ -254,13 +253,7 @@ function Feed({
   );
 }
 
-export function RightRail({
-  onInstall,
-  onLogin,
-}: {
-  onInstall: () => void;
-  onLogin: () => void;
-}) {
+export function RightRail({ onLogin }: { onLogin: () => void }) {
   const { nav, user, prefs } = useApp();
   const [q, setQ] = useState(""),
     [trending, setTrending] = useState<Item[]>([]);
@@ -303,11 +296,11 @@ export function RightRail({
       )}
       <section className="rail-card trends">
         <div className="rail-card-heading">
-          <h2>What’s happening</h2>
+          <h2>Top on Hacker News</h2>
           <Flame size={19} />
         </div>
         {trending.length ? (
-          trending.map((i, n) => (
+          trending.slice(0, 3).map((i, n) => (
             <button
               key={i.id}
               className="trend"
@@ -315,7 +308,7 @@ export function RightRail({
             >
               <span className="trend-index">0{n + 1}</span>
               <span>
-                <small>{category(i)} · Trending</small>
+                <small>{category(i)} · Top stories</small>
                 <strong>{plain(i.title)}</strong>
                 <small>
                   {i.descendants || 0} replies · {i.score || 0} points
@@ -352,13 +345,6 @@ export function RightRail({
           ))}
         </div>
       </section>
-      <button className="install-card" onClick={onInstall}>
-        <div className="install-logo">h↗</div>
-        <span>
-          <strong>Install Hacx</strong>
-        </span>
-        <Download size={19} />
-      </button>
       <footer className="rail-footer">
         <button onClick={() => nav({ screen: "about" })}>About</button>
         <a
