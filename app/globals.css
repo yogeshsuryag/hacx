@@ -1901,6 +1901,16 @@ kbd {
   display: grid;
   place-items: center;
   margin-left: 10px;
+  min-width: 32px;
+  min-height: 32px;
+}
+.toast .toast-action {
+  width: auto;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
 }
 .offline-banner {
   display: flex;
