@@ -1,11 +1,11 @@
 .screen-motion[data-direction="push"][data-active="true"] {
-  animation: screen-push-in 350ms cubic-bezier(.2,.8,.2,1) both;
+  animation: screen-push-in 350ms cubic-bezier(.2,.8,.2,1);
 }
 .screen-motion[data-direction="pop"][data-active="true"] {
-  animation: screen-pop-in 350ms cubic-bezier(.2,.8,.2,1) both;
+  animation: screen-pop-in 350ms cubic-bezier(.2,.8,.2,1);
 }
 .screen-motion[data-direction="neutral"][data-active="true"] {
-  animation: screen-crossfade 120ms ease-out both;
+  animation: screen-crossfade 120ms ease-out;
 }
 .screen-motion[data-outgoing="true"] {
   visibility: visible;
@@ -19,8 +19,8 @@
   animation-name: screen-underlay-reverse;
 }
 @keyframes screen-crossfade { from { opacity: .75; } to { opacity: 1; } }
-@keyframes screen-push-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes screen-pop-in { from { transform: translateX(-30%); opacity: .7; } to { transform: translateX(0); opacity: 1; } }
+@keyframes screen-push-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes screen-pop-in { from { transform: translateX(-30%); opacity: .7; } to { transform: none; opacity: 1; } }
 @keyframes screen-underlay { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-30%); opacity: .7; } }
 @keyframes screen-underlay-reverse { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 1; } }
 
