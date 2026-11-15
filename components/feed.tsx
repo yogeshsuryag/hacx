@@ -1,5 +1,5 @@
 "use client";
-import { Activity, useState, useEffect, useRef } from "react";
+import { Activity, useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
   Search,
   UserRound,
@@ -172,58 +172,7 @@ function Feed({
           <SlidersHorizontal size={19} />
         </button>
       </header>
-      <div
-        className="feed-tabs home-feed-tabs"
-        role="tablist"
-        aria-label="Home feed"
-        onKeyDown={(event) => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
-          const current = tabs.indexOf(document.activeElement as HTMLElement);
-          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-            : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-          tabs[next]?.click();
-          requestAnimationFrame(() => {
-            [...document.querySelectorAll<HTMLElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
-              .find((tab) => tab.getClientRects().length)?.focus();
-          });
-        }}
-      >
-        {[
-          ["foryou", "For you"],
-          ["following", "Following"],
-        ].map(([key, label]) => (
-          <a
-            role="tab"
-            href={`/?feed=${key}`}
-            tabIndex={(feed === "following" ? key === "following" : key === "foryou") ? 0 : -1}
-            aria-selected={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou")}
-            className={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou") ? "active" : ""}
-            key={key}
-            onClick={(event) => { event.preventDefault(); setFeed(key); }}
-          >
-            {label}
-          </a>
-        ))}
-      </div>
-      <div className="feed-category-control">
-        <label htmlFor="home-feed-category">HN feeds</label>
-        <select
-          id="home-feed-category"
-          aria-label="Hacker News feed"
-          value={["top", "new", "best", "ask", "show", "job"].includes(feed) ? feed : ""}
-          onChange={(event) => { if (event.target.value) setFeed(event.target.value); }}
-        >
-          <option value="">Explore</option>
-          <option value="top">Top</option>
-          <option value="new">Latest</option>
-          <option value="best">Best</option>
-          <option value="ask">Ask HN</option>
-          <option value="show">Show HN</option>
-          <option value="job">Jobs</option>
-        </select>
-      </div>
+      <HomeFeedTabs feed={feed} setFeed={setFeed} />
       {newCount > 0 && (
         <button
           className="new-posts"
@@ -288,6 +237,74 @@ function Feed({
       </>
     </>
   );
+}
+
+const homeTabs = [
+  ["foryou", "For you"], ["following", "Following"], ["top", "Top"], ["new", "New"],
+  ["best", "Best"], ["ask", "Ask"], ["show", "Show"], ["job", "Jobs"],
+] as const;
+
+function HomeFeedTabs({ feed, setFeed }: { feed: string; setFeed: (feed: string) => void }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  useLayoutEffect(() => {
+    const update = () => {
+      const stripNode = strip.current;
+      const selected = tabRefs.current.get(feed);
+      const label = selected?.querySelector<HTMLElement>("span");
+      if (!stripNode || !selected || !label) return;
+      const stripBounds = stripNode.getBoundingClientRect();
+      const labelBounds = label.getBoundingClientRect();
+      setIndicator({ left: labelBounds.left - stripBounds.left + stripNode.scrollLeft, width: labelBounds.width });
+      const start = selected.offsetLeft;
+      const end = start + selected.offsetWidth;
+      const visibleStart = stripNode.scrollLeft;
+      const visibleEnd = visibleStart + stripNode.clientWidth;
+      if (start < visibleStart || end > visibleEnd) {
+        stripNode.scrollTo({
+          left: start < visibleStart ? start : end - stripNode.clientWidth,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    if (strip.current) observer.observe(strip.current);
+    return () => observer.disconnect();
+  }, [feed]);
+  return <div
+    ref={strip}
+    className="feed-tabs home-feed-tabs"
+    role="tablist"
+    aria-label="Home feed"
+    onKeyDown={(event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const tabs = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+      const current = tabs.indexOf(document.activeElement as HTMLAnchorElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : (Math.max(0, current) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      const key = homeTabs[next][0];
+      setFeed(key);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        [...document.querySelectorAll<HTMLAnchorElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
+          .find(tab => tab.getClientRects().length)?.focus();
+      }));
+    }}
+  >
+    {homeTabs.map(([key, label]) => <a
+      ref={node => { if (node) tabRefs.current.set(key, node); else tabRefs.current.delete(key); }}
+      role="tab"
+      href={`/?feed=${key}`}
+      tabIndex={feed === key ? 0 : -1}
+      aria-selected={feed === key}
+      className={feed === key ? "active" : ""}
+      key={key}
+      onClick={event => { event.preventDefault(); setFeed(key); }}
+    ><span>{label}</span></a>)}
+    <span className="home-tab-indicator" aria-hidden="true" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
+  </div>;
 }
 
 export function RightRail({ onLogin }: { onLogin: () => void }) {

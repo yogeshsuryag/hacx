@@ -1,0 +1,67 @@
+.home-feed-tabs {
+  position: sticky;
+  top: 73px;
+  z-index: 14;
+  display: flex;
+  flex: none;
+  gap: 16px;
+  min-height: 53px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  border-bottom: .5px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.home-feed-tabs::-webkit-scrollbar { display: none; }
+.home-feed-tabs > a {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 52px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-feed-tabs > a.active { color: var(--text); font-weight: 700; }
+.home-feed-tabs > a:active { background: var(--hover); }
+.home-feed-tabs > a::after { content: none !important; }
+.home-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--orange);
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1);
+}
+@media (max-width: 600px) {
+  .main-column:has(.home-feed-tabs) .page-header { visibility: hidden; height: 0; min-height: 0; padding: 0; }
+  .home-feed-tabs { top: 0; margin-top: calc(44px + env(safe-area-inset-top)); }
+  .mobile-topbar { transition: transform 180ms ease; -webkit-backdrop-filter: blur(12px); }
+  .mobile-topbar.chrome-hidden { transform: translateY(-100%); }
+  .home-feed-tabs { transition: transform 180ms ease, opacity 180ms ease; }
+  .app-shell.chrome-hidden .home-feed-tabs {
+    transform: translateY(calc(-1 * (44px + env(safe-area-inset-top))));
+    opacity: .72;
+  }
+  .home-feed-tabs > a:focus-visible { outline: 2px solid var(--orange); outline-offset: -3px; }
+}
+@media (min-width: 601px) {
+  .home-feed-tabs { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tab-indicator { transition: none; }
+  .home-feed-tabs,
+  .mobile-topbar { transition: none; }
+  .home-feed-tabs { scroll-behavior: auto; }
+}

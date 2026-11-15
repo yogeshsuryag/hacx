@@ -68,36 +68,45 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
-test('Home separates primary tabs from HN feeds and preserves feed history', async ({ page }) => {
+test('Home feed tabs include HN feeds in one strip and preserve feed history', async ({ page }) => {
   await openApp(page);
   const tabs = page.getByRole('tablist', { name: 'Home feed' });
-  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Following']);
-  const categories = page.getByRole('combobox', { name: 'Hacker News feed' });
-  await expect(categories).toHaveValue('');
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Following', 'Top', 'New', 'Best', 'Ask', 'Show', 'Jobs']);
+  await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveCount(0);
   const forYou = tabs.getByRole('tab', { name: 'For you' });
   await forYou.focus();
   await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.getByRole('tab', { name: 'Following' })).toBeFocused();
+  await page.keyboard.press('Home');
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
-  await categories.selectOption('ask');
-  await expect(page).toHaveURL(/feed=ask/);
-  await expect(categories).toHaveValue('ask');
+  await page.keyboard.press('End');
+  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toBeFocused();
+  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toBeInViewport();
+  await page.keyboard.press('ArrowLeft');
+  const show = tabs.getByRole('tab', { name: 'Show' });
+  await expect(show).toBeFocused();
+  await expect(page).toHaveURL(/feed=show/);
+  await expect(show).toHaveAttribute('aria-selected', 'true');
   await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
   await expect(tabs.getByRole('tab', { name: 'Following' })).not.toHaveAttribute('aria-selected', 'true');
-  await expect(forYou).toHaveAttribute('tabindex', '0');
+  await expect(show).toHaveAttribute('tabindex', '0');
   await page.goBack();
-  await expect(page).not.toHaveURL(/feed=ask/);
-  await expect(forYou).toHaveAttribute('aria-selected', 'true');
-  await expect(categories).toHaveValue('');
+  const jobs = tabs.getByRole('tab', { name: 'Jobs' });
+  await expect(page).toHaveURL(/feed=job/);
+  await expect(jobs).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
+  await expect(page).toHaveURL(/feed=show/);
+  await expect(show).toHaveAttribute('aria-selected', 'true');
 
   await page.goto('/?feed=ask');
-  await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('ask');
-  await expect(page.getByRole('tab', { name: 'For you' })).not.toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: 'Following' })).not.toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('tabindex', '0');
-  await page.getByRole('tab', { name: 'For you' }).click();
-  await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveValue('');
+  const ask = page.getByRole('tab', { name: 'Ask' });
+  await expect(ask).toHaveAttribute('aria-selected', 'true');
+  await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.home-tab-indicator')).toBeVisible();
+  await forYou.click();
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
 });
 
 test('mobile drawer reaches Settings and Escape restores focus', async ({ page }) => {

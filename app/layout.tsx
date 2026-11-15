@@ -10,6 +10,7 @@ import "./x-composer.css";
 import "./x-nav.css";
 import "./x-cell.css";
 import "./x-detail.css";
+import "./x-home.css";
 export const metadata: Metadata = {
   title: "Hacx",
   description: "Hacker News",
