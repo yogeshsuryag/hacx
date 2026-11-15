@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, startPullRefresh, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
 import { createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -152,11 +152,15 @@ export default function Hacx({
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
       if (swipe.start.x <= 20 && ["post", "profile", "reader"].includes(view.screen)) {
+        if (shouldAbandonEdgeSwipe(swipe)) {
+          clearSwipe();
+          return;
+        }
         const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
         if (progress) {
           main.current?.classList.add("edge-swiping");
           main.current?.style.setProperty("--edge-swipe", `${progress}px`);
-        } else clearSwipe();
+        }
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
     const up = (event: PointerEvent) => {

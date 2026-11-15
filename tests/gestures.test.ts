@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -11,6 +11,39 @@ test("edge gesture tracks horizontal travel, honors reduced motion, and rejects 
   assert.equal(edgeSwipeProgress(swipe(90, 35), 390), 90);
   assert.equal(edgeSwipeProgress(swipe(90, 35), 390, true), 0);
   assert.equal(edgeSwipeProgress(swipe(40, 100), 390), 0);
+});
+
+test("realistic edge pointer sequences survive slop, reject vertical scroll, and honor reduced motion", () => {
+  const sequence = (points: [number, number][], reducedMotion = false) => {
+    const start = { x: 8, y: 20, time: 0 };
+    let current: Swipe = { start, current: start };
+    let abandoned = false;
+    const transforms: number[] = [];
+    for (const [x, y] of points) {
+      current = { start, current: { x, y, time: x + y } };
+      if (shouldAbandonEdgeSwipe(current)) {
+        abandoned = true;
+        break;
+      }
+      const progress = edgeSwipeProgress(current, 390, reducedMotion);
+      if (progress) transforms.push(progress);
+    }
+    return { abandoned, transforms, back: !abandoned && shouldNavigateBack(current, 390) };
+  };
+
+  const rightSwipe = sequence([[10, 20], [14, 21], [35, 22], [140, 24]]);
+  assert.equal(rightSwipe.abandoned, false);
+  assert.deepEqual(rightSwipe.transforms, [27, 132]);
+  assert.equal(rightSwipe.back, true);
+
+  const vertical = sequence([[9, 24], [12, 36], [14, 80], [18, 150]]);
+  assert.equal(vertical.abandoned, true);
+  assert.equal(vertical.back, false);
+
+  const reduced = sequence([[10, 20], [14, 21], [35, 22], [140, 24]], true);
+  assert.equal(reduced.abandoned, false);
+  assert.deepEqual(reduced.transforms, []);
+  assert.equal(reduced.back, true);
 });
 
 test("back requires distance or velocity and cannot be triggered by vertical travel", () => {

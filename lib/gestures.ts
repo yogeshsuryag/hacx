@@ -18,9 +18,14 @@ export function finishPullRefresh(pull: PullRefresh | null) {
 export function edgeSwipeProgress(swipe: Swipe, width: number, reducedMotion = false) {
   const dx = swipe.current.x - swipe.start.x;
   const dy = Math.abs(swipe.current.y - swipe.start.y);
-  if (dx <= 0 || dy > dx || dx < 12) return 0;
-  if (!reducedMotion) return Math.min(dx, width * 0.8);
-  return 0;
+  if (dx <= 0 || dy > dx || dx < 12 || reducedMotion) return 0;
+  return Math.min(dx, width * 0.8);
+}
+
+export function shouldAbandonEdgeSwipe(swipe: Swipe) {
+  const dx = swipe.current.x - swipe.start.x;
+  const dy = Math.abs(swipe.current.y - swipe.start.y);
+  return Math.max(Math.abs(dx), dy) > 10 && dy > dx;
 }
 
 export function shouldNavigateBack(swipe: Swipe, width: number) {
