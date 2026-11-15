@@ -354,23 +354,29 @@ select {
 .feed-tabs::-webkit-scrollbar {
   display: none;
 }
-.feed-tabs > button {
+.feed-tabs > button,
+.feed-tabs > a {
   flex: 1;
   white-space: nowrap;
   position: relative;
+  text-align: center;
+  text-decoration: none;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   padding: 17px 14px;
   min-width: 60px;
 }
-.feed-tabs > button.active {
+.feed-tabs > button.active,
+.feed-tabs > a.active {
   color: var(--text);
 }
-.feed-tabs > button:hover {
+.feed-tabs > button:hover,
+.feed-tabs > a:hover {
   background: var(--hover);
 }
-.feed-tabs > button.active:after {
+.feed-tabs > button.active:after,
+.feed-tabs > a.active:after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -2249,7 +2255,8 @@ kbd {
     top: 60px;
     min-height: 49px;
   }
-  .feed-tabs > button {
+  .feed-tabs > button,
+  .feed-tabs > a {
     font-size: 12px;
     padding: 16px 17px;
     flex: 0 0 auto;
