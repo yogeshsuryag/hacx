@@ -23,6 +23,25 @@ export function retainScreens(previous: View[], current: View): View[] {
 
 export type ScrollPosition = { top: number; item?: string; offset?: number };
 
+export type DiscussionUIState = { collapsed: number[]; requested: number[] };
+const discussionUI = new Map<number, DiscussionUIState>();
+export function getDiscussionUI(id: number): DiscussionUIState {
+  const state = discussionUI.get(id) || { collapsed: [], requested: [] };
+  discussionUI.delete(id);
+  discussionUI.set(id, state);
+  return state;
+}
+export function setDiscussionUI(id: number, state: DiscussionUIState) {
+  discussionUI.delete(id);
+  discussionUI.set(id, { collapsed: [...new Set(state.collapsed)].slice(-500), requested: [...new Set(state.requested)].slice(-500) });
+  while (discussionUI.size > 8) discussionUI.delete(discussionUI.keys().next().value!);
+}
+export function setCommentCollapsed(postId: number, commentId: number, collapsed: boolean) {
+  const state = getDiscussionUI(postId), ids = new Set(state.collapsed);
+  collapsed ? ids.add(commentId) : ids.delete(commentId);
+  setDiscussionUI(postId, { ...state, collapsed: [...ids] });
+}
+
 export function captureScroll(root: HTMLElement | null): ScrollPosition {
   const rows = root?.querySelectorAll<HTMLElement>(
     "[data-screen]:not([hidden]) [data-item-id]",

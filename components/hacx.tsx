@@ -1,5 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
+import { backPolicy, createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -92,6 +93,7 @@ export default function Hacx({
       undefined,
     ),
     positions = useRef<Record<string, ScrollPosition>>({}),
+    currentEntry = useRef<ReturnType<typeof hacxEntry>>(undefined),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
     lastExploreState = useRef(exploreSearchState(initialView)),
@@ -108,7 +110,7 @@ export default function Hacx({
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 5000);
   }, []);
-  const nav = useCallback((v: View, options?: { focus?: boolean }) => {
+  const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
       v = { ...v, feed: selected };
@@ -122,8 +124,15 @@ export default function Hacx({
       lastSearch.current = state.q;
       lastExploreState.current = state;
     }
-    positions.current[viewURL(currentView.current)] = captureScroll(main.current);
-    history.pushState({ hacx: true }, "", viewURL(v));
+    if (currentEntry.current) {
+      positions.current[currentEntry.current.key] = captureScroll(main.current);
+      writeNavigationSnapshot(sessionStorage, positions.current);
+    }
+    const index = (currentEntry.current?.index || 0) + (options?.replace ? 0 : 1);
+    const state = stampEntry(history.state, index);
+    if (options?.replace) history.replaceState(state, "", viewURL(v));
+    else history.pushState(state, "", viewURL(v));
+    currentEntry.current = hacxEntry(state);
     currentView.current = v;
     setView(v);
     setMenu(false);
@@ -143,16 +152,25 @@ export default function Hacx({
   }
   useEffect(() => {
     let initial = viewFromURL();
+    positions.current = readNavigationSnapshot(sessionStorage).entries;
+    let entry = hacxEntry(history.state);
+    if (!entry) {
+      const state = stampEntry(history.state, 0);
+      history.replaceState(state, "", location.href);
+      entry = hacxEntry(state);
+    }
+    currentEntry.current = entry;
     if (initial.screen === "home") {
       const selected = initial.feed || rememberedHomeFeed() || initialFeed;
       initial = { ...initial, feed: selected };
       lastHomeFeed.current = selected;
       setFeed(selected);
       rememberHomeFeed(selected);
-      history.replaceState({ ...history.state, hacx: true }, "", viewURL(initial));
+      history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
     }
     setView(initial);
     currentView.current = initial;
+    requestAnimationFrame(() => restoreScroll(main.current, positions.current[currentEntry.current?.key || ""]));
     setPrefs(normalizePreferences(stored("hacx-preferences", defaults)));
     const previous = stored<{ id: string } | null>("hacx-identity", null);
     if (previous) {
@@ -179,12 +197,22 @@ export default function Hacx({
       .catch(() => {});
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
-    const pop = (event: PopStateEvent) => {
+    const applyPop = (event: PopStateEvent) => {
       if (location.pathname !== "/") return;
-      // Hacx owns query navigation; avoid a second framework scroll restore.
-      event.stopImmediatePropagation();
-      positions.current[viewURL(currentView.current)] = captureScroll(main.current);
+      const incoming = hacxEntry(event.state);
+      if (!incoming) {
+        const state = stampEntry(event.state, 0);
+        history.replaceState(state, "", location.href);
+        currentEntry.current = hacxEntry(state);
+      } else currentEntry.current = incoming;
       const v = viewFromURL();
+      backPolicy(event.state, () => {}, () => {
+        const home: View = { screen: "home", feed: lastHomeFeed.current };
+        const state = stampEntry(history.state, 0);
+        history.replaceState(state, "", viewURL(home));
+        currentEntry.current = hacxEntry(state);
+        Object.assign(v, home);
+      });
       if (v.screen === "home") {
         v.feed = v.feed || lastHomeFeed.current;
         lastHomeFeed.current = v.feed;
@@ -200,10 +228,22 @@ export default function Hacx({
       currentView.current = v;
       setView(v);
       requestAnimationFrame(() => {
-        if (viewURL(currentView.current) !== viewURL(v)) return;
-        restoreScroll(main.current, positions.current[viewURL(v)]);
+        restoreScroll(main.current, positions.current[currentEntry.current?.key || ""]);
         main.current?.focus({ preventScroll: true });
       });
+    };
+    const pop = createPopstateCoalescer(
+      () => {
+        if (currentEntry.current) {
+          positions.current[currentEntry.current.key] = captureScroll(main.current);
+          writeNavigationSnapshot(sessionStorage, positions.current);
+        }
+      }, requestAnimationFrame, applyPop,
+    );
+    const handlePop = (event: PopStateEvent) => {
+      if (location.pathname !== "/") return;
+      event.stopImmediatePropagation();
+      pop(event);
     };
     const on = () => setOnline(true),
       off = () => setOnline(false),
@@ -211,7 +251,7 @@ export default function Hacx({
         e.preventDefault();
         setInstallEvent(e as Event & { prompt: () => Promise<void> });
       };
-    addEventListener("popstate", pop, true);
+    addEventListener("popstate", handlePop as EventListener, true);
     addEventListener("online", on);
     addEventListener("offline", off);
     addEventListener("beforeinstallprompt", install);
@@ -219,7 +259,7 @@ export default function Hacx({
       void navigator.serviceWorker.register("/sw.js", { type: "module", updateViaCache: "none" }).catch(() => {});
     return () => {
       history.scrollRestoration = previousRestoration;
-      removeEventListener("popstate", pop, true);
+      removeEventListener("popstate", handlePop as EventListener, true);
       removeEventListener("online", on);
       removeEventListener("offline", off);
       removeEventListener("beforeinstallprompt", install);

@@ -31,6 +31,7 @@ import { useApp } from "@/components/app-context";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
+import { backPolicy } from "@/lib/history";
 
 export function Explore({ initialQuery = "", initialType, initialSort, initialPeriod }: { initialQuery?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
   const { nav, saved, notice, user } = useApp();
@@ -345,8 +346,7 @@ export function Profile({ name }: { name: string }) {
           className="icon-button"
           aria-label="Go back"
           onClick={() => {
-            if (history.state?.hacx) history.back();
-            else nav({ screen: "home" });
+            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true } as { focus?: boolean }));
           }}
         >
           <ArrowLeft size={21} />

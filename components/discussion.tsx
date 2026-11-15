@@ -13,7 +13,8 @@ import { useApp } from "@/components/app-context";
 import { Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
-import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
+import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
+import { backPolicy } from "@/lib/history";
 
 export function Discussion({
   id,
@@ -41,7 +42,7 @@ export function Discussion({
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
-    [requested, setRequested] = useState<number[]>([]),
+    [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
     [sort, setSort] = useState("ranked"),
     [extra, setExtra] = useState(false);
   useEffect(() => {
@@ -98,6 +99,10 @@ export function Discussion({
     anchor.current = null;
   }, [data]);
   useEffect(() => {
+    const state = getDiscussionUI(id);
+    setDiscussionUI(id, { ...state, requested });
+  }, [id, requested]);
+  useEffect(() => {
     loadVotes(id);
   }, [id, loadVotes]);
   useEffect(() => {
@@ -127,8 +132,7 @@ export function Discussion({
           className="icon-button"
           aria-label="Go back"
           onClick={() => {
-            if (history.state?.hacx) history.back();
-            else nav({ screen: "home" });
+            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true } as { focus?: boolean }));
           }}
         >
           <ArrowLeft size={21} />
@@ -186,7 +190,7 @@ export function Discussion({
           {data.comments.length ? (
             [...data.comments]
               .sort((a, b) => (sort === "new" ? (b.time || 0) - (a.time || 0) : 0))
-              .map((c) => <Comment key={c.id} item={c} />)
+              .map((c) => <Comment key={c.id} item={c} postId={id} />)
           ) : (
             <Empty icon={MessageCircle} title="Start the conversation" />
           )}
