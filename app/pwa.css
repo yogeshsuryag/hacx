@@ -1,0 +1,31 @@
+@media (display-mode: standalone) {
+  .chrome-control, nav button, [role="navigation"] button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+.pwa-prompts:empty { display: none; }
+.pwa-prompts {
+  position: fixed;
+  z-index: 1000;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  max-width: min(340px, calc(100vw - 32px));
+  color: var(--text, #e7e9ea);
+}
+.pwa-prompts > button, .pwa-prompts > div {
+  border: 1px solid var(--border, #2f3336);
+  border-radius: 14px;
+  background: var(--surface, #16181c);
+  color: inherit;
+  box-shadow: 0 4px 18px #0005;
+  font: inherit;
+}
+.pwa-prompts > button { padding: 12px 16px; text-align: left; cursor: pointer; }
+.pwa-prompts > div { display: flex; align-items: center; gap: 12px; padding: 10px 12px; font-size: 14px; }
+.pwa-prompts > div button { margin-left: auto; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.pwa-prompts button:disabled { opacity: .55; cursor: default; }
