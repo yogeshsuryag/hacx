@@ -4,6 +4,8 @@ declare namespace Cloudflare {
     HN_SESSION_KEY?: string;
     HN_SESSION_KEY_PREVIOUS?: string;
     HACX_RATE_LIMIT?: RateLimit;
+    HACX_E2E_AUTH?: string;
+    HACX_HN_FIXTURE_URL?: string;
     PUSH_ENABLED?: string;
     VAPID_PUBLIC_KEY?: string;
     VAPID_PRIVATE_KEY?: string;

@@ -18,7 +18,7 @@ export default defineConfig(async ({ command }) => {
     ? process.env.HACX_HN_FIXTURE_URL
     : undefined;
   const localBindingConfig = {
-    ...(e2eFixtureUrl ? { vars: { HACX_HN_FIXTURE_URL: e2eFixtureUrl } } : {}),
+    ...(e2eFixtureUrl ? { vars: { HACX_E2E_AUTH: "1", HACX_HN_FIXTURE_URL: e2eFixtureUrl } } : {}),
     main: "./worker/index.ts",
     compatibility_flags: ["nodejs_compat"],
     d1_databases: d1 ? [{ binding: d1, database_name: sitesTarget ? "site-creator-d1" : "hacx", database_id: process.env.HACX_D1_DATABASE_ID || PLACEHOLDER_DATABASE_ID }] : [],

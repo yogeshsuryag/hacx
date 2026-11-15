@@ -1,4 +1,5 @@
-import { apiError, database, discardUnreadBody, hash, hnFetch, readBody, requireOrigin, session } from "@/lib/account";
+import { env } from "cloudflare:workers";
+import { apiError, database, discardUnreadBody, e2eSession, hash, hnFetch, readBody, requireOrigin, session } from "@/lib/account";
 import { getItem, upstream } from "@/lib/hn";
 import { publish, PublicationError } from "@/lib/hn-publication";
 import { publicationStore } from "@/lib/publication-store";
@@ -31,6 +32,17 @@ export async function POST(req: Request) {
     try { requireOrigin(req); } catch (error) { return apiError(error, 403); }
     let body;
     try { body = await readBody(req, 50000); } catch (error) { return apiError(error); }
+    const fake = e2eSession(req);
+    if (fake) {
+      if (body.owner !== fake.username) return apiError(new Error("The signed-in account has changed. Please reload Hacx."), 401);
+      const fixture = env.HACX_HN_FIXTURE_URL;
+      if (!fixture) return apiError(new Error("E2E fixture is unavailable."), 503);
+      const response = await fetch(new URL("/e2e/publish", fixture), {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!response.ok) return apiError(new Error("E2E fixture rejected the publication."), 503);
+      return Response.json(await response.json(), { headers: { "Cache-Control": "no-store" } });
+    }
     const current = await session(req);
     if (!current || body.owner !== current.username)
       return apiError(new Error("Sign in to the same Hacker News account to check or publish this draft."), 401);

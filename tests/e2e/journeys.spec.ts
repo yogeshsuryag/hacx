@@ -3,6 +3,17 @@ import { test, expect } from '@playwright/test';
 const externalHnRequests: string[] = [];
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
 
+async function authenticateFixture(page: import('@playwright/test').Page) {
+  const port = process.env.HACX_E2E_FIXTURE_PORT || '4294';
+  await page.request.get(`http://127.0.0.1:${port}/e2e/reset`);
+  await page.context().addCookies([{ name: 'hacx_e2e_session', value: 'fixture', url: 'http://127.0.0.1' }]);
+}
+
+async function readFixtureState(page: import('@playwright/test').Page) {
+  const port = process.env.HACX_E2E_FIXTURE_PORT || '4294';
+  return page.request.get(`http://127.0.0.1:${port}/e2e/state`).then(response => response.json());
+}
+
 async function openApp(page: import('@playwright/test').Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto('/');
@@ -198,9 +209,8 @@ test('bookmarks can be removed and restored with Undo', async ({ page }) => {
   await expect(page.locator('main').getByRole('button', { name: 'Fixture story 1000', exact: true }).last()).toBeVisible();
 });
 
-test.fixme('composer sheet opens by shortcut and button; closing a draft asks before discard', async ({ page }) => {
-  // Guest composer entry intentionally requires sign-in; this journey needs an authenticated fixture account.
-
+test('composer sheet opens, draft discard confirms, and authenticated post reaches only the fixture', async ({ page }) => {
+  await authenticateFixture(page);
   await openApp(page);
   await page.getByRole('button', { name: 'Create post' }).first().focus();
   await page.keyboard.press('n');
@@ -219,6 +229,34 @@ test.fixme('composer sheet opens by shortcut and button; closing a draft asks be
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('dialog', { name: 'Create a post' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  await page.getByRole('textbox', { name: 'Post title' }).fill('Fixture-only submission');
+  await page.getByRole('textbox', { name: 'Article URL' }).fill('https://example.test/fixture-only');
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Post confirmed on Hacker News')).toBeVisible();
+  const fixtureState = await readFixtureState(page);
+  expect(fixtureState.publications).toHaveLength(1);
+  expect(fixtureState.publications[0].input).toMatchObject({ action: 'submit', title: 'Fixture-only submission', url: 'https://example.test/fixture-only' });
+});
+
+test('authenticated reply submits to the fixture and notifications show fixture replies', async ({ page }) => {
+  await authenticateFixture(page);
+  await openApp(page);
+  await page.getByText(/^Fixture story \d+$/).first().click();
+  await page.getByRole('button', { name: /Post your reply/ }).click();
+  const replyComposer = page.locator('.inline-composer');
+  await replyComposer.getByRole('textbox', { name: 'Your reply' }).fill('A private fixture reply');
+  await replyComposer.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Reply confirmed on Hacker News')).toBeVisible();
+  const fixtureState = await readFixtureState(page);
+  expect(fixtureState.publications).toHaveLength(1);
+  expect(fixtureState.publications[0].input).toMatchObject({ action: 'reply', text: 'A private fixture reply' });
+  const notificationsResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications');
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  expect(await (await notificationsResponse).json()).toMatchObject({ items: [{ id: 202, text: 'A fixture reply to your HN conversation' }] });
+  await expect(page.getByText('A fixture reply to your HN conversation')).toBeVisible();
 });
 
 test('keyboard shortcuts navigate and stay inactive inside inputs', async ({ page }) => {
