@@ -23,6 +23,7 @@ import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
+import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 
 export function Story({
   item: original,
@@ -104,6 +105,7 @@ export function Story({
               {more && (
                 <div className="popover">
                   <AuthorActions item={item} close={() => setMore(false)} />
+                  <ItemAccountActions item={item} close={() => setMore(false)} />
                   <button
                     onClick={() => {
                       bookmark(item);
@@ -204,6 +206,54 @@ export function Story({
   );
 }
 
+function ItemAccountActions({ item, close }: { item: Item; close: () => void }) {
+  const { user, notice } = useApp();
+  const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);
+  const current = useRef({ owner: user?.id || "", epoch: 0 }), pending = useRef(false);
+  if (current.current.owner !== (user?.id || "")) current.current = { owner: user?.id || "", epoch: current.current.epoch + 1 };
+  useEffect(() => {
+    if (!user || item.deleted) { setActions({}); return; }
+    let active = true;
+    setActions({});
+    void api<{ actions: Record<string, string> }>(`/api/account/actions?owner=${encodeURIComponent(user.id)}&id=${item.id}`)
+      .then(result => { if (active && current.current.owner === user.id) setActions(result.actions); })
+      .catch(() => {});
+    return () => { active = false; current.current.epoch++; };
+  }, [user?.id, item.id, item.deleted]);
+  if (!user || item.deleted) return null;
+  const path = (action: string) => Object.values(actions).find(href => { try { return new URL(href).pathname === action; } catch { return false; } });
+  const entries = [
+    ["favorite", "/fave", "/unfave", "Favorite", "Remove favorite"],
+    ["hide", "/hide", "/unhide", "Hide", "Unhide"],
+    ["flag", "/flag", "/unflag", "Flag", "Unflag"],
+  ] as const;
+  async function perform(action: string, desired?: boolean) {
+    if (pending.current) return;
+    pending.current = true;
+    const session: VoteSession = { ...current.current };
+    setBusy(true);
+    await runOwnedVoteOperation({
+      session,
+      isCurrent: expected => current.current.owner === expected.owner && current.current.epoch === expected.epoch,
+      run: () => api("/api/account/actions", { action, id: item.id, owner: session.owner, ...(desired === undefined ? {} : { desired }) }),
+      onSuccess: () => { notice(`${action === "vouch" ? "Vouched on" : action === "downvote" ? "Downvoted on" : desired ? (action === "favorite" ? "Favorited on" : action === "hide" ? "Hidden on" : "Flagged on") : (action === "favorite" ? "Favorite removed on" : action === "hide" ? "Unhidden on" : "Unflagged on")} Hacker News`); close(); },
+      onFailure: error => notice((error as Error).message),
+    });
+    pending.current = false;
+    setBusy(false);
+  }
+  return <>
+    {entries.map(([action, onPath, offPath, onLabel, offLabel]) => {
+      const href = path(onPath) || path(offPath);
+      if (!href) return null;
+      const desired = new URL(href).pathname === onPath;
+      return <button key={action} disabled={busy} onClick={() => void perform(action, desired)}>{desired ? onLabel : offLabel}</button>;
+    })}
+    {path("/vouch") && <button disabled={busy} onClick={() => void perform("vouch")}>Vouch</button>}
+    {path("/vote") && new URL(path("/vote")!).searchParams.get("how") === "down" && <button disabled={busy} onClick={() => void perform("downvote")}>Downvote</button>}
+  </>;
+}
+
 export function Comment({ item: original, depth = 0, detail = false }: { item: Item; depth?: number; detail?: boolean }) {
   const { nav, vote, compose, votes, itemUpdates, publication, publicationParent } = useApp();
   const [fresh, setFresh] = useState<{ source: Item; item: Item }>();
@@ -269,7 +319,7 @@ export function Comment({ item: original, depth = 0, detail = false }: { item: I
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
           <button className="icon-button" aria-label="Reply options" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
-          {more && <div className="popover"><AuthorActions item={item} close={() => setMore(false)} /><a href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
+          {more && <div className="popover"><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
         </div>}
         <button
           className="comment-collapse"
