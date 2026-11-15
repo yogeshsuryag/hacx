@@ -216,7 +216,7 @@ test.describe('touch navigation', () => {
   test('edge swipe on a post returns to Home, including over button controls', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
     await openApp(page);
-    const story = page.getByRole('button', { name: /^Fixture story \\d+$/ }).first();
+    const story = page.getByRole('button', { name: /^Fixture story \d+$/ }).first();
     await expect(story).toBeVisible({ timeout: 15000 });
     await story.click();
     await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();

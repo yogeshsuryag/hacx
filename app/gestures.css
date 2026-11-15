@@ -39,7 +39,7 @@ html {
   background: var(--panel);
   box-shadow: 0 2px 8px #0003;
 }
-.main-column { position: relative; }
+.main-column { position: relative; overflow-x: clip; }
 .main-column .screen-motion[data-active="true"] { transform: translateY(var(--pull-content, 0px)); }
 .main-column.pull-refreshing .screen-motion[data-active="true"] { transform: none; }
 .main-column:not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
