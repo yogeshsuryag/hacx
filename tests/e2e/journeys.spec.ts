@@ -108,6 +108,8 @@ test('mobile drawer reaches Settings and Escape restores focus', async ({ page }
   await page.keyboard.press('Enter');
   const drawer = page.getByRole('dialog', { name: 'Account menu' });
   await expect(drawer).toBeVisible();
+  await expect(drawer).not.toContainText('—');
+  await expect(drawer.getByText('Sign in', { exact: true }).first()).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
@@ -220,6 +222,27 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await page.goBack();
   await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
+});
+
+test('nested reply opens its own post without bubbling to its parent', async ({ page }) => {
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  const nested = page.locator('.comment[data-item-id="103"]');
+  await expect(nested).toBeVisible({ timeout: 15000 });
+  await nested.locator('.comment-subtree-content').click();
+  await expect(page).toHaveURL(/post=103/);
+  await expect(page.locator('.story-detail')).toHaveAttribute('data-item-id', '103');
+});
+
+test('share reply falls back to clipboard with confirmation', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+  });
+  await openApp(page);
+  await page.getByText(/^Fixture story 1000$/).first().click();
+  await page.locator('.comment[data-item-id="101"]').getByRole('button', { name: 'Share reply' }).click();
+  await expect(page.getByRole('status').getByText('Copied to clipboard')).toBeVisible();
 });
 
 test('open a post and browser back restores Home', async ({ page }) => {
