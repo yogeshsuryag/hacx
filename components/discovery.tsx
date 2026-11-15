@@ -39,7 +39,7 @@ import { backPolicy } from "@/lib/history";
 
 export function Explore({ initialQuery = "", initialType, initialSort, initialPeriod }: { initialQuery?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
   const { nav, saved, notice, user } = useApp();
-  const searchInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const previousQuery = useRef(initialQuery);
   const [query, setQuery] = useState(initialQuery),
     [search, setSearch] = useState(initialQuery),
@@ -77,6 +77,15 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     nav({ screen: "explore", ...state }, { focus: false });
   }
   useEffect(() => {
+    if (filtersOpen) {
+      hadFiltersOpen.current = true;
+      filterClose.current?.focus();
+    } else if (hadFiltersOpen.current) {
+      hadFiltersOpen.current = false;
+      filterTrigger.current?.focus();
+    }
+  }, [filtersOpen]);
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
@@ -99,8 +108,10 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
       active = false;
     };
   }, [search, type, sort, period, page, attempt]);
+  const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    setExploreTab("For you");
     setSearch(query.trim());
     setPage(0);
     nav({ screen: "explore", ...exploreSearchState({ q: query.trim(), type, sort, period }) }, { focus: false });
@@ -132,6 +143,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
               aria-label="Clear search"
               onClick={() => {
                 setQuery("");
+                setExploreTab("For you");
                 setSearch("");
                 setPage(0);
                 nav({ screen: "explore", ...exploreSearchState({ q: "", type, sort, period }) }, { focus: false });
@@ -143,19 +155,29 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
           )}
         </form>
         {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
-        <button className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings2 size={20} /></button>
+        <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings2 size={20} /></button>
       </header>
-      {!search ? <div className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics">
-        {["For you", "Trending", "Ask", "Show", ...topics].map(tab => <button key={tab} role="tab" aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
+      {!search || topicSearch ? <div className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={event => {
+        const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const index = tabs.indexOf(event.target as HTMLButtonElement);
+        const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+        if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
+      }}>
+        {["For you", "Trending", "Ask", "Show", ...topics].map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
           setExploreTab(tab);
           const q = tab === "For you" || tab === "Trending" ? "" : tab === "Ask" ? "Ask HN" : tab === "Show" ? "Show HN" : topicQuery[tab] || "";
           updateSearchState({ q, type: "story", sort, period });
         }}>{tab}</button>)}
-      </div> : <div className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order">
-        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}>{tab.label}</button>)}
+      </div> : <div className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={event => {
+        const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const index = tabs.indexOf(event.target as HTMLButtonElement);
+        const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+        if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
+      }}>
+        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}>{tab.label}</button>)}
       </div>}
-      {filtersOpen && <div className="explore-sheet-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFiltersOpen(false); }}><section className="explore-filter-sheet" role="dialog" aria-modal="true" aria-label="Search filters">
-        <div className="explore-sheet-heading"><strong>Search filters</strong><button className="icon-button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><X size={20} /></button></div>
+      {filtersOpen && <div className="explore-sheet-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFiltersOpen(false); }}><section className="explore-filter-sheet" role="dialog" aria-modal="true" aria-label="Search filters" onKeyDown={event => { if (event.key === "Escape") setFiltersOpen(false); }}>
+        <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><X size={20} /></button></div>
         <div className="search-controls">
         <div className="segmented">
           {["story", "comment"].map((t) => (
@@ -188,15 +210,15 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
         </select>
         </div>
       </section></div>}
-      <div className={`section-label${search ? " has-query" : ""}`}>
+      <div className={`section-label${search && !topicSearch ? " has-query" : ""}`}>
         <span>
-          {search
+          {search && !topicSearch
             ? loading
               ? items.length ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
               : `${total.toLocaleString()} results for “${search}”`
             : ""}
         </span>
-        {search && (
+        {search && !topicSearch && (
           <button
             onClick={async () => {
               if (!user) {
@@ -247,7 +269,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
                 </button>
                 <Comment item={i} />
               </div>
-            ) : search ? (
+            ) : search && !topicSearch ? (
               <Story key={i.id} item={i} />
             ) : (
               <div className="explore-trend-row" key={i.id}>

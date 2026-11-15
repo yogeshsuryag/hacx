@@ -213,12 +213,17 @@ test('Explore uses topic tabs, a filter sheet and Top/Latest search tabs', async
   const topics = page.getByRole('tablist', { name: 'Explore topics' });
   await expect(topics.getByRole('tab').first()).toHaveText('For you');
   await expect(topics.getByRole('tab', { name: 'AI & ML' })).toBeVisible();
+  await topics.getByRole('tab', { name: 'Ask' }).click();
+  await expect(topics.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+  await topics.getByRole('tab', { name: 'For you' }).click();
   await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
   await page.getByRole('button', { name: 'Search filters' }).click();
   const filters = page.getByRole('dialog', { name: 'Search filters' });
   await expect(filters.getByLabel('Search ordering')).toBeVisible();
   await filters.getByLabel('Search ordering').selectOption('new');
-  await filters.getByRole('button', { name: 'Close filters' }).click();
+  await page.keyboard.press('Escape');
+  await expect(filters).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeFocused();
   const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
   await search.fill('fixture');
   await search.press('Enter');
