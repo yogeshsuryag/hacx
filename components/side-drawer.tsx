@@ -42,7 +42,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
     <button className="side-drawer-scrim" aria-label="Close menu" onClick={close} />
     <aside className="side-drawer" role="dialog" aria-modal="true" aria-label="Account menu" ref={panel} onTouchStart={event => { swipeStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={event => { const start = swipeStart.current; swipeStart.current = null; if (start !== null && start - (event.changedTouches[0]?.clientX ?? start) > 60) close(); }}>
       <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={21} /></button>
-      <div className="drawer-account"><Avatar name={user?.id || "you"} size={40} /><strong>{user?.id || "Guest"}</strong><span>{user ? `@${user.id}` : "Not signed in"}</span><span className="drawer-karma">Karma <b>—</b></span></div>
+      <div className="drawer-account">{user ? <><Avatar name={user.id} size={40} /><strong>{user.id}</strong><span>@{user.id}</span></> : <button className="drawer-sign-in" onClick={() => { close(); login(); }}><LogIn size={20} />Sign in</button>}</div>
       <nav aria-label="Account menu">
         <button onClick={() => user ? go({ screen: "profile", name: user.id }) : (close(), login())}><UserRound />Profile</button>
         <button onClick={() => go({ screen: "bookmarks" })}><Bookmark />Bookmarks</button>

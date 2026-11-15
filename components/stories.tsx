@@ -26,6 +26,7 @@ import { Avatar, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
+import { viewURL } from "@/lib/client";
 
 export function Story({
   item: original,
@@ -283,7 +284,7 @@ function ItemAccountActions({ item, close }: { item: Item; close: () => void }) 
 }
 
 export function Comment({ item: original, depth = 0, detail = false, postId, initialThread }: { item: Item; depth?: number; detail?: boolean; postId?: number; initialThread?: ThreadNode }) {
-  const { nav, vote, compose, votes, itemUpdates, publication, publicationParent } = useApp();
+  const { nav, vote, compose, votes, itemUpdates, publication, publicationParent, notice } = useApp();
   const [fresh, setFresh] = useState<{ source: Item; item: Item }>();
   const item = displayedItem(fresh?.source === original ? fresh.item : original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
@@ -339,7 +340,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     setBusy(false);
   }
   return (
-    <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`}>
+    <div data-item-id={item.id} className={`comment depth-${Math.min(depth, 4)}`} role="button" tabIndex={0} aria-label={`Open reply by ${item.by || "deleted user"}`} onClick={event => { if (event.defaultPrevented || (event.target as HTMLElement).closest("a,button,input,textarea,select,[contenteditable=true]")) return; if (getSelection()?.toString()) return; nav({ screen: "post", id: item.id }); }} onKeyDown={event => { if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return; event.preventDefault(); nav({ screen: "post", id: item.id }); }}>
       <div className="comment-head">
         <Avatar
           name={item.deleted ? "?" : item.by}
@@ -376,7 +377,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {!item.deleted && <div className="comment-actions">
             <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
             <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></button>
-            <button aria-label="Share reply" onClick={async () => { const url = `${location.origin}/?post=${item.id}`; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); } } catch {} }}><Share2 size={18} /></button>
+            <button aria-label="Share reply" onClick={async () => { const url = new URL(viewURL({ screen: "post", id: item.id }), location.origin).href; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); notice("Copied to clipboard"); } } catch (error) { if ((error as DOMException).name !== "AbortError") notice((error as Error).message || "Could not share reply"); } }}><Share2 size={18} /></button>
             <button aria-label="More reply options" onClick={() => setMore(true)}><MoreHorizontal size={18} /></button>
           </div>}
           {children.length > 0 && (
