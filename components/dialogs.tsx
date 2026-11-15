@@ -121,7 +121,10 @@ function ComposerSurface({ inline, close, label, children }: { inline: boolean; 
   useEffect(() => {
     if (!inline) return;
     const viewport = window.visualViewport;
-    const sync = () => ref.current?.style.setProperty("--composer-viewport-height", `${viewport?.height || window.innerHeight}px`);
+    const sync = () => {
+      ref.current?.style.setProperty("--composer-viewport-height", `${viewport?.height || window.innerHeight}px`);
+      ref.current?.style.setProperty("--composer-keyboard-inset", `${Math.max(0, window.innerHeight - (viewport?.height || window.innerHeight) - (viewport?.offsetTop || 0))}px`);
+    };
     sync();
     viewport?.addEventListener("resize", sync);
     viewport?.addEventListener("scroll", sync);
@@ -225,7 +228,7 @@ export function Compose({
     <ComposerSurface inline={inline} close={requestClose} label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}>
       <form className="composer" onSubmit={submit}>
         <div className="composer-heading">
-          <span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span>
+          {inline && item ? <span className="replying-to">Replying to @{item.by || "unknown"}</span> : <span>{quote ? "Quote post" : item ? "Reply" : "Create post"}</span>}
           {inline && <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>}
           <span className="composer-destination">
             {quote ? "Hacx" : "Hacker News"}

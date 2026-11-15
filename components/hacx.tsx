@@ -973,7 +973,7 @@ export default function Hacx({
         </div>}
       </nav>
       <button
-        className="mobile-compose"
+        className={`mobile-compose ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
         onClick={() => compose()}
       >

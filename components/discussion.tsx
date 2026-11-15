@@ -4,13 +4,13 @@ import {
   ArrowLeft,
   ArrowUpRight,
   MessageCircle,
-  RefreshCw,
+  ChevronDown,
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
 import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
 import { Compose } from "@/components/dialogs";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
@@ -47,7 +47,8 @@ export function Discussion({
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
     [sort, setSort] = useState("ranked"),
     [extra, setExtra] = useState(false),
-    [inlineReply, setInlineReply] = useState(false);
+    [inlineReply, setInlineReply] = useState(false),
+    [sortMenu, setSortMenu] = useState(false);
   useEffect(() => {
     let active = true;
     setError("");
@@ -133,7 +134,7 @@ export function Discussion({
   const item = data?.item ? displayedItem(data.item, itemUpdates[data.item.id]) : undefined;
   const remaining = remainingIds(item?.kids, requested);
   return (
-    <>
+    <div className="x-detail">
       <header className="page-header">
         <button
           className="icon-button"
@@ -145,13 +146,6 @@ export function Discussion({
           <ArrowLeft size={21} />
         </button>
         <h1>Post</h1>
-        <button
-          className="icon-button"
-          aria-label="Refresh discussion"
-          onClick={() => setAttempt((x) => x + 1)}
-        >
-          <RefreshCw size={18} />
-        </button>
       </header>
       {error && !data ? (
         <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={() => setAttempt((x) => x + 1)} />
@@ -180,28 +174,20 @@ export function Discussion({
             <Story item={item!} detail />
           )}
           {!!item?.parts?.length && <Poll ids={item.parts} />}
-          {!item?.deleted && (inlineReply ? (
-            <Compose config={{ item }} close={() => setInlineReply(false)} inline />
-          ) : (
-            <button className="reply-prompt" onClick={() => user ? setInlineReply(true) : compose(item)}>
-              <span>Post your reply</span>
-              <span className="small-primary">Reply</span>
-            </button>
-          ))}
           <div className="section-label">
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
-            <select
-              aria-label="Sort replies"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="ranked">HN ranking</option>
-              <option value="new">Newest first</option>
-            </select>
+            <div className="detail-sort">
+              <button aria-label="Sort replies" aria-haspopup="menu" aria-expanded={sortMenu} onClick={() => setSortMenu(!sortMenu)}>
+                {sort === "ranked" ? "Most relevant replies" : sort === "new" ? "Newest replies" : "Oldest replies"}<ChevronDown size={16} />
+              </button>
+              {sortMenu && <div className="popover" role="menu">
+                {[ ["ranked", "HN ranking"], ["new", "Newest"], ["old", "Oldest"] ].map(([value, label]) => <button role="menuitemradio" aria-checked={sort === value} key={value} onClick={() => { setSort(value); setSortMenu(false); }}>{label}</button>)}
+              </div>}
+            </div>
           </div>
           {data.comments.length ? (
             [...data.comments]
-              .sort((a, b) => (sort === "new" ? (b.time || 0) - (a.time || 0) : 0))
+              .sort((a, b) => sort === "new" ? (b.time || 0) - (a.time || 0) : sort === "old" ? (a.time || 0) - (b.time || 0) : 0)
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
           ) : (
             <Empty icon={MessageCircle} title="No replies yet">
@@ -254,6 +240,14 @@ export function Discussion({
           )}
         </div>
       )}
-    </>
+      {data && !item?.deleted && <div className="detail-reply-dock">
+        {inlineReply ? <Compose config={{ item }} close={() => setInlineReply(false)} inline /> : (
+          <button className="reply-prompt" aria-label="Post your reply" onClick={() => user ? setInlineReply(true) : compose(item)}>
+            <Avatar name={user?.id || "you"} size={32} />
+            <span>Post your reply</span>
+          </button>
+        )}
+      </div>}
+    </div>
   );
 }
