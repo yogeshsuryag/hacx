@@ -19,7 +19,7 @@ import {
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, domain, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -52,6 +52,12 @@ export function Story({
   const prefetch = () => {
     void read(`/api/hn?action=item&id=${item.id}`).catch(() => {});
   };
+  const avatar = (
+    <Avatar
+      name={item.by}
+      onClick={() => nav({ screen: "profile", name: item.by })}
+    />
+  );
   async function like() {
     if (voting) return;
     setVoting(true);
@@ -75,18 +81,15 @@ export function Story({
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
     <article data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
-      {reason && (
-        <div className="story-reason">
-          <Sparkles size={12} />
-          {reason}
-        </div>
-      )}
       <div className="story-layout">
-        <Avatar
-          name={item.by}
-          onClick={() => nav({ screen: "profile", name: item.by })}
-        />
+        {detail ? avatar : (
+          <div className="story-side">
+            {reason && <Sparkles className="story-context-icon" size={16} aria-hidden="true" />}
+            {avatar}
+          </div>
+        )}
         <div className="story-main">
+          {reason && <div className="story-reason">{reason}</div>}
           <div className="story-meta">
             <button
               className="author"
@@ -156,6 +159,7 @@ export function Story({
           )}
           {url && <>
             <SourcePreview item={item} />
+            {!detail && <div className="story-source">From {domain(url)}</div>}
             {detail && <button className="reader-open" onClick={openReader}><BookOpen size={16} />Read</button>}
           </>}
           {detail && (
@@ -176,7 +180,7 @@ export function Story({
               aria-label={`${item.descendants || 0} replies. Open discussion`}
               onClick={open}
             >
-              <MessageCircle size={18} />
+              <MessageCircle size={19} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
             </button>
             <button
