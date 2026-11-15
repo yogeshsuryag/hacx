@@ -115,7 +115,16 @@ export function Empty({
   );
 }
 
-export function Loading({ label = "Loading stories" }: { label?: string }) {
+export function Loading({
+  label = "Loading stories",
+  inline = false,
+  action,
+}: {
+  label?: string;
+  inline?: boolean;
+  action?: React.ReactNode;
+}) {
+  if (inline) return <div className="loading-inline" role="status"><span className="loading-spinner" />{label}{action}</div>;
   return (
     <div className="skeletons" aria-label={label} role="status">
       {[1, 2, 3, 4].map((n) => (
@@ -136,19 +145,28 @@ export function Loading({ label = "Loading stories" }: { label?: string }) {
 export function Failure({
   message,
   retry,
+  title = "Couldn’t load this just yet",
+  retryLabel = "Try again",
+  action,
 }: {
   message: string;
   retry: () => void;
+  title?: string;
+  retryLabel?: string;
+  action?: React.ReactNode;
 }) {
   return (
     <Empty
       icon={WifiOff}
-      title="Couldn’t load this just yet"
+      title={title}
       action={
-        <button className="outline" onClick={retry}>
-          <RefreshCw size={16} />
-          Try again
-        </button>
+        <>
+          <button className="outline" onClick={retry}>
+            <RefreshCw size={16} />
+            {retryLabel}
+          </button>
+          {action}
+        </>
       }
     >
       {message}

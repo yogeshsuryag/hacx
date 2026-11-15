@@ -48,7 +48,8 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     [pages, setPages] = useState(0),
     [total, setTotal] = useState(0),
     [loading, setLoading] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
     if (previousQuery.current !== state.q) setQuery(state.q);
@@ -73,7 +74,6 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     let active = true;
     setLoading(true);
     setError("");
-    if (page === 0) setItems([]);
     void read<FeedResponse>(
       `/api/hn?action=search&q=${encodeURIComponent(search)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
     )
@@ -92,7 +92,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     return () => {
       active = false;
     };
-  }, [search, type, sort, period, page]);
+  }, [search, type, sort, period, page, attempt]);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setSearch(query.trim());
@@ -188,7 +188,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
         <span>
           {search
             ? loading
-              ? "Searching the archive…"
+              ? items.length ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
               : `${total.toLocaleString()} results for “${search}”`
             : "Popular across the archive"}
         </span>
@@ -233,16 +233,8 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
             ))}
         </div>
       )}
-      {error ? (
-        <Failure
-          message={error}
-          retry={() => {
-            setSearch(query);
-            setPage(0);
-          }}
-        />
-      ) : (
-        <>
+      <div className="explore-results" aria-busy={loading}>
+          {error && <Failure title="Search didn’t finish" retryLabel="Retry search" message={error} retry={() => setAttempt((value) => value + 1)} />}
           {items.map((i) =>
             i.type === "comment" ? (
               <div className="search-comment" key={i.id}>
@@ -255,16 +247,15 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
               <Story key={i.id} item={i} />
             ),
           )}
-          {loading && <Loading />}
-          {!loading && !items.length && <Empty title="Nothing here just yet" />}
-          {!loading && page + 1 < pages && (
+          {loading && <Loading label={page ? "Loading more search results" : "Searching Hacker News"} inline={Boolean(items.length)} />}
+          {!loading && !error && !items.length && <Empty title={search ? "No matching stories or comments" : "Explore Hacker News"} action={!search ? <button className="outline" onClick={() => searchInput.current?.focus()}>Search Hacker News</button> : undefined} />}
+          {!loading && !error && page + 1 < pages && (
             <button className="load-more" onClick={() => setPage((x) => x + 1)}>
               More results
               <ChevronDown size={16} />
             </button>
           )}
-        </>
-      )}
+      </div>
     </>
   );
 }

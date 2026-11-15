@@ -41,6 +41,7 @@ export function Discussion({
       initialItem ? { item: initialItem, comments: [], thread: { item: initialItem, children: [] } } : null,
     ),
     [error, setError] = useState(""),
+    [loading, setLoading] = useState(!initialItem),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
@@ -50,6 +51,7 @@ export function Discussion({
   useEffect(() => {
     let active = true;
     setError("");
+    setLoading(true);
     read<ThreadTree>(
       `/api/hn?action=thread&id=${id}`,
       attempt > 0,
@@ -77,6 +79,9 @@ export function Discussion({
       })
       .catch((e) => {
         if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -149,11 +154,12 @@ export function Discussion({
         </button>
       </header>
       {error && !data ? (
-        <Failure message={error} retry={() => setAttempt((x) => x + 1)} />
+        <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={() => setAttempt((x) => x + 1)} />
       ) : !data ? (
-        <Loading />
+        <Loading label="Loading this discussion" />
       ) : (
         <div>
+          {loading && <Loading label="Refreshing this discussion" inline />}
           {item?.type === "comment" ? (
             <>
               <div className="context-note">
@@ -198,7 +204,9 @@ export function Discussion({
               .sort((a, b) => (sort === "new" ? (b.time || 0) - (a.time || 0) : 0))
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
           ) : (
-            <Empty icon={MessageCircle} title="Start the conversation" />
+            <Empty icon={MessageCircle} title="No replies yet">
+              Be the first to reply.
+            </Empty>
           )}
           {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
           {(remaining.length > 0 || data.thread?.more) && (
