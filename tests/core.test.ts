@@ -134,7 +134,7 @@ test("vote state comes from HN permissions and scores", () => {
 });
 test("malformed or stale preferences cannot break the application", () => {
   assert.deepEqual(normalizePreferences(null), {
-    theme: "light",
+    theme: "system",
     interests: [],
     compact: false,
     hideRead: false,
@@ -150,6 +150,8 @@ test("malformed or stale preferences cannot break the application", () => {
     ["Science"],
   );
   assert.equal(normalizePreferences({ theme: "dark" }).theme, "dark");
+  assert.equal(normalizePreferences({ theme: "light" }).theme, "light");
+  assert.equal(normalizePreferences({ theme: "invalid" }).theme, "system");
 });
 
 test("composer drafts retain all fields and separate users and quote targets", () => {

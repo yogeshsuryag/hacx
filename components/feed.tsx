@@ -43,7 +43,7 @@ export function HomeFeed({
       <div data-feed={tab}>
         <Feed
           feed={tab}
-          setFeed={(next) => { if (next !== feed) setFeed(next); }}
+          setFeed={(next) => setFeed(next)}
           initialItems={tab === initialFeed ? initialItems : []}
         />
       </div>
@@ -178,13 +178,13 @@ function Feed({
         onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
           event.preventDefault();
-          const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-          const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
+          const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
+          const current = tabs.indexOf(document.activeElement as HTMLElement);
           const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
             : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
           tabs[next]?.click();
           requestAnimationFrame(() => {
-            [...document.querySelectorAll<HTMLButtonElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
+            [...document.querySelectorAll<HTMLElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
               .find((tab) => tab.getClientRects().length)?.focus();
           });
         }}
@@ -193,16 +193,17 @@ function Feed({
           ["foryou", "For you"],
           ["following", "Following"],
         ].map(([key, label]) => (
-          <button
+          <a
             role="tab"
+            href={`/?feed=${key}`}
             tabIndex={(feed === "following" ? key === "following" : key === "foryou") ? 0 : -1}
             aria-selected={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou")}
             className={(feed === "following" && key === "following") || (feed === "foryou" && key === "foryou") ? "active" : ""}
             key={key}
-            onClick={() => setFeed(key)}
+            onClick={(event) => { event.preventDefault(); setFeed(key); }}
           >
             {label}
-          </button>
+          </a>
         ))}
       </div>
       <div className="feed-category-control">
