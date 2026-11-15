@@ -56,6 +56,7 @@ import { Reader } from "@/components/reader";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
+import { Install } from "@/components/install";
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -104,6 +105,7 @@ export default function Hacx({
     voteOrdering = useRef(createVoteOrdering());
   savedRef.current = saved;
   currentUser.current = user;
+  const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string) => {
     setToast(s);
     clearTimeout(toastTimer.current);
@@ -231,20 +233,11 @@ export default function Hacx({
     saveLocal("hacx-preferences", prefs);
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      document.documentElement.dataset.theme =
-        prefs.theme === "system"
-          ? mq.matches
-            ? "dark"
-            : "light"
-          : prefs.theme;
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute(
-          "content",
-          document.documentElement.dataset.theme === "dark"
-            ? "#101112"
-            : "#ffffff",
-        );
+      const theme = prefs.theme === "system" ? (mq.matches ? "dark" : "light") : prefs.theme;
+      document.documentElement.dataset.theme = theme;
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+        meta.content = theme === "dark" ? "#101112" : "#f7f7f8";
+      });
     };
     apply();
     mq.addEventListener("change", apply);
@@ -813,6 +806,7 @@ export default function Hacx({
           }}
         />
       )}
+      <Install onCompose={openComposer} hasDraft={!!composer} username={user?.id || "guest"} />
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}
