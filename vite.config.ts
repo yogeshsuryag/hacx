@@ -1,44 +1,29 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
-import hostingConfig from "./.openai/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
-import { sites } from "./scripts/vite/sites-vite-plugin";
-import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
 
-const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
-  "00000000-0000-4000-8000-000000000000";
-
-const { d1, r2 } = hostingConfig;
+const PLACEHOLDER_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
 
-const localBindingConfig = {
-  main: "./worker/index.ts",
-  compatibility_flags: ["nodejs_compat"],
-  d1_databases: d1
-    ? [
-        {
-          binding: d1,
-          database_name: "site-creator-d1",
-          database_id: SITE_CREATOR_PLACEHOLDER_DATABASE_ID,
-        },
-      ]
-    : [],
-  r2_buckets: r2
-    ? [
-        {
-          binding: r2,
-          bucket_name: "site-creator-r2",
-        },
-      ]
-    : [],
-};
-
 export default defineConfig(async ({ command }) => {
   configureToolEnvironment(process.cwd());
+  const sitesTarget = process.env.HACX_TARGET !== "cloudflare";
+  const hostingConfig = sitesTarget ? (await import("./.openai/hosting.json")).default : { d1: "DB", r2: null };
+  const { d1, r2 } = hostingConfig;
+  const localBindingConfig = {
+    main: "./worker/index.ts",
+    compatibility_flags: ["nodejs_compat"],
+    d1_databases: d1 ? [{ binding: d1, database_name: sitesTarget ? "site-creator-d1" : "hacx", database_id: process.env.HACX_D1_DATABASE_ID || PLACEHOLDER_DATABASE_ID }] : [],
+    r2_buckets: r2 ? [{ binding: r2, bucket_name: "site-creator-r2" }] : [],
+  };
+  const sitePlugins = sitesTarget ? await Promise.all([
+    import("./scripts/vite/sites-vite-plugin").then(({ sites }) => sites({ mockAuth: !managedLinux })),
+    import("./scripts/vite/connector-preview-plugin.mjs").then(({ connectorPreview }) => connectorPreview()),
+  ]) : [];
 
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
@@ -54,14 +39,13 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       vinext(),
-      sites({ mockAuth: !managedLinux }),
-      connectorPreview(),
+      ...sitePlugins,
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
         config: {
           ...localBindingConfig,
-          ...(command === "serve"
+          ...(sitesTarget && command === "serve"
             ? {
                 services: [
                   {
@@ -73,7 +57,7 @@ export default defineConfig(async ({ command }) => {
               }
             : {}),
         },
-        ...(command === "serve"
+        ...(sitesTarget && command === "serve"
           ? {
               auxiliaryWorkers: [
                 {

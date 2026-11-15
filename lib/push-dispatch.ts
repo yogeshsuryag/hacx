@@ -1,6 +1,6 @@
 import type { Item } from "./hn.ts";
 import { loadPushDevice } from "./push-devices.ts";
-import type { DeviceSubscription, PushDelivery } from "./web-push.ts";
+import { sendWebPush, type DeviceSubscription, type PushDelivery } from "./web-push.ts";
 
 const DAY = 86400000;
 const LEASE_MS = 120000;
@@ -16,6 +16,39 @@ export type DispatchServices = {
   item(id: number): Promise<Item | null>;
   deliver(subscription: DeviceSubscription, payload: ReplyPushPayload): Promise<PushDelivery>;
 };
+type PushConfig = { PUSH_ENABLED?: string; HN_SESSION_KEY?: string; VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string };
+async function readHN<T>(path: string): Promise<T> {
+  const response = await fetch(`https://hacker-news.firebaseio.com/v0/${path}.json`, {
+    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error("Reply stream is unavailable.");
+  }
+  return response.json();
+}
+export async function dispatchPushReplies(db: D1Database, config: PushConfig, origin: string) {
+  if (config.PUSH_ENABLED !== "true" || !config.VAPID_PUBLIC_KEY || !config.VAPID_PRIVATE_KEY || !config.HN_SESSION_KEY)
+    throw new Error("Reply dispatch is not configured.");
+  return dispatchReplies(db, config.HN_SESSION_KEY, {
+    maxItem: () => readHN<number>("maxitem"),
+    item: id => readHN<Item | null>(`item/${id}`),
+    deliver: (subscription, payload) => sendWebPush(subscription, payload, {
+      subject: origin, publicKey: config.VAPID_PUBLIC_KEY!, privateKey: config.VAPID_PRIVATE_KEY!,
+    }),
+  });
+}
+export async function runScheduledDispatch(dispatch: () => Promise<Awaited<ReturnType<typeof dispatchReplies>>>) {
+  const results = [];
+  for (let i = 0; i < 8; i++) {
+    const result = await dispatch();
+    results.push(result);
+    if (result.busy || !result.more) break;
+  }
+  return { dispatches: results.length, scanned: results.reduce((sum, result) => sum + result.scanned, 0),
+    accepted: results.reduce((sum, result) => sum + result.accepted, 0), more: results.at(-1)?.more ?? false,
+    busy: results.at(-1)?.busy ?? false };
+}
 const fence = "EXISTS (SELECT 1 FROM push_state WHERE id = 'replies' AND lease = ? AND lease_until > ?)";
 const retryDelay = (attempts: number) => Math.min(3600000, 60000 * 2 ** Math.min(attempts, 6));
 const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
