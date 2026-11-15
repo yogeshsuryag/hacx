@@ -385,7 +385,7 @@ test('guest notifications use the X-style sign-in empty state', async ({ page })
   await openApp(page);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Notifications', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nothing to see here — yet' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in with Hacker News' })).toBeVisible();
+  await expect(page.locator('.x-notifications-empty').getByRole('button', { name: 'Sign in with Hacker News' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
 });
 
