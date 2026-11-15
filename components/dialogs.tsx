@@ -146,14 +146,15 @@ export function Compose({
     [attempt, setAttempt] = useState<PublicationAttempt | null>(initialAttempt),
     [restart, setRestart] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : "");
-  const live = useRef(true), working = useRef(false);
+    [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : ""),
+    [confirmDiscard, setConfirmDiscard] = useState(false);
+  const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview)), [key, text, title, url, mode, attempt, snapshot, needsReview]);
   const locked = busy || Boolean(attempt) || needsReview;
   const hasDraft = Boolean(text.trim() || title.trim() || url.trim());
   const requestClose = () => {
-    if (hasDraft && !window.confirm("Discard this draft? It will remain saved on this device.")) return;
+    if (hasDraft) { setConfirmDiscard(true); return; }
     close();
   };
   async function submit(event?: React.FormEvent, checkOnly = false) {
@@ -254,6 +255,7 @@ export function Compose({
               </>
             )}
             {(item || mode === "text") && <textarea
+              ref={textareaRef}
               readOnly={locked}
               aria-label={item ? "Your reply" : "Post text"}
               placeholder={
@@ -277,6 +279,12 @@ export function Compose({
             )}
           </div>
         </div>
+        {confirmDiscard && <div className="author-confirm" role="group" aria-label="Discard draft confirmation">
+          <div className="author-confirm-actions">
+            <button className="outline" type="button" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => textareaRef.current?.focus()); }}>Keep editing</button>
+            <button className="primary" type="button" onClick={() => { saveLocal(key, null); setConfirmDiscard(false); close(); }}>Discard</button>
+          </div>
+        </div>}
         {error && (
           <p className="inline-error" role="alert">
             {error}
