@@ -811,6 +811,26 @@ test('post detail Go back is visible and works at 390px with Home retained', asy
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
 });
 
+test('mobile compose FAB hides on a post and returns after Go back, twice', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  const fab = page.locator('.mobile-compose');
+  await expect(fab).toBeVisible();
+
+  for (let pass = 0; pass < 2; pass++) {
+    // Scope to the active screen: after Go back the retained post still holds a
+    // hidden "Fixture story" button that a bare getByText().first() would match.
+    const active = page.locator('.screen-motion[data-active="true"]');
+    await active.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+    await expect(page).toHaveURL(/post=1000/);
+    await expect(active.locator('.story-detail')).toBeVisible({ timeout: 15000 });
+    await expect(fab).toBeHidden();
+    await active.getByRole('button', { name: 'Go back' }).click();
+    await expect(fab).toBeVisible();
+    await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+  }
+});
+
 test('non-back double click does not swallow a later keyboard Go back', async ({ page }) => {
   await openApp(page);
   await openFixturePost(page);
