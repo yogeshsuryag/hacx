@@ -443,10 +443,33 @@ test('authenticated reply submits to the fixture and notifications show fixture 
   await expect(page.getByRole('button', { name: 'Upvote' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share reply' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh notifications' })).toHaveCount(0);
+  // Desktop: the settings gear sits in the in-flow Notifications header.
+  await expect(page.getByRole('button', { name: 'Notification settings' })).toBeVisible();
+
+  // Phone: the same screen uses the mobile topbar gear and bottom navigation.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.notification-header')).toBeHidden();
   await expect(page.locator('.mobile-topbar').getByRole('button', { name: 'Notification settings' })).toBeVisible();
   const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications');
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Notifications' }).click();
   expect((await refreshed).ok()).toBe(true);
+});
+
+test('notification settings gear stays in the header without overlapping the rail', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Notifications', exact: true }).click();
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const gear = page.getByRole('button', { name: 'Notification settings' });
+    await expect(gear).toBeVisible();
+    const box = await gear.boundingBox();
+    const main = await page.locator('#main').boundingBox();
+    expect(box).not.toBeNull();
+    expect(main).not.toBeNull();
+    // In-flow gear must stay inside the main column, not float over the right rail.
+    expect(box!.x).toBeGreaterThanOrEqual(main!.x - 1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(main!.x + main!.width + 1);
+  }
 });
 
 test('guest notifications use the X-style sign-in empty state', async ({ page }) => {
