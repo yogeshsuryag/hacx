@@ -68,6 +68,40 @@ test('install and social metadata are in the document head', async ({ page }) =>
   expect(await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.parentElement?.tagName)).toBe('HEAD');
 });
 
+test('post share tags are in the head', async ({ page }) => {
+  // Raw SSR HTML: assert where React actually serialized the tags, not the
+  // post-hydration DOM. The fixture supplies item 1000, so no live HN request.
+  const html = await page.request.get('/?post=1000').then(response => response.text());
+  const headEnd = html.indexOf('</head>');
+  expect(headEnd, 'response must contain </head>').toBeGreaterThan(-1);
+  const head = html.slice(0, headEnd);
+  const body = html.slice(headEnd + '</head>'.length);
+
+  // React may emit <meta property="..." content="..."/> in either attribute
+  // order, so match the tag then read its content attribute.
+  const metaContent = (scope: string, attr: 'property' | 'name', key: string) => {
+    const tag = scope.match(new RegExp(`<meta\\b[^>]*\\b${attr}="${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'i'))?.[0];
+    return tag?.match(/\bcontent="([^"]*)"/)?.[1] ?? null;
+  };
+
+  expect(head).toMatch(/<title>Fixture story 1000 — Hacx<\/title>/);
+  expect(metaContent(head, 'property', 'og:title')).toBe('Fixture story 1000 — Hacx');
+  expect(metaContent(head, 'property', 'og:description')).toBe('2 replies · 42 points. Join the conversation on Hacx.');
+  expect(metaContent(head, 'name', 'twitter:title')).toBe('Fixture story 1000 — Hacx');
+
+  expect(body, 'share tags must not be serialized into the body').not.toMatch(/<meta\b/i);
+  expect(body, '<title> must not be serialized into the body').not.toMatch(/<title\b/i);
+  expect((html.match(/<title\b/gi) ?? []).length, 'exactly one <title>').toBe(1);
+  expect((html.match(/property="og:title"/g) ?? []).length, 'exactly one og:title').toBe(1);
+  const s0 = body.match(/<div[^>]*id="S:0"[^>]*>([\s\S]*?)<\/div>/i);
+  if (s0) expect(s0[1], 'S:0 must not contain share tags').not.toMatch(/<meta\b|<title\b/i);
+
+  const homeHtml = await page.request.get('/').then(response => response.text());
+  const homeHead = homeHtml.slice(0, homeHtml.indexOf('</head>'));
+  expect((homeHead.match(/property="og:title"/g) ?? []).length, 'home has exactly one og:title').toBe(1);
+  expect(metaContent(homeHead, 'property', 'og:title')).toBe('Hacx');
+});
+
 test('tab navigation, deep links, search URL, responsive and reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
