@@ -1,0 +1,137 @@
+/* XMED — X-style source media: fixed-aspect link-card preview + shared-element viewer. */
+
+.link-card {
+  border-radius: 16px;
+}
+
+.source-image {
+  position: relative;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1.91 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--soft);
+}
+
+.source-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.source-image-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.source-image-button:focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: -3px;
+}
+
+@media (max-width: 600px) {
+  .source-image {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1.91 / 1;
+  }
+}
+
+/* Viewer — the frame geometry is written inline by the component; only
+   transform and opacity are ever transitioned. */
+.x-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  color: #fff;
+}
+
+.x-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.x-viewer-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.x-viewer-clip {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+  transform-origin: center center;
+  backface-visibility: hidden;
+}
+
+.x-viewer-clip.is-open {
+  border-radius: 0;
+}
+
+.x-viewer-clip.is-animating {
+  will-change: transform;
+}
+
+.x-viewer-clip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.x-viewer-close,
+.x-viewer-open-link {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #0009;
+  color: #fff;
+}
+
+.x-viewer-close {
+  left: 12px;
+}
+
+.x-viewer-open-link {
+  right: 12px;
+  display: flex;
+  gap: 7px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.x-viewer-open-link:active {
+  background: #000c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-viewer-clip,
+  .x-viewer-backdrop {
+    transition: none !important;
+  }
+}
