@@ -217,6 +217,44 @@ test('Explore keeps previous results visible while a new search is loading', asy
   await expect(oldResult).toBeVisible();
 });
 
+test('Explore uses topic tabs, a filter sheet and Top/Latest search tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveAttribute('placeholder', 'Search');
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
+  await expect(page.locator('.explore-screen')).not.toContainText('Filters');
+  await expect(page.locator('.explore-trend-context').first()).toHaveText('Trending on Hacker News');
+  await expect(page.locator('.explore-trend-meta').first()).toContainText('points ·');
+  const topics = page.getByRole('tablist', { name: 'Explore topics' });
+  await expect(topics.getByRole('tab').first()).toHaveText('For you');
+  await expect(topics.getByRole('tab', { name: 'AI & ML' })).toBeVisible();
+  await topics.getByRole('tab', { name: 'Ask' }).click();
+  await expect(topics.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+  await topics.getByRole('tab', { name: 'For you' }).click();
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Search filters' }).click();
+  const filters = page.getByRole('dialog', { name: 'Search filters' });
+  await expect(filters.getByLabel('Search ordering')).toBeVisible();
+  await filters.getByLabel('Search ordering').selectOption('new');
+  await page.keyboard.press('Escape');
+  await expect(filters).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Search filters' })).toBeFocused();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  await search.fill('fixture');
+  await search.press('Enter');
+  const results = page.getByRole('tablist', { name: 'Search result order' });
+  await expect(results.getByRole('tab', { name: 'Latest' })).toHaveAttribute('aria-selected', 'true');
+  await results.getByRole('tab', { name: 'Top' }).click();
+  await expect(page).toHaveURL(/q=fixture/);
+  await expect(results.getByRole('tab', { name: 'Top' })).toHaveAttribute('aria-selected', 'true');
+  await search.focus();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(search).not.toBeFocused();
+});
+
 test('Explore fits a phone and query survives opening a result then Back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openApp(page);
@@ -231,6 +269,39 @@ test('Explore fits a phone and query survives opening a result then Back', async
   await page.goBack();
   await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveValue('fixture');
   await expect(page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).resolves.toBeTruthy();
+});
+
+test('Explore trend rows are X-style, tabs differ, and the tab survives open-post then Back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  const topics = page.getByRole('tablist', { name: 'Explore topics' });
+  await expect(topics.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
+  const rows = page.locator('.explore-trend-row');
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  await expect(rows.first().locator('.story')).toHaveCount(0);
+  await expect(rows.first().locator('.explore-trend-context')).toHaveText('Trending on Hacker News');
+  await expect(rows.first().locator('.explore-trend-title')).toBeVisible();
+  await expect(rows.first().locator('.explore-trend-meta')).toContainText('points ·');
+  await expect(rows.first().getByRole('button', { name: 'Trend options' })).toBeVisible();
+  const forYouTitle = await rows.first().locator('.explore-trend-title').innerText();
+
+  await topics.getByRole('tab', { name: 'Trending' }).click();
+  await expect(topics.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/tab=trending/);
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  await expect(rows.first().locator('.story')).toHaveCount(0);
+  const trendingTitle = await rows.first().locator('.explore-trend-title').innerText();
+  expect(trendingTitle).not.toEqual(forYouTitle);
+  expect(trendingTitle).toContain('Fixture story 900');
+
+  await rows.first().locator('.explore-trend-hit').click();
+  await expect(page).toHaveURL(/post=900/);
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=trending/);
+  await expect(topics.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tablist', { name: 'Search result order' })).toHaveCount(0);
+  await expect(rows.first().locator('.explore-trend-title')).toHaveText(trendingTitle);
 });
 
 test('nested reply opens its own post without bubbling to its parent', async ({ page }) => {

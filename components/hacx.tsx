@@ -960,7 +960,7 @@ export default function Hacx({
               ) : screen.screen === "reader" ? (
                 <Reader id={screen.id!} />
               ) : screen.screen === "explore" ? (
-                <Explore initialQuery={screen.q || ""} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} />
+                <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} />
               ) : screen.screen === "profile" ? (
                 <Profile name={screen.name || user?.id || "dang"} />
               ) : screen.screen === "bookmarks" ? (

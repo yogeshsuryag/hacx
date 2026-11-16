@@ -36,6 +36,15 @@ test("Explore search state round-trips canonical query and filters in stable ord
   assert.deepEqual(viewFromURL(url.slice(1)), { ...view, feed: undefined });
 });
 
+test("Explore tab round-trips in the URL and rejects invalid tabs", () => {
+  const url = viewURL({ screen: "explore", tab: "ai-ml" });
+  assert.equal(url, "/?view=explore&tab=ai-ml");
+  assert.equal(viewFromURL(url.slice(1)).tab, "ai-ml");
+  assert.equal(viewFromURL("?view=explore&tab=../admin").tab, undefined);
+  assert.equal(viewFromURL("?view=explore").tab, undefined);
+  assert.equal(viewURL({ screen: "home", tab: "ai-ml" }), "/");
+});
+
 test("server search params initialize direct Explore links and reload state", () => {
   const query = "C++ / Rust & Go";
   assert.deepEqual(viewFromSearchParams({
