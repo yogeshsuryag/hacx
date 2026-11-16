@@ -31,6 +31,52 @@ export function backPolicy(state: unknown, back: () => void, home: () => void) {
   else home();
 }
 
+/**
+ * Resolve the destination of an in-app back from the app's own current entry,
+ * not the browser's history.state. WebKit keeps history.state stale until it
+ * delivers a (sometimes much later) popstate, so reading it after a first back
+ * can resolve the entry we just left and make a second back look like a no-op.
+ */
+export function resolveBackTarget<V>(
+  current: HacxEntry | undefined,
+  backTargets: Record<string, { view: V; entry: HacxEntry | undefined }>,
+): { view: V; entry: HacxEntry | undefined } | undefined {
+  return current && current.index > 0 ? backTargets[current.key] : undefined;
+}
+
+/**
+ * Tracks entries whose view was applied synchronously by an in-app back. Their
+ * popstates are consumed (ignored) whenever WebKit chooses to deliver them, so
+ * a late popstate can never re-apply an older view over a newer one. Multiple
+ * rapid backs arm multiple keys; each expected popstate consumes only its own
+ * key, leaving genuine traversals (e.g. Forward) to the normal restore path.
+ */
+export function createBackPopGuard() {
+  const ignored = new Set<string>();
+  return {
+    arm(destinationKey: string | null | undefined) {
+      if (destinationKey) ignored.add(destinationKey);
+    },
+    consumePop(eventKey: string | undefined): boolean {
+      if (!eventKey || !ignored.has(eventKey)) return false;
+      ignored.delete(eventKey);
+      return true;
+    },
+    clear() { ignored.clear(); },
+    get pending() { return ignored.size; },
+  };
+}
+
+/**
+ * A real pointer double click fires click events with detail 1 then detail 2;
+ * two deliberate back clicks (on different screens) each report detail 1. Only
+ * the repeat click is suppressed, so a genuine double tap still pops one screen
+ * while two separate Go backs both proceed.
+ */
+export function isRepeatBackClick(detail: number): boolean {
+  return detail > 1;
+}
+
 export type NavigationSnapshot = { v: 1; entries: Record<string, ScrollPosition> };
 export function readNavigationSnapshot(storage: Pick<Storage, "getItem">): NavigationSnapshot {
   try {
