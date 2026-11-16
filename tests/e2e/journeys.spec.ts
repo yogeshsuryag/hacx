@@ -265,11 +265,12 @@ test('Explore fits a phone and query survives opening a result then Back', async
 test('nested reply opens its own post without bubbling to its parent', async ({ page }) => {
   await openApp(page);
   await page.getByText(/^Fixture story 1000$/).first().click();
-  const nested = page.locator('.comment[data-item-id="103"]');
+  const nested = page.locator('.screen-motion[data-active="true"] .comment[data-item-id="103"]');
   await expect(nested).toBeVisible({ timeout: 15000 });
-  await nested.locator('.comment-subtree-content').click();
+  await nested.getByText('Nested fixture reply', { exact: true }).click();
   await expect(page).toHaveURL(/post=103/);
-  await expect(page.locator('.story-detail')).toHaveAttribute('data-item-id', '103');
+  await expect(page.locator('.screen-motion[data-active="true"] .comment[data-item-id="103"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View parent' })).toBeVisible();
 });
 
 test('share reply falls back to clipboard with confirmation', async ({ page }) => {
@@ -279,7 +280,7 @@ test('share reply falls back to clipboard with confirmation', async ({ page }) =
   });
   await openApp(page);
   await page.getByText(/^Fixture story 1000$/).first().click();
-  await page.locator('.comment[data-item-id="101"]').getByRole('button', { name: 'Share reply' }).click();
+  await page.locator('.screen-motion[data-active="true"] .comment[data-item-id="101"] > .comment-subtree > .comment-subtree-content > .comment-actions').getByRole('button', { name: 'Share reply' }).click();
   await expect(page.getByRole('status').getByText('Copied to clipboard')).toBeVisible();
 });
 
@@ -337,7 +338,7 @@ test.describe('touch navigation', () => {
     await page.getByRole('button', { name: 'Open navigation menu' }).tap();
     const drawer = page.getByRole('dialog', { name: 'Account menu' });
     await expect(drawer).toBeVisible();
-    await expect.poll(() => drawer.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    await expect.poll(() => drawer.evaluate(element => element.getBoundingClientRect().left)).toBe(0);
     const box = await drawer.boundingBox();
     expect(box).not.toBeNull();
     const x = Math.min(250, box!.x + box!.width - 20);
@@ -346,6 +347,7 @@ test.describe('touch navigation', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 100, y }] });
     await expect(drawer).toHaveClass(/is-swiping/);
+    await expect.poll(() => drawer.evaluate(element => element.getBoundingClientRect().left)).toBeLessThan(-20);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(drawer).toHaveCount(0);
     await cdp.detach();

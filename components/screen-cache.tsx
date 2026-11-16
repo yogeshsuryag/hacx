@@ -36,7 +36,7 @@ export function ScreenCache({
   return retained.map((screen) => {
     const key = screenKey(screen), active = key === screenKey(view), previous = key === previousScreenKey;
     return (
-      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} hidden={!active && outgoing !== key && !previous} className="screen-motion">
+      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
         {children(screen, active)}
       </div>
     );
