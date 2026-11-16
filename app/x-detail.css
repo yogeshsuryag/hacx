@@ -21,8 +21,9 @@
 .x-detail .link-card { border-radius:16px; overflow:hidden; }
 .x-detail .reader-open { min-height:44px; display:flex; align-items:center; gap:8px; font-size:14px; color:var(--orange); padding:0 12px; }
 .x-detail .reply-prompt { display:flex; align-items:center; gap:10px; width:min(360px,100%); min-height:52px; height:52px; margin:0 auto; border:1px solid var(--xd-line); border-radius:999px; background:var(--xd-bg); box-shadow:var(--shadow); padding:0 14px; font-size:15px; color:var(--xd-muted); text-align:left; transition:transform 250ms ease-out, opacity 250ms ease-out; }
-.x-detail .reply-prompt > span:not(.reply-prompt-icons) { flex:1 1 auto; }
-.x-detail .reply-prompt-icons { display:inline-flex; align-items:center; gap:10px; color:var(--orange); }
+.x-detail .reply-prompt > .reply-prompt-text { flex:1 1 auto; }
+.x-detail .reply-prompt > .avatar { flex:none; width:32px; height:32px; border-radius:50%; }
+.x-detail .reply-prompt-icons { display:inline-flex; align-items:center; gap:10px; color:var(--xd-muted); }
 .x-detail .reply-prompt.is-hidden { transform:translateY(80px); opacity:0; pointer-events:none; }
 .x-detail .reply-prompt:active:not(.is-hidden) { transform:scale(.97); }
 .x-detail .detail-reply-dock { position:fixed; z-index:20; bottom:calc(49px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); left:max(0px, calc((100vw - 600px)/2)); width:min(600px,100vw); padding:0 16px; }
