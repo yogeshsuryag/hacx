@@ -15,6 +15,10 @@ export function finishPullRefresh(pull: PullRefresh | null) {
   return !!pull && pull.distance >= 72;
 }
 
+export function pullVisuals(distance: number) {
+  return { content: distance * .55, opacity: Math.min(1, distance / 24) };
+}
+
 export function edgeSwipeProgress(swipe: Swipe, width: number, reducedMotion = false) {
   const dx = swipe.current.x - swipe.start.x;
   const dy = Math.abs(swipe.current.y - swipe.start.y);
