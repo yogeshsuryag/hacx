@@ -347,7 +347,11 @@ test.describe('touch navigation', () => {
     await openApp(page);
     await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
     const active = page.locator('.screen-motion[data-active="true"]');
-    await expect.poll(() => active.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    const untransformed = () => active.evaluate(element => {
+      const value = getComputedStyle(element).transform;
+      return value === 'none' || new DOMMatrixReadOnly(value).isIdentity;
+    });
+    await expect.poll(untransformed).toBe(true);
     await expect(page.locator('.main-column')).not.toHaveClass(/pulling|pull-refreshing/);
   });
 
