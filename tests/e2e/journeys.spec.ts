@@ -996,8 +996,21 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light' });
   await openApp(page);
-  const colors = await page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
-  expect(colors).toEqual(['#ffffff', '#000000']);
+  const themeColors = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
+  const expectEveryMeta = async (color: string) => {
+    const colors = await themeColors();
+    expect(colors.length).toBeGreaterThan(0);
+    expect(colors.every(c => c === color)).toBe(true);
+  };
+  const forceTheme = async (label: string) => {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('dialog', { name: 'Account menu' }).getByRole('button', { name: label }).click();
+    await page.keyboard.press('Escape');
+  };
+
+  // System theme follows the emulated media; every meta is repainted.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expectEveryMeta('#ffffff');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
@@ -1008,8 +1021,21 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectEveryMeta('#000000');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
   expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
-  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()))).toEqual(['#ffffff', '#000000']);
+
+  // A forced theme wins regardless of the media query on each meta.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await forceTheme('Switch to dark theme');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectEveryMeta('#000000');
+  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await forceTheme('Switch to light theme');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expectEveryMeta('#ffffff');
+  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
 });
