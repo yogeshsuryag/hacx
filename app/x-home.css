@@ -3,11 +3,12 @@
   top: 73px;
   z-index: 14;
   display: flex;
+  align-items: center;
   flex: none;
-  gap: 16px;
+  gap: 8px;
   padding-inline: 16px;
   scroll-padding-inline: 16px;
-  min-height: 53px;
+  min-height: 52px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
@@ -18,37 +19,100 @@
   backdrop-filter: blur(12px);
 }
 .home-feed-tabs::-webkit-scrollbar { display: none; }
+/* Active tab is its own pill; there is no sliding indicator. */
 .home-feed-tabs > a {
   position: relative;
-  display: flex;
+  display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 52px;
-  padding: 0;
+  gap: 4px;
+  height: 36px;
+  min-height: 36px;
+  margin: 8px 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
   color: var(--muted);
   font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
+  transition: none;
   -webkit-tap-highlight-color: transparent;
 }
-.home-feed-tabs > a.active { color: var(--text); font-weight: 700; }
-.home-feed-tabs > a:active { background: var(--hover); }
-.home-feed-tabs > a::after { content: none !important; }
-/* The underline is measured from this label; filling the tab cell keeps it
-   aligned with the whole 44px target, not just the text glyphs. */
-.home-feed-tabs > a > span { display: block; width: 100%; text-align: center; }
-.home-tab-indicator {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 4px;
-  border-radius: 9999px;
-  background: var(--orange);
-  pointer-events: none;
-  transition: transform 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1);
+.home-feed-tabs > a > span { display: block; }
+.home-feed-tabs > a.active {
+  background: #000;
+  color: #fff;
+  font-weight: 700;
 }
+:root[data-theme="dark"] .home-feed-tabs > a.active { background: #fff; color: #0f1419; }
+.home-feed-tabs > a:active:not(.active) { background: var(--hover); }
+.home-feed-tabs > a::after,
+.home-feed-tabs > a.active::after { content: none !important; }
+.home-tab-chevron { opacity: .85; }
+/* Shared pill treatment for the other .feed-tabs strips (Explore, profile).
+   These are instant state changes: no underline, no sliding indicator. */
+.feed-tabs { align-items: center; }
+.feed-tabs > button,
+.feed-tabs > a { border-radius: 999px; background: transparent; }
+.feed-tabs > button.active,
+.feed-tabs > a.active { background: #000; color: #fff; }
+:root[data-theme="dark"] .feed-tabs > button.active,
+:root[data-theme="dark"] .feed-tabs > a.active { background: #fff; color: #0f1419; }
+.feed-tabs > button.active::after,
+.feed-tabs > a.active::after { content: none !important; }
+.feed-tabs.explore-tabs > button,
+.feed-tabs.explore-result-tabs > button {
+  height: 36px;
+  min-height: 36px;
+  margin: 8px 0;
+  padding: 0 14px;
+  font-size: 14px;
+}
+/* Floating "new posts" pill. The fixed box stays at the safe area; only
+   transform and opacity move it under the header (or up when the header hides). */
+.home-new-posts {
+  --home-new-posts-y: calc(96px + env(safe-area-inset-top));
+  position: fixed;
+  z-index: 28;
+  top: env(safe-area-inset-top);
+  left: 50%;
+  width: auto;
+  max-width: calc(100vw - 32px);
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #1d9bf0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px #00000033;
+  transform: translate(-50%, var(--home-new-posts-y));
+  opacity: 1;
+  animation: home-new-posts-in 200ms ease-out;
+  transition: transform 200ms ease-out, opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-new-posts-avatars { display: flex; align-items: center; }
+.home-new-posts-avatars .avatar {
+  width: 22px !important;
+  height: 22px !important;
+  margin-left: -6px;
+  border: 2px solid #1d9bf0;
+  font-size: 9px;
+}
+.home-new-posts-avatars .avatar:first-child { margin-left: 0; }
+@keyframes home-new-posts-in {
+  from { opacity: 0; transform: translate(-50%, calc(var(--home-new-posts-y) - 8px)); }
+  to { opacity: 1; transform: translate(-50%, var(--home-new-posts-y)); }
+}
+.app-shell.chrome-hidden .home-new-posts { --home-new-posts-y: 6px; }
 @media (max-width: 600px) {
   .main-column .screen-motion[data-active="true"]:has(.home-feed-tabs) .page-header { visibility: hidden; height: 0; min-height: 0; padding: 0; }
   .home-feed-tabs { top: calc(44px + env(safe-area-inset-top)); margin-top: calc(44px + env(safe-area-inset-top)); }
@@ -64,10 +128,11 @@
 }
 @media (min-width: 601px) {
   .home-feed-tabs { justify-content: flex-start; }
+  .home-new-posts { --home-new-posts-y: 130px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-tab-indicator { transition: none; }
   .home-feed-tabs,
   .mobile-topbar { transition: none; }
   .home-feed-tabs { scroll-behavior: auto; }
+  .home-new-posts { animation: none; transition: none; }
 }

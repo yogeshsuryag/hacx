@@ -12,12 +12,108 @@
   .mobile-topbar-spacer { width: 44px; }
   .main-column .screen-motion[data-active="true"]:has(.home-feed-tabs) .page-header { visibility: hidden; height: 0; min-height: 0; padding: 0; }
   .home-feed-tabs { margin-top: calc(44px + env(safe-area-inset-top)); }
-  .mobile-nav { min-height: calc(49px + env(safe-area-inset-bottom)); height: calc(49px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom); background: var(--bg); border-top: .5px solid var(--line); transition: opacity .18s ease; }
-  .mobile-nav.chrome-hidden { opacity: .68; transform: translateY(0); }
-  .mobile-nav button { min-height: 48px; color: var(--text); }
-  .mobile-nav button svg { width: 26px; height: 26px; }
+  /* Content must clear the floating nav pill and the FAB stacked above it. */
+  .main-column { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
+  /* Floating bottom nav: a stadium pill, pinned 16px above the safe area. */
+  .mobile-nav {
+    position: fixed;
+    z-index: 30;
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    height: 58px;
+    min-height: 58px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .82);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 6px 24px #00000024, 0 1px 3px #00000012;
+    /* The nav never hides: it does not translate with the header chrome. */
+    transform: none;
+    transition: none;
+  }
+  @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+    .mobile-nav { background: rgba(255, 255, 255, .97); }
+  }
+  :root[data-theme="dark"] .mobile-nav {
+    background: #0b0b0b;
+    border: 1px solid rgba(255, 255, 255, .12);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 6px 24px #000000a6;
+  }
+  .mobile-nav.chrome-hidden { opacity: 1; transform: none; }
+  .mobile-nav button {
+    position: relative;
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 0;
+    background: none;
+    color: #71767b;
+  }
+  .mobile-nav button svg { position: relative; z-index: 1; width: 26px; height: 26px; }
   .mobile-nav button span { display: none; }
-  .mobile-nav button:active { background: var(--hover); }
+  .mobile-nav button:active { background: none; transform: none; }
+  .mobile-nav button.active { color: #0f1419; }
+  /* Light mode: no background behind the active icon. */
+  .mobile-nav button.active::before { content: none; }
+  :root[data-theme="dark"] .mobile-nav button.active { color: #000; }
+  /* Dark mode: opaque white circle behind the active icon; switches instantly. */
+  :root[data-theme="dark"] .mobile-nav button.active::before {
+    content: "";
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  /* FAB: solid black circle just above the nav, white label in dark mode. */
+  button.mobile-compose {
+    position: fixed;
+    z-index: 28;
+    right: 16px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #000;
+    color: #fff;
+    box-shadow: 0 4px 16px #00000040;
+    transform: scale(1);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 250ms cubic-bezier(.34, 1.56, .64, 1), opacity 150ms ease, visibility 0s;
+  }
+  button.mobile-compose:active:not(:disabled) {
+    transform: scale(.9);
+    transition: transform 150ms ease-out;
+  }
+  button.mobile-compose.fab-hidden {
+    transform: scale(0);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 200ms ease-in, opacity 150ms ease, visibility 0s linear 200ms;
+  }
+  :root[data-theme="dark"] button.mobile-compose { background: #fff; color: #000; box-shadow: 0 4px 16px #000000a6; }
   .side-drawer-layer { position: fixed; inset: 0; z-index: 60; }
   .side-drawer-scrim { position: absolute; inset: 0; width: 100%; height: 100%; background: #0008; opacity: 0; transition: opacity .2s ease; }
   .side-drawer { position: absolute; inset: 0 auto 0 0; width: min(280px, 80vw); padding: calc(16px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background: var(--bg); color: var(--text); box-shadow: 8px 0 30px #0002; transform: translateX(-100%); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
@@ -35,4 +131,7 @@
   .drawer-bottom { margin-top: auto; padding-top: 10px; border-top: .5px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
   .drawer-theme { width: 48px; height: 48px; display: grid; place-items: center; }
 }
-@media (prefers-reduced-motion: reduce) { .side-drawer, .side-drawer-scrim { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .side-drawer, .side-drawer-scrim { transition: none !important; }
+  button.mobile-compose, button.mobile-compose.fab-hidden { transition: none !important; }
+}

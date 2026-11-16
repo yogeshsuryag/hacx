@@ -163,7 +163,8 @@ test('Home feed tabs include HN feeds in one strip and preserve feed history', a
   const ask = page.getByRole('tab', { name: 'Ask' });
   await expect(ask).toHaveAttribute('aria-selected', 'true');
   await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.home-tab-indicator')).toBeVisible();
+  await expect(page.locator('.home-tab-indicator')).toHaveCount(0);
+  expect(await ask.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await forYou.click();
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
 });
@@ -1102,7 +1103,7 @@ test('double click on Go back pops exactly one screen', async ({ page }) => {
   await expect(page).toHaveURL(/user=fixture/);
 });
 
-test('Home feed tabs are inset and the indicator follows the active tab at 390px', async ({ page }) => {
+test('Home feed tabs are inset and the active pill follows selection at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   // A retained outgoing screen keeps a zero-sized strip briefly after a feed
@@ -1112,15 +1113,16 @@ test('Home feed tabs are inset and the indicator follows the active tab at 390px
   const firstTab = await strip.getByRole('tab').first().boundingBox();
   expect(firstTab, 'first tab has a box').toBeTruthy();
   expect(firstTab!.x).toBeGreaterThanOrEqual(12);
-  const indicatorMatches = async () => {
-    const tab = await strip.locator('[role="tab"][aria-selected="true"]').boundingBox();
-    const bar = await strip.locator('.home-tab-indicator').boundingBox();
-    return !!tab && !!bar && Math.abs(tab.x - bar.x) <= 2 && Math.abs(tab.width - bar.width) <= 2;
+  await expect(strip.locator('.home-tab-indicator')).toHaveCount(0);
+  const activePillMatches = async () => {
+    const active = await strip.locator('[role="tab"][aria-selected="true"]').evaluate(el => getComputedStyle(el).backgroundColor);
+    const inactive = await strip.locator('[role="tab"][aria-selected="false"]').first().evaluate(el => getComputedStyle(el).backgroundColor);
+    return active !== 'rgba(0, 0, 0, 0)' && inactive === 'rgba(0, 0, 0, 0)';
   };
-  await expect.poll(indicatorMatches).toBe(true);
+  await expect.poll(activePillMatches).toBe(true);
   await strip.getByRole('tab', { name: 'Top' }).click();
   await expect(page).toHaveURL(/feed=top/);
-  await expect.poll(indicatorMatches).toBe(true);
+  await expect.poll(activePillMatches).toBe(true);
 });
 
 test('collapsed Home chrome hides the whole tab strip and restores it on scroll up', async ({ page }) => {
@@ -1136,8 +1138,8 @@ test('collapsed Home chrome hides the whole tab strip and restores it on scroll 
   }).toBeLessThanOrEqual(0);
   await expect(strip).toHaveCSS('opacity', '0');
   await expect(strip).toHaveCSS('pointer-events', 'none');
-  const indicatorBox = (await strip.locator('.home-tab-indicator').boundingBox())!;
-  expect(indicatorBox.y + indicatorBox.height).toBeLessThanOrEqual(0);
+  // Active selection is a pill inside the strip; there is no separate indicator.
+  await expect(strip.locator('.home-tab-indicator')).toHaveCount(0);
   await stepScroll(page, -200);
   await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
   await expect(strip).toBeVisible();
@@ -1174,6 +1176,7 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await page.emulateMedia({ colorScheme: 'light' });
   await openApp(page);
   const themeColors = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
+  const navBg = () => page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor);
   const expectEveryMeta = async (color: string) => {
     const colors = await themeColors();
     expect(colors.length).toBeGreaterThan(0);
@@ -1191,7 +1194,7 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
-  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await navBg()).toBe('rgba(255, 255, 255, 0.82)');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.theme_color).toBe('#ffffff');
   expect(manifest.background_color).toBe('#ffffff');
@@ -1201,18 +1204,18 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await expectEveryMeta('#000000');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
-  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await navBg()).toBe('rgb(11, 11, 11)');
 
   // A forced theme wins regardless of the media query on each meta.
   await page.emulateMedia({ colorScheme: 'light' });
   await forceTheme('Switch to dark theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expectEveryMeta('#000000');
-  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await navBg()).toBe('rgb(11, 11, 11)');
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await forceTheme('Switch to light theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expectEveryMeta('#ffffff');
-  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await navBg()).toBe('rgba(255, 255, 255, 0.82)');
 });

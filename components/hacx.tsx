@@ -117,6 +117,9 @@ export default function Hacx({
     sessionEpoch = useRef(0),
     voteOrdering = useRef(createVoteOrdering()),
     chromeHidden = useRef(false),
+    // Pending rAF for the passive scroll handler: at most one scrollY read and
+    // one chrome update per frame, no work inside the scroll event itself.
+    chromeFrame = useRef(0),
     // Baseline for the scroll-chrome tracker, shared by the passive scroll
     // listener and the screen-change layout effect so a restored scroll jump
     // cannot read like a fresh downward scroll.
@@ -142,11 +145,11 @@ export default function Hacx({
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
   // The mobile topbar is unmounted on detail screens and remounted on Back as a
-  // fresh element. Toggling all three chrome pieces through one helper keeps
-  // them in sync no matter which element the current screen happens to render.
+  // fresh element, so both chrome pieces are toggled by selector. The bottom nav
+  // and FAB are fixed chrome and never hide: only the header translates away.
   const applyChrome = useCallback((hidden: boolean) => {
     chromeHidden.current = hidden;
-    for (const selector of [".app-shell", ".mobile-topbar", ".mobile-nav"]) {
+    for (const selector of [".app-shell", ".mobile-topbar"]) {
       document.querySelector(selector)?.classList.toggle("chrome-hidden", hidden);
     }
   }, []);
@@ -158,15 +161,22 @@ export default function Hacx({
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const finePointer = matchMedia("(pointer: fine)");
     const moveChrome = () => {
-      const viewport = window.visualViewport;
-      const editing = document.activeElement instanceof HTMLElement && document.activeElement.matches("input,textarea,select,[contenteditable=true]");
-      const keyboardOpen = (!!viewport && window.innerHeight - viewport.height > 120) || (matchMedia("(pointer: coarse)").matches && editing);
-      const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
-      if (keepVisible) chromeHidden.current = false;
-      const y = window.scrollY;
-      if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY.current, y);
-      applyChrome(chromeHidden.current && !keepVisible);
-      previousY.current = y;
+      // Scroll fires far more often than the screen refreshes. Coalesce it into
+      // one frame: every read (including the single scrollY read) and the chrome
+      // update run in the rAF callback, never in the passive listener itself.
+      if (chromeFrame.current) return;
+      chromeFrame.current = requestAnimationFrame(() => {
+        chromeFrame.current = 0;
+        const viewport = window.visualViewport;
+        const editing = document.activeElement instanceof HTMLElement && document.activeElement.matches("input,textarea,select,[contenteditable=true]");
+        const keyboardOpen = (!!viewport && window.innerHeight - viewport.height > 120) || (matchMedia("(pointer: coarse)").matches && editing);
+        const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
+        if (keepVisible) chromeHidden.current = false;
+        const y = window.scrollY;
+        if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY.current, y);
+        applyChrome(chromeHidden.current && !keepVisible);
+        previousY.current = y;
+      });
     };
     // Single source of truth for the swiping visual state. Every terminal path
     // (release, cancel, progress back to zero, capture loss, screen change) runs
@@ -326,6 +336,8 @@ export default function Hacx({
     addEventListener("click", suppressSwipeClick, { capture: true });
     moveChrome();
     return () => {
+      if (chromeFrame.current) cancelAnimationFrame(chromeFrame.current);
+      chromeFrame.current = 0;
       removeEventListener("scroll", moveChrome);
       removeEventListener("resize", refreshChrome);
       window.visualViewport?.removeEventListener("resize", refreshChrome);
@@ -1128,7 +1140,7 @@ export default function Hacx({
         {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {links.slice(0, 4).map(({ id, label, icon: Icon }) => (
+        {links.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               aria-label={id === "explore" ? "Search" : label}
@@ -1148,7 +1160,7 @@ export default function Hacx({
       </nav>
       <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
       <button
-        className={`mobile-compose ${view.screen === "post" ? "detail-hidden" : ""}`}
+        className={`mobile-compose ${view.screen !== "home" ? "fab-hidden" : ""} ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
         onClick={() => compose()}
       >

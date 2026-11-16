@@ -16,7 +16,7 @@ import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
-import { Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
 
 export function HomeFeed({
@@ -82,6 +82,7 @@ function Feed({
     [more, setMore] = useState(true),
     [refresh, setRefresh] = useState(0),
     [newCount, setNewCount] = useState(0),
+    [newAuthors, setNewAuthors] = useState<string[]>([]),
     [social, setSocial] = useState<HacxPost[]>([]);
   const followed = [
     ...new Set([
@@ -95,8 +96,13 @@ function Feed({
   content.current = { data, social };
   const load = (index: number, fresh = false) => loadHomeFeed(feed, index, prefs.interests, followed, fresh);
   function countNew(fresh: HomeFeedPage) {
-    return fresh.items.filter(item => !content.current.data.some(old => old.id === item.id)).length
-      + (fresh.posts || []).filter(item => !content.current.social.some(old => old.id === item.id)).length;
+    const freshItems = fresh.items.filter(item => !content.current.data.some(old => old.id === item.id));
+    const freshPosts = (fresh.posts || []).filter(item => !content.current.social.some(old => old.id === item.id));
+    const authors = [...new Set([
+      ...freshItems.map(item => item.by).filter((by): by is string => !!by),
+      ...freshPosts.map(post => post.username).filter((name): name is string => !!name),
+    ])];
+    return { count: freshItems.length + freshPosts.length, authors: authors.slice(0, 3) };
   }
   useEffect(() => {
     const key = JSON.stringify([
@@ -118,7 +124,9 @@ function Feed({
         if (revalidating) {
           setSocial(prev => refreshRetainedItems(prev, d.posts || []));
           setData(prev => refreshRetainedItems(prev, d.items));
-          setNewCount(countNew(d));
+          const next = countNew(d);
+          setNewCount(next.count);
+          setNewAuthors(next.authors);
         } else {
           setSocial(prev => page === 0 ? d.posts || [] : mergeRetainedItems(prev, d.posts || []));
           setData(prev => page === 0 ? d.items : mergeRetainedItems(prev, d.items));
@@ -146,7 +154,9 @@ function Feed({
       void load(0, true).then(fresh => {
         if (!active) return;
         lastPublication.current = publication;
-        setNewCount(countNew(fresh));
+        const next = countNew(fresh);
+        setNewCount(next.count);
+        setNewAuthors(next.authors);
         setData(previous => refreshRetainedItems(previous, fresh.items));
         setSocial(previous => refreshRetainedItems(previous, fresh.posts || []));
       }).catch(() => {});
@@ -159,6 +169,7 @@ function Feed({
     setPage(0);
     setRefresh((x) => x + 1);
     setNewCount(0);
+    setNewAuthors([]);
     window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   useEffect(() => {
@@ -189,11 +200,12 @@ function Feed({
       <HomeFeedTabs feed={feed} setFeed={setFeed} active={active} focusToken={focusToken} />
       {newCount > 0 && (
         <button
-          className="new-posts"
+          className="new-posts home-new-posts"
           onClick={refreshNewPosts}
         >
-          <ArrowUp size={15} />
-          {newCount} new {newCount === 1 ? "post" : "posts"}
+          <ArrowUp size={15} aria-hidden="true" />
+          {newAuthors.length > 0 && <span className="home-new-posts-avatars" aria-hidden="true">{newAuthors.map(name => <Avatar key={name} name={name} size={20} />)}</span>}
+          <span>{newCount} new {newCount === 1 ? "story" : "stories"}</span>
         </button>
       )}
       <>
@@ -261,7 +273,6 @@ const homeTabs = [
 function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; setFeed: (v: string, fromKeyboard?: boolean) => void; active: boolean; focusToken: number }) {
   const strip = useRef<HTMLDivElement>(null);
   const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
-  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
   const lastFocusToken = useRef(0);
   // Focus the selected tab only for keyboard moves, and only from the instance
   // whose Activity is now visible. Waiting for the active render (then a frame)
@@ -273,30 +284,23 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; set
     const frame = requestAnimationFrame(() => tabRefs.current.get(feed)?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [active, focusToken, feed]);
+  // Keep the selected pill in view. The active tab is its own pill, so there is
+  // no measured sliding indicator: one offset read on feed change, and no layout
+  // reads during scroll or animation.
   useLayoutEffect(() => {
-    const update = () => {
-      const stripNode = strip.current;
-      const selected = tabRefs.current.get(feed);
-      const label = selected?.querySelector<HTMLElement>("span");
-      if (!stripNode || !selected || !label) return;
-      const stripBounds = stripNode.getBoundingClientRect();
-      const labelBounds = label.getBoundingClientRect();
-      setIndicator({ left: labelBounds.left - stripBounds.left + stripNode.scrollLeft, width: labelBounds.width });
-      const start = selected.offsetLeft;
-      const end = start + selected.offsetWidth;
-      const visibleStart = stripNode.scrollLeft;
-      const visibleEnd = visibleStart + stripNode.clientWidth;
-      if (start < visibleStart || end > visibleEnd) {
-        stripNode.scrollTo({
-          left: start < visibleStart ? start : end - stripNode.clientWidth,
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        });
-      }
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    if (strip.current) observer.observe(strip.current);
-    return () => observer.disconnect();
+    const stripNode = strip.current;
+    const selected = tabRefs.current.get(feed);
+    if (!stripNode || !selected) return;
+    const start = selected.offsetLeft;
+    const end = start + selected.offsetWidth;
+    const visibleStart = stripNode.scrollLeft;
+    const visibleEnd = visibleStart + stripNode.clientWidth;
+    if (start < visibleStart || end > visibleEnd) {
+      stripNode.scrollTo({
+        left: start < visibleStart ? start - 16 : end - stripNode.clientWidth + 16,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
   }, [feed]);
   return <div
     ref={strip}
@@ -325,8 +329,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; set
       className={feed === key ? "active" : ""}
       key={key}
       onClick={event => { event.preventDefault(); setFeed(key); }}
-    ><span>{label}</span></a>)}
-    <span className="home-tab-indicator" aria-hidden="true" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
+    ><span>{label}</span>{feed === key && <ChevronDown size={16} className="home-tab-chevron" aria-hidden="true" />}</a>)}
   </div>;
 }
 
