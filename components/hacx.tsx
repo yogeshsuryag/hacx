@@ -125,7 +125,8 @@ export default function Hacx({
     // A goBack-triggered pop is in flight. Blocks a rapid second back from
     // popping twice. Cleared with ignorePopKey on the pop, any nav, or a timer.
     backPending = useRef(false),
-    backGuardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    backGuardTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
+    focusExplore = useRef(0);
   savedRef.current = saved;
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
@@ -644,16 +645,11 @@ export default function Hacx({
       }
       if (action === "/") {
         e.preventDefault();
-        nav({ screen: "explore" });
-        setTimeout(
-          () =>
-            document
-              .querySelector<HTMLInputElement>(
-                '[data-screen="explore"]:not([hidden]) .explore-search input',
-              )
-              ?.focus(),
-          50,
-        );
+        // Let Explore focus its own input once the screen is active. A timed
+        // DOM query races nav()'s main.focus() and can target a retained, inert
+        // Explore instance; WebKit drops focus() inside an inert/hidden subtree.
+        focusExplore.current++;
+        nav({ screen: "explore" }, { focus: false });
       }
       if (action === "n") {
         e.preventDefault();
@@ -1104,7 +1100,7 @@ export default function Hacx({
               ) : screen.screen === "reader" ? (
                 <Reader id={screen.id!} />
               ) : screen.screen === "explore" ? (
-                <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} />
+                <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "profile" ? (
                 <Profile name={screen.name || user?.id || "dang"} />
               ) : screen.screen === "bookmarks" ? (
