@@ -33,6 +33,14 @@ export function HomeFeed({
   active: boolean;
 }) {
   const [visited, setVisited] = useState([feed]);
+  // Keyboard tab moves need focus re-applied after the Activity swap, once the
+  // destination feed's tablist is the visible (non-inert) one. A token keeps
+  // focus off click/back-forward driven feed changes, which manage their own.
+  const [focusToken, setFocusToken] = useState(0);
+  const changeFeed = (next: string, fromKeyboard = false) => {
+    if (fromKeyboard) setFocusToken((token) => token + 1);
+    setFeed(next);
+  };
   let tabs = visited;
   if (!visited.includes(feed)) {
     tabs = [...visited, feed];
@@ -43,7 +51,9 @@ export function HomeFeed({
       <div data-feed={tab}>
         <Feed
           feed={tab}
-          setFeed={(next) => setFeed(next)}
+          setFeed={changeFeed}
+          active={active && feed === tab}
+          focusToken={focusToken}
           initialItems={tab === initialFeed ? initialItems : []}
         />
       </div>
@@ -54,10 +64,14 @@ export function HomeFeed({
 function Feed({
   feed,
   setFeed,
+  active,
+  focusToken,
   initialItems = [],
 }: {
   feed: string;
-  setFeed: (v: string) => void;
+  setFeed: (v: string, fromKeyboard?: boolean) => void;
+  active: boolean;
+  focusToken: number;
   initialItems?: Item[];
 }) {
   const { prefs, saved, nav, user, publication } = useApp();
@@ -172,7 +186,7 @@ function Feed({
           <SlidersHorizontal size={19} />
         </button>
       </header>
-      <HomeFeedTabs feed={feed} setFeed={setFeed} />
+      <HomeFeedTabs feed={feed} setFeed={setFeed} active={active} focusToken={focusToken} />
       {newCount > 0 && (
         <button
           className="new-posts"
@@ -244,10 +258,21 @@ const homeTabs = [
   ["best", "Best"], ["ask", "Ask"], ["show", "Show"], ["job", "Jobs"],
 ] as const;
 
-function HomeFeedTabs({ feed, setFeed }: { feed: string; setFeed: (feed: string) => void }) {
+function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; setFeed: (v: string, fromKeyboard?: boolean) => void; active: boolean; focusToken: number }) {
   const strip = useRef<HTMLDivElement>(null);
   const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
   const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  const lastFocusToken = useRef(0);
+  // Focus the selected tab only for keyboard moves, and only from the instance
+  // whose Activity is now visible. Waiting for the active render (then a frame)
+  // keeps WebKit from dropping focus() into an inert/hidden outgoing tablist,
+  // and avoids racing nav()'s post-commit focus like the old DOM query did.
+  useEffect(() => {
+    if (!active || focusToken === lastFocusToken.current) return;
+    lastFocusToken.current = focusToken;
+    const frame = requestAnimationFrame(() => tabRefs.current.get(feed)?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [active, focusToken, feed]);
   useLayoutEffect(() => {
     const update = () => {
       const stripNode = strip.current;
@@ -286,11 +311,9 @@ function HomeFeedTabs({ feed, setFeed }: { feed: string; setFeed: (feed: string)
       const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
         : (Math.max(0, current) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
       const key = homeTabs[next][0];
-      setFeed(key);
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        [...document.querySelectorAll<HTMLAnchorElement>('.home-feed-tabs [role="tab"][aria-selected="true"]')]
-          .find(tab => tab.getClientRects().length)?.focus();
-      }));
+      // Update selection and ask the newly-active tablist to focus its selected
+      // tab after the commit. Selection and focus are driven by the same change.
+      setFeed(key, true);
     }}
   >
     {homeTabs.map(([key, label]) => <a
