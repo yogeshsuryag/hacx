@@ -15,7 +15,6 @@ import { Story, Comment, Poll } from "@/components/stories";
 import { Compose } from "@/components/dialogs";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
-import { backPolicy } from "@/lib/history";
 
 export function Discussion({
   id,
@@ -26,7 +25,7 @@ export function Discussion({
   initialItem?: Item;
   active?: boolean;
 }) {
-  const { nav, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
+  const { nav, goBack, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
   visible.current = active;
@@ -140,9 +139,7 @@ export function Discussion({
           className="icon-button"
           data-back
           aria-label="Go back"
-          onClick={() => {
-            backPolicy(history.state, () => history.back(), () => nav({ screen: "home" }, { replace: true }));
-          }}
+          onClick={() => goBack()}
         >
           <ArrowLeft size={21} />
         </button>
