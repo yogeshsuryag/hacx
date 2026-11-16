@@ -34,15 +34,25 @@ simple = { limit = 100, period = 60 }
 
 ## Browser journeys
 
-Run `npx playwright install chromium` once, then `npm run test:e2e` (Chromium). WebKit is optional: install with `npx playwright install webkit` and run with `HACX_E2E_WEBKIT=1 npm run test:e2e`. The offline fixture server binds to loopback on port 4179 and serves HN-shaped read data. Playwright passes `HACX_HN_FIXTURE_URL` into the dev Worker as a binding (shell variables alone are not Worker bindings); the build config only adds it for the e2e dev server, never production builds. The fixture rejects non-loopback clients and every non-GET request. It performs no Hacker News calls or writes.
+Run `npx playwright install chromium` once, then `npm run test:e2e` (Chromium, 41 journeys). WebKit is optional: install with `npx playwright install webkit` and run with `HACX_E2E_WEBKIT=1 npm run test:e2e`.
+
+Both servers bind to loopback and use fixed ports that can be overridden to avoid collisions: `HACX_E2E_FIXTURE_PORT` (default `4179`) for the offline fixture and `HACX_E2E_APP_PORT` (default `5173`) for the dev app. Playwright starts both automatically. The verified Chromium run uses:
+
+```sh
+HACX_E2E_FIXTURE_PORT=4313 HACX_E2E_APP_PORT=5313 npm run test:e2e
+```
+
+Playwright passes `HACX_HN_FIXTURE_URL` into the dev Worker as a binding (shell variables alone are not Worker bindings); the build config only adds it for the e2e dev server, never production builds. The fixture rejects non-loopback clients and every non-GET request. It performs no Hacker News calls or writes, so the journeys generate zero live HN requests.
 
 ## Check
 
 ```sh
-npm test
+npm test              # 246 unit tests in this checkout
 npm run typecheck
-npm run test:http # running local preview required; HACX_BASE_URL can override the origin
+npm run test:http     # running local preview required; HACX_BASE_URL can override the origin
+npm run test:storage  # running local preview required
 npm run build
+npm run test:e2e      # see Browser journeys above
 ```
 
 ## Source map
@@ -86,16 +96,19 @@ Typography uses a platform UI font stack instead of externally hosted fonts, fol
 
 ## Verification limits
 
-The 7 November voting check passed 183 unit tests, typechecking, a production build, and nine local Worker HTTP checks. Vote reads require the expected account, and client results are fenced by account and session epoch. A synthetic browser fixture verified existing poll selections, confirmed score changes, pending controls, account-specific selection state, error recovery, and keyboard focus after Retry. The fixture forwarded no HN writes; authenticated voting remains unverified.
+The current checkout passes 246 unit tests (`npm test`), TypeScript typechecking, and a production build, plus 41 Chromium journeys (`npm run test:e2e`) against the offline fixture. The HTTP and storage suites need a running local preview and were not part of that run. Vote reads require the expected account, and client results are fenced by account and session epoch. A synthetic browser fixture verified existing poll selections, confirmed score changes, pending controls, account-specific selection state, error recovery, and keyboard focus after Retry. The fixture forwarded no HN writes; authenticated voting remains unverified.
 
 `node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/` for IndexedDB transactions and the module service-worker protocol-version-2 handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and does not request notification permission or create a push subscription. Harness coverage is not proof of real OS notification delivery. Background implementation and production evidence gaps are summarized in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 
 Public read endpoints, security boundaries, form parsing, encryption, responsive layout, bookmark flows and archive search can be tested without credentials. A real HN sign-in and user-authorized votes/replies/submissions still require manual account verification. No test should post to HN merely to obtain a green check. Native installation and behavior must also be checked on physical iPhone/Android devices; desktop viewport checks do not prove those behaviors.
 
-Earlier isolated browser and fixture checks covered retained navigation state, offline-cache fallback, article rendering, typography and touch-target sizing at desktop phone-sized viewports. They do not establish installed PWA behavior or physical-device continuity. Real HN account actions and physical-device behavior remain unverified. These historical observations are not a current acceptance run; the last all-unit run passed 177 tests before recent URL changes, and the root project will rerun it. No later result is claimed here.
+Earlier isolated browser and fixture checks covered retained navigation state, offline-cache fallback, article rendering, typography and touch-target sizing at desktop phone-sized viewports. They do not establish installed PWA behavior or physical-device continuity. Real HN account actions and physical-device behavior remain unverified. These are historical observations, not a current acceptance run; only the 246-test unit run, typecheck, build and 41-journey Chromium run reported above were executed for this checkout.
 
-Reply discovery scans submitted contribution IDs in resumable batches. Candidates come from Algolia and are checked against HN for ownership and moderation; indexing delays or inaccessible pages can delay or limit discovery. Foreground alerts poll while Hacx is open; background push is implemented but production delivery is not configured. See [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md) for current implementation and evidence gaps. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Author forms, publication matching, lost-response recovery, concurrent attempts, and confirmation logic have structural fixture coverage. Authenticated HN forms and real mutations have not been exercised with a real account. An unmatched upstream result may leave a publication pending; checks never resend it. Other HN account-management and moderation actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
+Reply discovery scans submitted contribution IDs in resumable batches. Candidates come from Algolia and are checked against HN for ownership and moderation; indexing delays or inaccessible pages can delay or limit discovery. Foreground alerts poll while Hacx is open. Background Web Push is implemented end to end: the protected dispatch endpoint, encrypted transport, resumable discovery/outbox and the Cloudflare Worker Cron (`*/2 * * * *`) are in place, with a verified private dispatch heartbeat and an unattended Cron invocation that advanced the D1 heartbeat. Those batches were empty (no subscribed device), so no provider delivery or OS notification was observed. Real HN sign-in, live push delivery and physical-phone behavior remain unverified. See [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md) for the full push status, credentials scope and evidence gaps. Source previews fetch metadata from a restricted set of public hosts; other sources use a link card. Author forms, publication matching, lost-response recovery, concurrent attempts, and confirmation logic have structural fixture coverage. Authenticated HN forms and real mutations have not been exercised with a real account. An unmatched upstream result may leave a publication pending; checks never resend it. Other HN account-management and moderation actions remain unimplemented. See `PRODUCT.md` for scope and verification requirements.
 
 ## Hosting
 
-`.openai/hosting.json` binds this checkout to its private Sites project. Preserve the project ID. Use the Sites skill's source workflow to push the exact checked source, package it, save a version and deploy. Do not put secrets in the hosting manifest or Git.
+Two deployment paths are supported. Neither is performed by this repository automatically; deploy only on explicit approval.
+
+- **ChatGPT Sites** (this checkout's default build): `.openai/hosting.json` binds the checkout to its private Sites project. Preserve the project ID. Use the Sites skill's source workflow to push the exact checked source, package it, save a version and deploy. `npm run build` targets this path. Do not put secrets in the hosting manifest or Git.
+- **Your own Cloudflare account:** follow [docs/HOSTING.md](docs/HOSTING.md). Create the D1 database and copy its UUID into `wrangler.app.jsonc` (keep the binding name `DB`), apply migrations with `npx wrangler d1 migrations apply DB --remote --config wrangler.app.jsonc`, then build with `HACX_TARGET=cloudflare HACX_D1_DATABASE_ID='<D1 UUID>' npm run build` (this skips the Sites plugins and `.openai/hosting.json`). Set secrets with `wrangler secret put` from stdin and never place values in Git, arguments or logs. Run `npx wrangler deploy --dry-run --config wrangler.app.jsonc` before the real deploy. The app Worker serves `workers.dev` initially; set `HACX_ORIGIN` to its exact HTTPS URL for Cron push deliveries and metadata, then enable `PUSH_ENABLED` only after the origin is verified. The app Worker's Cron replaces the retired separate `scheduler/` Worker; do not deploy both.
