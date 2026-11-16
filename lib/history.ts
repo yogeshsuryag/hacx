@@ -77,6 +77,32 @@ export function isRepeatBackClick(detail: number): boolean {
   return detail > 1;
 }
 
+/**
+ * Holds the MouseEvent.detail of the click currently being dispatched. The
+ * listener records every click, but the marker expires in a macrotask, e.g.
+ * setTimeout 0 — NOT queueMicrotask, which runs between listener callbacks for
+ * trusted events, before React's delegated onClick. Expiring after the whole
+ * click dispatch means a double click on unrelated text can never leave a stale
+ * detail behind for a later keyboard, swipe, or programmatic back — those read 0.
+ * `endTask` is injected so the boundary is deterministic in tests.
+ */
+export function createBackClickTracker(endTask: (invalidate: () => void) => void) {
+  let active: { detail: number; id: number } | undefined;
+  let nextId = 0;
+  return {
+    record(detail: number) {
+      const id = ++nextId;
+      active = { detail, id };
+      endTask(() => { if (active?.id === id) active = undefined; });
+    },
+    consume(): number {
+      const detail = active?.detail ?? 0;
+      active = undefined;
+      return detail;
+    },
+  };
+}
+
 export type NavigationSnapshot = { v: 1; entries: Record<string, ScrollPosition> };
 export function readNavigationSnapshot(storage: Pick<Storage, "getItem">): NavigationSnapshot {
   try {

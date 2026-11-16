@@ -811,6 +811,32 @@ test('post detail Go back is visible and works at 390px with Home retained', asy
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
 });
 
+test('non-back double click does not swallow a later keyboard Go back', async ({ page }) => {
+  await openApp(page);
+  await openFixturePost(page);
+  const lengthAtPost = await page.evaluate(() => history.length);
+
+  // A real double click on plain text records MouseEvent.detail 2 in the
+  // capture-phase listener but never calls goBack. Its marker must expire with
+  // that click's task so the next non-pointer back is not swallowed.
+  const heading = page.locator('.screen-motion[data-active="true"] .page-header h1');
+  await expect(heading).toHaveText('Post');
+  await heading.dblclick();
+  await expect(page).toHaveURL(/post=1000/);
+
+  // Keyboard activation of the Go back control is a back without a mouse
+  // click: it must still pop exactly one screen.
+  const back = page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' });
+  await back.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+  await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(lengthAtPost);
+
+  await page.goForward();
+  await expect(page).toHaveURL(/post=1000/);
+});
+
 async function openFixturePost(page: import('@playwright/test').Page) {
   await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();

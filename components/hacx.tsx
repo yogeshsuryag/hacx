@@ -1,7 +1,7 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
-import { backPolicy, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
+import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -125,9 +125,12 @@ export default function Hacx({
     // WebKit can deliver these late (even after the next Go back), so they are
     // consumed by key instead of by a single slot or a timeout.
     ignoredPops = useRef(createBackPopGuard()),
-    // MouseEvent.detail of the most recent Go back click, read in goBack to
-    // suppress the second click of a real double click without a timer guard.
-    lastBackClickDetail = useRef(0),
+    // MouseEvent.detail of the click currently being dispatched. The tracker
+    // expires it in a macrotask (setTimeout 0) after the whole click dispatch, so
+    // only a real double click on the back control is suppressed; keyboard, swipe,
+    // and programmatic backs read 0. A microtask (queueMicrotask) would run
+    // between listener callbacks, before React's delegated onClick.
+    backClick = useRef(createBackClickTracker((fn) => { setTimeout(fn, 0); })),
     focusExplore = useRef(0);
   savedRef.current = saved;
   currentUser.current = user;
@@ -335,12 +338,13 @@ export default function Hacx({
   }, [view.screen, feed]);
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
-  // Track MouseEvent.detail for Go back clicks. A capture-phase listener runs
-  // before React's delegated onClick, so goBack reads the detail of the click
-  // that actually invoked it. Only the second click of a double click reports
-  // detail > 1; two deliberate backs on different screens each report 1.
+  // A capture-phase listener runs before React's delegated onClick, so the
+  // tracker holds the detail of the click that actually invokes goBack. The
+  // marker expires in a macrotask (setTimeout 0) after the whole click dispatch,
+  // not a microtask between listener callbacks: a double click elsewhere cannot
+  // poison a back triggered later without a click.
   useEffect(() => {
-    const captureClick = (event: MouseEvent) => { lastBackClickDetail.current = event.detail; };
+    const captureClick = (event: MouseEvent) => backClick.current.record(event.detail);
     addEventListener("click", captureClick, true);
     return () => removeEventListener("click", captureClick, true);
   }, []);
@@ -523,11 +527,9 @@ export default function Hacx({
   // history.state stale until a late popstate, which would otherwise make a
   // second deliberate back resolve the entry we just left and look like a no-op.
   // A real double click (MouseEvent.detail > 1) alone is suppressed; separate
-  // Go backs always proceed.
+  // Go backs, keyboard activation, swipes, and programmatic calls all proceed.
   const goBack = useCallback((fallback?: View) => {
-    const detail = lastBackClickDetail.current;
-    lastBackClickDetail.current = 0;
-    if (isRepeatBackClick(detail)) return;
+    if (isRepeatBackClick(backClick.current.consume())) return;
 
     const entry = currentEntry.current ?? hacxEntry(history.state);
     const target = resolveBackTarget(entry, backTargets.current);
