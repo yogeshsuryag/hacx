@@ -982,7 +982,7 @@ export default function Hacx({
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
         <strong>{view.screen === "home" ? <span className="hacx-mark">hacx<span>↗</span></span> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
-        <span className="mobile-topbar-spacer" />
+        {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {links.slice(0, 4).map(({ id, label, icon: Icon }) => (
@@ -995,7 +995,7 @@ export default function Hacx({
                 if (view.screen === id) {
                   const atTop = window.scrollY <= 2;
                   window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-                  if (atTop && id === "home") dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+                  if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
                 } else nav({ screen: id });
               }}
             >
