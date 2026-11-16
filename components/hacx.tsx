@@ -205,10 +205,9 @@ export default function Hacx({
       }
       clearSwipe();
     };
-    const cancel = () => {
-      clearSwipe();
-      clearPull();
-    };
+    // A vertical pull keeps receiving touch events after the browser cancels the
+    // pointer for scroll takeover; touchcancel is what resets the pull.
+    const cancel = () => clearSwipe();
     const suppressSwipeClick = (event: MouseEvent) => {
       if (event.detail > 0 && !swipe && main.current?.classList.contains("suppress-edge-click")) {
         main.current.classList.remove("suppress-edge-click");
@@ -220,7 +219,7 @@ export default function Hacx({
       if (swipe && swipe.start.x <= 20 && swipe.current.x - swipe.start.x > 10 && Math.abs(swipe.current.y - swipe.start.y) <= swipe.current.x - swipe.start.x) main.current?.classList.add("suppress-edge-click");
     };
     const touchStart = (event: TouchEvent) => {
-      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || view.screen !== "home" || event.touches.length !== 1) return;
+      if (refreshing || drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || view.screen !== "home" || event.touches.length !== 1) return;
       const touch = event.touches[0];
       pull = startPullRefresh(touch.clientX, touch.clientY, window.scrollY <= 2);
     };
