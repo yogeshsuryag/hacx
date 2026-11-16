@@ -126,9 +126,11 @@ export default function Hacx({
     // consumed by key instead of by a single slot or a timeout.
     ignoredPops = useRef(createBackPopGuard()),
     // MouseEvent.detail of the click currently being dispatched. The tracker
-    // expires it at the end of that task, so only a real double click on the
-    // back control is suppressed; keyboard, swipe, and programmatic backs read 0.
-    backClick = useRef(createBackClickTracker(queueMicrotask)),
+    // expires it in a macrotask (setTimeout 0) after the whole click dispatch, so
+    // only a real double click on the back control is suppressed; keyboard, swipe,
+    // and programmatic backs read 0. A microtask (queueMicrotask) would run
+    // between listener callbacks, before React's delegated onClick.
+    backClick = useRef(createBackClickTracker((fn) => { setTimeout(fn, 0); })),
     focusExplore = useRef(0);
   savedRef.current = saved;
   currentUser.current = user;
@@ -338,8 +340,9 @@ export default function Hacx({
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   // A capture-phase listener runs before React's delegated onClick, so the
   // tracker holds the detail of the click that actually invokes goBack. The
-  // marker expires at the end of the click's task: a double click elsewhere
-  // cannot poison a back triggered later without a click.
+  // marker expires in a macrotask (setTimeout 0) after the whole click dispatch,
+  // not a microtask between listener callbacks: a double click elsewhere cannot
+  // poison a back triggered later without a click.
   useEffect(() => {
     const captureClick = (event: MouseEvent) => backClick.current.record(event.detail);
     addEventListener("click", captureClick, true);
