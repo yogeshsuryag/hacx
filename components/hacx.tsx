@@ -142,11 +142,20 @@ export default function Hacx({
       document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
       previousY = y;
     };
+    // Single source of truth for the swiping visual state. Every terminal path
+    // (release, cancel, progress back to zero, capture loss, screen change) runs
+    // this so the active/previous screens never keep the transform/animation:none
+    // overrides after the gesture is over.
+    const resetSwipeVisuals = () => {
+      const column = main.current;
+      if (!column) return;
+      column.classList.remove("edge-swiping", "home-swiping");
+      column.style.removeProperty("--edge-swipe");
+      column.style.removeProperty("--home-swipe");
+    };
     const clearSwipe = () => {
       swipe = null;
-      main.current?.classList.remove("edge-swiping", "home-swiping");
-      main.current?.style.removeProperty("--edge-swipe");
-      main.current?.style.removeProperty("--home-swipe");
+      resetSwipeVisuals();
     };
     const clearPull = () => {
       pull = null;
@@ -184,8 +193,8 @@ export default function Hacx({
           main.current?.classList.add("edge-swiping");
           main.current?.style.setProperty("--edge-swipe", `${progress}px`);
         } else {
-          main.current?.classList.remove("edge-swiping");
-          main.current?.style.removeProperty("--edge-swipe");
+          // Dragged back to the start (or beyond): no swipe progress to show.
+          resetSwipeVisuals();
         }
       } else if (view.screen === "home" && Math.abs(swipe.current.x - swipe.start.x) > 10 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
         main.current?.classList.add("home-swiping");
@@ -196,15 +205,22 @@ export default function Hacx({
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
       const startX = swipe.start.x;
-      if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
-        const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
-        if (back) back.click();
-        else history.back();
-      } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
-        const nextTab = swipe.current.x < startX ? 1 : 0;
-        main.current?.querySelectorAll<HTMLButtonElement>(".home-feed-tabs [role=tab]")[nextTab]?.click();
+      try {
+        if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
+          const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
+          if (back) back.click();
+          else history.back();
+        } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
+          const nextTab = swipe.current.x < startX ? 1 : 0;
+          main.current?.querySelectorAll<HTMLButtonElement>(".home-feed-tabs [role=tab]")[nextTab]?.click();
+        }
+      } finally {
+        // Below the threshold, removing the swiping visuals lets the active
+        // screen spring back via the CSS transform transition. Past the
+        // threshold the back click already changes screens; either way the
+        // inline progress variables and class must not outlive the gesture.
+        clearSwipe();
       }
-      clearSwipe();
     };
     // A vertical pull keeps receiving touch events after the browser cancels the
     // pointer for scroll takeover; touchcancel is what resets the pull.
@@ -251,7 +267,11 @@ export default function Hacx({
         clearPull();
       }
     };
-    const touchCancel = () => clearPull();
+    const touchCancel = () => {
+      // A canceled touch can end an edge/home swipe without a pointerup.
+      clearSwipe();
+      clearPull();
+    };
     const refreshComplete = (event: Event) => {
       if ((event as CustomEvent<{ feed?: string }>).detail?.feed !== feed) return;
       refreshing = false;
@@ -274,6 +294,9 @@ export default function Hacx({
     addEventListener("pointerup", clickAfterEdgeSwipe, { capture: true, passive: true });
     addEventListener("pointerup", up, { passive: true });
     addEventListener("pointercancel", cancel, { passive: true });
+    // Touch pointers are implicitly captured; losing that capture (including
+    // the normal pointerup teardown) is a terminal path for an active swipe.
+    addEventListener("lostpointercapture", cancel, { passive: true });
     addEventListener("click", suppressSwipeClick, { capture: true });
     moveChrome();
     return () => {
@@ -292,6 +315,7 @@ export default function Hacx({
       removeEventListener("pointerup", clickAfterEdgeSwipe, true);
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", cancel);
+      removeEventListener("lostpointercapture", cancel);
       removeEventListener("click", suppressSwipeClick, true);
       clearSwipe();
     };
