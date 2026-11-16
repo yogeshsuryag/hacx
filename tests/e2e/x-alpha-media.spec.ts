@@ -19,6 +19,40 @@ async function routePreview(page: import("@playwright/test").Page) {
   );
 }
 
+// Explicit intrinsic size so the viewer can frame the image by natural aspect.
+function svgDataUrl(width: number, height: number) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#e33"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+async function routePreviewImage(
+  page: import("@playwright/test").Page,
+  image: string,
+) {
+  await page.route(
+    (url) => url.pathname === "/api/preview",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ image, description: "Fixture preview" }),
+      }),
+  );
+}
+
+async function openLoadedFirstImage(page: import("@playwright/test").Page) {
+  const image = await openFirstImage(page);
+  const thumb = page.locator(".link-card .source-image img").first();
+  await expect
+    .poll(() => thumb.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await image.click();
+  await expect(page.locator(".x-viewer-clip")).toHaveClass(/is-open/, {
+    timeout: 3000,
+  });
+  return page.getByRole("dialog", { name: "Image" });
+}
+
 async function openFirstImage(page: import("@playwright/test").Page) {
   const image = page.locator(".link-card .source-image img").first();
   await expect(image).toBeVisible({ timeout: 15000 });
@@ -85,6 +119,32 @@ test("image viewer opens instantly with reduced motion", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+test("landscape image opens full-width at its natural 2:1 aspect", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await routePreviewImage(page, svgDataUrl(200, 100));
+  await page.goto("/");
+  const dialog = await openLoadedFirstImage(page);
+  const box = await dialog.locator("img").boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(412 - 2);
+  expect(Math.abs(box!.height - box!.width / 2)).toBeLessThanOrEqual(3);
+});
+
+test("portrait image is height-limited and centred", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await routePreviewImage(page, svgDataUrl(200, 400));
+  await page.goto("/");
+  const dialog = await openLoadedFirstImage(page);
+  const box = await dialog.locator("img").boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeLessThanOrEqual(915 - 120 + 2);
+  expect(box!.height).toBeGreaterThan(0);
+  expect(Math.abs(box!.x + box!.width / 2 - 412 / 2)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box!.y + box!.height / 2 - 915 / 2)).toBeLessThanOrEqual(2);
 });
 
 test("feed skeleton shows the avatar circle and media block while loading", async ({
