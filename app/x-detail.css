@@ -51,7 +51,7 @@
 .x-detail .comment-children .comment-subtree { margin-left:0; }
 .x-detail .load-replies { color:var(--orange); min-height:44px; }
 .x-detail .load-replies .thread-line { display:none; }
-.mobile-compose.detail-hidden, body:has(.x-detail) .mobile-compose { display:none!important; }
+.mobile-compose.detail-hidden { display:none!important; }
 .x-detail .inline-composer .quoted-post { display:none; }
 @media (max-width: 700px) { .x-detail .detail-reply-dock { left:0; } }
 @media (prefers-reduced-motion: reduce) { .x-detail *, .x-detail *::before, .x-detail *::after { scroll-behavior:auto!important; transition-duration:0.01ms!important; animation-duration:0.01ms!important; } }
