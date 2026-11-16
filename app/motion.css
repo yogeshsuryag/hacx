@@ -1,13 +1,13 @@
 /* Screen transitions. Only transform/opacity animate; will-change is added for
    the duration of a transition via data-animating and removed by ScreenCache. */
 .screen-motion[data-direction="push"][data-active="true"] {
-  animation: screen-push-in 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation: screen-push-in 300ms cubic-bezier(.2,.8,.2,1);
 }
 .screen-motion[data-direction="pop"][data-active="true"] {
-  animation: screen-pop-in 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation: screen-pop-in 300ms cubic-bezier(.2,.8,.2,1);
 }
 .screen-motion[data-direction="neutral"][data-active="true"] {
-  animation: screen-crossfade 50ms ease-out both;
+  animation: screen-crossfade 50ms ease-out;
 }
 .screen-motion[data-outgoing="true"] {
   visibility: visible;
@@ -93,8 +93,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     background: rgba(0,0,0,.4);
     animation: sheet-backdrop-in 250ms ease-out both;
   }
-  .story-menu .popover,
-  .comment-menu .popover {
+  .popover.menu-sheet {
     position: fixed;
     left: 0;
     right: 0;
@@ -111,8 +110,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     transform-origin: bottom center;
     animation: menu-sheet-in 250ms cubic-bezier(.2,.8,.2,1) both;
   }
-  .story-menu .popover::before,
-  .comment-menu .popover::before {
+  .popover.menu-sheet::before {
     content: "";
     display: block;
     width: 36px;
@@ -121,10 +119,8 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     border-radius: 999px;
     background: var(--line);
   }
-  .story-menu .popover > button,
-  .story-menu .popover > a,
-  .comment-menu .popover > button,
-  .comment-menu .popover > a {
+  .popover.menu-sheet > button,
+  .popover.menu-sheet > a {
     font-size: 15px;
     min-height: 52px;
     border-radius: 12px;
@@ -132,8 +128,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
   }
 }
 @media (min-width: 601px) {
-  .story-menu .popover,
-  .comment-menu .popover {
+  .popover.menu-sheet {
     transform-origin: top right;
     animation: popover-in 150ms ease-out both;
   }

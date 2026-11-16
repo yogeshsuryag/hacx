@@ -137,6 +137,9 @@ export function Discussion({
   // listener, rAF-batched, toggles a class; CSS does the transform/opacity.
   useEffect(() => {
     if (!active || inlineReply || !data) return;
+    // The hide/show pill is the phone layout from the motion spec; desktop
+    // keeps the ordinary in-flow-style dock and must not move under the cursor.
+    if (!window.matchMedia("(max-width: 600px)").matches) return;
     pillRef.current?.classList.remove("is-hidden");
     let frame = 0, queued = false, lastY = window.scrollY;
     const onScroll = () => {
@@ -144,8 +147,11 @@ export function Discussion({
       queued = true;
       frame = requestAnimationFrame(() => {
         const y = window.scrollY;
-        if (y > lastY + 2) pillRef.current?.classList.add("is-hidden");
-        else if (y < lastY - 2) pillRef.current?.classList.remove("is-hidden");
+        // Near the top, keep the pill put: scroll-into-view and focus handling
+        // must not make it disappear from under a tap.
+        if (y < 40) pillRef.current?.classList.remove("is-hidden");
+        else if (y > lastY + 8) pillRef.current?.classList.add("is-hidden");
+        else if (y < lastY - 8) pillRef.current?.classList.remove("is-hidden");
         lastY = y;
         queued = false;
       });

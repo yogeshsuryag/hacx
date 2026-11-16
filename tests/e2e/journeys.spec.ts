@@ -628,8 +628,9 @@ test('composer sheet opens, draft discard confirms, and authenticated post reach
   await page.keyboard.press('n');
   const title = page.getByRole('textbox', { name: 'Post title' });
   await expect(title).toBeVisible();
-  await expect(title).toHaveAttribute('placeholder', 'Title');
-  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+  await expect(title).toHaveAttribute('placeholder', "What's happening?");
+  // The sheet uses an X close button instead of the old text Cancel button.
+  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Create post' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
   await expect(page.getByText('Posting to Hacker News')).toBeVisible();

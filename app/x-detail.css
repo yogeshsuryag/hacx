@@ -25,7 +25,8 @@
 .x-detail .reply-prompt-icons { display:inline-flex; align-items:center; gap:10px; color:var(--orange); }
 .x-detail .reply-prompt.is-hidden { transform:translateY(80px); opacity:0; pointer-events:none; }
 .x-detail .reply-prompt:active:not(.is-hidden) { transform:scale(.97); }
-.x-detail .detail-reply-dock { position:fixed; z-index:20; bottom:calc(88px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); left:max(0px, calc((100vw - 600px)/2)); width:min(600px,100vw); padding:0 16px; }
+.x-detail .detail-reply-dock { position:fixed; z-index:20; bottom:calc(49px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); left:max(0px, calc((100vw - 600px)/2)); width:min(600px,100vw); padding:0 16px; }
+@media (max-width: 600px) { .x-detail .detail-reply-dock { bottom:calc(88px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); } }
 .x-detail .detail-reply-inline { margin:12px 16px 24px; padding:12px; border:1px solid var(--xd-line); border-radius:16px; background:var(--xd-bg); }
 .x-detail .detail-reply-inline .inline-composer { max-height:calc(var(--composer-viewport-height,100dvh) - 150px); border:0; background:transparent; }
 .x-detail .detail-reply-inline .composer { padding:0; }

@@ -39,8 +39,10 @@ export function ScreenCache({
   const previousScreenKey = retained.length > 1 ? screenKey(retained[retained.length - 2]) : null;
   return retained.map((screen) => {
     const key = screenKey(screen), active = key === screenKey(view), previous = key === previousScreenKey;
-    // will-change only exists while a transition is actually running.
-    const animating = Boolean(outgoing) && (active || outgoing === key);
+    // Only the outgoing screen gets will-change: the active one is composited
+    // by its animation already, and will-change would make it a containing
+    // block for the fixed reply pill during the transition.
+    const animating = Boolean(outgoing) && outgoing === key;
     return (
       <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} data-animating={animating} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
         {children(screen, active)}

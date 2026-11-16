@@ -3,6 +3,7 @@ import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   Bookmark,
   BookOpen,
@@ -29,10 +30,12 @@ import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 import { viewURL } from "@/lib/client";
 
 function MenuPopover({ close, children }: { close: () => void; children: ReactNode }) {
-  return <>
+  // Portalled to the body so the mobile bottom sheet is positioned against the
+  // viewport, not against a post cell with paint containment.
+  return createPortal(<div onPointerDown={event => event.stopPropagation()}>
     <div className="menu-sheet-backdrop" aria-hidden="true" onClick={close} />
-    <div className="popover" role="menu">{children}</div>
-  </>;
+    <div className="popover menu-sheet" role="menu">{children}</div>
+  </div>, document.body);
 }
 
 function PopIcon({ on, children }: { on: boolean; children: ReactNode }) {
