@@ -25,6 +25,10 @@
   overflow: hidden;
   animation: x-compose-in 300ms cubic-bezier(.2,.8,.2,1);
 }
+:root[data-theme="dark"] .dialog.composer-dialog { background: #16181c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dialog.composer-dialog { background: #16181c; }
+}
 .dialog.composer-dialog::backdrop {
   background: rgba(0,0,0,.4);
   backdrop-filter: none;

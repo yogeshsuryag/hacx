@@ -33,13 +33,24 @@ test.afterEach(() => {
 
 test('opening a post pushes, marks the previous screen outgoing, and Back pops', async ({ page }) => {
   await openApp(page);
+  // The outgoing state only lives for the length of the slide; record it
+  // synchronously so a slow machine cannot make the assertion miss the window.
+  await page.evaluate(() => {
+    const state = window as unknown as { __sawOutgoing?: boolean; __stopOutgoingWatch?: () => void };
+    state.__sawOutgoing = false;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('.screen-motion[data-outgoing="true"]')) state.__sawOutgoing = true;
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-outgoing'] });
+    state.__stopOutgoingWatch = () => observer.disconnect();
+  });
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
   await expect(page).toHaveURL(/post=1000/);
 
   const active = page.locator('.screen-motion[data-active="true"]');
   await expect(active).toHaveAttribute('data-direction', 'push');
-  await page.waitForFunction(() => !!document.querySelector('.screen-motion[data-outgoing="true"]'), null, { timeout: 3000 });
-  await expect(page.locator('.screen-motion[data-outgoing="true"]')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sawOutgoing?: boolean }).__sawOutgoing)).toBe(true);
+  await page.evaluate(() => (window as unknown as { __stopOutgoingWatch?: () => void }).__stopOutgoingWatch?.());
   expect(await active.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.3s');
   await expect(page.locator('.screen-motion[data-outgoing="true"]')).toHaveCount(0, { timeout: 3000 });
 
