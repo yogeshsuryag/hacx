@@ -1,7 +1,7 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
-import { backPolicy, createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
+import { backPolicy, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -121,11 +121,13 @@ export default function Hacx({
     // in-app back controls restore the destination immediately instead of
     // waiting for the browser's asynchronous popstate (unreliable in WebKit).
     backTargets = useRef<Record<string, { view: View; entry: ReturnType<typeof hacxEntry> }>>({}),
-    ignorePopKey = useRef<string | null>(null),
-    // A goBack-triggered pop is in flight. Blocks a rapid second back from
-    // popping twice. Cleared with ignorePopKey on the pop, any nav, or a timer.
-    backPending = useRef(false),
-    backGuardTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
+    // Popstates for destinations we already applied synchronously in goBack.
+    // WebKit can deliver these late (even after the next Go back), so they are
+    // consumed by key instead of by a single slot or a timeout.
+    ignoredPops = useRef(createBackPopGuard()),
+    // MouseEvent.detail of the most recent Go back click, read in goBack to
+    // suppress the second click of a real double click without a timer guard.
+    lastBackClickDetail = useRef(0),
     focusExplore = useRef(0);
   savedRef.current = saved;
   currentUser.current = user;
@@ -333,26 +335,19 @@ export default function Hacx({
   }, [view.screen, feed]);
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
-  // Guard state for the in-app Go back pop. ignorePopKey suppresses only the
-  // exact popstate whose view was already applied synchronously; backPending
-  // stops a double-tap from popping a second screen. Both are always cleared
-  // together, including by a short timer for bfcache/no-op backs with no pop.
-  const clearBackGuard = useCallback(() => {
-    ignorePopKey.current = null;
-    backPending.current = false;
-    if (backGuardTimer.current) {
-      clearTimeout(backGuardTimer.current);
-      backGuardTimer.current = null;
-    }
+  // Track MouseEvent.detail for Go back clicks. A capture-phase listener runs
+  // before React's delegated onClick, so goBack reads the detail of the click
+  // that actually invoked it. Only the second click of a double click reports
+  // detail > 1; two deliberate backs on different screens each report 1.
+  useEffect(() => {
+    const captureClick = (event: MouseEvent) => { lastBackClickDetail.current = event.detail; };
+    addEventListener("click", captureClick, true);
+    return () => removeEventListener("click", captureClick, true);
   }, []);
-  const armBackGuard = useCallback((key: string | null) => {
-    ignorePopKey.current = key;
-    backPending.current = true;
-    if (backGuardTimer.current) clearTimeout(backGuardTimer.current);
-    backGuardTimer.current = setTimeout(clearBackGuard, 1000);
-  }, [clearBackGuard]);
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
-    clearBackGuard();
+    // A fresh in-app navigation makes any outstanding optimistic-back pops
+    // stale; their popstates must no longer be swallowed.
+    ignoredPops.current.clear();
     chromeHidden.current = false;
     document.querySelector(".app-shell")?.classList.remove("chrome-hidden");
     document.querySelector(".mobile-nav")?.classList.remove("chrome-hidden");
@@ -396,7 +391,7 @@ export default function Hacx({
       restoreScroll(main.current, positions.current[viewURL(v)]);
       if (options?.focus !== false) main.current?.focus({ preventScroll: true });
     });
-  }, [clearBackGuard]);
+  }, []);
   // Shared view application for browser pops and in-app back navigation, so
   // both restore feed/search state and the active screen identically.
   const restoreView = useCallback((source: View) => {
@@ -493,30 +488,11 @@ export default function Hacx({
     const handlePop = (event: PopStateEvent) => {
       if (location.pathname !== "/") return;
       event.stopImmediatePropagation();
-      // An in-app back button already applied the destination view before
-      // history.back() dispatched this event. Ignore only that exact entry so
-      // a deferred WebKit traversal cannot re-apply or override a newer view;
-      // every other pop follows the normal browser path.
-      if (ignorePopKey.current && hacxEntry(event.state)?.key === ignorePopKey.current) {
-        // The matching pop arrived: clear the guard so it cannot swallow a
-        // later, unrelated pop (the view was already applied by goBack).
-        ignorePopKey.current = null;
-        backPending.current = false;
-        if (backGuardTimer.current) {
-          clearTimeout(backGuardTimer.current);
-          backGuardTimer.current = null;
-        }
-        return;
-      }
-      if (backPending.current) {
-        // A pop resolved the pending back (the history.back fallback path, or
-        // an unrelated traversal): drop the guard before the normal restore.
-        backPending.current = false;
-        if (backGuardTimer.current) {
-          clearTimeout(backGuardTimer.current);
-          backGuardTimer.current = null;
-        }
-      }
+      // An in-app back already applied this destination synchronously. Consume
+      // its popstate by key whenever WebKit delivers it (possibly long after,
+      // and after a second back) so a late pop cannot re-apply an older view.
+      // Every other traversal — including Forward — follows the normal path.
+      if (ignoredPops.current.consumePop(hacxEntry(event.state)?.key)) return;
       pop(event);
     };
     const on = () => setOnline(true),
@@ -541,32 +517,35 @@ export default function Hacx({
   }, []);
   // In-app back controls prefer the retained destination so WebKit/Safari does
   // not leave the URL back but the detail screen still rendered: the view is
-  // applied synchronously, history.back() runs for native forward, and the one
-  // matching popstate is ignored. When there is no retained destination (for
-  // example after a reload on a deep entry) the original backPolicy semantics
-  // still apply: real in-app history goes back through history.back() and lets
-  // the normal popstate restore the view; only a first entry/deep link replaces
-  // with the screen's fallback. A pending pop blocks a rapid second back.
+  // applied synchronously, history.back() runs for native forward, and that
+  // destination's popstate is consumed whenever it arrives. The source entry is
+  // the app's own currentEntry, not the browser's history.state — WebKit keeps
+  // history.state stale until a late popstate, which would otherwise make a
+  // second deliberate back resolve the entry we just left and look like a no-op.
+  // A real double click (MouseEvent.detail > 1) alone is suppressed; separate
+  // Go backs always proceed.
   const goBack = useCallback((fallback?: View) => {
-    if (backPending.current) return;
-    const entry = hacxEntry(history.state);
-    const target = entry && entry.index > 0 ? backTargets.current[entry.key] : undefined;
+    const detail = lastBackClickDetail.current;
+    lastBackClickDetail.current = 0;
+    if (isRepeatBackClick(detail)) return;
+
+    const entry = currentEntry.current ?? hacxEntry(history.state);
+    const target = resolveBackTarget(entry, backTargets.current);
     if (!target) {
-      backPolicy(history.state, () => {
-        armBackGuard(null);
-        history.back();
-      }, () => nav(fallback || { screen: "home" }, { replace: true }));
+      // No retained destination (e.g. after a reload on a deep entry): let the
+      // browser's pop restore the view, or replace a first entry with Home.
+      backPolicy({ hacx: entry }, () => history.back(), () => nav(fallback || { screen: "home" }, { replace: true }));
       return;
     }
     if (currentEntry.current) {
       positions.current[currentEntry.current.key] = captureScroll(main.current);
       writeNavigationSnapshot(sessionStorage, positions.current);
     }
-    armBackGuard(target.entry?.key ?? null);
+    ignoredPops.current.arm(target.entry?.key ?? null);
     history.back();
     currentEntry.current = target.entry;
     restoreView(target.view);
-  }, [nav, restoreView, armBackGuard]);
+  }, [nav, restoreView]);
   useEffect(() => {
     if (!ready) return;
     saveLocal("hacx-preferences", prefs);
