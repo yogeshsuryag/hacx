@@ -735,6 +735,68 @@ test('post detail shows an attached reply entry that prompts guests to sign in',
   await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });
 
+test('saved searches survive reload, reopen, and remove', async ({ page }) => {
+  await authenticateFixture(page);
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search Hacker News' });
+  const query = `fixture-${crypto.randomUUID().slice(0, 8)}`;
+  await search.fill(query);
+  await search.press('Enter');
+  await expect(page.getByRole('button', { name: 'Save search' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save search' }).click();
+  await expect(page.getByRole('status').getByText('Search saved')).toBeVisible();
+
+  await page.goto('/?view=explore');
+  await page.reload();
+  const section = page.locator('.saved-searches');
+  await expect(section.getByRole('heading', { name: 'Saved searches' })).toBeVisible();
+  const row = section.locator('.saved-search-row').filter({ hasText: query });
+  await expect(row).toBeVisible();
+  await expect(row.locator('.saved-search-hit')).toBeVisible();
+
+  await row.locator('.saved-search-hit').click();
+  await expect(search).toHaveValue(query);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  const reopened = section.locator('.saved-search-row').filter({ hasText: query });
+  await expect(reopened.getByRole('button', { name: 'Search options' })).toBeVisible();
+  await reopened.getByRole('button', { name: 'Search options' }).click();
+  await expect(reopened.getByRole('menuitem', { name: 'Remove search' })).toBeVisible();
+  await reopened.getByRole('menuitem', { name: 'Remove search' }).click();
+  await expect(section.getByText(query)).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Explore', exact: true }).click();
+  await expect(page.locator('.saved-searches').getByText(query)).toHaveCount(0);
+});
+
+test('quotes and reposts render on profiles and in Following', async ({ page }) => {
+  await authenticateFixture(page);
+  await openApp(page);
+  const text = `Fixture quote ${crypto.randomUUID()}`;
+  const created = await page.evaluate(async (body) => {
+    const response = await fetch('/api/social', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response.ok;
+  }, { action: 'quote', id: 1000, text, owner: 'fixture' });
+  expect(created).toBe(true);
+
+  await page.goto('/?user=fixture');
+  await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
+  await page.getByRole('tab', { name: 'Reposts & quotes' }).click();
+  const profilePost = page.locator('.social-post').filter({ hasText: text });
+  await expect(profilePost).toBeVisible();
+  await expect(profilePost).toContainText('quoted');
+
+  await page.goto('/?feed=following');
+  await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+  const followingPost = page.locator('.social-post').filter({ hasText: text });
+  await expect(followingPost).toBeVisible();
+});
+
 test('post detail Go back is visible and works at 390px with Home retained', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);

@@ -42,6 +42,7 @@ import {
   syncAccount,
   invalidatePublicReads,
   updateSavedItem,
+  savedSearchEntry,
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
 import { Avatar, Dialog, useDismissMenu } from "@/components/common";
@@ -728,6 +729,20 @@ export default function Hacx({
     );
     notice(remove ? `Unfollowed ${name}` : `Following ${name}`);
   }
+  function saveSearch(query: string) {
+    const entry = savedSearchEntry(query);
+    if (!entry) return;
+    persist(entry);
+    notice("Search saved");
+  }
+  function removeSearch(target: string) {
+    const entry = savedRef.current.find(
+      (s) => s.kind === "search" && s.target === target,
+    );
+    if (!entry) return;
+    persist(entry, true);
+    notice("Search removed");
+  }
   async function vote(i: Item, undo = false) {
     if (!user) {
       setLogin(true);
@@ -854,6 +869,8 @@ export default function Hacx({
     login: () => setLogin(true),
     bookmark,
     follow,
+    saveSearch,
+    removeSearch,
     vote,
     compose,
     markRead,

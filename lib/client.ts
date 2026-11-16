@@ -8,6 +8,13 @@ export type Saved = {
   created: number;
 };
 
+export function savedSearchEntry(query: string): Saved | null {
+  const target = query.trim();
+  return target
+    ? { kind: "search", target, data: { query: target }, created: Date.now() }
+    : null;
+}
+
 export function updateSavedItem(saved: Saved[], item: Item): Saved[] {
   return saved.map(entry => {
     if (!["bookmark", "read"].includes(entry.kind) || entry.target !== String(item.id)) return entry;
