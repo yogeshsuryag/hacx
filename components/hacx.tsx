@@ -6,7 +6,7 @@ import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, typ
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import {
   Home,
   Search,
@@ -117,6 +117,10 @@ export default function Hacx({
     sessionEpoch = useRef(0),
     voteOrdering = useRef(createVoteOrdering()),
     chromeHidden = useRef(false),
+    // Baseline for the scroll-chrome tracker, shared by the passive scroll
+    // listener and the screen-change layout effect so a restored scroll jump
+    // cannot read like a fresh downward scroll.
+    previousY = useRef(0),
     // Maps a pushed history entry's key to the view/entry it replaced. Lets the
     // in-app back controls restore the destination immediately instead of
     // waiting for the browser's asynchronous popstate (unreliable in WebKit).
@@ -137,12 +141,20 @@ export default function Hacx({
   drawerOpenRef.current = drawerOpen;
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
+  // The mobile topbar is unmounted on detail screens and remounted on Back as a
+  // fresh element. Toggling all three chrome pieces through one helper keeps
+  // them in sync no matter which element the current screen happens to render.
+  const applyChrome = useCallback((hidden: boolean) => {
+    chromeHidden.current = hidden;
+    for (const selector of [".app-shell", ".mobile-topbar", ".mobile-nav"]) {
+      document.querySelector(selector)?.classList.toggle("chrome-hidden", hidden);
+    }
+  }, []);
   useEffect(() => {
     let swipe: Swipe | null = null;
     let pull: PullRefresh | null = null;
     let refreshing = false;
-    let previousY = window.scrollY;
-    const shell = document.querySelector(".app-shell");
+    previousY.current = window.scrollY;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const finePointer = matchMedia("(pointer: fine)");
     const moveChrome = () => {
@@ -152,11 +164,9 @@ export default function Hacx({
       const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
       if (keepVisible) chromeHidden.current = false;
       const y = window.scrollY;
-      if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY, y);
-      shell?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
-      document.querySelector(".mobile-topbar")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
-      document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
-      previousY = y;
+      if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY.current, y);
+      applyChrome(chromeHidden.current && !keepVisible);
+      previousY.current = y;
     };
     // Single source of truth for the swiping visual state. Every terminal path
     // (release, cancel, progress back to zero, capture loss, screen change) runs
@@ -335,7 +345,7 @@ export default function Hacx({
       removeEventListener("click", suppressSwipeClick, true);
       clearSwipe();
     };
-  }, [view.screen, feed]);
+  }, [view.screen, feed, applyChrome]);
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   // A capture-phase listener runs before React's delegated onClick, so the
@@ -352,9 +362,8 @@ export default function Hacx({
     // A fresh in-app navigation makes any outstanding optimistic-back pops
     // stale; their popstates must no longer be swallowed.
     ignoredPops.current.clear();
-    chromeHidden.current = false;
-    document.querySelector(".app-shell")?.classList.remove("chrome-hidden");
-    document.querySelector(".mobile-nav")?.classList.remove("chrome-hidden");
+    applyChrome(false);
+    previousY.current = window.scrollY;
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
       v = { ...v, feed: selected };
@@ -393,9 +402,10 @@ export default function Hacx({
     requestAnimationFrame(() => {
       if (viewURL(currentView.current) !== viewURL(v)) return;
       restoreScroll(main.current, positions.current[viewURL(v)]);
+      previousY.current = window.scrollY;
       if (options?.focus !== false) main.current?.focus({ preventScroll: true });
     });
-  }, []);
+  }, [applyChrome]);
   // Shared view application for browser pops and in-app back navigation, so
   // both restore feed/search state and the active screen identically.
   const restoreView = useCallback((source: View) => {
@@ -416,9 +426,18 @@ export default function Hacx({
     setView(v);
     requestAnimationFrame(() => {
       restoreScroll(main.current, positions.current[currentEntry.current?.key || ""]);
+      previousY.current = window.scrollY;
       main.current?.focus({ preventScroll: true });
     });
   }, []);
+  // Every route change — in-app nav, Go back, browser Back/Forward, swipe-back —
+  // ends in a setView. Show the full chrome again (the topbar remounts on the
+  // tab screens) and rebaseline the tracker before the restore scroll fires, so
+  // returning to a retained position does not immediately collapse the header.
+  useLayoutEffect(() => {
+    applyChrome(false);
+    previousY.current = window.scrollY;
+  }, [viewURL(view), applyChrome]);
   async function sync(u: { id: string }, importGuest = false) {
     const epoch = sessionEpoch.current;
     const remote = await syncAccount(u.id, importGuest);
