@@ -15,7 +15,6 @@ import {
   ChevronRight,
   ChevronDown,
   PenLine,
-  Clock,
   CalendarDays,
   MoreHorizontal,
   Share2,
@@ -91,8 +90,35 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
   );
 }
 
+function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
+  target: string;
+  menu: boolean;
+  onOpen: () => void;
+  onToggleMenu: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className={`saved-search-row${menu ? " menu-open" : ""}`}>
+      <button className="saved-search-hit" onClick={onOpen}>
+        <Search size={18} />
+        <span>{target}</span>
+        <ChevronRight size={17} />
+      </button>
+      <div className="saved-search-menu">
+        <button className="icon-button" aria-label="Search options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
+        {menu && (
+          <div className="popover" role="menu">
+            <button role="menuitem" onClick={onOpen}>Open search</button>
+            <button role="menuitem" onClick={onRemove}>Remove search</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
-  const { nav, saved, notice, user, bookmark } = useApp();
+  const { nav, saved, bookmark, saveSearch, removeSearch } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const previousQuery = useRef(initialQuery);
   const [query, setQuery] = useState(initialQuery),
@@ -110,7 +136,8 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     [focused, setFocused] = useState(false),
     [filtersOpen, setFiltersOpen] = useState(false),
     [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
-    [trendMenu, setTrendMenu] = useState<number | null>(null);
+    [trendMenu, setTrendMenu] = useState<number | null>(null),
+    [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null);
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
     if (previousQuery.current !== state.q) setQuery(state.q);
@@ -132,6 +159,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     setPage(0);
     setExploreTab(tab);
     setTrendMenu(null);
+    setSavedSearchMenu(null);
     nav({ screen: "explore", tab: exploreTabSlug(tab), ...state }, { focus: false });
   }
   useEffect(() => {
@@ -275,45 +303,26 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
             : ""}
         </span>
         {search && !topicSearch && (
-          <button
-            onClick={async () => {
-              if (!user) {
-                notice("Sign in to save searches across devices");
-                return;
-              }
-              try {
-                await api("/api/social", {
-                  kind: "search",
-                  target: search,
-                  data: { query: search },
-                });
-                notice("Search saved");
-              } catch (e) {
-                notice((e as Error).message);
-              }
-            }}
-          >
+          <button onClick={() => saveSearch(search)}>
             <Plus size={14} />
             Save search
           </button>
         )}
       </div>
-      {!search && saved.some((s) => s.kind === "search") && (
-        <div className="topic-pills explore-saved-searches">
-          {saved
-            .filter((s) => s.kind === "search")
-            .map((s) => (
-              <button
-                key={s.target}
-                onClick={() => {
-                  updateSearchState({ q: s.target, type, sort, period }, false, "For you");
-                }}
-              >
-                <Clock size={13} />
-                {s.target}
-              </button>
-            ))}
-        </div>
+      {!search && saved.filter((s) => s.kind === "search").length > 0 && (
+        <section className="saved-searches" aria-labelledby="saved-searches-heading">
+          <h2 id="saved-searches-heading" className="saved-searches-heading">Saved searches</h2>
+          {saved.filter((s) => s.kind === "search").map((s) => (
+            <SavedSearchRow
+              key={s.target}
+              target={s.target}
+              menu={savedSearchMenu === s.target}
+              onOpen={() => updateSearchState({ q: s.target, type, sort, period }, false, "For you")}
+              onToggleMenu={() => setSavedSearchMenu(current => current === s.target ? null : s.target)}
+              onRemove={() => { removeSearch(s.target); setSavedSearchMenu(null); }}
+            />
+          ))}
+        </section>
       )}
       <div className="explore-results" aria-busy={loading}>
           {error && <Failure title="Search didn’t finish" retryLabel="Retry search" message={error} retry={() => setAttempt((value) => value + 1)} />}

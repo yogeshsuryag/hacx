@@ -146,6 +146,10 @@ export async function POST(req: Request) {
         b.target.length > 300
       )
         throw new Error("Invalid library entry.");
+      if (b.kind === "search") {
+        b.target = b.target.trim();
+        if (!b.target) throw new Error("Invalid search.");
+      }
       if (b.remove)
         await db
           .prepare("DELETE FROM saved WHERE username=? AND kind=? AND target=?")
