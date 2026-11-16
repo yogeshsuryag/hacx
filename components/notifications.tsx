@@ -92,10 +92,12 @@ export function Notifications({ active = true }: { active?: boolean }) {
   }
   return (
     <>
-      <h1 className="notification-title">Notifications</h1>
-      <button className="notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}>
-        <Settings size={21} />
-      </button>
+      <header className="notification-header">
+        <h1 className="notification-title">Notifications</h1>
+        <button className="notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}>
+          <Settings size={21} />
+        </button>
+      </header>
       {!user ? (
         <section className="x-notifications-empty" aria-labelledby="notifications-empty-title">
           <h1 id="notifications-empty-title">Nothing to see here — yet</h1>
