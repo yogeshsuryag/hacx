@@ -836,8 +836,7 @@ test('post detail Go back is visible and works at 390px with Home retained', asy
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
 });
 
-test('Home chrome stays in sync after Go back and browser back from a scrolled post', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Chromium-only regression for the mobile scroll chrome.');
+test('Home chrome stays in sync after Go back and browser back from a scrolled post', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
 
@@ -850,6 +849,13 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
       await page.evaluate(delta => window.scrollBy(0, delta), Math.min(200, remaining));
       await page.waitForTimeout(40);
     }
+  };
+  // nav() schedules a requestAnimationFrame that restores scroll for the new
+  // view and then rebases its previous-Y baseline. A real user cannot scroll
+  // within that first frame, so wait for it to settle before scrolling in the
+  // test or the restore can mask the downward delta moveChrome listens for.
+  const settleNavigation = async () => {
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
   };
   const openPost = async () => {
     // Click a story already in view without letting Playwright scroll it into
@@ -866,7 +872,8 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
     await expect(active.locator('.story-detail')).toBeVisible({ timeout: 15000 });
   };
   const collapsePost = async () => {
-    await page.evaluate(() => window.scrollTo(0, 1200));
+    await settleNavigation();
+    await scrollDown(1200);
     await expect(shell).toHaveClass(/chrome-hidden/);
   };
   const expectHomeChromeRestored = async () => {
@@ -905,6 +912,7 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
 
   // In-app Go back. Scroll Home further than the post thread can reach so the
   // restore jump cannot mask the bug by looking like a scroll back to the top.
+  await settleNavigation();
   await scrollDown(2000);
   await expect(shell).toHaveClass(/chrome-hidden/);
   await expect(topbar).toHaveClass(/chrome-hidden/);
