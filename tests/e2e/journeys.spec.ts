@@ -884,8 +884,13 @@ test('double click on Go back pops exactly one screen', async ({ page }) => {
 
   // Double click the sticky header's back control: it is the topmost Go back
   // target on a scrolled profile and is stable for a real pointer double click.
+  // Wait for the real interactive state, not just a visible element: the hidden
+  // header uses visibility (so it is genuinely not hittable), and WebKit can
+  // dispatch scroll late for a programmatic scrollTo. The one-shot rAF re-check
+  // after the scroll brings the class and accessible name back before we click.
   await page.evaluate(() => window.scrollTo(0, 300));
-  const collapseBack = page.locator('.screen-motion[data-active="true"] .x-profile-collapse button[data-back]');
+  await expect(page.locator('.screen-motion[data-active="true"] .x-profile-collapse')).toHaveClass(/is-visible/);
+  const collapseBack = page.locator('.screen-motion[data-active="true"] .x-profile-collapse').getByRole('button', { name: 'Go back' });
   await expect(collapseBack).toBeVisible();
   await collapseBack.dblclick();
   await expect(page).toHaveURL(/post=1000/);
