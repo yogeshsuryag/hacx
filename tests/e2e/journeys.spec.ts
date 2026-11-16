@@ -24,6 +24,17 @@ async function openApp(page: import('@playwright/test').Page) {
   await accountResponse;
 }
 
+// Playwright's mouse.wheel is unreliable in WebKit here: the synthetic wheel
+// events land over the fixed header and don't scroll the document. Drive the
+// scroll programmatically (which still fires the scroll events the chrome
+// logic listens to), stepping with a short pause so each step is observed.
+async function stepScroll(page: import('@playwright/test').Page, delta: number, steps = 8) {
+  for (let i = 0; i < steps; i++) {
+    await page.evaluate(d => window.scrollBy(0, d), delta);
+    await page.waitForTimeout(30);
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   externalHnRequests.length = 0;
   nestedParagraphErrors.length = 0;
@@ -1075,7 +1086,7 @@ test('collapsed Home chrome hides the whole tab strip and restores it on scroll 
   await openApp(page);
   const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
   await expect(strip).toBeVisible();
-  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await stepScroll(page, 200);
   await expect(page.locator('.app-shell')).toHaveClass(/chrome-hidden/);
   await expect.poll(async () => {
     const box = await strip.boundingBox();
@@ -1085,7 +1096,7 @@ test('collapsed Home chrome hides the whole tab strip and restores it on scroll 
   await expect(strip).toHaveCSS('pointer-events', 'none');
   const indicatorBox = (await strip.locator('.home-tab-indicator').boundingBox())!;
   expect(indicatorBox.y + indicatorBox.height).toBeLessThanOrEqual(0);
-  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -200);
+  await stepScroll(page, -200);
   await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
   await expect(strip).toBeVisible();
   // Restored chrome sits directly under the 44px top bar, not behind it.
@@ -1107,7 +1118,7 @@ test('post detail header stays pinned after scrolling replies at 390px', async (
   // The fixture thread is short; give it room to scroll far enough to trigger
   // the hide-on-scroll chrome, as a long real thread would.
   await detail.evaluate(el => { (el as HTMLElement).style.minHeight = '3000px'; });
-  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await stepScroll(page, 200);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(1500);
   await expect.poll(async () => (await header.boundingBox())!.y).toBeGreaterThanOrEqual(-1);
   await expect.poll(async () => (await header.boundingBox())!.y).toBeLessThanOrEqual(1);
