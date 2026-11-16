@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const layoutUrl = new URL("../app/layout.tsx", import.meta.url);
+const pageUrl = new URL("../app/page.tsx", import.meta.url);
 
 function headContents(source: string) {
   const start = source.indexOf("<head>");
@@ -12,11 +13,9 @@ function headContents(source: string) {
   return source.slice(start + "<head>".length, end);
 }
 
-test("manifest, title and description are hand-written in the real <head>", async () => {
+test("manifest is hand-written in the real <head>", async () => {
   const source = await readFile(layoutUrl, "utf8");
   const head = headContents(source);
-  assert.match(head, /<title>Hacx<\/title>/);
-  assert.match(head, /<meta name="description" content="Hacker News" \/>/);
   assert.match(head, /<link rel="manifest" href="\/manifest\.webmanifest" \/>/);
   // Vinext streams the metadata export into a hidden <div> in <body>; a second
   // manifest link there would make Android Chrome ignore the real one.
@@ -37,22 +36,30 @@ test("PWA icon and Apple mobile metas are in the <head>", async () => {
   }
 });
 
-test("social metadata is in the <head> with relative image URLs", async () => {
+test("layout owns only constant social tags; per-page tags moved to the page", async () => {
   const head = headContents(await readFile(layoutUrl, "utf8"));
   for (const tag of [
-    '<meta property="og:title" content="Hacx" />',
-    '<meta property="og:description" content="Hacker News" />',
     '<meta property="og:site_name" content="Hacx" />',
     '<meta property="og:type" content="website" />',
-    '<meta property="og:image" content="/icons/icon-512.png" />',
     '<meta name="twitter:card" content="summary" />',
-    '<meta name="twitter:title" content="Hacx" />',
-    '<meta name="twitter:description" content="Hacker News" />',
-    '<meta name="twitter:image" content="/icons/icon-512.png" />',
   ]) {
     assert.ok(head.includes(tag), `missing from <head>: ${tag}`);
   }
-  assert.doesNotMatch(head, /https?:\/\//, "social tags must use relative image URLs");
+  // These are rendered by Home and hoisted into <head> by React 19; keeping
+  // them in the layout would produce duplicate title/og/twitter tags.
+  for (const fragment of [
+    "<title>",
+    'name="description"',
+    'property="og:title"',
+    'property="og:description"',
+    'property="og:image"',
+    'name="twitter:title"',
+    'name="twitter:description"',
+    'name="twitter:image"',
+  ]) {
+    assert.ok(!head.includes(fragment), `per-page tag still in the layout <head>: ${fragment}`);
+  }
+  assert.doesNotMatch(head, /https?:\/\//, "constant social tags must not introduce absolute URLs");
 });
 
 test("empty metadata export is gone; viewport, theme colors and theme script stay", async () => {
@@ -65,4 +72,21 @@ test("empty metadata export is gone; viewport, theme colors and theme script sta
   assert.match(head, /<meta name="theme-color" content="#000000" media="\(prefers-color-scheme: dark\)" \/>/);
   assert.match(head, /localStorage\.getItem\("hacx-preferences"\)/);
   assert.match(head, /document\.documentElement\.dataset\.theme=t/);
+});
+
+test("page.tsx renders share tags directly and has no metadata export", async () => {
+  const source = await readFile(pageUrl, "utf8");
+  assert.doesNotMatch(source, /generateMetadata/, "generateMetadata streams tags into a hidden body div");
+  assert.doesNotMatch(source, /export const metadata/, "a metadata export streams tags into a hidden body div");
+  for (const fragment of [
+    "<title>",
+    'name="description"',
+    'property="og:title"',
+    'property="og:description"',
+    'property="og:image"',
+    'name="twitter:title"',
+    'name="twitter:image"',
+  ]) {
+    assert.ok(source.includes(fragment), `missing share tag from page.tsx: ${fragment}`);
+  }
 });

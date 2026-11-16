@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { homeFeed, viewFromSearchParams } from "@/lib/navigation";
 import Hacx from "@/components/hacx";
@@ -11,44 +10,31 @@ async function requestOrigin() {
   const protocol = requestHeaders.get("x-forwarded-proto") || "https";
   return new URL(`${protocol}://${host.split(",")[0].trim()}`).origin;
 }
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}): Promise<Metadata> {
-  const p = await searchParams,
-    origin = await requestOrigin(),
-    id = Number(p.post);
+async function shareMeta(
+  p: Record<string, string | string[] | undefined>,
+  origin: string,
+  item?: Awaited<ReturnType<typeof getItem>> | null,
+) {
+  const id = Number(p.post),
+    isPost = Number.isSafeInteger(id) && id > 0;
   let title = "Hacx",
     description = "Hacker News";
-  if (Number.isSafeInteger(id) && id > 0) {
+  if (isPost) {
     try {
-      const item = await getItem(id);
-      if (item) {
-        title = `${plain(item.title || "A Hacker News conversation")} — Hacx`;
+      const post = item !== undefined ? item : await getItem(id);
+      if (post) {
+        title = `${plain(post.title || "A Hacker News conversation")} — Hacx`;
         description =
-          plain(item.text || "").slice(0, 180) ||
-          `${item.descendants || 0} replies · ${item.score || 0} points. Join the conversation on Hacx.`;
+          plain(post.text || "").slice(0, 180) ||
+          `${post.descendants || 0} replies · ${post.score || 0} points. Join the conversation on Hacx.`;
       }
     } catch {}
   }
   return {
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      siteName: "Hacx",
-      url:
-        Number.isSafeInteger(id) && id > 0 ? `${origin}/?post=${id}` : origin,
-      images: [`${origin}/icons/icon-512.png`],
-    },
-    twitter: {
-      card: "summary",
-      title,
-      description,
-      images: [`${origin}/icons/icon-512.png`],
-    },
+    url: isPost ? `${origin}/?post=${id}` : origin,
+    image: `${origin}/icons/icon-512.png`,
   };
 }
 export default async function Home({
@@ -71,14 +57,26 @@ export default async function Home({
           .catch(() => []);
   const initialItem =
     initialView.screen === "post" ? await getItem(initialView.id!).catch(() => null) : null;
+  const meta = await shareMeta(p, await requestOrigin(), initialItem);
   return (
-    <ClockProvider initialNow={Date.now()}>
-      <Hacx
-        initialView={initialView}
-        initialItems={initialItems}
-        initialFeed={initialFeed}
-        initialItem={initialItem || undefined}
-      />
-    </ClockProvider>
+    <>
+      <title>{meta.title}</title>
+      <meta name="description" content={meta.description} />
+      <meta property="og:title" content={meta.title} />
+      <meta property="og:description" content={meta.description} />
+      <meta property="og:url" content={meta.url} />
+      <meta property="og:image" content={meta.image} />
+      <meta name="twitter:title" content={meta.title} />
+      <meta name="twitter:description" content={meta.description} />
+      <meta name="twitter:image" content={meta.image} />
+      <ClockProvider initialNow={Date.now()}>
+        <Hacx
+          initialView={initialView}
+          initialItems={initialItems}
+          initialFeed={initialFeed}
+          initialItem={initialItem || undefined}
+        />
+      </ClockProvider>
+    </>
   );
 }
