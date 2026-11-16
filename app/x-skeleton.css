@@ -1,0 +1,116 @@
+/* XMED — X-style feed skeletons (img2). Bars sit in fixed boxes; a single
+   translucent gradient slides with transform so nothing triggers layout. */
+
+:root {
+  --x-sk-shimmer: #ffffff80;
+}
+:root[data-theme="dark"] {
+  --x-sk-shimmer: #ffffff12;
+}
+
+.x-skeleton-row {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.x-sk-avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--soft);
+}
+
+.x-sk-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.x-sk-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  margin-bottom: 11px;
+}
+
+.x-sk-meta b,
+.x-sk-line,
+.x-sk-actions i {
+  display: block;
+  border-radius: 999px;
+  background: var(--soft);
+}
+
+.x-sk-name { width: 120px; height: 12px; }
+.x-sk-handle { width: 90px; height: 12px; }
+.x-sk-time { width: 30px; height: 12px; }
+
+.x-sk-line {
+  width: 100%;
+  height: 13px;
+  margin-bottom: 9px;
+  border-radius: 6px;
+}
+.x-sk-line-short { width: 85%; }
+
+.x-sk-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 14px;
+  margin-top: 14px;
+}
+.x-sk-actions i { width: 12px; height: 10px; }
+.x-sk-actions i.wide { width: 24px; }
+
+.x-sk-media {
+  aspect-ratio: 16 / 9;
+  margin-top: 14px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+
+/* The shimmer is one sliding gradient per bar, never a background-position
+   animation and never a width/height change. */
+.x-sk-avatar,
+.x-sk-meta b,
+.x-sk-line,
+.x-sk-actions i,
+.x-sk-media {
+  position: relative;
+  overflow: hidden;
+}
+.x-sk-avatar::after,
+.x-sk-meta b::after,
+.x-sk-line::after,
+.x-sk-actions i::after,
+.x-sk-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--x-sk-shimmer),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: x-skeleton-shimmer 1.4s linear infinite;
+}
+@keyframes x-skeleton-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-sk-avatar::after,
+  .x-sk-meta b::after,
+  .x-sk-line::after,
+  .x-sk-actions i::after,
+  .x-sk-media::after {
+    animation: none;
+  }
+}

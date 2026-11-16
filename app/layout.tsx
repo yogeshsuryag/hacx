@@ -14,6 +14,11 @@ import "./x-home.css";
 import "./x-notifications.css";
 import "./x-explore.css";
 import "./saved-search.css";
+import "./x-viewer.css";
+import "./x-skeleton.css";
+import "./x-splash.css";
+import "./x-rail.css";
+import { SplashHandoff } from "@/components/splash";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -41,7 +46,41 @@ export default function RootLayout({
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=JSON.parse(localStorage.getItem("hacx-preferences")||"{}");var t=p.theme==="light"||p.theme==="dark"?p.theme:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}})()` }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <div id="hacx-splash" aria-hidden="true">
+          <div className="hacx-splash-inner">
+            <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+              <rect width="128" height="128" rx="28" fill="#ef622d" />
+              <path
+                className="hacx-mark-h-outline"
+                pathLength="1"
+                d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="6"
+                strokeLinejoin="round"
+              />
+              <path
+                className="hacx-mark-arrow"
+                pathLength="1"
+                d="M83 29h22v22M104 30 81 53"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                className="hacx-mark-h-fill"
+                d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z"
+                fill="#fff"
+              />
+            </svg>
+          </div>
+        </div>
+        <SplashHandoff />
+        {children}
+      </body>
     </html>
   );
 }

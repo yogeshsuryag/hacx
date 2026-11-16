@@ -1082,44 +1082,6 @@ kbd {
   border-bottom: 1px solid var(--line);
   background: var(--orange-soft);
 }
-.skeleton {
-  display: flex;
-  gap: 12px;
-  padding: 23px;
-  border-bottom: 1px solid var(--line);
-}
-.skeleton > i {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--soft);
-}
-.skeleton > div {
-  flex: 1;
-}
-.skeleton b,
-.skeleton em {
-  display: block;
-  border-radius: 6px;
-  background: var(--soft);
-  height: 10px;
-  margin-bottom: 14px;
-  animation: pulse 1.5s infinite;
-}
-.skeleton b:first-child {
-  width: 40%;
-}
-.skeleton b:nth-child(2) {
-  width: 90%;
-  height: 14px;
-}
-.skeleton b:nth-child(3) {
-  width: 65%;
-}
-.skeleton em {
-  height: 120px;
-  margin-top: 20px;
-}
 .loading-inline {
   display: flex;
   align-items: center;

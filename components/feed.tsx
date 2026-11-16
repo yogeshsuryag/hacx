@@ -363,7 +363,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
         <kbd>/</kbd>
       </form>
       {!user && (
-        <section className="rail-card join-card">
+        <section className="rail-card x-rail-card join-card">
           <h2>Sign in</h2>
           <button className="primary" onClick={onLogin}>
             Sign in with Hacker News
@@ -371,25 +371,27 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
           </button>
         </section>
       )}
-      <section className="rail-card trends">
+      <section className="rail-card x-rail-card trends x-whats-happening">
         <div className="rail-card-heading">
-          <h2>Top on Hacker News</h2>
-          <Flame size={19} />
+          <h2>What&apos;s happening</h2>
         </div>
         {trending.length ? (
-          trending.slice(0, 3).map((i, n) => (
+          trending.slice(0, 4).map((i) => (
             <button
               key={i.id}
-              className="trend"
+              className="trend x-trend-row"
               onClick={() => nav({ screen: "post", id: i.id })}
             >
-              <span className="trend-index">0{n + 1}</span>
-              <span>
-                <small>{category(i)} · Top stories</small>
+              <span className="x-trend-copy">
+                <small>{category(i)} · Trending</small>
                 <strong>{plain(i.title)}</strong>
-                <small>
-                  {i.descendants || 0} replies · {i.score || 0} points
-                </small>
+              </span>
+              <span className="x-trend-more" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                  <circle cx="4" cy="10" r="1.6" />
+                  <circle cx="10" cy="10" r="1.6" />
+                  <circle cx="16" cy="10" r="1.6" />
+                </svg>
               </span>
             </button>
           ))
@@ -397,14 +399,13 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
           <p className="rail-loading">Loading…</p>
         )}
         <button
-          className="rail-more"
+          className="rail-more x-show-more"
           onClick={() => nav({ screen: "explore" })}
         >
-          Explore more
-          <ArrowUpRight size={15} />
+          Show more
         </button>
       </section>
-      <section className="rail-card topic-card">
+      <section className="rail-card x-rail-card topic-card">
         <div className="rail-card-heading">
           <h2>Topics</h2>
           <Hash size={18} />

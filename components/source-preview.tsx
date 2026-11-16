@@ -1,12 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { ExternalLink, Globe } from "lucide-react";
 import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { useApp } from "./app-context";
+import { ImageViewer } from "./image-viewer";
+
+type ViewerState = { src: string; rect: DOMRect; href: string };
+
 export function SourcePreview({ item }: { item: Item }) {
   const { prefs } = useApp(),
-    ref = useRef<HTMLAnchorElement>(null);
+    ref = useRef<HTMLAnchorElement>(null),
+    imageRef = useRef<HTMLDivElement>(null),
+    imageButtonRef = useRef<HTMLButtonElement>(null),
+    [viewer, setViewer] = useState<ViewerState | null>(null);
   const [meta, setMeta] = useState<{ image?: string; description?: string }>(
     {},
   );
@@ -32,36 +39,66 @@ export function SourcePreview({ item }: { item: Item }) {
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
   }, [item.id, prefs.compact]);
+  const openViewer = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const box = imageRef.current;
+    if (!box || !meta.image || !url) return;
+    setViewer({ src: meta.image, rect: box.getBoundingClientRect(), href: url });
+  };
   if (!url) return null;
   return (
-    <a
-      ref={ref}
-      className="link-card"
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Read ${title} on ${site} (opens a new tab)`}
-    >
-      {meta.image && !imageFailed && (
-        <div className="source-image">
-          <img
-            src={meta.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImageFailed(true)}
-          />
+    <>
+      <a
+        ref={ref}
+        className="link-card"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Read ${title} on ${site} (opens a new tab)`}
+      >
+        {meta.image && !imageFailed && (
+          <div className="source-image" ref={imageRef} onClick={openViewer}>
+            <img
+              src={meta.image}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImageFailed(true)}
+            />
+            <button
+              type="button"
+              className="source-image-button"
+              aria-label="View image"
+              ref={imageButtonRef}
+              onClick={openViewer}
+            />
+          </div>
+        )}
+        <div className="source-caption">
+          {meta.description && <p>{meta.description}</p>}
+          <div className="link-footer">
+            <Globe size={13} />
+            <span>{site}</span>
+            <ExternalLink size={13} />
+          </div>
         </div>
+      </a>
+      {viewer && (
+        <ImageViewer
+          src={viewer.src}
+          rect={viewer.rect}
+          href={viewer.href}
+          getRect={() => imageRef.current?.getBoundingClientRect() ?? null}
+          onClose={() => {
+            setViewer(null);
+            requestAnimationFrame(() =>
+              imageButtonRef.current?.focus({ preventScroll: true }),
+            );
+          }}
+        />
       )}
-      <div className="source-caption">
-        {meta.description && <p>{meta.description}</p>}
-        <div className="link-footer">
-          <Globe size={13} />
-          <span>{site}</span>
-          <ExternalLink size={13} />
-        </div>
-      </div>
-    </a>
+    </>
   );
 }
