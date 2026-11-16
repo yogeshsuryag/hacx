@@ -517,3 +517,17 @@ test('post detail shows an attached reply entry that prompts guests to sign in',
   await reply.click();
   await expect(page.getByRole('heading', { name: 'Sign in with Hacker News' })).toBeVisible();
 });
+
+test('post detail Go back is visible and works at 390px with Home retained', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  const homeTabs = page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' });
+  await expect(homeTabs).toBeVisible();
+  await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+  const goBack = page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' });
+  await expect(goBack).toBeVisible();
+  await goBack.click();
+  await expect(homeTabs).toBeVisible();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+});
