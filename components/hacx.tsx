@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
 import { createPopstateCoalescer, hacxEntry, readNavigationSnapshot, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -147,6 +147,15 @@ export default function Hacx({
       main.current?.style.removeProperty("--edge-swipe");
       main.current?.style.removeProperty("--home-swipe");
     };
+    const clearPull = () => {
+      pull = null;
+      main.current?.classList.remove("pulling");
+      if (!refreshing) {
+        main.current?.style.setProperty("--pull-refresh", "0px");
+        main.current?.style.setProperty("--pull-content", "0px");
+        main.current?.style.setProperty("--pull-opacity", "0");
+      }
+    };
     const excludedEdgeTarget = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return true;
       if (target.closest("input,textarea,select,[contenteditable=true],pre,code")) return true;
@@ -196,7 +205,10 @@ export default function Hacx({
       }
       clearSwipe();
     };
-    const cancel = () => clearSwipe();
+    const cancel = () => {
+      clearSwipe();
+      clearPull();
+    };
     const suppressSwipeClick = (event: MouseEvent) => {
       if (event.detail > 0 && !swipe && main.current?.classList.contains("suppress-edge-click")) {
         main.current.classList.remove("suppress-edge-click");
@@ -216,39 +228,35 @@ export default function Hacx({
       if (!pull || event.touches.length !== 1) return;
       const touch = event.touches[0];
       pull = movePullRefresh(pull, touch.clientX, touch.clientY, window.scrollY <= 2);
-      main.current?.style.setProperty("--pull-refresh", `${pull?.distance ?? 0}px`);
-      main.current?.style.setProperty("--pull-content", `${(pull?.distance ?? 0) * .55}px`);
-      main.current?.style.setProperty("--pull-opacity", String(Math.min(1, (pull?.distance ?? 0) / 24)));
+      if (!pull) {
+        clearPull();
+        return;
+      }
+      const visuals = pullVisuals(pull.distance);
+      main.current?.classList.add("pulling");
+      main.current?.style.setProperty("--pull-refresh", `${pull.distance}px`);
+      main.current?.style.setProperty("--pull-content", `${visuals.content}px`);
+      main.current?.style.setProperty("--pull-opacity", String(visuals.opacity));
     };
     const touchEnd = () => {
       if (finishPullRefresh(pull)) {
         refreshing = true;
+        clearPull();
         main.current?.classList.add("pull-refreshing");
         main.current?.style.setProperty("--pull-refresh", "52px");
-        main.current?.style.setProperty("--pull-content", "0px");
+        main.current?.style.setProperty("--pull-content", "52px");
+        main.current?.style.setProperty("--pull-opacity", "1");
         dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
       } else {
-        main.current?.style.setProperty("--pull-refresh", "0px");
-        main.current?.style.setProperty("--pull-content", "0px");
-        main.current?.style.setProperty("--pull-opacity", "0");
-      }
-      pull = null;
-    };
-    const touchCancel = () => {
-      pull = null;
-      if (!refreshing) {
-        main.current?.style.setProperty("--pull-refresh", "0px");
-        main.current?.style.setProperty("--pull-content", "0px");
-        main.current?.style.setProperty("--pull-opacity", "0");
+        clearPull();
       }
     };
+    const touchCancel = () => clearPull();
     const refreshComplete = (event: Event) => {
       if ((event as CustomEvent<{ feed?: string }>).detail?.feed !== feed) return;
       refreshing = false;
       main.current?.classList.remove("pull-refreshing");
-      main.current?.style.setProperty("--pull-refresh", "0px");
-      main.current?.style.setProperty("--pull-content", "0px");
-      main.current?.style.setProperty("--pull-opacity", "0");
+      clearPull();
     };
     const refreshChrome = () => moveChrome();
     addEventListener("scroll", moveChrome, { passive: true });
