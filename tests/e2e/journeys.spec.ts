@@ -810,3 +810,90 @@ test('post detail Go back is visible and works at 390px with Home retained', asy
   await expect(homeTabs).toBeVisible();
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
 });
+
+async function openFixturePost(page: import('@playwright/test').Page) {
+  await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+  await expect(page).toHaveURL(/post=1000/);
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+}
+
+async function openAuthorProfile(page: import('@playwright/test').Page) {
+  await page.locator('.screen-motion[data-active="true"] .story-detail .author').first().click();
+  await expect(page).toHaveURL(/user=fixture/);
+  await expect(page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' })).toBeVisible();
+}
+
+test('Go back after reload uses browser history and keeps Forward to the post', async ({ page }) => {
+  await openApp(page);
+  await openFixturePost(page);
+  const lengthAtPost = await page.evaluate(() => history.length);
+
+  // A reload clears the in-memory back-target map but keeps the stamped entry
+  // (index > 0) in history.state. Go back must use history.back(), not replace.
+  // Wait for the client lifecycle (not just the server-rendered HTML) before
+  // clicking, so a late hydration cannot re-apply the post after the pop.
+  const accountAfterReload = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
+  await page.reload();
+  await accountAfterReload;
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => history.length)).toBe(lengthAtPost);
+
+  await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+  await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(lengthAtPost);
+
+  // Replacing the post with Home would leave no forward entry to return to.
+  await page.goForward();
+  await expect(page).toHaveURL(/post=1000/);
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+});
+
+test('two Go backs from a profile return Home and Forward reaches the post', async ({ page }) => {
+  let loads = 0;
+  page.on('load', () => { loads++; });
+  await openApp(page);
+  const loadsAfterOpen = loads;
+  await openFixturePost(page);
+  await openAuthorProfile(page);
+  const lengthAtProfile = await page.evaluate(() => history.length);
+
+  await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' }).click();
+  await expect(page).toHaveURL(/post=1000/);
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+
+  await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+  await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(lengthAtProfile);
+
+  await page.goForward();
+  await expect(page).toHaveURL(/post=1000/);
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+
+  // Two backs and Forward are client-side history traversals, not navigations.
+  expect(loads, 'Go back / Forward must not reload the document').toBe(loadsAfterOpen);
+});
+
+test('double click on Go back pops exactly one screen', async ({ page }) => {
+  await openApp(page);
+  await openFixturePost(page);
+  await openAuthorProfile(page);
+  const lengthAtProfile = await page.evaluate(() => history.length);
+
+  // Double click the sticky header's back control: it is the topmost Go back
+  // target on a scrolled profile and is stable for a real pointer double click.
+  await page.evaluate(() => window.scrollTo(0, 300));
+  const collapseBack = page.locator('.screen-motion[data-active="true"] .x-profile-collapse button[data-back]');
+  await expect(collapseBack).toBeVisible();
+  await collapseBack.dblclick();
+  await expect(page).toHaveURL(/post=1000/);
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => history.length)).toBe(lengthAtProfile);
+
+  // A second unintended pop would land on Home and Forward would reach the
+  // post instead of the profile we came from.
+  await page.goForward();
+  await expect(page).toHaveURL(/user=fixture/);
+});
