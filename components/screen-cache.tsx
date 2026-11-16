@@ -23,7 +23,11 @@ export function ScreenCache({
   }
   useEffect(() => {
     if (!outgoing) return;
-    const timer = window.setTimeout(() => setOutgoing(null), 360);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Slightly longer than the 300ms slide (60ms for a tab crossfade) so the
+    // underlay is not removed before its animationend.
+    const duration = reduced ? 0 : direction.current === "neutral" ? 60 : 320;
+    const timer = window.setTimeout(() => setOutgoing(null), duration);
     return () => window.clearTimeout(timer);
   }, [key, outgoing]);
   const last = screens[screens.length - 1];
@@ -35,8 +39,10 @@ export function ScreenCache({
   const previousScreenKey = retained.length > 1 ? screenKey(retained[retained.length - 2]) : null;
   return retained.map((screen) => {
     const key = screenKey(screen), active = key === screenKey(view), previous = key === previousScreenKey;
+    // will-change only exists while a transition is actually running.
+    const animating = Boolean(outgoing) && (active || outgoing === key);
     return (
-      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
+      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} data-animating={animating} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
         {children(screen, active)}
       </div>
     );
