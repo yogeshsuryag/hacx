@@ -356,6 +356,67 @@ test.describe('touch navigation', () => {
     await cdp.detach();
   });
 
+  test('edge swipe dragged back to the start leaves no swiping state', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    const story = page.getByRole('button', { name: /^Fixture story \d+$/ }).first();
+    await expect(story).toBeVisible({ timeout: 15000 });
+    await story.click();
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const column = page.locator('.main-column');
+    const y = 320;
+
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y }] });
+    await expect(column).toHaveClass(/edge-swiping/);
+    // Drag back past the start, then release below the navigation threshold.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 2, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+    await expect(column).not.toHaveClass(/edge-swiping/);
+    await expect(column).not.toHaveClass(/home-swiping/);
+    expect(await column.evaluate(el => el.style.getPropertyValue('--edge-swipe'))).toBe('');
+    expect(await column.evaluate(el => el.style.getPropertyValue('--home-swipe'))).toBe('');
+    const inlineTransforms = await page.locator('.screen-motion').evaluateAll(els => els.map(el => el.style.transform));
+    expect(inlineTransforms.every(value => value === '')).toBe(true);
+    await expect.poll(() => page.locator('.screen-motion').evaluateAll(els => els.every(el => {
+      const transform = getComputedStyle(el).transform;
+      return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)';
+    }))).toBe(true);
+    // Springing back must not navigate away from the post.
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+
+    // A normal full edge swipe still pops back to Home.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 80, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Home feed' })).toBeVisible();
+    await cdp.detach();
+  });
+
+  test('touch cancel mid edge swipe clears the swiping state', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Edge swipe uses Chromium CDP touch events.');
+    await openApp(page);
+    const story = page.getByRole('button', { name: /^Fixture story \d+$/ }).first();
+    await expect(story).toBeVisible({ timeout: 15000 });
+    await story.click();
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    const column = page.locator('.main-column');
+    const y = 320;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 3, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+    await expect(column).toHaveClass(/edge-swiping/);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(column).not.toHaveClass(/edge-swiping/);
+    expect(await column.evaluate(el => el.style.getPropertyValue('--edge-swipe'))).toBe('');
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+    await cdp.detach();
+  });
+
   test('horizontal Home swipes switch between For you and Following', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Home swipe uses Chromium CDP touch events.');
     await openApp(page);
@@ -421,6 +482,50 @@ test.describe('touch navigation', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(() => feedRequests).toBeGreaterThan(before);
     await cdp.detach();
+  });
+
+  test('feed content has no transform at rest', async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
+    const active = page.locator('.screen-motion[data-active="true"]');
+    const untransformed = () => active.evaluate(element => {
+      const value = getComputedStyle(element).transform;
+      return value === 'none' || new DOMMatrixReadOnly(value).isIdentity;
+    });
+    await expect.poll(untransformed).toBe(true);
+    await expect(page.locator('.main-column')).not.toHaveClass(/pulling|pull-refreshing/);
+  });
+
+  test('pull-to-refresh translates the feed with the finger and springs back below threshold', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Pull-to-refresh gesture uses Chromium CDP touch events.');
+    await openApp(page);
+    await expect(page.getByText('Fixture story').first()).toBeVisible({ timeout: 15000 });
+    const main = page.locator('.main-column');
+    const active = page.locator('.screen-motion[data-active="true"]');
+    const contentY = () => active.evaluate(element => {
+      const transform = getComputedStyle(element).transform;
+      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+    });
+    await expect.poll(() => contentY()).toBe(0);
+
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 160 }] });
+      await expect(main).toHaveClass(/pulling/);
+      const firstOffset = await contentY();
+      expect(firstOffset).toBeGreaterThan(10);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 185 }] });
+      await expect.poll(() => contentY()).toBeGreaterThan(firstOffset);
+      expect(await main.evaluate(element => getComputedStyle(element).getPropertyValue('--pull-opacity').trim())).not.toBe('0');
+
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(main).not.toHaveClass(/pulling|pull-refreshing/);
+      await expect.poll(() => contentY()).toBe(0);
+      await expect.poll(() => active.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    } finally {
+      await cdp.detach();
+    }
   });
 });
 

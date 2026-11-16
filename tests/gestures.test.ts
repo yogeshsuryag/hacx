@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -66,6 +66,18 @@ test("pull-to-refresh tracks downward distance only at the top and triggers at t
   assert.equal(movePullRefresh(start, 12, 100, false), null);
   assert.equal(movePullRefresh(start, 120, 100, true), null);
   assert.equal(finishPullRefresh(null), false);
+});
+
+test("pull visuals follow the finger with resistance and ramp the spinner in", () => {
+  assert.deepEqual(pullVisuals(0), { content: 0, opacity: 0 });
+  const halfway = pullVisuals(12);
+  assert.ok(Math.abs(halfway.content - 6.6) < 1e-9);
+  assert.equal(halfway.opacity, .5);
+  const ready = pullVisuals(96);
+  assert.ok(Math.abs(ready.content - 52.8) < 1e-9);
+  assert.ok(ready.content < 96, "content travels less than the finger");
+  assert.equal(ready.opacity, 1);
+  assert.equal(pullVisuals(240).opacity, 1);
 });
 
 test("scroll chrome uses direction hysteresis and stays visible at top", () => {
