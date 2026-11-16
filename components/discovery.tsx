@@ -466,11 +466,26 @@ export function Profile({ name }: { name: string }) {
     return () => { active = false; };
   }, [publication, name, user?.id]);
   useEffect(() => {
-    const update = () => setProfileScrolled(window.scrollY > 170);
+    // Derive the sticky header's state from the actual scroll position on every
+    // frame. WebKit can dispatch `scroll` late (or not at all) for a programmatic
+    // scrollTo, so an event-only listener leaves the header visually shown but
+    // non-interactive (pointer-events: none / aria-hidden). Reading scrollY in a
+    // rAF keeps the visible and interactive states in sync in every engine.
+    // React bails out when the value is unchanged, so this only renders on a
+    // real threshold crossing.
+    let frame = 0;
+    let scrolled = false;
+    const update = () => {
+      const next = window.scrollY > 170;
+      if (next !== scrolled) {
+        scrolled = next;
+        setProfileScrolled(next);
+      }
+      frame = requestAnimationFrame(update);
+    };
     update();
-    addEventListener("scroll", update, { passive: true });
-    return () => removeEventListener("scroll", update);
-  }, [name]);
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
   const remaining = remainingIds(data?.user.submitted, requested);
