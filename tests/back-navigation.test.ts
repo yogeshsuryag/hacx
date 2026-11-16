@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createBackPopGuard, isRepeatBackClick, resolveBackTarget, type HacxEntry } from "../lib/history.ts";
+import { createBackClickTracker, createBackPopGuard, isRepeatBackClick, resolveBackTarget, type HacxEntry } from "../lib/history.ts";
 
 const entry = (key: string, index: number): HacxEntry => ({ v: 1, key, index });
 
@@ -50,6 +50,77 @@ test("only the repeat click of a double click is suppressed", () => {
   assert.equal(isRepeatBackClick(0), false); // keyboard activation
   assert.equal(isRepeatBackClick(1), false); // deliberate click / second separate back
   assert.equal(isRepeatBackClick(2), true);  // second click of a double click
+});
+
+test("back click detail is honoured only inside the click that recorded it", () => {
+  const end: Array<() => void> = [];
+  const tracker = createBackClickTracker(invalidate => end.push(invalidate));
+
+  tracker.record(1); // first click of a double click on Go back
+  assert.equal(tracker.consume(), 1);
+  assert.equal(isRepeatBackClick(tracker.consume()), false); // consumed once
+
+  tracker.record(2); // second click of that double click
+  assert.equal(tracker.consume(), 2);
+  assert.equal(isRepeatBackClick(2), true);
+
+  // A later back with no click in front of it reads no detail at all.
+  assert.equal(tracker.consume(), 0);
+  end.forEach(invalidate => invalidate());
+  assert.equal(tracker.consume(), 0);
+});
+
+test("a stale double-click detail from unrelated text never swallows a later back", () => {
+  const end: Array<() => void> = [];
+  const tracker = createBackClickTracker(invalidate => end.push(invalidate));
+
+  // A double click on plain text records detail 2 but never calls goBack.
+  tracker.record(2);
+  // The click's task ends before any back is triggered (keyboard, swipe, or a
+  // programmatic call), so its marker expires in a microtask.
+  end.forEach(invalidate => invalidate());
+  const detail = tracker.consume();
+  assert.equal(detail, 0);
+  assert.equal(isRepeatBackClick(detail), false);
+});
+
+test("a newer click supersedes the invalidation of an older click", () => {
+  const end: Array<() => void> = [];
+  const tracker = createBackClickTracker(invalidate => end.push(invalidate));
+  tracker.record(2);
+  tracker.record(1);
+  // A late invalidation from the older click must not clear the newer marker.
+  end[0]();
+  assert.equal(tracker.consume(), 1);
+});
+
+test("a double click on Go back pops once while an unrelated double click leaves later backs intact", () => {
+  const end: Array<() => void> = [];
+  const tracker = createBackClickTracker(invalidate => end.push(invalidate));
+  let current: HacxEntry | undefined = profile;
+  let view = "profile";
+  let pops = 0;
+  const goBack = () => {
+    if (isRepeatBackClick(tracker.consume())) return;
+    const target = resolveBackTarget(current, backTargets);
+    if (!target) return;
+    current = target.entry;
+    view = target.view;
+    pops++;
+  };
+
+  tracker.record(1); goBack(); // profile -> post
+  tracker.record(2); goBack(); // repeat click suppressed
+  assert.equal(pops, 1);
+  assert.equal(view, "post");
+
+  // Unrelated double click: its stale detail expires at the task boundary.
+  tracker.record(2);
+  end.forEach(invalidate => invalidate());
+
+  goBack(); // a later back without a click must still pop
+  assert.equal(pops, 2);
+  assert.equal(view, "home");
 });
 
 test("two backs then Forward survive WebKit-style late popstates", () => {
