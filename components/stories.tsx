@@ -2,7 +2,8 @@
 import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   Bookmark,
   BookOpen,
@@ -27,6 +28,25 @@ import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 import { viewURL } from "@/lib/client";
+
+function MenuPopover({ close, children }: { close: () => void; children: ReactNode }) {
+  // Portalled to the body so the mobile bottom sheet is positioned against the
+  // viewport, not against a post cell with paint containment.
+  return createPortal(<div onPointerDown={event => event.stopPropagation()}>
+    <div className="menu-sheet-backdrop" aria-hidden="true" onClick={close} />
+    <div className="popover menu-sheet" role="menu">{children}</div>
+  </div>, document.body);
+}
+
+function PopIcon({ on, children }: { on: boolean; children: ReactNode }) {
+  const [pop, setPop] = useState(false);
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (on && !wasOn.current) setPop(true);
+    wasOn.current = on;
+  }, [on]);
+  return <span className="pop-icon" data-pop={pop || undefined} onAnimationEnd={() => setPop(false)}>{children}</span>;
+}
 
 export function Story({
   item: original,
@@ -111,7 +131,7 @@ export function Story({
                 <MoreHorizontal size={19} />
               </button>
               {more && (
-                <div className="popover" role="menu">
+                <MenuPopover close={() => setMore(false)}>
                   <AuthorActions item={item} close={() => setMore(false)} />
                   {url && <button role="menuitem" onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
                   <ItemAccountActions item={item} close={() => setMore(false)} />
@@ -144,7 +164,7 @@ export function Story({
                     <Link2 size={16} />
                     Share post
                   </button>
-                </div>
+                </MenuPopover>
               )}
             </div>
           </div>
@@ -196,7 +216,7 @@ export function Story({
               {voting ? (
                 <LoaderCircle size={18} className="spin" />
               ) : (
-                <ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} />
+                <PopIcon on={liked}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon>
               )}
               <span>{(votes[item.id]?.score ?? item.score ?? 0) || ""}</span>
             </button>
@@ -206,7 +226,7 @@ export function Story({
               aria-pressed={isSaved}
               onClick={() => bookmark(item)}
             >
-              <Bookmark size={18} fill={isSaved ? "currentColor" : "none"} />
+              <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
             </button>
             <button aria-label="Share post" onClick={() => void share()}>
               <Share2 size={17} />
@@ -356,7 +376,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
           <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
-          {more && <div className="popover" role="menu"><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); setMore(false); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></div>}
+          {more && <MenuPopover close={() => setMore(false)}><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); setMore(false); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></MenuPopover>}
         </div>}
         <button
           className="comment-collapse"
@@ -376,7 +396,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
             <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
-            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></button>
+            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><PopIcon on={liked}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon></button>
             <button aria-label="Share reply" onClick={async () => { const url = new URL(viewURL({ screen: "post", id: item.id }), location.origin).href; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); notice("Copied to clipboard"); } } catch (error) { if ((error as DOMException).name !== "AbortError") notice((error as Error).message || "Could not share reply"); } }}><Share2 size={18} /></button>
             <button aria-label="More reply options" onClick={() => setMore(true)}><MoreHorizontal size={18} /></button>
           </div>}

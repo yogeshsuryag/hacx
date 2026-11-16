@@ -3,8 +3,10 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Image as ImageIcon,
   MessageCircle,
   ChevronDown,
+  Smile,
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
@@ -27,6 +29,7 @@ export function Discussion({
 }) {
   const { nav, goBack, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
+  const pillRef = useRef<HTMLButtonElement>(null), inlineHostRef = useRef<HTMLDivElement>(null);
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
   visible.current = active;
   const resume = useRef(
@@ -130,6 +133,38 @@ export function Discussion({
       removeEventListener("scroll", onScroll);
     };
   }, [data, markRead, active]);
+  // Only the active detail screen watches scroll direction. One passive
+  // listener, rAF-batched, toggles a class; CSS does the transform/opacity.
+  useEffect(() => {
+    if (!active || inlineReply || !data) return;
+    // The hide/show pill is the phone layout from the motion spec; desktop
+    // keeps the ordinary in-flow-style dock and must not move under the cursor.
+    if (!window.matchMedia("(max-width: 600px)").matches) return;
+    pillRef.current?.classList.remove("is-hidden");
+    let frame = 0, queued = false, lastY = window.scrollY;
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        // Near the top, keep the pill put: scroll-into-view and focus handling
+        // must not make it disappear from under a tap.
+        if (y < 40) pillRef.current?.classList.remove("is-hidden");
+        else if (y > lastY + 8) pillRef.current?.classList.add("is-hidden");
+        else if (y < lastY - 8) pillRef.current?.classList.remove("is-hidden");
+        lastY = y;
+        queued = false;
+      });
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [active, inlineReply, data]);
+  useEffect(() => {
+    if (inlineReply) requestAnimationFrame(() => inlineHostRef.current?.scrollIntoView({ block: "center" }));
+  }, [inlineReply]);
   const item = data?.item ? displayedItem(data.item, itemUpdates[data.item.id]) : undefined;
   const remaining = remainingIds(item?.kids, requested);
   return (
@@ -238,14 +273,17 @@ export function Discussion({
           )}
         </div>
       )}
-      {data && !item?.deleted && <div className="detail-reply-dock">
-        {inlineReply ? <Compose config={{ item }} close={() => setInlineReply(false)} inline /> : (
-          <button className="reply-prompt" aria-label="Post your reply" onClick={() => user ? setInlineReply(true) : compose(item)}>
+      {data && !item?.deleted && (inlineReply ? (
+        <div className="detail-reply-inline" ref={inlineHostRef}><Compose config={{ item }} close={() => setInlineReply(false)} inline /></div>
+      ) : (
+        <div className="detail-reply-dock">
+          <button ref={pillRef} className="reply-prompt" aria-label="Post your reply" onClick={() => user ? setInlineReply(true) : compose(item)}>
             <Avatar name={user?.id || "you"} size={32} />
             <span>Post your reply</span>
+            <span className="reply-prompt-icons" aria-hidden="true"><ImageIcon size={19} /><Smile size={19} /></span>
           </button>
-        )}
-      </div>}
+        </div>
+      ))}
     </div>
   );
 }

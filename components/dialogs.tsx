@@ -1,7 +1,18 @@
 "use client";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowUpRight, Globe2, LoaderCircle, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarClock,
+  ChevronDown,
+  Globe2,
+  Image as ImageIcon,
+  Link2,
+  ListFilter,
+  LoaderCircle,
+  Smile,
+  X,
+} from "lucide-react";
 import { plain } from "@/lib/hn";
 import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
 import { normalizePublication } from "@/lib/publication-match";
@@ -116,6 +127,23 @@ export function Login({
   );
 }
 
+type SavedDraft = { title: string; text: string; url: string; mode: "link" | "text" };
+
+function savedDrafts(currentKey: string): SavedDraft[] {
+  if (typeof window === "undefined") return [];
+  const found: SavedDraft[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith("hacx-draft-") || key === currentKey) continue;
+    const raw = stored<unknown>(key, null);
+    const draft = normalizeDraft(raw);
+    if (!draft.title.trim() && !draft.text.trim() && !draft.url.trim()) continue;
+    const mode = raw && typeof raw === "object" && (raw as { mode?: unknown }).mode;
+    found.push({ ...draft, mode: mode === "link" || mode === "text" ? mode : draft.url ? "link" : "text" });
+  }
+  return found;
+}
+
 function ComposerSurface({ inline, close, label, children }: { inline: boolean; close: () => void; label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -166,16 +194,68 @@ export function Compose({
     [restart, setRestart] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : ""),
-    [confirmDiscard, setConfirmDiscard] = useState(false);
-  const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null);
+    [confirmDiscard, setConfirmDiscard] = useState(false),
+    [draftsAvailable, setDraftsAvailable] = useState(() => savedDrafts(key));
+  const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null), titleRef = useRef<HTMLInputElement>(null);
   const dragStart = useRef<{ y: number; x: number } | null>(null);
+  const closeTimer = useRef<number | null>(null), closing = useRef(false);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview)), [key, text, title, url, mode, attempt, snapshot, needsReview]);
+  useEffect(() => {
+    saveLocal(key, publicationDraft({ text, title, url, mode }, attempt, snapshot, needsReview));
+    setDraftsAvailable(savedDrafts(key));
+  }, [key, text, title, url, mode, attempt, snapshot, needsReview]);
+  useEffect(() => {
+    if (inline) return;
+    const root = document.documentElement;
+    root.dataset.composer = "open";
+    const dialog = document.querySelector<HTMLElement>("dialog.composer-dialog");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (dialog && !reduced) dialog.style.willChange = "transform";
+    const release = (event: AnimationEvent) => { if (event.target === dialog && dialog) dialog.style.willChange = ""; };
+    dialog?.addEventListener("animationend", release);
+    return () => {
+      delete root.dataset.composer;
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      dialog?.removeEventListener("animationend", release);
+      if (dialog) dialog.style.willChange = "";
+    };
+  }, [inline]);
   const locked = busy || Boolean(attempt) || needsReview;
   const hasDraft = Boolean(text.trim() || title.trim() || url.trim());
+  const finishClose = () => {
+    if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }
+    close();
+  };
+  const animateClose = () => {
+    if (inline || closing.current) return;
+    closing.current = true;
+    const root = document.documentElement;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      delete root.dataset.composer;
+      close();
+      return;
+    }
+    // Removing "open" springs the FAB back while the sheet slides down.
+    root.dataset.composer = "closing";
+    const dialog = document.querySelector<HTMLElement>("dialog.composer-dialog");
+    if (dialog) dialog.style.willChange = "transform";
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target !== dialog || event.animationName !== "x-compose-sheet-out") return;
+      dialog?.removeEventListener("animationend", onEnd);
+      finishClose();
+    };
+    dialog?.addEventListener("animationend", onEnd);
+    closeTimer.current = window.setTimeout(finishClose, 300);
+  };
+  const restoreDraft = () => {
+    const saved = savedDrafts(key)[0];
+    if (!saved) { setDraftsAvailable([]); return; }
+    setTitle(saved.title); setUrl(saved.url); setText(saved.text); setMode(saved.mode);
+    requestAnimationFrame(() => (saved.mode === "link" ? titleRef : textareaRef).current?.focus());
+  };
   const requestClose = () => {
     if (hasDraft) { setConfirmDiscard(true); return; }
-    close();
+    animateClose();
   };
   async function submit(event?: React.FormEvent, checkOnly = false) {
     event?.preventDefault();
@@ -228,16 +308,25 @@ export function Compose({
     <>
     <ComposerSurface inline={inline} close={requestClose} label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}>
       <form className="composer" onSubmit={submit}>
-        <div className="composer-heading" onPointerDown={event => { if (!inline && !(event.target as Element).closest("button")) { dragStart.current = { y: event.clientY, x: event.clientX }; event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={event => {
+        <div className="composer-heading" onPointerDown={event => { if (!inline && !(event.target as Element).closest("button, .composer-audience")) { dragStart.current = { y: event.clientY, x: event.clientX }; event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={event => {
           const start = dragStart.current; dragStart.current = null;
           if (start && event.clientY - start.y > 90 && Math.abs(event.clientX - start.x) < 60) requestClose();
         }}>
-          {inline && item ? <span className="replying-to">Replying to @{item.by || "unknown"}</span> : inline ? <span>{quote ? "Quote post" : "Create post"}</span> : <>
-            <button className="composer-cancel" type="button" onClick={requestClose}>Cancel</button>
-            <span className="composer-destination">{quote ? "Hacx" : item ? "Reply" : ""}</span>
-            <button className="primary composer-post" type="submit" disabled={busy || needsReview || (!attempt && !item && (!title.trim() || (mode === "link" && !url.trim()))) || (!attempt && Boolean(item && !quote) && !text.trim())}>{busy ? <LoaderCircle size={16} className="spin" /> : attempt ? "Check status" : "Post"}</button>
-          </>}
-          {inline && <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>}
+          {inline ? (
+            <>
+              {item ? <span className="replying-to">Replying to @{item.by || "unknown"}</span> : <span>{quote ? "Quote post" : "Create post"}</span>}
+              <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>
+            </>
+          ) : (
+            <>
+              <span className="composer-heading-title">{quote ? "Quote" : item ? "Reply" : "New Post"}<ChevronDown size={15} aria-hidden="true" /></span>
+              <div className="composer-heading-actions">
+                {draftsAvailable.length > 0 && <button type="button" className="composer-drafts" onClick={restoreDraft}>Drafts</button>}
+                <span className="composer-audience"><Globe2 size={15} aria-hidden="true" /><span><span className="sr-only">Posting to </span>Hacker News</span></span>
+                <button type="button" className="icon-button composer-x" aria-label="Close" onClick={requestClose}><X size={20} /></button>
+              </div>
+            </>
+          )}
         </div>
         <div className="compose-body">
           <Avatar name={user?.id} />
@@ -245,9 +334,10 @@ export function Compose({
             {!item && (
               <>
                 <input
+                  ref={titleRef}
                   className="compose-title"
                   aria-label="Post title"
-                  placeholder="Title"
+                  placeholder="What's happening?"
                   value={title}
                   readOnly={locked}
                   autoFocus
@@ -264,7 +354,6 @@ export function Compose({
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                 /><button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("text")}>Add text instead</button></> : null}
-                <div className="composer-audience"><Globe2 size={16} /><span>Posting to Hacker News</span></div>
               </>
             )}
             {mode === "text" && !item && <button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("link")}>Add link instead</button>}
@@ -294,8 +383,8 @@ export function Compose({
           </div>
         </div>
         {confirmDiscard && <div className="composer-sheet-scrim"><div className="composer-action-sheet" role="group" aria-label="Discard draft confirmation">
-          <button className="composer-delete" type="button" aria-label="Discard" onClick={() => { saveLocal(key, null); setConfirmDiscard(false); close(); }}>Delete</button>
-          <button type="button" onClick={() => { setConfirmDiscard(false); close(); }}>Save draft</button>
+          <button className="composer-delete" type="button" aria-label="Discard" onClick={() => { saveLocal(key, null); setConfirmDiscard(false); animateClose(); }}>Delete</button>
+          <button type="button" onClick={() => { setConfirmDiscard(false); animateClose(); }}>Save draft</button>
           <button type="button" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => textareaRef.current?.focus()); }}>Cancel</button>
         </div></div>}
         {error && (
@@ -304,8 +393,30 @@ export function Compose({
           </p>
         )}
         {(attempt || needsReview) && <div className="publication-actions"><button className="outline" type="button" disabled={busy} onClick={() => setRestart(true)}>Start another attempt</button></div>}
-        {!inline && !item && <div className="composer-toolbar" aria-label="Post tools"><span className="composer-counter" aria-label={`${title.length} of 80 title characters`}><span>{80 - title.length}</span></span></div>}
-        <div className="composer-bottom">
+        {!inline && <div className="composer-toolbar" aria-label="Post tools">
+          <div className="composer-tools">
+            <span aria-hidden="true"><ImageIcon size={19} /></span>
+            <span aria-hidden="true"><ListFilter size={19} /></span>
+            <span aria-hidden="true"><Smile size={19} /></span>
+            <span aria-hidden="true"><CalendarClock size={19} /></span>
+            {!item && <button type="button" className="composer-tool" disabled={locked} aria-label={mode === "link" ? "Write text instead" : "Add a link instead"} onClick={() => setMode(mode === "link" ? "text" : "link")}><Link2 size={19} /></button>}
+          </div>
+          <div className="composer-tools-tail">
+            {!item && <span className="composer-counter" aria-label={`${title.length} of 80 title characters`}><span>{80 - title.length}</span></span>}
+            <button
+              className="primary composer-post"
+              type="submit"
+              disabled={
+                busy || needsReview ||
+                (!attempt && !item && (!title.trim() || (mode === "link" && !url.trim()))) ||
+                (!attempt && Boolean(item && !quote) && !text.trim())
+              }
+            >
+              {busy ? <LoaderCircle size={17} className="spin" /> : attempt ? "Check status" : "Post"}
+            </button>
+          </div>
+        </div>}
+        {inline && <div className="composer-bottom">
           {item || mode === "text" ? <small>
             {text.length.toLocaleString()} / {quote ? "5,000" : "10,000"}
           </small> : <span />}
@@ -333,7 +444,7 @@ export function Compose({
               "Post"
             )}
           </button>
-        </div>
+        </div>}
       </form>
     </ComposerSurface>
     {restart && <Dialog label="Start another publication attempt" close={() => setRestart(false)}>

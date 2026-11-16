@@ -1,6 +1,7 @@
 .story:not(.story-detail) {
   padding: 12px 16px;
   border-bottom-width: .5px;
+  contain: content;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 120ms ease-out;
 }
