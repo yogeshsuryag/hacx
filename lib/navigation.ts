@@ -7,7 +7,9 @@ export type ExploreType = typeof exploreTypes[number];
 export type ExploreSort = typeof exploreSorts[number];
 export type ExplorePeriod = typeof explorePeriods[number];
 export type ExploreSearchState = { q: string; type: ExploreType; sort: ExploreSort; period: ExplorePeriod };
-export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName; type?: ExploreType; sort?: ExploreSort; period?: ExplorePeriod };
+export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName; type?: ExploreType; sort?: ExploreSort; period?: ExplorePeriod; tab?: string };
+
+const exploreTabPattern = /^[a-z0-9-]{1,40}$/;
 
 export function exploreSearchState(view: Partial<ExploreSearchState> = {}): ExploreSearchState {
   return {
@@ -41,6 +43,8 @@ export function viewFromURL(search = location.search): View {
       period: p.get("period") as ExplorePeriod | null || undefined,
     });
     Object.assign(view, state);
+    const tab = p.get("tab");
+    if (tab && exploreTabPattern.test(tab)) view.tab = tab;
   }
   return view;
 }
@@ -66,6 +70,7 @@ export function viewURL(view: View) {
     if (state.type !== "story") p.set("type", state.type);
     if (state.sort !== "relevance") p.set("sort", state.sort);
     if (state.period !== "all") p.set("period", state.period);
+    if (view.tab && exploreTabPattern.test(view.tab)) p.set("tab", view.tab);
   }
   return p.size ? `/?${p}` : "/";
 }

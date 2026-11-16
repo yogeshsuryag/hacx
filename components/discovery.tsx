@@ -37,8 +37,63 @@ import { Story, Comment, SocialPost } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 import { backPolicy } from "@/lib/history";
 
-export function Explore({ initialQuery = "", initialType, initialSort, initialPeriod }: { initialQuery?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
-  const { nav, saved, notice, user } = useApp();
+const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
+
+function exploreTabSlug(tab: string) {
+  return tab.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function exploreTabFromSlug(slug?: string) {
+  return exploreTabs.find((tab) => exploreTabSlug(tab) === slug) || "For you";
+}
+
+function exploreTabQuery(tab: string) {
+  if (tab === "Ask") return "Ask HN";
+  if (tab === "Show") return "Show HN";
+  return topicQuery[tab] || "";
+}
+
+function exploreTabContext(tab: string) {
+  return tab === "Ask" || tab === "Show" ? `Trending in ${exploreTabQuery(tab)}` : `Trending in ${tab}`;
+}
+
+function pointsVelocity(item: Item) {
+  const ageHours = Math.max(1, (Date.now() / 1000 - item.time) / 3600);
+  return (item.score || 0) / ageHours;
+}
+
+function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggleMenu }: {
+  item: Item;
+  context: string;
+  bookmarked: boolean;
+  menu: boolean;
+  onOpen: () => void;
+  onBookmark: () => void;
+  onToggleMenu: () => void;
+}) {
+  return (
+    <div className="explore-trend-row">
+      <button className="explore-trend-hit" onClick={onOpen}>
+        <div className="explore-trend-context">{context}</div>
+        <div className="explore-trend-title">{plain(item.title || "Discussion")}</div>
+        <div className="explore-trend-meta">{(item.score || 0).toLocaleString()} points · {(item.descendants || item.kids?.length || 0).toLocaleString()} comments</div>
+      </button>
+      <div className="explore-trend-menu">
+        <button className="icon-button" aria-label="Trend options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
+        {menu && (
+          <div className="popover" role="menu">
+            <button role="menuitem" onClick={onOpen}>Open post</button>
+            <button role="menuitem" onClick={onBookmark}>{bookmarked ? "Remove bookmark" : "Bookmark"}</button>
+            <a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer" onClick={onToggleMenu}>View on Hacker News</a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
+  const { nav, saved, notice, user, bookmark } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const previousQuery = useRef(initialQuery);
   const [query, setQuery] = useState(initialQuery),
@@ -55,7 +110,8 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     [attempt, setAttempt] = useState(0),
     [focused, setFocused] = useState(false),
     [filtersOpen, setFiltersOpen] = useState(false),
-    [exploreTab, setExploreTab] = useState("For you");
+    [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
+    [trendMenu, setTrendMenu] = useState<number | null>(null);
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
     if (previousQuery.current !== state.q) setQuery(state.q);
@@ -65,8 +121,9 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     setSort(state.sort);
     setPeriod(state.period);
     setPage(0);
-  }, [initialQuery, initialType, initialSort, initialPeriod]);
-  function updateSearchState(next: ExploreSearchState, preserveDraft = false) {
+    setExploreTab(exploreTabFromSlug(initialTab));
+  }, [initialQuery, initialTab, initialType, initialSort, initialPeriod]);
+  function updateSearchState(next: ExploreSearchState, preserveDraft = false, tab = exploreTab) {
     const state = exploreSearchState(next);
     if (!preserveDraft) setQuery(state.q);
     setSearch(state.q);
@@ -74,7 +131,9 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     setSort(state.sort);
     setPeriod(state.period);
     setPage(0);
-    nav({ screen: "explore", ...state }, { focus: false });
+    setExploreTab(tab);
+    setTrendMenu(null);
+    nav({ screen: "explore", tab: exploreTabSlug(tab), ...state }, { focus: false });
   }
   useEffect(() => {
     if (filtersOpen) {
@@ -89,14 +148,20 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     let active = true;
     setLoading(true);
     setError("");
+    const trendingFeed = exploreTab === "Trending" && !search;
     void read<FeedResponse>(
-      `/api/hn?action=search&q=${encodeURIComponent(search)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
+      trendingFeed
+        ? "/api/hn?feed=best"
+        : `/api/hn?action=search&q=${encodeURIComponent(search)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
     )
       .then((d) => {
         if (!active) return;
-        setItems((prev) => (page === 0 ? d.items : [...prev, ...d.items]));
-        setPages(d.pages || 0);
-        setTotal(d.total || 0);
+        const list = trendingFeed
+          ? [...d.items].sort((a, b) => pointsVelocity(b) - pointsVelocity(a) || b.id - a.id)
+          : d.items;
+        setItems((prev) => (page === 0 ? list : [...prev, ...list]));
+        setPages(trendingFeed ? 0 : d.pages || 0);
+        setTotal(trendingFeed ? list.length : d.total || 0);
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -107,14 +172,11 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
     return () => {
       active = false;
     };
-  }, [search, type, sort, period, page, attempt]);
+  }, [search, type, sort, period, page, attempt, exploreTab]);
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setExploreTab("For you");
-    setSearch(query.trim());
-    setPage(0);
-    nav({ screen: "explore", ...exploreSearchState({ q: query.trim(), type, sort, period }) }, { focus: false });
+    updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
   }
   return (
     <>
@@ -142,11 +204,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
               className="icon-button"
               aria-label="Clear search"
               onClick={() => {
-                setQuery("");
-                setExploreTab("For you");
-                setSearch("");
-                setPage(0);
-                nav({ screen: "explore", ...exploreSearchState({ q: "", type, sort, period }) }, { focus: false });
+                updateSearchState({ q: "", type, sort, period }, false, "For you");
                 searchInput.current?.focus({ preventScroll: true });
               }}
             >
@@ -163,10 +221,9 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
         const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
         if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
       }}>
-        {["For you", "Trending", "Ask", "Show", ...topics].map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
-          setExploreTab(tab);
-          const q = tab === "For you" || tab === "Trending" ? "" : tab === "Ask" ? "Ask HN" : tab === "Show" ? "Show HN" : topicQuery[tab] || "";
-          updateSearchState({ q, type: "story", sort, period });
+        {exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
+          const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
+          updateSearchState({ q, type, sort, period }, false, tab);
         }}>{tab}</button>)}
       </div> : <div className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -250,7 +307,7 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
               <button
                 key={s.target}
                 onClick={() => {
-                  updateSearchState({ q: s.target, type, sort, period });
+                  updateSearchState({ q: s.target, type, sort, period }, false, "For you");
                 }}
               >
                 <Clock size={13} />
@@ -272,11 +329,16 @@ export function Explore({ initialQuery = "", initialType, initialSort, initialPe
             ) : search && !topicSearch ? (
               <Story key={i.id} item={i} />
             ) : (
-              <div className="explore-trend-row" key={i.id}>
-                <div className="explore-trend-context">{exploreTab === "For you" || exploreTab === "Trending" ? "Trending on Hacker News" : `Trending in ${exploreTab}`}</div>
-                <Story item={i} />
-                <div className="explore-trend-meta">{(i.score || 0).toLocaleString()} points · {(i.descendants || i.kids?.length || 0).toLocaleString()} comments</div>
-              </div>
+              <TrendRow
+                key={i.id}
+                item={i}
+                context={exploreTab === "For you" || exploreTab === "Trending" ? "Trending on Hacker News" : exploreTabContext(exploreTab)}
+                bookmarked={saved.some((s) => s.kind === "bookmark" && s.target === String(i.id))}
+                menu={trendMenu === i.id}
+                onOpen={() => nav({ screen: "post", id: i.id })}
+                onBookmark={() => { bookmark(i); setTrendMenu(null); }}
+                onToggleMenu={() => setTrendMenu((current) => current === i.id ? null : i.id)}
+              />
             ),
           )}
           {loading && <Loading label={page ? "Loading more search results" : "Searching Hacker News"} inline={Boolean(items.length)} />}
