@@ -43,6 +43,20 @@ test.afterEach(() => {
   expect(nestedParagraphErrors, 'Unexpected nested paragraph hydration errors').toEqual([]);
 });
 
+test('install and social metadata are in the document head', async ({ page }) => {
+  const html = await page.request.get('/').then(response => response.text());
+  const headEnd = html.indexOf('</head>');
+  expect(headEnd, 'response must contain </head>').toBeGreaterThan(-1);
+  const head = html.slice(0, headEnd);
+  expect(head).toContain('<link rel="manifest"');
+  expect(head).toContain('<title>Hacx</title>');
+  expect(head).toContain('name="description"');
+  expect(html.match(/<link rel="manifest"/g) ?? []).toHaveLength(1);
+
+  await page.goto('/');
+  expect(await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.parentElement?.tagName)).toBe('HEAD');
+});
+
 test('tab navigation, deep links, search URL, responsive and reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
