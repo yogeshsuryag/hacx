@@ -1102,7 +1102,7 @@ export default function Hacx({
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "profile" ? (
-                <Profile name={screen.name || user?.id || "dang"} />
+                <Profile name={screen.name || user?.id || "dang"} active={active} />
               ) : screen.screen === "bookmarks" ? (
                 <Library />
               ) : screen.screen === "notifications" ? (

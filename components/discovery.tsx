@@ -374,7 +374,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   );
 }
 
-export function Profile({ name }: { name: string }) {
+export function Profile({ name, active = true }: { name: string; active?: boolean }) {
   const { user, nav, goBack, saved, follow, notice, publication } = useApp();
   const [data, setData] = useState<{
       user: HNUser;
@@ -466,26 +466,39 @@ export function Profile({ name }: { name: string }) {
     return () => { active = false; };
   }, [publication, name, user?.id]);
   useEffect(() => {
-    // Derive the sticky header's state from the actual scroll position on every
-    // frame. WebKit can dispatch `scroll` late (or not at all) for a programmatic
-    // scrollTo, so an event-only listener leaves the header visually shown but
-    // non-interactive (pointer-events: none / aria-hidden). Reading scrollY in a
-    // rAF keeps the visible and interactive states in sync in every engine.
-    // React bails out when the value is unchanged, so this only renders on a
-    // real threshold crossing.
+    // ScreenCache keeps profile screens mounted while inactive, so never poll
+    // every frame here: that would burn CPU/battery on retained screens forever.
+    // Re-read scrollY in a single, coalesced rAF after mount, after this screen
+    // becomes active, and after each scroll event instead. WebKit can dispatch
+    // `scroll` late (or only `scrollend`) for a programmatic scrollTo; reading
+    // scrollY inside rAF keeps the visible/interactive states in sync in every
+    // engine without a perpetual loop. `name` in the deps resets the state for a
+    // different profile, matching the other per-profile effects.
+    if (!active) return;
     let frame = 0;
-    let scrolled = false;
-    const update = () => {
+    let scrolled: boolean | undefined;
+    const check = () => {
       const next = window.scrollY > 170;
-      if (next !== scrolled) {
-        scrolled = next;
-        setProfileScrolled(next);
-      }
-      frame = requestAnimationFrame(update);
+      if (next === scrolled) return;
+      scrolled = next;
+      setProfileScrolled(next);
     };
-    update();
-    return () => cancelAnimationFrame(frame);
-  }, []);
+    const recheck = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        check();
+      });
+    };
+    recheck();
+    addEventListener("scroll", recheck, { passive: true });
+    addEventListener("scrollend", recheck);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      removeEventListener("scroll", recheck);
+      removeEventListener("scrollend", recheck);
+    };
+  }, [name, active]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
   const remaining = remainingIds(data?.user.submitted, requested);
