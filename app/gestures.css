@@ -47,7 +47,10 @@ html {
 .main-column:not(.pulling):not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
 .main-column.edge-swiping .screen-motion[data-active="true"],
 .main-column.home-swiping .screen-motion[data-active="true"] { transition: none; }
-.screen-motion[data-previous="true"] { visibility: hidden; }
+/* A retained previous screen is only ever an underlay (outgoing animation or
+   edge swipe). Keep it out of normal flow so it cannot push the active screen
+   down once the short outgoing animation clears and position:absolute is gone. */
+.screen-motion[data-previous="true"] { visibility: hidden; position: absolute; inset: 0 auto auto 0; width: 100%; pointer-events: none; }
 .main-column.edge-swiping .screen-motion[data-active="true"],
 .main-column.home-swiping .screen-motion[data-active="true"] {
   transform: translateX(var(--edge-swipe, var(--home-swipe, 0)));

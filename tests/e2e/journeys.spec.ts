@@ -851,7 +851,10 @@ test('Go back after reload uses browser history and keeps Forward to the post', 
 });
 
 test('two Go backs from a profile return Home and Forward reaches the post', async ({ page }) => {
+  let loads = 0;
+  page.on('load', () => { loads++; });
   await openApp(page);
+  const loadsAfterOpen = loads;
   await openFixturePost(page);
   await openAuthorProfile(page);
   const lengthAtProfile = await page.evaluate(() => history.length);
@@ -868,6 +871,9 @@ test('two Go backs from a profile return Home and Forward reaches the post', asy
   await page.goForward();
   await expect(page).toHaveURL(/post=1000/);
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+
+  // Two backs and Forward are client-side history traversals, not navigations.
+  expect(loads, 'Go back / Forward must not reload the document').toBe(loadsAfterOpen);
 });
 
 test('double click on Go back pops exactly one screen', async ({ page }) => {
