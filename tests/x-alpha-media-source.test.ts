@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const layoutUrl = new URL("../app/layout.tsx", import.meta.url);
+const splashCssUrl = new URL("../app/x-splash.css", import.meta.url);
+
+test("layout renders the Hacx-branded splash as the first body child", async () => {
+  const source = await readFile(layoutUrl, "utf8");
+  assert.match(
+    source,
+    /<body>\s*<div id="hacx-splash" aria-hidden="true">/,
+    "the splash must be the first child of <body> so it paints before hydration",
+  );
+  const start = source.indexOf('id="hacx-splash"'),
+    end = source.indexOf("</body>", start);
+  assert.notEqual(end, -1);
+  const markup = source.slice(start, end);
+  // The same vector as public/favicon.svg: the "h" and the arrow strokes.
+  assert.match(markup, /M30 30h13v28/);
+  assert.match(markup, /M83 29h22v22M104 30 81 53/);
+  assert.match(markup, /pathLength="1"/);
+  // Never the X logo, in any form.
+  assert.doesNotMatch(markup, /M18\.244 2\.25h3\.308/i);
+  assert.doesNotMatch(markup, /x-logo|X logo|twitter/i);
+});
+
+test("splash CSS is standalone-only with a 1.2s hard cap and no drawing under reduced motion", async () => {
+  const css = await readFile(splashCssUrl, "utf8");
+  assert.match(css, /#hacx-splash\s*\{[^}]*display:\s*none/);
+  assert.match(css, /@media \(display-mode: standalone\)/);
+  assert.match(css, /animation:\s*hacx-splash-cap 1\.2s linear forwards/);
+  assert.match(css, /@keyframes hacx-splash-cap/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /stroke-dashoffset/);
+});
