@@ -138,6 +138,7 @@ export default function Hacx({
       const y = window.scrollY;
       if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY, y);
       shell?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
+      document.querySelector(".mobile-topbar")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
       document.querySelector(".mobile-nav")?.classList.toggle("chrome-hidden", chromeHidden.current && !keepVisible);
       previousY = y;
     };
@@ -945,7 +946,7 @@ export default function Hacx({
               screen.screen === "home" ? (
                 <HomeFeed
                   feed={feed}
-                  setFeed={(next) => nav({ screen: "home", feed: homeFeed(next) })}
+                  setFeed={(next) => nav({ screen: "home", feed: homeFeed(next) }, { focus: false })}
                   initialItems={initialItems}
                   initialFeed={initialFeed}
                   active={active}
