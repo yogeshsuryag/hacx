@@ -831,7 +831,11 @@ test('Go back after reload uses browser history and keeps Forward to the post', 
 
   // A reload clears the in-memory back-target map but keeps the stamped entry
   // (index > 0) in history.state. Go back must use history.back(), not replace.
+  // Wait for the client lifecycle (not just the server-rendered HTML) before
+  // clicking, so a late hydration cannot re-apply the post after the pop.
+  const accountAfterReload = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.reload();
+  await accountAfterReload;
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => history.length)).toBe(lengthAtPost);
 
@@ -872,7 +876,12 @@ test('double click on Go back pops exactly one screen', async ({ page }) => {
   await openAuthorProfile(page);
   const lengthAtProfile = await page.evaluate(() => history.length);
 
-  await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Go back' }).dblclick();
+  // Double click the sticky header's back control: it is the topmost Go back
+  // target on a scrolled profile and is stable for a real pointer double click.
+  await page.evaluate(() => window.scrollTo(0, 300));
+  const collapseBack = page.locator('.screen-motion[data-active="true"] .x-profile-collapse button[data-back]');
+  await expect(collapseBack).toBeVisible();
+  await collapseBack.dblclick();
   await expect(page).toHaveURL(/post=1000/);
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => history.length)).toBe(lengthAtProfile);
