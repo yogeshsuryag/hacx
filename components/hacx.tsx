@@ -556,7 +556,10 @@ export default function Hacx({
       const theme = prefs.theme === "system" ? (mq.matches ? "dark" : "light") : prefs.theme;
       document.documentElement.dataset.theme = theme;
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
-        meta.content = theme === "dark" ? "#101112" : "#f7f7f8";
+        // Paint every meta with the resolved theme, ignoring its media query.
+        // A forced theme must win on all of them or the browser can paint a
+        // status/nav bar of the opposite scheme over the app.
+        meta.content = theme === "dark" ? "#000000" : "#ffffff";
       });
     };
     apply();
