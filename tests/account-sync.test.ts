@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueSync, saveLocal, stored, syncAccount } from "../lib/client.ts";
+import { queueSync, saveLocal, savedSearchEntry, stored, syncAccount } from "../lib/client.ts";
 import type { Saved } from "../lib/client.ts";
 
 type Descriptor = PropertyDescriptor | undefined;
@@ -88,6 +88,57 @@ test("failed guest import retains unconfirmed entries and acknowledged cache", a
     assert.deepEqual(resumed.saved, [acknowledged, failed]);
     assert.deepEqual(stored("hacx-library-guest", []), []);
     assert.equal(requests.filter((r) => r.method === "POST" && r.body?.target === acknowledged.target).length, 1);
+  });
+});
+
+test("savedSearchEntry normalizes a query into a saved search", () => {
+  const saved = savedSearchEntry("  web sockets  ");
+  assert.equal(saved?.kind, "search");
+  assert.equal(saved?.target, "web sockets");
+  assert.deepEqual(saved?.data, { query: "web sockets" });
+  assert.equal(savedSearchEntry("   "), null);
+});
+
+test("saved searches sync through the offline queue like bookmarks", async () => {
+  await withFixture(async (server, requests) => {
+    const user = username();
+    const query = "rust lang";
+    server.set(user, []);
+    queueSync(user, { kind: "search", target: query, data: { query } });
+    const result = await syncAccount(user);
+    assert.deepEqual(result.saved, [entry("search", query, { query })]);
+    assert.equal(requests.filter((r) => r.method === "POST").length, 1);
+    assert.deepEqual(server.get(user), [entry("search", query, { query })]);
+  });
+});
+
+test("queued saved-search removals flush before the account snapshot", async () => {
+  await withFixture(async (server, requests) => {
+    const user = username();
+    const saved = entry("search", "graphql", { query: "graphql" });
+    server.set(user, [saved]);
+    saveLocal(`hacx-library-${user}`, [saved]);
+    queueSync(user, { remove: true, kind: saved.kind, target: saved.target });
+    const result = await syncAccount(user);
+    assert.deepEqual(result.saved, []);
+    assert.equal(requests.filter((r) => r.method === "POST").length, 1);
+    assert.deepEqual(server.get(user), []);
+    assert.deepEqual(stored(`hacx-library-${user}`, []), []);
+  });
+});
+
+test("guest saved searches import once alongside remote searches", async () => {
+  await withFixture(async (server, requests) => {
+    const user = username();
+    const remote = entry("search", "remote query", { query: "remote query" });
+    const guest = entry("search", "guest query", { query: "guest query" });
+    server.set(user, [remote]);
+    saveLocal("hacx-library-guest", [guest]);
+    const result = await syncAccount(user, true);
+    assert.deepEqual(result.saved, [remote, guest]);
+    assert.deepEqual(server.get(user), [remote, guest]);
+    assert.deepEqual(stored("hacx-library-guest", []), []);
+    assert.equal(requests.filter((r) => r.method === "POST").length, 1);
   });
 });
 
