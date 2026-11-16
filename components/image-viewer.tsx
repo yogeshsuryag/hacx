@@ -10,14 +10,21 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 type Frame = { left: number; top: number; width: number; height: number };
+type Flip = { clip: string; image: string };
 
-function frameFor(rect: DOMRect): Frame {
+// The final frame uses the image's NATURAL aspect, not the cover-cropped
+// thumbnail box, so the full image is never letterboxed into a short frame.
+function frameFor(naturalWidth: number, naturalHeight: number): Frame {
   const vw = window.innerWidth,
     vh = window.innerHeight,
-    gutter = Math.min(16, vw * 0.04),
-    width = Math.min(vw - gutter * 2, 1280),
-    aspect = rect.height ? rect.width / rect.height : 1.91,
-    height = Math.max(120, Math.min(width / aspect, vh - gutter * 2 - 96));
+    aspect =
+      naturalWidth && naturalHeight ? naturalWidth / naturalHeight : 1.91;
+  let width = vw > 600 ? Math.min(vw - 32, 1280) : vw;
+  let height = width / aspect;
+  if (height > vh - 120) {
+    height = vh - 120;
+    width = height * aspect;
+  }
   return {
     left: (vw - width) / 2,
     top: (vh - height) / 2,
@@ -26,34 +33,47 @@ function frameFor(rect: DOMRect): Frame {
   };
 }
 
-// Maps the final, full-width frame onto a source rectangle using transform
-// only (the frame uses the default center transform origin).
-function onto(from: DOMRect, to: Frame) {
-  const sx = from.width / to.width,
-    sy = from.height / to.height,
+// Maps the final frame onto a cover-cropped source rect using transform only.
+// The clip is scaled non-uniformly (sx, sy); the inner img counter-scales by
+// (s/sx, s/sy) with s = max(sx, sy) so the composite is a uniform scale and the
+// thumbnail's cover crop is preserved instead of being stretched.
+function flip(from: DOMRect, to: Frame): Flip {
+  const sx = to.width ? from.width / to.width : 1,
+    sy = to.height ? from.height / to.height : 1,
     dx = from.left + from.width / 2 - (to.left + to.width / 2),
-    dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  return `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+    dy = from.top + from.height / 2 - (to.top + to.height / 2),
+    s = Math.max(sx, sy) || 1;
+  return {
+    clip: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+    image: `scale(${s / sx}, ${s / sy})`,
+  };
 }
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+const FLIP = "transform 350ms cubic-bezier(.34, 1.3, .64, 1)";
+
 export function ImageViewer({
   src,
   rect,
   getRect,
   href,
+  naturalWidth,
+  naturalHeight,
   onClose,
 }: {
   src: string;
   rect: DOMRect;
   getRect: () => DOMRect | null;
   href: string;
+  naturalWidth: number;
+  naturalHeight: number;
   onClose: () => void;
 }) {
   const clipRef = useRef<HTMLDivElement>(null),
+    imageRef = useRef<HTMLImageElement>(null),
     backdropRef = useRef<HTMLDivElement>(null),
     closeRef = useRef<HTMLButtonElement>(null),
     frameRef = useRef<Frame>({ left: 0, top: 0, width: 0, height: 0 }),
@@ -66,8 +86,9 @@ export function ImageViewer({
     if (closingRef.current) return;
     closingRef.current = true;
     const clip = clipRef.current,
+      image = imageRef.current,
       backdrop = backdropRef.current;
-    if (!clip || !backdrop) {
+    if (!clip || !image || !backdrop) {
       onCloseRef.current();
       return;
     }
@@ -92,10 +113,14 @@ export function ImageViewer({
       window.setTimeout(finish, 190);
       return;
     }
+    const to = flip(source, frame);
     clip.classList.remove("is-open");
     clip.classList.add("is-animating");
-    clip.style.transition = "transform 350ms cubic-bezier(.34, 0, .2, 1)";
-    clip.style.transform = onto(source, frame);
+    image.classList.add("is-animating");
+    clip.style.transition = FLIP;
+    clip.style.transform = to.clip;
+    image.style.transition = FLIP;
+    image.style.transform = to.image;
     backdrop.style.transition = "opacity 300ms linear";
     backdrop.style.opacity = "0";
     let done = false;
@@ -118,9 +143,10 @@ export function ImageViewer({
 
   useLayoutEffect(() => {
     const clip = clipRef.current,
+      image = imageRef.current,
       backdrop = backdropRef.current;
-    if (!clip || !backdrop) return;
-    const frame = frameFor(rect);
+    if (!clip || !image || !backdrop) return;
+    const frame = frameFor(naturalWidth, naturalHeight);
     frameRef.current = frame;
     Object.assign(clip.style, {
       left: `${frame.left}px`,
@@ -134,16 +160,22 @@ export function ImageViewer({
       closeRef.current?.focus({ preventScroll: true });
       return;
     }
+    const from = flip(rect, frame);
     clip.style.transition = "none";
-    clip.style.transform = onto(rect, frame);
+    clip.style.transform = from.clip;
+    image.style.transition = "none";
+    image.style.transform = from.image;
     clip.classList.add("is-animating");
+    image.classList.add("is-animating");
     backdrop.style.transition = "none";
     backdrop.style.opacity = "0";
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        clip.style.transition = "transform 350ms cubic-bezier(.34, 1.3, .64, 1)";
+        clip.style.transition = FLIP;
         clip.style.transform = "translate3d(0, 0, 0) scale(1)";
+        image.style.transition = FLIP;
+        image.style.transform = "scale(1, 1)";
         backdrop.style.transition = "opacity 250ms linear";
         backdrop.style.opacity = "1";
       });
@@ -152,9 +184,12 @@ export function ImageViewer({
       if (event.propertyName !== "transform") return;
       clip.removeEventListener("transitionend", end);
       clip.classList.remove("is-animating");
+      image.classList.remove("is-animating");
       clip.classList.add("is-open");
       clip.style.transition = "";
       clip.style.transform = "";
+      image.style.transition = "";
+      image.style.transform = "";
     };
     clip.addEventListener("transitionend", end);
     closeRef.current?.focus({ preventScroll: true });
@@ -163,7 +198,7 @@ export function ImageViewer({
       cancelAnimationFrame(raf2);
       clip.removeEventListener("transitionend", end);
     };
-  }, [rect]);
+  }, [rect, naturalWidth, naturalHeight]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow,
@@ -255,7 +290,7 @@ export function ImageViewer({
       >
         <div className="x-viewer-clip" ref={clipRef}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" draggable={false} />
+          <img ref={imageRef} src={src} alt="" draggable={false} />
         </div>
       </div>
       <button

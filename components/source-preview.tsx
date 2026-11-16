@@ -6,7 +6,13 @@ import { read } from "@/lib/client";
 import { useApp } from "./app-context";
 import { ImageViewer } from "./image-viewer";
 
-type ViewerState = { src: string; rect: DOMRect; href: string };
+type ViewerState = {
+  src: string;
+  rect: DOMRect;
+  href: string;
+  naturalWidth: number;
+  naturalHeight: number;
+};
 
 export function SourcePreview({ item }: { item: Item }) {
   const { prefs } = useApp(),
@@ -44,7 +50,14 @@ export function SourcePreview({ item }: { item: Item }) {
     event.stopPropagation();
     const box = imageRef.current;
     if (!box || !meta.image || !url) return;
-    setViewer({ src: meta.image, rect: box.getBoundingClientRect(), href: url });
+    const thumb = box.querySelector("img");
+    setViewer({
+      src: meta.image,
+      rect: box.getBoundingClientRect(),
+      href: url,
+      naturalWidth: thumb?.naturalWidth ?? 0,
+      naturalHeight: thumb?.naturalHeight ?? 0,
+    });
   };
   if (!url) return null;
   return (
@@ -90,6 +103,8 @@ export function SourcePreview({ item }: { item: Item }) {
           src={viewer.src}
           rect={viewer.rect}
           href={viewer.href}
+          naturalWidth={viewer.naturalWidth}
+          naturalHeight={viewer.naturalHeight}
           getRect={() => imageRef.current?.getBoundingClientRect() ?? null}
           onClose={() => {
             setViewer(null);
