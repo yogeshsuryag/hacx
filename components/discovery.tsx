@@ -118,10 +118,11 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
   );
 }
 
-export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"] }) {
+export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod, active = true, focusToken = 0 }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"]; active?: boolean; focusToken?: number }) {
   const { nav, saved, bookmark, saveSearch, removeSearch } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const previousQuery = useRef(initialQuery);
+  const lastFocusToken = useRef(0);
   const [query, setQuery] = useState(initialQuery),
     [search, setSearch] = useState(initialQuery),
     [type, setType] = useState<ExploreSearchState["type"]>(initialType || "story"),
@@ -150,6 +151,16 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     setPage(0);
     setExploreTab(exploreTabFromSlug(initialTab));
   }, [initialQuery, initialTab, initialType, initialSort, initialPeriod]);
+  // The "/" shortcut focuses Explore's own input, but only once this screen is
+  // active. ScreenCache keeps inactive screens inert/hidden, and WebKit drops
+  // focus() inside such a subtree. Waiting for the active render (then a frame)
+  // avoids both that and nav()'s main.focus() stealing focus.
+  useEffect(() => {
+    if (!active || focusToken === lastFocusToken.current) return;
+    lastFocusToken.current = focusToken;
+    const frame = requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [active, focusToken]);
   function updateSearchState(next: ExploreSearchState, preserveDraft = false, tab = exploreTab) {
     const state = exploreSearchState(next);
     if (!preserveDraft) setQuery(state.q);
