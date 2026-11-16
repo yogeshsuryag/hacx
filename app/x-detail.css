@@ -2,6 +2,9 @@
 .x-detail { --xd-bg: #fff; --xd-text: #0f1419; --xd-muted: #536471; --xd-line: #eff3f4; color: var(--xd-text); padding-bottom: calc(76px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
 @media (prefers-color-scheme: dark) { .x-detail { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; } }
 .x-detail .page-header { position: sticky; top: 0; z-index: 5; height: 54px; padding-top: env(safe-area-inset-top); box-sizing: content-box; background: color-mix(in srgb, var(--xd-bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--xd-line); }
+/* The scroll chrome hides ordinary page headers, but this one is the post
+   title bar: keep it sticky under the safe-area padding while replies scroll. */
+.app-shell.chrome-hidden .x-detail .page-header { transform: none; }
 .x-detail .page-header h1 { font-size: 17px; font-weight: 700; }
 .x-detail .page-header > .icon-button:last-child { display:none; }
 .x-detail .story-detail { padding: 14px 16px 4px; border-bottom: 0; }

@@ -928,3 +928,88 @@ test('double click on Go back pops exactly one screen', async ({ page }) => {
   await page.goForward();
   await expect(page).toHaveURL(/user=fixture/);
 });
+
+test('Home feed tabs are inset and the indicator follows the active tab at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  // A retained outgoing screen keeps a zero-sized strip briefly after a feed
+  // switch; the last one is the live tablist.
+  const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
+  await expect(strip).toBeVisible();
+  const firstTab = await strip.getByRole('tab').first().boundingBox();
+  expect(firstTab, 'first tab has a box').toBeTruthy();
+  expect(firstTab!.x).toBeGreaterThanOrEqual(12);
+  const indicatorMatches = async () => {
+    const tab = await strip.locator('[role="tab"][aria-selected="true"]').boundingBox();
+    const bar = await strip.locator('.home-tab-indicator').boundingBox();
+    return !!tab && !!bar && Math.abs(tab.x - bar.x) <= 2 && Math.abs(tab.width - bar.width) <= 2;
+  };
+  await expect.poll(indicatorMatches).toBe(true);
+  await strip.getByRole('tab', { name: 'Top' }).click();
+  await expect(page).toHaveURL(/feed=top/);
+  await expect.poll(indicatorMatches).toBe(true);
+});
+
+test('collapsed Home chrome hides the whole tab strip and restores it on scroll up', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
+  await expect(strip).toBeVisible();
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await expect(page.locator('.app-shell')).toHaveClass(/chrome-hidden/);
+  await expect.poll(async () => {
+    const box = await strip.boundingBox();
+    return box!.y + box!.height;
+  }).toBeLessThanOrEqual(0);
+  await expect(strip).toHaveCSS('opacity', '0');
+  await expect(strip).toHaveCSS('pointer-events', 'none');
+  const indicatorBox = (await strip.locator('.home-tab-indicator').boundingBox())!;
+  expect(indicatorBox.y + indicatorBox.height).toBeLessThanOrEqual(0);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -200);
+  await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
+  await expect(strip).toBeVisible();
+  await expect.poll(async () => (await strip.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+});
+
+test('post detail header stays pinned after scrolling replies at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+  const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
+  await expect(detail).toBeVisible({ timeout: 15000 });
+  const header = detail.locator('.page-header');
+  await expect(header.getByRole('heading', { name: 'Post' })).toBeVisible();
+  // The fixture thread is short; give it room to scroll far enough to trigger
+  // the hide-on-scroll chrome, as a long real thread would.
+  await detail.evaluate(el => { (el as HTMLElement).style.minHeight = '3000px'; });
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(1500);
+  await expect.poll(async () => (await header.boundingBox())!.y).toBeGreaterThanOrEqual(-1);
+  await expect.poll(async () => (await header.boundingBox())!.y).toBeLessThanOrEqual(1);
+  await header.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
+  await expect(page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last()).toBeVisible();
+});
+
+test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both schemes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page);
+  const colors = await page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
+  expect(colors).toEqual(['#ffffff', '#000000']);
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light');
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json();
+  expect(manifest.theme_color).toBe('#ffffff');
+  expect(manifest.background_color).toBe('#ffffff');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark');
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()))).toEqual(['#ffffff', '#000000']);
+});

@@ -556,7 +556,12 @@ export default function Hacx({
       const theme = prefs.theme === "system" ? (mq.matches ? "dark" : "light") : prefs.theme;
       document.documentElement.dataset.theme = theme;
       document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
-        meta.content = theme === "dark" ? "#101112" : "#f7f7f8";
+        // Keep each media-specific meta bound to its own scheme, and give an
+        // unqualified meta the resolved theme's X background colour. Android's
+        // standalone status/navigation bars use these exact values.
+        if (meta.media.includes("prefers-color-scheme: dark")) meta.content = "#000000";
+        else if (meta.media.includes("prefers-color-scheme: light")) meta.content = "#ffffff";
+        else meta.content = theme === "dark" ? "#000000" : "#ffffff";
       });
     };
     apply();
