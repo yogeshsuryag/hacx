@@ -279,7 +279,7 @@ export function Discussion({
         <div className="detail-reply-dock">
           <button ref={pillRef} className="reply-prompt" aria-label="Post your reply" onClick={() => user ? setInlineReply(true) : compose(item)}>
             <Avatar name={user?.id || "you"} size={32} />
-            <span>Post your reply</span>
+            <span className="reply-prompt-text">Post your reply</span>
             <span className="reply-prompt-icons" aria-hidden="true"><ImageIcon size={19} /><Smile size={19} /></span>
           </button>
         </div>

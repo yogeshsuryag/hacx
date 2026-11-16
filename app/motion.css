@@ -1,5 +1,7 @@
 /* Screen transitions. Only transform/opacity animate; will-change is added for
-   the duration of a transition via data-animating and removed by ScreenCache. */
+   the duration of a transition via data-animating and removed by ScreenCache.
+   data-direction="none" (the initial render of every ScreenCache instance)
+   intentionally has no rule here, so cold loads and remounts do not slide in. */
 .screen-motion[data-direction="push"][data-active="true"] {
   animation: screen-push-in 300ms cubic-bezier(.2,.8,.2,1);
 }
@@ -94,6 +96,8 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     animation: sheet-backdrop-in 250ms ease-out both;
   }
   .popover.menu-sheet {
+    /* Raised surface so the rounded top edge reads against the dim backdrop. */
+    --menu-sheet-surface: var(--panel);
     position: fixed;
     left: 0;
     right: 0;
@@ -106,6 +110,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
     border: 0;
     border-radius: 24px 24px 0 0;
+    background: var(--menu-sheet-surface);
     box-shadow: 0 -8px 30px #0003;
     transform-origin: bottom center;
     animation: menu-sheet-in 250ms cubic-bezier(.2,.8,.2,1) both;
@@ -126,6 +131,10 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     border-radius: 12px;
     white-space: normal;
   }
+}
+:root[data-theme="dark"] .popover.menu-sheet { --menu-sheet-surface: #16181c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .popover.menu-sheet { --menu-sheet-surface: #16181c; }
 }
 @media (min-width: 601px) {
   .popover.menu-sheet {

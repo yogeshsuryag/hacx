@@ -14,7 +14,10 @@ export function ScreenCache({
   const [screens, setScreens] = useState<View[]>([view]);
   const [outgoing, setOutgoing] = useState<string | null>(null);
   const previousKey = useRef(screenKey(view));
-  const direction = useRef<"push" | "pop" | "neutral">("push");
+  // Start with no direction: the initial render (and every remount, e.g. when
+  // the signed-in identity arrives) must not animate. A real key change below
+  // is the only thing that sets push/pop/neutral.
+  const direction = useRef<"push" | "pop" | "neutral" | "none">("none");
   const key = screenKey(view);
   if (previousKey.current !== key) {
     direction.current = screenDirection(previousKey.current, key, screens.map(screenKey));

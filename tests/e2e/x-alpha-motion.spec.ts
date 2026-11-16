@@ -142,3 +142,80 @@ test('reduced motion disables screen and composer animation', async ({ page }) =
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-composer');
 });
+
+test('cold load renders the active screen with no direction and no animation', async ({ page }) => {
+  await openApp(page);
+  const active = page.locator('.screen-motion[data-active="true"]');
+  await expect(active).toHaveAttribute('data-direction', 'none');
+  expect(await active.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+});
+
+test('signed-in remount never slides the active screen in', async ({ page }) => {
+  await authenticateFixture(page);
+  await openApp(page);
+  // The header avatar only appears once the fixture identity has arrived,
+  // which is exactly when ScreenCache remounts (it is keyed by user id).
+  await expect(page.locator('.mobile-avatar-trigger .avatar')).toBeVisible();
+
+  const samples = await page.evaluate(async () => {
+    const out: Array<{ transform: string; x: number; direction?: string; animation: string }> = [];
+    for (let i = 0; i < 13; i++) {
+      const active = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
+      if (!active) return [{ transform: 'missing', x: Number.NaN, animation: 'missing' }];
+      const style = getComputedStyle(active);
+      out.push({
+        transform: style.transform,
+        x: active.getBoundingClientRect().x,
+        direction: active.dataset.direction,
+        animation: style.animationName,
+      });
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return out;
+  });
+
+  expect(samples).toHaveLength(13);
+  samples.forEach((sample, i) => {
+    expect(sample.transform, `transform at sample ${i}`).toBe('none');
+    expect(Math.abs(sample.x), `x at sample ${i}`).toBeLessThan(1);
+    expect(sample.direction, `direction at sample ${i}`).toBe('none');
+    expect(sample.animation, `animation at sample ${i}`).toBe('none');
+  });
+});
+
+test('reply pill avatar stays circular', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
+  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
+  const avatar = page.getByRole('button', { name: 'Post your reply' }).locator('.avatar');
+  await expect(avatar).toBeVisible();
+  const box = await avatar.boundingBox();
+  expect(box).not.toBeNull();
+  expect(Math.abs(box!.width - box!.height)).toBeLessThanOrEqual(1);
+});
+
+test('composer sheet is a single raised surface in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await authenticateFixture(page);
+  await openApp(page);
+  await page.locator('.mobile-compose').click();
+  const dialog = page.getByRole('dialog', { name: 'Create a post' });
+  await expect(dialog).toBeVisible();
+
+  const surface = await dialog.evaluate(el => getComputedStyle(el).backgroundColor);
+  const heading = await dialog.locator('.composer-heading').evaluate(el => getComputedStyle(el).backgroundColor);
+  const toolbar = await dialog.locator('.composer-toolbar').evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(surface).toBe('rgb(22, 24, 28)');
+  expect(heading).toBe(surface);
+  expect(toolbar).toBe(surface);
+  await expect(dialog.locator('.composer-tools > span').first()).toHaveCSS('color', 'rgb(231, 233, 234)');
+});
+
+test('overflow sheet is a raised surface in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openApp(page);
+  await page.getByRole('button', { name: 'Post options' }).first().click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(22, 24, 28)');
+});
