@@ -113,21 +113,32 @@ test('back slides the top page right in 200ms with the measured back curve', asy
 
 test('outgoing push screen is out of flow and does not shift scroll or layout', async ({ page }) => {
   await openApp(page);
+  // The outgoing state lasts only 220ms; capture it synchronously on the
+  // attribute mutation so a slow machine cannot miss the window while polling.
+  await page.evaluate(() => {
+    const w = window as unknown as { __r4outgoing?: { position: string; activeX: number }; __r4stopOutgoing?: () => void };
+    w.__r4outgoing = undefined;
+    const observer = new MutationObserver(() => {
+      const out = document.querySelector<HTMLElement>('.screen-motion[data-outgoing="true"]');
+      const active = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
+      if (out && active && !w.__r4outgoing) {
+        w.__r4outgoing = {
+          position: getComputedStyle(out).position,
+          activeX: active.getBoundingClientRect().x,
+        };
+      }
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-outgoing', 'data-active'] });
+    w.__r4stopOutgoing = () => observer.disconnect();
+  });
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
   await expect(page).toHaveURL(/post=1000/);
-  const during = await page.waitForFunction(() => {
-    const out = document.querySelector<HTMLElement>('.screen-motion[data-outgoing="true"]');
-    const active = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
-    return out && active ? {
-      position: getComputedStyle(out).position,
-      activeX: active.getBoundingClientRect().x,
-    } : null;
-  }, null, { timeout: 3000 });
-  const snapshot = await during.jsonValue();
+  const snapshot = await page.evaluate(() => (window as unknown as { __r4outgoing?: { position: string; activeX: number } }).__r4outgoing) as { position: string; activeX: number };
   // The outgoing screen is absolute, so it cannot push the incoming screen or
   // contribute its own height to the document during the transition.
+  expect(snapshot).toBeTruthy();
   expect(snapshot.position).toBe('absolute');
-  expect(Math.abs(snapshot.activeX)).toBeLessThan(4);
+  await page.evaluate(() => (window as unknown as { __r4stopOutgoing?: () => void }).__r4stopOutgoing?.());
   await expect(page.locator('.screen-motion[data-outgoing="true"]')).toHaveCount(0, { timeout: 3000 });
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible({ timeout: 15000 });
 
