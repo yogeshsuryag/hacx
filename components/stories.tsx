@@ -15,12 +15,11 @@ import {
   Share2,
   Check,
   ExternalLink,
-  Sparkles,
   Link2,
   Trash2,
   LoaderCircle,
 } from "lucide-react";
-import { type Item, type ThreadNode, domain, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -105,12 +104,10 @@ export function Story({
       <div className="story-layout">
         {detail ? avatar : (
           <div className="story-side">
-            {reason && <Sparkles className="story-context-icon" size={16} aria-hidden="true" />}
             {avatar}
           </div>
         )}
         <div className="story-main">
-          {reason && <div className="story-reason">{reason}</div>}
           <div className="story-meta">
             <button
               className="author"
@@ -133,6 +130,13 @@ export function Story({
               {more && (
                 <MenuPopover close={() => setMore(false)}>
                   <AuthorActions item={item} close={() => setMore(false)} />
+                  <button
+                    role="menuitem"
+                    onClick={() => { compose(item, true); setMore(false); }}
+                  >
+                    <Repeat2 size={16} />
+                    Repost or quote
+                  </button>
                   {url && <button role="menuitem" onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
                   <ItemAccountActions item={item} close={() => setMore(false)} />
                   <button
@@ -180,7 +184,6 @@ export function Story({
           )}
           {url && <>
             <SourcePreview item={item} />
-            {!detail && <div className="story-source">From {domain(url)}</div>}
             {detail && <button className="reader-open" onClick={openReader}><BookOpen size={16} />Read</button>}
           </>}
           {detail && (
@@ -198,12 +201,6 @@ export function Story({
             >
               <MessageCircle size={19} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
-            </button>
-            <button
-              aria-label="Repost or quote"
-              onClick={() => compose(item, true)}
-            >
-              <Repeat2 size={18} />
             </button>
             <button
               className={liked ? "liked" : ""}

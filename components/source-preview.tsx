@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { ExternalLink, Globe } from "lucide-react";
+import { ArrowUpRight, ExternalLink, Globe } from "lucide-react";
 import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { useApp } from "./app-context";
@@ -60,6 +60,44 @@ export function SourcePreview({ item }: { item: Item }) {
     });
   };
   if (!url) return null;
+  const label = `Read ${title} on ${site} (opens a new tab)`;
+  const viewerNode = viewer ? (
+    <ImageViewer
+      src={viewer.src}
+      rect={viewer.rect}
+      href={viewer.href}
+      naturalWidth={viewer.naturalWidth}
+      naturalHeight={viewer.naturalHeight}
+      getRect={() => imageRef.current?.getBoundingClientRect() ?? null}
+      onClose={() => {
+        setViewer(null);
+        requestAnimationFrame(() =>
+          imageButtonRef.current?.focus({ preventScroll: true }),
+        );
+      }}
+    />
+  ) : null;
+
+  // Text-only links: one muted domain line, no bordered box and no duplicate
+  // "From …" caption. A real preview card exists only with an og:image.
+  if (!meta.image || imageFailed) {
+    return (
+      <>
+        <a
+          ref={ref}
+          className="story-domain"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+        >
+          <span>{site}</span>
+          <ArrowUpRight size={12} aria-hidden="true" />
+        </a>
+        {viewerNode}
+      </>
+    );
+  }
   return (
     <>
       <a
@@ -68,27 +106,25 @@ export function SourcePreview({ item }: { item: Item }) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Read ${title} on ${site} (opens a new tab)`}
+        aria-label={label}
       >
-        {meta.image && !imageFailed && (
-          <div className="source-image" ref={imageRef} onClick={openViewer}>
-            <img
-              src={meta.image}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImageFailed(true)}
-            />
-            <button
-              type="button"
-              className="source-image-button"
-              aria-label="View image"
-              ref={imageButtonRef}
-              onClick={openViewer}
-            />
-          </div>
-        )}
+        <div className="source-image" ref={imageRef} onClick={openViewer}>
+          <img
+            src={meta.image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setImageFailed(true)}
+          />
+          <button
+            type="button"
+            className="source-image-button"
+            aria-label="View image"
+            ref={imageButtonRef}
+            onClick={openViewer}
+          />
+        </div>
         <div className="source-caption">
           {meta.description && <p>{meta.description}</p>}
           <div className="link-footer">
@@ -98,22 +134,7 @@ export function SourcePreview({ item }: { item: Item }) {
           </div>
         </div>
       </a>
-      {viewer && (
-        <ImageViewer
-          src={viewer.src}
-          rect={viewer.rect}
-          href={viewer.href}
-          naturalWidth={viewer.naturalWidth}
-          naturalHeight={viewer.naturalHeight}
-          getRect={() => imageRef.current?.getBoundingClientRect() ?? null}
-          onClose={() => {
-            setViewer(null);
-            requestAnimationFrame(() =>
-              imageButtonRef.current?.focus({ preventScroll: true }),
-            );
-          }}
-        />
-      )}
+      {viewerNode}
     </>
   );
 }

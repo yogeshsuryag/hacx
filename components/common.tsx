@@ -1,9 +1,64 @@
 "use client";
-import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect, useId, memo } from "react";
 import { Search, X, RefreshCw, WifiOff } from "lucide-react";
 import { plain, safeUrl } from "@/lib/hn";
 
-export function Avatar({
+// FNV-1a: cheap, deterministic and dependency-free. Every orb visual derives
+// from this one seed so a name always renders the same avatar.
+function avatarSeed(name: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+const ORB_BLOBS = [
+  "M20 62c7-14 21-19 33-12s17 22 9 34-26 15-38 6-11-19-4-28z",
+  "M56 18c14 1 25 14 22 28S63 69 49 65 30 48 34 34s11-16 22-16z",
+  "M20 40c10-11 26-11 36 1s8 30-4 38-30 6-38-8 0-24 6-31z",
+  "M40 22c12-6 28 0 34 14s0 32-14 38-32 0-38-14 6-32 18-38z",
+];
+
+function Orb({ seed }: { seed: number }) {
+  // Gradient ids must be unique per instance in lists; useId gives a stable,
+  // SSR-safe base. Strip React's colons so the ids are plain SVG fragments.
+  const uid = useId().replace(/:/g, "");
+  const hue = seed % 360;
+  const hue2 = (hue + 30 + ((seed >>> 8) % 41)) % 360; // +30..70deg
+  const cx = 30 + ((seed >>> 16) % 11); // highlight x: 30..40%
+  const cy = 25 + ((seed >>> 24) % 11); // highlight y: 25..35%
+  const light = `hsl(${hue} 85% 78%)`;
+  const base = `hsl(${hue} 70% 55%)`;
+  const dark = `hsl(${hue2} 65% 30%)`;
+  const rim = `hsl(${hue2} 80% 62%)`;
+  return (
+    <svg className="avatar-orb" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={`${uid}-base`} cx={`${cx}%`} cy={`${cy}%`} r="78%">
+          <stop offset="0%" stopColor={light} />
+          <stop offset="52%" stopColor={base} />
+          <stop offset="100%" stopColor={dark} />
+        </radialGradient>
+        <radialGradient id={`${uid}-spec`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fff" stopOpacity=".55" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}-rim`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={rim} stopOpacity="0" />
+          <stop offset="100%" stopColor={rim} stopOpacity=".35" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="50" r="50" fill={`url(#${uid}-base)`} />
+      <path d={ORB_BLOBS[(seed >>> 4) % 4]} fill="#fff" opacity=".12" />
+      <ellipse cx={cx} cy={cy} rx="24" ry="20" fill={`url(#${uid}-spec)`} />
+      <ellipse cx="50" cy="93" rx="36" ry="18" fill={`url(#${uid}-rim)`} />
+    </svg>
+  );
+}
+
+export const Avatar = memo(function Avatar({
   name = "hn",
   size = 40,
   onClick,
@@ -12,8 +67,7 @@ export function Avatar({
   size?: number;
   onClick?: () => void;
 }) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0;
+  const seed = avatarSeed(name);
   const Tag = onClick ? "button" : "span";
   return (
     <Tag
@@ -22,16 +76,16 @@ export function Avatar({
         {
           width: size,
           height: size,
-          "--hue": Math.abs(h) % 360,
+          "--hue": seed % 360,
         } as React.CSSProperties
       }
       onClick={onClick}
       aria-label={onClick ? `View ${name}'s profile` : undefined}
     >
-      <span>{name.slice(0, 2).toUpperCase()}</span>
+      <Orb seed={seed} />
     </Tag>
   );
-}
+});
 
 export function Rich({
   html,
@@ -118,13 +172,31 @@ export function Empty({
 export function Loading({
   label = "Loading stories",
   inline = false,
+  feed = false,
+  loading = true,
   action,
 }: {
   label?: string;
   inline?: boolean;
+  // The feed loader is a bare, persistent X spinner: it stays mounted across
+  // page loads so the CSS animation never restarts mid-scroll.
+  feed?: boolean;
+  loading?: boolean;
   action?: React.ReactNode;
 }) {
-  if (inline) return <div className="loading-inline" role="status"><span className="loading-spinner" />{label}{action}</div>;
+  if (inline) return (
+    <div
+      className={`loading-inline${feed ? " feed-spinner" : ""}`}
+      role={loading ? "status" : undefined}
+      aria-label={loading ? label : undefined}
+      aria-busy={loading}
+      data-loading={loading || undefined}
+    >
+      <span className="hacx-feed-spinner" aria-hidden="true" />
+      {!feed && <span className="loading-inline-label">{label}</span>}
+      {action}
+    </div>
+  );
   return (
     <div className="skeletons" aria-label={label} role="status">
       {[1, 2, 3, 4].map((n) => (
