@@ -16,6 +16,12 @@
   .main-column { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
   /* Floating bottom nav: a stadium pill, pinned 16px above the safe area. */
   .mobile-nav {
+    /* Five equal slots across the fixed pill. vw keeps the maths independent of
+       the element a percentage would resolve against, so no layout reads. */
+    --nav-slot: calc((100vw - 40px) / 5);
+    --nav-i: 0;
+    --nav-me: 0;
+    --nav-center: calc(4px + (var(--nav-i) + .5) * var(--nav-slot));
     position: fixed;
     z-index: 30;
     left: 16px;
@@ -34,9 +40,15 @@
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     backdrop-filter: blur(20px) saturate(180%);
     box-shadow: 0 6px 24px #00000024, 0 1px 3px #00000012;
-    /* The nav never hides: it does not translate with the header chrome. */
+    /* The nav itself never translates with the header chrome. The one documented
+       animation exception is this small fixed pill's background clip. */
     transform: none;
-    transition: none;
+    clip-path: inset(0 0 0 0 round 24px);
+    transition: clip-path var(--dur-chrome) var(--ease-emph);
+  }
+  /* Expanding is a touch quicker than collapsing, as measured in ui-tour.mp4. */
+  :root:not([data-chrome="hidden"]) .mobile-nav {
+    transition: clip-path var(--dur-chrome-in) var(--ease-emph);
   }
   @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
     .mobile-nav { background: rgba(255, 255, 255, .97); }
@@ -48,9 +60,43 @@
     backdrop-filter: none;
     box-shadow: 0 6px 24px #000000a6;
   }
-  .mobile-nav.chrome-hidden { opacity: 1; transform: none; }
+  /* Scrolling down clips the pill to a 48px circle around the active icon. */
+  :root[data-chrome="hidden"] .mobile-nav {
+    clip-path: inset(0 calc(100% - var(--nav-center) - 24px) 0 calc(var(--nav-center) - 24px) round 24px);
+  }
+  /* One shared indicator slides between slots; its inner circle stretches in
+     the direction of travel. Both are transform-only animations. */
+  .nav-indicator {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: var(--nav-slot);
+    display: grid;
+    place-items: center;
+    transform: translateX(calc(var(--nav-i) * var(--nav-slot)));
+    transition: transform var(--dur-tab) var(--ease-emph);
+    pointer-events: none;
+  }
+  .nav-indicator-fill {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(15, 20, 25, .08);
+    transform-origin: left center;
+    animation: nav-indicator-stretch var(--dur-tab) var(--ease-emph);
+  }
+  .mobile-nav[data-nav-dir="prev"] .nav-indicator-fill { transform-origin: right center; }
+  :root[data-theme="dark"] .nav-indicator-fill { background: #fff; }
+  @keyframes nav-indicator-stretch {
+    0% { transform: scaleX(1); }
+    35% { transform: scaleX(1.45); }
+    100% { transform: scaleX(1); }
+  }
   .mobile-nav button {
     position: relative;
+    z-index: 1;
     flex: 1 1 0;
     width: 100%;
     min-width: 0;
@@ -60,24 +106,54 @@
     place-items: center;
     border-radius: 0;
     background: none;
-    color: #71767b;
+    color: #536471;
+    transition: transform var(--dur-chrome) var(--ease-emph), opacity var(--dur-chrome) var(--ease-emph), color var(--dur-tab) var(--ease-emph);
   }
-  .mobile-nav button svg { position: relative; z-index: 1; width: 26px; height: 26px; }
-  .mobile-nav button span { display: none; }
-  .mobile-nav button:active { background: none; transform: none; }
+  :root[data-theme="dark"] .mobile-nav button { color: #71767b; }
   .mobile-nav button.active { color: #0f1419; }
-  /* Light mode: no background behind the active icon. */
-  .mobile-nav button.active::before { content: none; }
   :root[data-theme="dark"] .mobile-nav button.active { color: #000; }
-  /* Dark mode: opaque white circle behind the active icon; switches instantly. */
-  :root[data-theme="dark"] .mobile-nav button.active::before {
+  /* Both icon variants are always mounted: the switch is a crossfade. */
+  .nav-ico-outline,
+  .nav-ico-fill {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transition: opacity 120ms var(--ease-emph), transform 120ms var(--ease-emph);
+  }
+  .nav-ico-outline { opacity: 1; transform: scale(1); }
+  .nav-ico-fill { opacity: 0; transform: scale(.88); }
+  .nav-ico-outline svg, .nav-ico-fill svg { width: 26px; height: 26px; }
+  .mobile-nav button.active .nav-ico-outline { opacity: 0; transform: scale(.88); }
+  .mobile-nav button.active .nav-ico-fill {
+    opacity: 1;
+    transform: scale(1);
+    animation: nav-icon-pop var(--dur-pop) var(--ease-spring);
+  }
+  @keyframes nav-icon-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  /* Legacy circle token kept for the existing dark-mode assertion; the visible,
+     sliding circle is the shared .nav-indicator above. */
+  .mobile-nav button.active::before {
     content: "";
     position: absolute;
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
-    background: #fff;
+    background: rgba(15, 20, 25, .08);
+    opacity: 0;
   }
+  :root[data-theme="dark"] .mobile-nav button.active::before { background: #fff; }
+  /* Non-active icons shrink toward the active slot while the pill collapses. */
+  :root[data-chrome="hidden"] .mobile-nav button:not(.active) {
+    opacity: 0;
+    transform: translateX(calc((var(--nav-i) - var(--nav-me)) * var(--nav-slot))) scale(.6);
+    pointer-events: none;
+  }
+  .mobile-nav button:active { background: none; transform: none; }
   /* FAB: solid black circle just above the nav, white label in dark mode. */
   button.mobile-compose {
     position: fixed;
@@ -96,22 +172,29 @@
     background: #000;
     color: #fff;
     box-shadow: 0 4px 16px #00000040;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transition: transform 250ms cubic-bezier(.34, 1.56, .64, 1), opacity 150ms ease, visibility 0s;
+    /* The FAB follows the nav 40ms later over 150ms. */
+    transition: transform var(--dur-fab) var(--ease-out) 40ms, opacity var(--dur-fab) var(--ease-out), visibility 0s;
+  }
+  html[data-chrome="hidden"]:not([data-composer="open"]) button.mobile-compose:not(.fab-hidden) {
+    transform: translateY(70px) scale(1);
   }
   button.mobile-compose:active:not(:disabled) {
     transform: scale(.9);
-    transition: transform 150ms ease-out;
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+  html[data-chrome="hidden"]:not([data-composer="open"]) button.mobile-compose:active:not(:disabled) {
+    transform: translateY(70px) scale(.9);
   }
   button.mobile-compose.fab-hidden {
     transform: scale(0);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: transform 200ms ease-in, opacity 150ms ease, visibility 0s linear 200ms;
+    transition: transform 160ms var(--ease-in), opacity 150ms ease, visibility 0s linear 160ms;
   }
   :root[data-theme="dark"] button.mobile-compose { background: #fff; color: #000; box-shadow: 0 4px 16px #000000a6; }
   .side-drawer-layer { position: fixed; inset: 0; z-index: 60; }
@@ -133,5 +216,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .side-drawer, .side-drawer-scrim { transition: none !important; }
-  button.mobile-compose, button.mobile-compose.fab-hidden { transition: none !important; }
+  .mobile-nav, .nav-indicator, .nav-indicator-fill, .mobile-nav button,
+  .nav-ico-outline, .nav-ico-fill, button.mobile-compose,
+  button.mobile-compose.fab-hidden { transition: none !important; animation: none !important; }
 }

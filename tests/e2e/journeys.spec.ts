@@ -127,46 +127,48 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
-test('Home feed tabs include HN feeds in one strip and preserve feed history', async ({ page }) => {
+test('Home feed tabs start with two defaults, keep keyboard order and allow deep links', async ({ page }) => {
   await openApp(page);
   const tabs = page.getByRole('tablist', { name: 'Home feed' });
-  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Following', 'Top', 'New', 'Best', 'Ask', 'Show', 'Jobs']);
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest']);
   await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveCount(0);
   const forYou = tabs.getByRole('tab', { name: 'For you' });
+  // "Latest" keeps the legacy "New" role/name so existing callers still work.
+  const latest = tabs.getByRole('tab', { name: 'New' });
   await forYou.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(tabs.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.getByRole('tab', { name: 'Following' })).toBeFocused();
+  await expect(latest).toHaveAttribute('aria-selected', 'true');
+  await expect(latest).toBeFocused();
   await page.keyboard.press('Home');
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
-  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toBeFocused();
-  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.getByRole('tab', { name: 'Jobs' })).toBeInViewport();
+  await expect(latest).toBeFocused();
+  await expect(latest).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/feed=new/);
   await page.keyboard.press('ArrowLeft');
-  const show = tabs.getByRole('tab', { name: 'Show' });
-  await expect(show).toBeFocused();
-  await expect(page).toHaveURL(/feed=show/);
-  await expect(show).toHaveAttribute('aria-selected', 'true');
-  await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.getByRole('tab', { name: 'Following' })).not.toHaveAttribute('aria-selected', 'true');
-  await expect(show).toHaveAttribute('tabindex', '0');
+  await expect(forYou).toBeFocused();
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
+  await expect(latest).not.toHaveAttribute('aria-selected', 'true');
+  await expect(forYou).toHaveAttribute('tabindex', '0');
   await page.goBack();
-  const jobs = tabs.getByRole('tab', { name: 'Jobs' });
-  await expect(page).toHaveURL(/feed=job/);
-  await expect(jobs).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/feed=new/);
+  await expect(latest).toHaveAttribute('aria-selected', 'true');
   await page.goForward();
-  await expect(page).toHaveURL(/feed=show/);
-  await expect(show).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/feed=foryou/);
+  await expect(forYou).toHaveAttribute('aria-selected', 'true');
 
+  // A hidden feed stays reachable by deep link as a temporary tab, without
+  // being written into the persisted two-tab list.
   await page.goto('/?feed=ask');
   const ask = page.getByRole('tab', { name: 'Ask' });
   await expect(ask).toHaveAttribute('aria-selected', 'true');
   await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.home-tab-indicator')).toHaveCount(0);
   expect(await ask.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(() => localStorage.getItem('hacx-home-tabs'))).toBe(null);
   await forYou.click();
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
+  await expect(ask).toHaveCount(0);
 });
 
 test('mobile drawer reaches Settings and Escape restores focus', async ({ page }) => {
@@ -477,7 +479,7 @@ test.describe('touch navigation', () => {
     await cdp.detach();
   });
 
-  test('horizontal Home swipes switch between For you and Following', async ({ page, browserName }) => {
+  test('horizontal Home swipes switch between For you and Latest', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Home swipe uses Chromium CDP touch events.');
     await openApp(page);
     await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
@@ -488,7 +490,7 @@ test.describe('touch navigation', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     await drag(300, 80);
-    await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'New' })).toHaveAttribute('aria-selected', 'true');
     await drag(80, 300);
     await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
     await cdp.detach();
@@ -522,7 +524,11 @@ test.describe('touch navigation', () => {
     await page.locator("article").last().scrollIntoViewIfNeeded();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     await expect.poll(() => page.locator('.page-header').evaluate(el => el.getBoundingClientRect().top)).toBe(0);
-    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Home' }).tap();
+    const homeButton = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Home' });
+    // A collapsed pill's first tap only expands it (ROUND4 item 2).
+    await homeButton.tap();
+    await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
+    await homeButton.tap();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 
@@ -1121,7 +1127,8 @@ test('Home feed tabs are inset and the active pill follows selection at 390px', 
     return active !== 'rgba(0, 0, 0, 0)' && inactive === 'rgba(0, 0, 0, 0)';
   };
   await expect.poll(activePillMatches).toBe(true);
-  await strip.getByRole('tab', { name: 'Top' }).click();
+  // Top is opt-in now, so reach it through the deep link instead of a hidden tab.
+  await page.goto('/?feed=top');
   await expect(page).toHaveURL(/feed=top/);
   await expect.poll(activePillMatches).toBe(true);
 });

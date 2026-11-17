@@ -1,5 +1,6 @@
 "use client";
 import { Activity, useState, useEffect, useRef, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   Search,
   UserRound,
@@ -10,8 +11,13 @@ import {
   ArrowUp,
   Hash,
   EyeOff,
+  Plus,
+  Check,
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
+import type { FeedName } from "@/lib/navigation";
+import { readHomeTabs, writeHomeTabs } from "@/lib/preferences";
+import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, toggleHomeTab } from "@/lib/home-tabs";
 import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
@@ -32,46 +38,65 @@ export function HomeFeed({
   initialFeed?: string;
   active: boolean;
 }) {
-  const [visited, setVisited] = useState([feed]);
+  const { nav } = useApp();
+  // The persisted list is the permanent strip. A ?feed= deep link adds a
+  // temporary tab that disappears as soon as the person switches away.
+  // Start from the same two tabs on server and client; localStorage is read
+  // after hydration so a persisted strip cannot cause a hydration mismatch.
+  const [homeTabs, setHomeTabs] = useState<FeedName[]>(() => parseHomeTabs(null));
+  useEffect(() => setHomeTabs(readHomeTabs()), []);
+  // Only visited feeds are mounted: the strip can show two tabs without paying
+  // for two live feed effect trees, and there is exactly one active tablist.
+  const [mounted, setMounted] = useState<string[]>([feed]);
   // Keyboard tab moves need focus re-applied after the Activity swap, once the
   // destination feed's tablist is the visible (non-inert) one. A token keeps
   // focus off click/back-forward driven feed changes, which manage their own.
   const [focusToken, setFocusToken] = useState(0);
-  const changeFeed = (next: string, fromKeyboard = false) => {
+  useEffect(() => setMounted((previous) => previous.includes(feed) ? previous : [...previous, feed]), [feed]);
+  const selectFeed = (next: string, fromKeyboard = false) => {
     if (fromKeyboard) setFocusToken((token) => token + 1);
     setFeed(next);
   };
-  let tabs = visited;
-  if (!visited.includes(feed)) {
-    tabs = [...visited, feed];
-    setVisited(tabs);
-  }
-  return tabs.map((tab) => (
-    <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
-      <div data-feed={tab}>
-        <Feed
-          feed={tab}
-          setFeed={changeFeed}
-          active={active && feed === tab}
-          focusToken={focusToken}
-          initialItems={tab === initialFeed ? initialItems : []}
-        />
-      </div>
-    </Activity>
-  ));
+  const changeTabs = (next: FeedName[]) => {
+    setHomeTabs(next);
+    writeHomeTabs(next);
+    setMounted((previous) => previous.filter((tab) => tab === feed || next.some((id) => id === tab)));
+  };
+  const tabs = homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName];
+  const visible = mounted.filter((tab) => tab === feed || tabs.some((id) => id === tab));
+  return <>
+    <header className="page-header">
+      <h1>Home</h1>
+      <button
+        className="icon-button"
+        aria-label="Feed preferences"
+        onClick={() => nav({ screen: "settings" })}
+      >
+        <SlidersHorizontal size={19} />
+      </button>
+    </header>
+    <HomeFeedTabs feed={feed} setFeed={selectFeed} active={active} focusToken={focusToken} tabs={tabs} onTabsChange={changeTabs} />
+    {visible.map((tab) => (
+      <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
+        <div data-feed={tab}>
+          <Feed
+            feed={tab}
+            active={active && feed === tab}
+            initialItems={tab === initialFeed ? initialItems : []}
+          />
+        </div>
+      </Activity>
+    ))}
+  </>;
 }
 
 function Feed({
   feed,
-  setFeed,
   active,
-  focusToken,
   initialItems = [],
 }: {
   feed: string;
-  setFeed: (v: string, fromKeyboard?: boolean) => void;
   active: boolean;
-  focusToken: number;
   initialItems?: Item[];
 }) {
   const { prefs, saved, nav, user, publication } = useApp();
@@ -187,17 +212,6 @@ function Feed({
   );
   return (
     <>
-      <header className="page-header">
-        <h1>Home</h1>
-        <button
-          className="icon-button"
-          aria-label="Feed preferences"
-          onClick={() => nav({ screen: "settings" })}
-        >
-          <SlidersHorizontal size={19} />
-        </button>
-      </header>
-      <HomeFeedTabs feed={feed} setFeed={setFeed} active={active} focusToken={focusToken} />
       {newCount > 0 && (
         <button
           className="new-posts home-new-posts"
@@ -265,15 +279,37 @@ function Feed({
   );
 }
 
-const homeTabs = [
-  ["foryou", "For you"], ["following", "Following"], ["top", "Top"], ["new", "New"],
-  ["best", "Best"], ["ask", "Ask"], ["show", "Show"], ["job", "Jobs"],
-] as const;
-
-function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; setFeed: (v: string, fromKeyboard?: boolean) => void; active: boolean; focusToken: number }) {
+function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }: {
+  feed: string;
+  setFeed: (v: string, fromKeyboard?: boolean) => void;
+  active: boolean;
+  focusToken: number;
+  tabs: FeedName[];
+  onTabsChange: (tabs: FeedName[]) => void;
+}) {
   const strip = useRef<HTMLDivElement>(null);
+  const customizeRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
   const lastFocusToken = useRef(0);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // A temporary deep-linked feed must never reach the persisted list.
+  const sheetTabs = tabs.filter((tab) => tab === "foryou" || tab === "new" || OPTIONAL_HOME_TABS.includes(tab));
+  const closeSheet = () => {
+    setSheetOpen(false);
+    requestAnimationFrame(() => customizeRef.current?.focus({ preventScroll: true }));
+  };
+  const openSheet = () => {
+    // A sheet is chrome-visible: expand the collapsed nav before it opens.
+    dispatchEvent(new Event("hacx-chrome-expand"));
+    setSheetOpen(true);
+  };
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".home-tab-option input:not(:disabled)")?.focus({ preventScroll: true }));
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeSheet(); };
+    document.addEventListener("keydown", onKey);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener("keydown", onKey); };
+  }, [sheetOpen]);
   // Focus the selected tab only for keyboard moves, and only from the instance
   // whose Activity is now visible. Waiting for the active render (then a frame)
   // keeps WebKit from dropping focus() into an inert/hidden outgoing tablist,
@@ -302,35 +338,68 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken }: { feed: string; set
       });
     }
   }, [feed]);
-  return <div
-    ref={strip}
-    className="feed-tabs home-feed-tabs"
-    role="tablist"
-    aria-label="Home feed"
-    onKeyDown={(event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const tabs = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
-      const current = tabs.indexOf(document.activeElement as HTMLAnchorElement);
-      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-        : (Math.max(0, current) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-      const key = homeTabs[next][0];
-      // Update selection and ask the newly-active tablist to focus its selected
-      // tab after the commit. Selection and focus are driven by the same change.
-      setFeed(key, true);
-    }}
-  >
-    {homeTabs.map(([key, label]) => <a
-      ref={node => { if (node) tabRefs.current.set(key, node); else tabRefs.current.delete(key); }}
-      role="tab"
-      href={`/?feed=${key}`}
-      tabIndex={feed === key ? 0 : -1}
-      aria-selected={feed === key}
-      className={feed === key ? "active" : ""}
-      key={key}
-      onClick={event => { event.preventDefault(); setFeed(key); }}
-    ><span>{label}</span>{feed === key && <ChevronDown size={16} className="home-tab-chevron" aria-hidden="true" />}</a>)}
-  </div>;
+  return <>
+    <div
+      ref={strip}
+      className="feed-tabs home-feed-tabs"
+      role="tablist"
+      aria-label="Home feed"
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const nodes = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+        const current = nodes.indexOf(document.activeElement as HTMLAnchorElement);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? nodes.length - 1
+          : (Math.max(0, current) + (event.key === "ArrowRight" ? 1 : -1) + nodes.length) % nodes.length;
+        const key = nodes[next].getAttribute("data-feed");
+        if (!key) return;
+        // Update selection and ask the newly-active tablist to focus its selected
+        // tab after the commit. Selection and focus are driven by the same change.
+        setFeed(key, true);
+      }}
+    >
+      {/* "Latest" keeps the legacy "New" accessible name for role/name callers. */}
+      {tabs.map((key) => <a
+        ref={node => { if (node) tabRefs.current.set(key, node); else tabRefs.current.delete(key); }}
+        role="tab"
+        data-feed={key}
+        aria-label={key === "new" ? "New" : undefined}
+        href={`/?feed=${key}`}
+        tabIndex={feed === key ? 0 : -1}
+        aria-selected={feed === key}
+        className={feed === key ? "active" : ""}
+        key={key}
+        onClick={event => { event.preventDefault(); setFeed(key); }}
+      ><span>{labelForHomeTab(key)}</span></a>)}
+      <button
+        ref={customizeRef}
+        className="home-tabs-customize"
+        aria-label="Customize your tabs"
+        aria-haspopup="dialog"
+        aria-expanded={sheetOpen}
+        onClick={openSheet}
+      ><Plus size={18} aria-hidden="true" /></button>
+    </div>
+    {sheetOpen && createPortal(<div onPointerDown={event => event.stopPropagation()}>
+      <div className="menu-sheet-backdrop" aria-hidden="true" onClick={closeSheet} />
+      <div className="popover menu-sheet home-tabs-sheet" role="dialog" aria-label="Customize your tabs">
+        <h2 className="home-tabs-sheet-title">Customize your tabs</h2>
+        {(["foryou", "new", ...OPTIONAL_HOME_TABS] as FeedName[]).map((id) => (
+          <label className="home-tab-option" key={id} data-locked={id === "foryou" || undefined}>
+            <input
+              type="checkbox"
+              checked={tabs.includes(id)}
+              disabled={id === "foryou"}
+              onChange={() => onTabsChange(toggleHomeTab(sheetTabs, id))}
+            />
+            <span>{HOME_TAB_LABELS[id]}</span>
+            {tabs.includes(id) && <Check size={18} aria-hidden="true" />}
+          </label>
+        ))}
+        <button className="home-tabs-sheet-done" onClick={closeSheet}>Done</button>
+      </div>
+    </div>, document.body)}
+  </>;
 }
 
 export function RightRail({ onLogin }: { onLogin: () => void }) {
