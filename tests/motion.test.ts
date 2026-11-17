@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { screenDirection } from "../lib/motion.ts";
+import { screenDirection, SCREEN_DURATION_MS, outgoingHoldMs, surfaceOriginFromFab } from "../lib/motion.ts";
 
 test("screen navigation pushes new screens and pops to retained screens", () => {
   assert.equal(screenDirection("home", "post:1", ["home"]), "push");
@@ -11,4 +11,32 @@ test("screen navigation pushes new screens and pops to retained screens", () => 
   assert.equal(screenDirection("profile:alice", "post:1", ["profile:alice"]), "push");
   assert.equal(screenDirection("post:1", "profile:alice", ["profile:alice", "post:1"]), "pop");
   assert.equal(screenDirection("home", "home", ["home"]), "neutral");
+});
+
+test("ROUND4 screen durations are 200ms for push and back, 50ms for the tab cut", () => {
+  assert.equal(SCREEN_DURATION_MS.push, 200);
+  assert.equal(SCREEN_DURATION_MS.pop, 200);
+  assert.equal(SCREEN_DURATION_MS.neutral, 50);
+  assert.equal(outgoingHoldMs("push"), 220);
+  assert.equal(outgoingHoldMs("pop"), 220);
+  assert.equal(outgoingHoldMs("neutral"), 70);
+});
+
+test("composer container-transform origin is the FAB centre in surface coordinates", () => {
+  const fab = { left: 344, top: 800, width: 56, height: 56 };
+  const surface = { left: 0, top: 500, width: 412, height: 400 };
+  // FAB centre (372, 828) relative to the surface's top-left (0, 500).
+  assert.deepEqual(surfaceOriginFromFab(fab, surface), { x: 372, y: 328 });
+});
+
+test("composer origin falls back to the sheet bottom centre when the FAB is hidden", () => {
+  const hiddenFab = { left: 0, top: 0, width: 0, height: 0 };
+  const surface = { left: 0, top: 500, width: 412, height: 400 };
+  assert.deepEqual(surfaceOriginFromFab(hiddenFab, surface), { x: 206, y: 400 });
+});
+
+test("composer origin accounts for a non-zero surface left edge", () => {
+  const fab = { left: 100, top: 40, width: 40, height: 40 };
+  const surface = { left: 20, top: 10, width: 300, height: 500 };
+  assert.deepEqual(surfaceOriginFromFab(fab, surface), { x: 100, y: 50 });
 });

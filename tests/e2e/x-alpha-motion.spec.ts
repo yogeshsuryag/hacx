@@ -33,7 +33,7 @@ test.afterEach(() => {
 
 test('opening a post pushes, marks the previous screen outgoing, and Back pops', async ({ page }) => {
   await openApp(page);
-  // The outgoing state only lives for the length of the slide; record it
+  // The outgoing state only lives for the length of the transition; record it
   // synchronously so a slow machine cannot make the assertion miss the window.
   await page.evaluate(() => {
     const state = window as unknown as { __sawOutgoing?: boolean; __stopOutgoingWatch?: () => void };
@@ -51,7 +51,8 @@ test('opening a post pushes, marks the previous screen outgoing, and Back pops',
   await expect(active).toHaveAttribute('data-direction', 'push');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sawOutgoing?: boolean }).__sawOutgoing)).toBe(true);
   await page.evaluate(() => (window as unknown as { __stopOutgoingWatch?: () => void }).__stopOutgoingWatch?.());
-  expect(await active.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.3s');
+  // ROUND4 replaced the 300ms right-slide with the 200ms fade-through-zoom.
+  expect(await active.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.2s');
   await expect(page.locator('.screen-motion[data-outgoing="true"]')).toHaveCount(0, { timeout: 3000 });
 
   await active.getByRole('button', { name: 'Go back' }).click();

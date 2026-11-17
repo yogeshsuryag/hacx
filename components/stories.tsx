@@ -2,7 +2,7 @@
 import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -29,23 +29,79 @@ import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 import { viewURL } from "@/lib/client";
 
-function MenuPopover({ close, children }: { close: () => void; children: ReactNode }) {
+function MenuPopover({ close, closing, children }: { close: () => void; closing?: boolean; children: ReactNode }) {
   // Portalled to the body so the mobile bottom sheet is positioned against the
-  // viewport, not against a post cell with paint containment.
+  // viewport, not against a post cell with paint containment. `closing` keeps
+  // the sheet mounted for its 180ms --ease-in exit before the owner unmounts it.
   return createPortal(<div onPointerDown={event => event.stopPropagation()}>
-    <div className="menu-sheet-backdrop" aria-hidden="true" onClick={close} />
-    <div className="popover menu-sheet" role="menu">{children}</div>
+    <div className={`menu-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={close} />
+    <div className={`popover menu-sheet${closing ? " is-closing" : ""}`} role="menu">{children}</div>
   </div>, document.body);
 }
 
-function PopIcon({ on, children }: { on: boolean; children: ReactNode }) {
+/* Keeps a bottom-sheet menu mounted for its 180ms --ease-in exit. All dismiss
+   paths (backdrop, Escape, item activation) go through the same close(). */
+function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => { setOpen(false); setClosing(false); }, 180);
+  }, [closing, setOpen]);
+  const toggle = useCallback(() => {
+    if (open) close();
+    else { setClosing(false); setOpen(true); }
+  }, [open, close, setOpen]);
+  const show = useCallback(() => { setClosing(false); setOpen(true); }, [setOpen]);
+  return { closing, close, toggle, show };
+}
+
+const POP_BURST_ANGLES = [0, 60, 120, 180, 240, 300];
+
+function PopIcon({ on, burst = false, children }: { on: boolean; burst?: boolean; children: ReactNode }) {
   const [pop, setPop] = useState(false);
   const wasOn = useRef(on);
   useEffect(() => {
+    // Pop only when the state turns ON; un-toggling stays calm.
     if (on && !wasOn.current) setPop(true);
     wasOn.current = on;
   }, [on]);
-  return <span className="pop-icon" data-pop={pop || undefined} onAnimationEnd={() => setPop(false)}>{children}</span>;
+  // Ignore animationend from the burst dots (they bubble); only the wrapper's
+  // own 280ms pop clears the flag.
+  return (
+    <span className="pop-icon" data-pop={pop || undefined} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setPop(false); }}>
+      {children}
+      {burst && (
+        <span className="pop-burst" aria-hidden="true">
+          {POP_BURST_ANGLES.map((angle) => <i key={angle} style={{ "--a": `${angle}deg` } as CSSProperties} />)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* Count roll: only a genuine value change triggers the 200ms translate/opacity
+   roll; the initial render never animates. */
+function CountRoll({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const [previous, setPrevious] = useState<number | null>(null);
+  const last = useRef(value);
+  useEffect(() => {
+    if (last.current === value) return;
+    const old = last.current;
+    last.current = value;
+    setPrevious(old);
+    setShown(value);
+    // Keyed only on `value`, so the state updates above cannot clear this timer.
+    const timer = window.setTimeout(() => setPrevious(null), 200);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  return (
+    <span className="count-roll" data-rolling={previous !== null || undefined}>
+      <span className="count-roll-current">{shown || ""}</span>
+      {previous !== null && <span className="count-roll-prev" aria-hidden="true">{previous || ""}</span>}
+    </span>
+  );
 }
 
 export function Story({
@@ -62,8 +118,9 @@ export function Story({
   const liked = votes[item.id]?.liked || false;
   const [voting, setVoting] = useState(false),
     [more, setMore] = useState(false);
+  const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
-  useDismissMenu(more, () => setMore(false), menuRef);
+  useDismissMenu(more, menu.close, menuRef);
   const isSaved = saved.some(
     (s) => s.kind === "bookmark" && s.target === String(item.id),
   );
@@ -126,20 +183,20 @@ export function Story({
                 aria-label="Post options"
                 aria-haspopup="menu"
                 aria-expanded={more}
-                onClick={() => setMore(!more)}
+                onClick={menu.toggle}
               >
                 <MoreHorizontal size={19} />
               </button>
               {more && (
-                <MenuPopover close={() => setMore(false)}>
-                  <AuthorActions item={item} close={() => setMore(false)} />
-                  {url && <button role="menuitem" onClick={() => { openReader(); setMore(false); }}><BookOpen size={16} />Read in Hacx</button>}
-                  <ItemAccountActions item={item} close={() => setMore(false)} />
+                <MenuPopover close={menu.close} closing={menu.closing}>
+                  <AuthorActions item={item} close={menu.close} />
+                  {url && <button role="menuitem" onClick={() => { openReader(); menu.close(); }}><BookOpen size={16} />Read in Hacx</button>}
+                  <ItemAccountActions item={item} close={menu.close} />
                   <button
                     role="menuitem"
                     onClick={() => {
                       bookmark(item);
-                      setMore(false);
+                      menu.close();
                     }}
                   >
                     <Bookmark size={16} />
@@ -158,7 +215,7 @@ export function Story({
                     role="menuitem"
                     onClick={() => {
                       void share();
-                      setMore(false);
+                      menu.close();
                     }}
                   >
                     <Link2 size={16} />
@@ -213,12 +270,12 @@ export function Story({
               data-kbd="vote"
               onClick={() => void like()}
             >
-              {voting ? (
-                <LoaderCircle size={18} className="spin" />
-              ) : (
-                <PopIcon on={liked}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon>
-              )}
-              <span>{(votes[item.id]?.score ?? item.score ?? 0) || ""}</span>
+              {/* Keep PopIcon mounted while the vote is in flight: unmounting it
+                  for the spinner loses the false->true transition and the pop. */}
+              <PopIcon on={liked} burst>
+                {voting ? <LoaderCircle size={18} className="spin" /> : <ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} />}
+              </PopIcon>
+              <CountRoll value={votes[item.id]?.score ?? item.score ?? 0} />
             </button>
             <button
               className={isSaved ? "bookmarked" : ""}
@@ -316,11 +373,12 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [more, setMore] = useState(false);
+  const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
   const lastPublication = useRef(publication);
   const loaded = useRef({ children, requested });
   loaded.current = { children, requested };
-  useDismissMenu(more, () => setMore(false), menuRef);
+  useDismissMenu(more, menu.close, menuRef);
   useEffect(() => {
     if (lastPublication.current === publication) return;
     lastPublication.current = publication;
@@ -375,8 +433,8 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         </button>}
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
-          <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><MoreHorizontal size={17} /></button>
-          {more && <MenuPopover close={() => setMore(false)}><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); setMore(false); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={() => setMore(false)} /><ItemAccountActions item={item} close={() => setMore(false)} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></MenuPopover>}
+          <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={menu.toggle}><MoreHorizontal size={17} /></button>
+          {more && <MenuPopover close={menu.close} closing={menu.closing}><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); menu.close(); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={menu.close} /><ItemAccountActions item={item} close={menu.close} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></MenuPopover>}
         </div>}
         <button
           className="comment-collapse"
@@ -396,9 +454,9 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
             <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
-            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><PopIcon on={liked}><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon></button>
+            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><PopIcon on={liked} burst><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon></button>
             <button aria-label="Share reply" onClick={async () => { const url = new URL(viewURL({ screen: "post", id: item.id }), location.origin).href; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); notice("Copied to clipboard"); } } catch (error) { if ((error as DOMException).name !== "AbortError") notice((error as Error).message || "Could not share reply"); } }}><Share2 size={18} /></button>
-            <button aria-label="More reply options" onClick={() => setMore(true)}><MoreHorizontal size={18} /></button>
+            <button aria-label="More reply options" onClick={menu.show}><MoreHorizontal size={18} /></button>
           </div>}
           {children.length > 0 && (
             <div className="comment-children">

@@ -1,4 +1,13 @@
 @import "tailwindcss";
+/* ROUND4 spacing scale — additive :root block (union-resolves with r4den). */
+:root {
+  --s1:4px;
+  --s2:8px;
+  --s3:12px;
+  --s4:16px;
+  --s5:20px;
+  --s6:24px;
+}
 :root {
   --bg: #ffffff;
   --text: #0f1419;
@@ -98,12 +107,11 @@ select:focus-visible {
 button {
   transition:
     background 0.16s,
-    color 0.16s,
-    transform 0.16s;
+    color 0.16s;
 }
-button:active:not(:disabled) {
-  transform: scale(0.98);
-}
+/* r4mot: the old global `button:active { transform: scale(.98) }` override is
+   removed — global transform press feedback caused jank. motion.css now owns
+   press feedback via .pressable and specific selectors only. */
 p,
 h1,
 h2,

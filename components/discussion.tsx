@@ -210,7 +210,7 @@ export function Discussion({
           <div className="section-label">
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
             <div className="detail-sort">
-              <button aria-label="Sort replies" aria-haspopup="menu" aria-expanded={sortMenu} onClick={() => setSortMenu(!sortMenu)}>
+              <button className="pressable" aria-label="Sort replies" aria-haspopup="menu" aria-expanded={sortMenu} onClick={() => setSortMenu(!sortMenu)}>
                 {sort === "ranked" ? "Most relevant replies" : sort === "new" ? "Newest replies" : "Oldest replies"}<ChevronDown size={16} />
               </button>
               {sortMenu && <div className="popover" role="menu">

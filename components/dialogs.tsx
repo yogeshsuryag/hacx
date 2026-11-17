@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { plain } from "@/lib/hn";
 import { Composer, api, stored, saveLocal, invalidatePublicReads } from "@/lib/client";
+import { surfaceOriginFromFab } from "@/lib/motion";
 import { normalizePublication } from "@/lib/publication-match";
 import { restorePublicationAttempt, hasPublicationAttempt, publicationDraft } from "@/lib/publication-client";
 import type { PublicationAttempt, PublicationResult } from "@/lib/publication-types";
@@ -207,10 +208,27 @@ export function Compose({
   useEffect(() => {
     if (inline) return;
     const root = document.documentElement;
-    root.dataset.composer = "open";
     const dialog = document.querySelector<HTMLElement>("dialog.composer-dialog");
+    const fab = document.querySelector<HTMLElement>(".mobile-compose");
+    // Compute both rects ONCE, here on open, and hand the FAB centre to CSS as
+    // the composer's transform-origin. No layout read happens during the
+    // animation. offset* is used for the surface: getBoundingClientRect() would
+    // return the already-scaled sheet (the open keyframe starts at scale(.12)).
+    const fabRect = fab?.getBoundingClientRect();
+    const surface = dialog ? {
+      left: dialog.offsetLeft,
+      top: dialog.offsetTop,
+      width: dialog.offsetWidth,
+      height: dialog.offsetHeight,
+    } : null;
+    root.dataset.composer = "open";
+    if (dialog && fabRect && surface) {
+      const origin = surfaceOriginFromFab(fabRect, surface);
+      dialog.style.setProperty("--fab-cx", `${origin.x}px`);
+      dialog.style.setProperty("--fab-cy", `${origin.y}px`);
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (dialog && !reduced) dialog.style.willChange = "transform";
+    if (dialog && !reduced) dialog.style.willChange = "transform, opacity";
     const release = (event: AnimationEvent) => { if (event.target === dialog && dialog) dialog.style.willChange = ""; };
     dialog?.addEventListener("animationend", release);
     return () => {
@@ -238,14 +256,16 @@ export function Compose({
     // Removing "open" springs the FAB back while the sheet slides down.
     root.dataset.composer = "closing";
     const dialog = document.querySelector<HTMLElement>("dialog.composer-dialog");
-    if (dialog) dialog.style.willChange = "transform";
+    if (dialog) dialog.style.willChange = "transform, opacity";
     const onEnd = (event: AnimationEvent) => {
       if (event.target !== dialog || event.animationName !== "x-compose-sheet-out") return;
       dialog?.removeEventListener("animationend", onEnd);
       finishClose();
     };
     dialog?.addEventListener("animationend", onEnd);
-    closeTimer.current = window.setTimeout(finishClose, 300);
+    // 160ms reverse into the FAB; the timer is only a fallback for a missed
+    // animationend (e.g. the tab was backgrounded mid-close).
+    closeTimer.current = window.setTimeout(finishClose, 220);
   };
   const restoreDraft = () => {
     const saved = savedDrafts(key)[0];
