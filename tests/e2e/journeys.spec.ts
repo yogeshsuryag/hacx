@@ -1206,8 +1206,10 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
   expect(await navBg()).toBe('rgba(255, 255, 255, 0.82)');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
-  expect(manifest.theme_color).toBe('#ffffff');
-  expect(manifest.background_color).toBe('#ffffff');
+  // Hacx is dark-first on device: the manifest colours match the system splash
+  // (#000) and the runtime meta is repainted to #fff/#000 per resolved theme.
+  expect(manifest.theme_color).toBe('#000000');
+  expect(manifest.background_color).toBe('#000000');
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
