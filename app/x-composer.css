@@ -26,7 +26,11 @@
   background: var(--composer-surface);
   color: var(--text);
   overflow: hidden;
-  animation: x-compose-in 300ms cubic-bezier(.2,.8,.2,1);
+  /* Container transform: Compose computes --fab-cx/--fab-cy once on open from
+     the FAB rect (see dialogs.tsx + lib/motion surfaceOriginFromFab). Growing a
+     small, FAB-anchored surface reads as the sheet expanding out of the FAB. */
+  transform-origin: var(--fab-cx, 50%) var(--fab-cy, 100%);
+  animation: x-compose-in var(--dur-push) var(--ease-emph) 30ms both;
 }
 :root[data-theme="dark"] .dialog.composer-dialog { --composer-surface: #16181c; }
 @media (prefers-color-scheme: dark) {
@@ -35,14 +39,19 @@
 .dialog.composer-dialog::backdrop {
   background: rgba(0,0,0,.4);
   backdrop-filter: none;
-  animation: sheet-backdrop-in 300ms ease-out;
+  /* The dim leads the surface by ~30ms, then both settle together. */
+  animation: sheet-backdrop-in 230ms var(--ease-out);
 }
-/* Slide down before the caller unmounts the composer. */
+/* Content fades in over the last ~40% of the container transform. */
+.dialog.composer-dialog .composer {
+  animation: x-compose-content-in 80ms linear 120ms both;
+}
+/* Reverse into the FAB before the caller unmounts the composer. */
 html[data-composer="closing"] .dialog.composer-dialog {
-  animation: x-compose-sheet-out 250ms cubic-bezier(.4,0,1,1) forwards;
+  animation: x-compose-sheet-out 160ms var(--ease-in) forwards;
 }
 html[data-composer="closing"] .dialog.composer-dialog::backdrop {
-  animation: sheet-backdrop-out 250ms ease-in forwards;
+  animation: sheet-backdrop-out 160ms var(--ease-in) forwards;
 }
 .dialog.composer-dialog .dialog-inner { padding: 0; }
 .dialog.composer-dialog .dialog-close { display: none; }
@@ -195,7 +204,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   display: flex;
   align-items: flex-end;
   background: rgba(0,0,0,.4);
-  animation: sheet-backdrop-in 200ms ease-out;
+  animation: sheet-backdrop-in var(--dur-sheet-in) var(--ease-emph);
 }
 .composer-action-sheet {
   display: grid;
@@ -204,7 +213,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
   border-radius: 24px 24px 0 0;
   background: var(--panel);
-  animation: menu-sheet-in 250ms cubic-bezier(.2,.8,.2,1);
+  animation: menu-sheet-in var(--dur-sheet-in) var(--ease-emph);
 }
 .composer-action-sheet button {
   min-height: 54px;
@@ -215,16 +224,24 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .composer-action-sheet button:active { background: var(--hover); }
 .composer-action-sheet .composer-delete { color: #f04438; }
 
-/* FAB handoff: it returns with XCHR's own spring while the sheet slides away. */
+/* FAB handoff: it scales/fades out in the first 80ms of the open, then springs
+   back (base transition in x-nav.css/x-detail.css) as the sheet reverses. */
 html[data-composer="open"] .mobile-compose {
   transform: scale(0);
   opacity: 0;
   pointer-events: none;
-  transition: transform 200ms ease-in, opacity 150ms;
+  transition: transform 80ms var(--ease-in), opacity 80ms linear;
 }
 
-@keyframes x-compose-in { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes x-compose-sheet-out { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes x-compose-in {
+  from { transform: scale(.12); opacity: .6; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes x-compose-sheet-out {
+  from { transform: none; opacity: 1; }
+  to { transform: scale(.12); opacity: .6; }
+}
+@keyframes x-compose-content-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes menu-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
@@ -232,6 +249,7 @@ html[data-composer="open"] .mobile-compose {
 
 @media (prefers-reduced-motion: reduce) {
   .dialog.composer-dialog,
+  .dialog.composer-dialog .composer,
   html[data-composer="closing"] .dialog.composer-dialog,
   .dialog.composer-dialog::backdrop,
   html[data-composer="closing"] .dialog.composer-dialog::backdrop,

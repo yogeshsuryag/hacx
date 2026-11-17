@@ -22,12 +22,21 @@
 /* Screen transitions. Only transform/opacity animate; will-change is added for
    the duration of a transition via data-animating and removed by ScreenCache.
    data-direction="none" (the initial render of every ScreenCache instance)
-   intentionally has no rule here, so cold loads and remounts do not slide in. */
+   intentionally has no rule here, so cold loads and remounts do not slide in.
+
+   Push = fade-through-zoom (measured X): incoming opacity 0->1 + scale 1.08->1,
+   outgoing opacity 1->0 + scale 1->.96, both 200ms --ease-emph. There is no
+   horizontal shift, so the outgoing absolute screen cannot move layout.
+   Back = the outgoing (top) page slides RIGHT 0->100% over the revealed page at
+   rest, 200ms --ease-out. */
 .screen-motion[data-direction="push"][data-active="true"] {
-  animation: screen-push-in 300ms cubic-bezier(.2,.8,.2,1);
+  /* No fill mode: a persistent transform on the active screen would become the
+     containing block for its fixed reply dock / reply pill. */
+  animation: screen-push-in var(--dur-push) var(--ease-emph);
 }
 .screen-motion[data-direction="pop"][data-active="true"] {
-  animation: screen-pop-in 300ms cubic-bezier(.2,.8,.2,1);
+  /* The revealed page stays at rest; only the outgoing page moves on back. */
+  animation: none;
 }
 .screen-motion[data-direction="neutral"][data-active="true"] {
   animation: screen-crossfade 50ms ease-out;
@@ -38,46 +47,66 @@
   inset: 0 auto auto 0;
   width: 100%;
   pointer-events: none;
-  animation: screen-underlay 300ms cubic-bezier(.2,.8,.2,1) both;
+  animation: screen-underlay var(--dur-push) var(--ease-emph) both;
 }
 /* gestures.css hides a retained previous screen; an outgoing one must stay
-   visible for the duration of the shift under the incoming screen. */
+   visible for the duration of its animation under the incoming screen. */
 html .screen-motion[data-outgoing="true"] { visibility: visible; }
 .screen-motion[data-direction="pop"][data-outgoing="true"] {
-  animation-name: screen-underlay-reverse;
+  animation: screen-back-out var(--dur-back) var(--ease-out) both;
 }
 .screen-motion[data-animating="true"] {
   will-change: transform, opacity;
 }
 @keyframes screen-crossfade { from { opacity: .8; } to { opacity: 1; } }
-@keyframes screen-push-in { from { transform: translateX(100%); } to { transform: none; } }
-@keyframes screen-pop-in { from { transform: translateX(-25%); opacity: .85; } to { transform: none; opacity: 1; } }
-@keyframes screen-underlay { from { transform: none; opacity: 1; } to { transform: translateX(-25%); opacity: .85; } }
-@keyframes screen-underlay-reverse { from { transform: none; opacity: 1; } to { transform: translateX(100%); opacity: 1; } }
+@keyframes screen-push-in {
+  from { opacity: 0; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes screen-underlay {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.96); }
+}
+@keyframes screen-back-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
 
 /* Press feedback: icon-sized controls contract a little more than wide ones.
-   The bottom nav is deliberately excluded; its chrome package owns that. */
+   The bottom nav and FAB are excluded (their chrome package owns them). Only
+   .pressable and the specific selectors below get a transform — never a global
+   `button, a` rule, which caused jank in earlier rounds. :active uses the fast
+   90ms ease; removing :active returns to 1 with the 220ms spring. */
+.icon-button,
+.comment-actions button,
+.story-actions button,
+.popover > button,
+.popover > a,
+.composer-action-sheet button,
+.composer-heading > button,
+.pressable {
+  transition: transform var(--dur-release) var(--ease-spring);
+}
 .icon-button:active:not(:disabled),
 .comment-actions button:active:not(:disabled),
 .story-actions button:active:not(:disabled),
-.reply-prompt:active:not(:disabled),
 .popover > button:active:not(:disabled),
 .popover > a:active,
 .composer-action-sheet button:active:not(:disabled),
-.composer-heading > button:active:not(:disabled) {
-  transform: scale(.9);
-  transition: transform 150ms cubic-bezier(.2,.9,.3,1.2);
+.composer-heading > button:active:not(:disabled),
+.pressable:active:not(:disabled) {
+  transform: scale(.92);
+  transition: transform var(--dur-press) var(--ease-out);
 }
 .composer-post:active:not(:disabled),
-.composer-action-sheet button:active:not(:disabled),
-.reply-prompt:active:not(:disabled) {
+.composer-action-sheet button:active:not(:disabled) {
   transform: scale(.97);
 }
 .comment-collapse:active,
 .home-feed-tabs > button:active:not(:disabled),
 .home-feed-tabs > a:active {
   opacity: .72;
-  transition: opacity 90ms ease-out;
+  transition: opacity var(--dur-press) var(--ease-out);
 }
 .home-feed-tabs > button::after,
 .home-feed-tabs > a::after {
@@ -85,28 +114,83 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
   transform-origin: center;
   transition: transform 180ms cubic-bezier(.2,.75,.25,1);
 }
-.comment-subtree { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 180ms ease; }
-.comment-subtree > .comment-subtree-content { min-height: 0; overflow: hidden; }
-.comment-subtree.is-collapsed { grid-template-rows: 0fr; }
 .home-feed-tabs > button.active::after,
 .home-feed-tabs > a.active::after { transform: scaleX(1); }
 
+/* Comment collapse is now an instant state change. The old grid-template-rows
+   transition animated a layout property on every frame; instant is one of the
+   two ROUND4-approved fallbacks (the other is a transform/opacity reveal). */
+.comment-subtree { display: grid; grid-template-rows: 1fr; }
+.comment-subtree > .comment-subtree-content { min-height: 0; overflow: hidden; }
+.comment-subtree.is-collapsed { grid-template-rows: 0fr; }
+
 /* State-change icon pop. The class is added only when a state turns on and
-   removed on animationend by the PopIcon wrapper. */
-.pop-icon[data-pop] {
+   removed on animationend by the PopIcon wrapper. Shape lives in the keyframes;
+   timing is linear (measured ROUND4 280ms). Colour fill is driven by React
+   state, never animated, to keep the property set to transform/opacity. */
+.pop-icon {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  animation: icon-pop 200ms cubic-bezier(.2,.8,.2,1);
+}
+.pop-icon[data-pop] {
+  animation: icon-pop 280ms linear;
 }
 @keyframes icon-pop {
   0% { transform: scale(1); }
-  50% { transform: scale(1.2); }
+  15% { transform: scale(.85); }
+  45% { transform: scale(1.22); }
+  70% { transform: scale(.96); }
   100% { transform: scale(1); }
+}
+/* Six-dot burst for upvote/like only. Pure transform/opacity, no layout. */
+.pop-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pop-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
+.pop-icon[data-pop] .pop-burst i {
+  animation: pop-burst 300ms var(--ease-out) both;
+}
+@keyframes pop-burst {
+  from { transform: rotate(var(--a)) translateX(2px) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateX(12px) scale(.4); opacity: 0; }
+}
+
+/* Count roll: the old number exits up while the new one enters from below.
+   Only transform/opacity, 200ms (--dur-push), driven by the [data-rolling]
+   attribute that CountRoll sets on a genuine value change. */
+.count-roll { position: relative; display: inline-block; }
+.count-roll-current { display: inline-block; }
+.count-roll-prev { position: absolute; left: 0; top: 0; display: inline-block; white-space: nowrap; }
+.count-roll[data-rolling] .count-roll-current { animation: count-in var(--dur-push) var(--ease-out) both; }
+.count-roll[data-rolling] .count-roll-prev { animation: count-out var(--dur-push) var(--ease-out) both; }
+@keyframes count-in {
+  from { transform: translateY(50%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes count-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-50%); opacity: 0; }
 }
 
 /* Overflow "..." menus: an anchored popover on desktop, a bottom sheet with a
-   dim backdrop on phones. */
+   dim backdrop on phones. Sheets enter in 210ms --ease-emph and, when the
+   owner sets .is-closing, leave in 180ms --ease-in. */
 .menu-sheet-backdrop { display: none; }
+@keyframes menu-sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes sheet-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 600px) {
   .menu-sheet-backdrop {
     display: block;
@@ -114,7 +198,10 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     inset: 0;
     z-index: 39;
     background: rgba(0,0,0,.4);
-    animation: sheet-backdrop-in 250ms ease-out both;
+    animation: sheet-backdrop-in var(--dur-sheet-in) var(--ease-emph) both;
+  }
+  .menu-sheet-backdrop.is-closing {
+    animation: sheet-backdrop-out 160ms var(--ease-in) both;
   }
   .popover.menu-sheet {
     /* Raised surface so the rounded top edge reads against the dim backdrop. */
@@ -134,7 +221,10 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     background: var(--menu-sheet-surface);
     box-shadow: 0 -8px 30px #0003;
     transform-origin: bottom center;
-    animation: menu-sheet-in 250ms cubic-bezier(.2,.8,.2,1) both;
+    animation: menu-sheet-in var(--dur-sheet-in) var(--ease-emph) both;
+  }
+  .popover.menu-sheet.is-closing {
+    animation: menu-sheet-out var(--dur-sheet-out) var(--ease-in) both;
   }
   .popover.menu-sheet::before {
     content: "";

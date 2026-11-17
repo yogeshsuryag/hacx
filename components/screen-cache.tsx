@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { View } from "@/lib/client";
 import { retainScreens, screenKey } from "@/lib/screen-cache";
-import { screenDirection } from "@/lib/motion";
+import { screenDirection, outgoingHoldMs, type ScreenDirection } from "@/lib/motion";
 
 export function ScreenCache({
   view,
@@ -27,9 +27,11 @@ export function ScreenCache({
   useEffect(() => {
     if (!outgoing) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Slightly longer than the 300ms slide (60ms for a tab crossfade) so the
-    // underlay is not removed before its animationend.
-    const duration = reduced ? 0 : direction.current === "neutral" ? 60 : 320;
+    // Hold the outgoing absolute screen a little longer than its ROUND4
+    // animation (200ms push/back, 50ms tab cut) so it is never dropped back into
+    // flow before its keyframes finish. See outgoingHoldMs in lib/motion.ts.
+    const hold: ScreenDirection = direction.current === "none" ? "neutral" : direction.current;
+    const duration = reduced ? 0 : outgoingHoldMs(hold);
     const timer = window.setTimeout(() => setOutgoing(null), duration);
     return () => window.clearTimeout(timer);
   }, [key, outgoing]);
