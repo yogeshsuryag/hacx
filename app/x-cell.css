@@ -1,6 +1,7 @@
+/* X-style feed cells. Spacing uses only the Round 4 scale (4/8/12/16/20/24). */
 .story:not(.story-detail) {
-  padding: 12px 16px;
-  border-bottom-width: .5px;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   contain: content;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 120ms ease-out;
@@ -9,13 +10,10 @@
   background: transparent;
 }
 .story:not(.story-detail):active {
-  background: #f7f9f9;
-}
-:root[data-theme="dark"] .story:not(.story-detail):active {
-  background: #16181c;
+  background: var(--hover);
 }
 .story:not(.story-detail) .story-layout {
-  gap: 12px;
+  gap: var(--s3);
 }
 .story:not(.story-detail) .story-side {
   position: relative;
@@ -23,50 +21,41 @@
   flex: 0 0 40px;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 .story:not(.story-detail) .story-side > .avatar {
   width: 40px !important;
   height: 40px !important;
-  font-size: 12px;
-}
-.story:not(.story-detail) .story-context-icon {
-  color: #536471;
-  flex: none;
-}
-.story:not(.story-detail) .story-reason {
-  margin: 0 0 2px;
-  color: #536471;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 700;
 }
 .story:not(.story-detail) .story-meta {
-  min-height: 22px;
-  gap: 5px;
+  min-height: 20px;
+  gap: var(--s1);
   font-size: 15px;
   line-height: 20px;
-  color: #536471;
+  color: var(--muted);
 }
 .story:not(.story-detail) .author {
   max-width: min(52vw, 220px);
   font-size: 15px;
   line-height: 20px;
-  color: #0f1419;
+  font-weight: 700;
+  color: var(--text);
 }
 .story:not(.story-detail) .story-menu {
-  margin: -7px -8px 0 auto;
+  margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0 auto;
 }
 .story:not(.story-detail) .story-menu .icon-button {
-  width: 36px;
-  height: 36px;
-  color: #536471;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--muted);
 }
 .story:not(.story-detail) .story-title {
-  padding: 0 0 8px;
-  color: #0f1419;
+  padding: var(--s1) 0 0;
+  color: var(--text);
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 20px;
   letter-spacing: 0;
 }
@@ -75,40 +64,56 @@
 }
 .story:not(.story-detail) .rich.story-excerpt,
 .story:not(.story-detail) .story-main > .rich {
-  color: #0f1419;
+  color: var(--text);
   font-size: 15px;
   line-height: 20px;
 }
+/* Text-only links get one muted domain line, never a bordered link-card box. */
+.story-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s1);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+  text-decoration: none;
+}
+.story-domain svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.story-domain:hover {
+  text-decoration: underline;
+}
+/* A real preview card exists only when there is an og:image. */
 .story:not(.story-detail) .link-card {
   border-radius: 16px;
-  border-color: #cfd9de;
+  border-color: var(--line);
+  margin-top: var(--s3);
   background: transparent;
-  color: #0f1419;
+  color: var(--text);
 }
 .story:not(.story-detail) .link-footer {
-  min-height: 42px;
-  padding: 9px 12px;
+  min-height: 44px;
+  padding: var(--s3) var(--s4);
   font-size: 13px;
 }
 .story:not(.story-detail) .source-caption > p {
-  font-size: 15px;
-  line-height: 20px;
-}
-.story:not(.story-detail) .story-source {
-  margin-top: 4px;
-  color: #536471;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 16px;
 }
 .story:not(.story-detail) .story-actions {
-  margin: 0 -8px -6px;
-  color: #536471;
+  margin: var(--s3) calc(-1 * var(--s2)) calc(-1 * var(--s2));
+  max-width: 425px;
+  color: var(--muted);
 }
 .story:not(.story-detail) .story-actions > button {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  gap: 5px;
+  gap: var(--s1);
   border-radius: 999px;
   font-size: 13px;
 }
@@ -120,8 +125,8 @@
   flex: 0 0 44px;
 }
 .story:not(.story-detail) .story-actions svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
 }
 .story:not(.story-detail) .story-actions > button.liked {
   color: var(--orange) !important;
@@ -129,23 +134,10 @@
 .story:not(.story-detail) .story-actions > button.bookmarked {
   color: var(--orange);
 }
-:root[data-theme="dark"] .story:not(.story-detail) .story-meta,
-:root[data-theme="dark"] .story:not(.story-detail) .story-context-icon,
-:root[data-theme="dark"] .story:not(.story-detail) .story-reason,
-:root[data-theme="dark"] .story:not(.story-detail) .story-menu .icon-button,
-:root[data-theme="dark"] .story:not(.story-detail) .story-source,
-:root[data-theme="dark"] .story:not(.story-detail) .story-actions {
-  color: #71767b;
-}
-:root[data-theme="dark"] .story:not(.story-detail) .author,
-:root[data-theme="dark"] .story:not(.story-detail) .story-title,
-:root[data-theme="dark"] .story:not(.story-detail) .rich.story-excerpt,
-:root[data-theme="dark"] .story:not(.story-detail) .story-main > .rich {
-  color: #e7e9ea;
-}
-:root[data-theme="dark"] .story:not(.story-detail) .link-card {
-  border-color: #2f3336;
-  color: #e7e9ea;
+@media (max-width: 600px) {
+  .story:not(.story-detail) .story-actions > button:hover {
+    background: transparent;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .story:not(.story-detail) {

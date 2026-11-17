@@ -239,7 +239,17 @@ function Feed({
             ),
           )}
           {error && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={() => setRefresh((x) => x + 1)} />}
-          {loading && <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} inline={Boolean(items.length || social.length)} />}
+          {loading && !(items.length || social.length) && (
+            <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} />
+          )}
+          {(items.length > 0 || social.length > 0) && more && (
+            <Loading
+              label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"}
+              inline
+              feed
+              loading={loading}
+            />
+          )}
           {!loading && !error && !items.length && !social.length && (
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}

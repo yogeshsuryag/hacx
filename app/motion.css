@@ -1,3 +1,24 @@
+/* Round 4 motion tokens (measured from the X Android app). Owned by r4mot;
+   this identical :root block is safe to union-resolve across branches. */
+:root {
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-sheet: cubic-bezier(.32,.72,0,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --ease-in: cubic-bezier(.4,0,1,1);
+  --ease-emph: cubic-bezier(.05,.7,.1,1);
+  --dur-press: 90ms;
+  --dur-release: 220ms;
+  --dur-pop: 200ms;
+  --dur-tab: 150ms;
+  --dur-chrome: 120ms;
+  --dur-chrome-in: 100ms;
+  --dur-sheet-in: 210ms;
+  --dur-sheet-out: 180ms;
+  --dur-push: 200ms;
+  --dur-back: 200ms;
+  --dur-fab: 150ms;
+}
+
 /* Screen transitions. Only transform/opacity animate; will-change is added for
    the duration of a transition via data-animating and removed by ScreenCache.
    data-direction="none" (the initial render of every ScreenCache instance)

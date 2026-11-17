@@ -10,6 +10,13 @@
   --orange-soft: #fff2eb;
   --panel: #ffffff;
   --shadow: 0 12px 48px #14231913;
+  /* Round 4 spacing scale: 4 / 8 / 12 / 16 / 20 / 24 only. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -512,7 +519,7 @@ select {
   color: var(--orange);
 }
 .story {
-  padding: 20px 22px 10px;
+  padding: var(--s5) var(--s6) var(--s2);
   border-bottom: 1px solid var(--line);
   position: relative;
   transition: background 0.15s;
@@ -539,22 +546,23 @@ select {
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
-  background: hsl(var(--hue) 24% 91%);
-  color: hsl(var(--hue) 32% 36%);
-  border: 1px solid #00000004;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: -0.4px;
+  background: hsl(var(--hue, 210) 60% 88%);
+  /* 1px inner ring: light and dark variants below. No filter/blur. */
+  box-shadow: inset 0 0 0 1px #00000010;
 }
-.avatar > span {
-  background-image: linear-gradient(
-    135deg,
-    transparent 46%,
-    #ffffff40 48%,
-    #ffffff40 51%,
-    transparent 53%
-  );
-  padding: 10px;
+:root[data-theme="dark"] .avatar {
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .avatar {
+    box-shadow: inset 0 0 0 1px #ffffff14;
+  }
+}
+.avatar-orb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
 }
 .story-main {
   flex: 1;
@@ -1086,21 +1094,52 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: var(--s2);
   min-height: 48px;
-  padding: 10px 20px;
+  padding: var(--s2) var(--s5);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
-.loading-spinner {
-  width: 15px;
-  height: 15px;
+/* Feed loader: a bare X spinner in a 56px row. It stays mounted (data-loading
+   toggles visibility) so the animation never restarts between pages. */
+.loading-inline.feed-spinner {
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+}
+.loading-inline.feed-spinner:not([data-loading]) {
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+}
+.loading-inline.feed-spinner[data-loading] .hacx-feed-spinner {
+  will-change: transform;
+}
+.hacx-feed-spinner {
+  width: 24px;
+  height: 24px;
   flex: none;
-  border: 2px solid var(--line);
-  border-top-color: var(--orange);
+  border: 2.5px solid color-mix(in srgb, var(--accent, var(--orange)) 25%, transparent);
+  border-top-color: var(--accent, var(--orange));
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: hacx-spin 0.75s linear infinite;
+}
+@keyframes hacx-spin {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+/* Spinners are functional, not decorative: keep them turning under reduced
+   motion, just slower. Overrides motion.css's global `animation: none !important`. */
+@media (prefers-reduced-motion: reduce) {
+  .hacx-feed-spinner {
+    animation: hacx-spin 1.5s linear infinite !important;
+  }
+  .x-detail .hacx-feed-spinner {
+    animation-duration: 1.5s !important;
+  }
 }
 .explore-results[aria-busy="true"] .load-more {
   pointer-events: none;

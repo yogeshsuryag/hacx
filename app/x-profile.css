@@ -21,12 +21,12 @@
 .x-profile-tools { position: absolute; top: max(6px, env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; }
 .x-profile-menu-wrap { position: relative; }
 .x-profile-menu { position: absolute; z-index: 20; top: 42px; right: 0; width: max-content; min-width: 210px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow); }
-.x-profile-menu a, .x-profile-menu button { display: flex; width: 100%; min-height: 48px; padding: 0 15px; align-items: center; justify-content: space-between; gap: 20px; text-align: left; font-weight: 600; }
+.x-profile-menu a, .x-profile-menu button { display: flex; width: 100%; min-height: 48px; padding: 0 var(--s4); align-items: center; justify-content: space-between; gap: 20px; text-align: left; font-weight: 600; }
 .x-profile-menu a:hover, .x-profile-menu button:hover { background: var(--hover); }
-.profile-info { padding: 0 16px 17px; }
+.profile-info { padding: 0 var(--s4) var(--s4); }
 .profile-top { margin-top: -42px; margin-bottom: 8px; min-height: 80px; }
 .profile-top .avatar { font-size: 27px; }
-.profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 17px; border-radius: 999px; font-weight: 700; }
+.profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-weight: 700; }
 .profile-info h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -.35px; }
 .profile-info > .muted { margin: 0 0 10px; font-size: 15px; }
 .x-profile-bio { margin: 8px 0 10px; line-height: 20px; overflow-wrap: anywhere; }
@@ -43,7 +43,7 @@
 .x-profile-collapse span { color: var(--muted); font-size: 12px; line-height: 16px; }
 /* Profile tabs: the same 36px pill as Home, black in light and white in dark. */
 .profile-tabs { top: 52px; min-height: 52px; padding-inline: 16px; gap: 8px; }
-.profile-tabs > button { flex: 0 0 auto; min-width: 0; height: 36px; min-height: 36px; margin: 8px 0; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted); background: transparent; }
+.profile-tabs > button { flex: 0 0 auto; min-width: 0; height: 36px; min-height: 36px; margin: 8px 0; padding: 0 var(--s3); border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted); background: transparent; }
 .profile-tabs > button.active { background: #000; color: #fff; font-weight: 700; }
 :root[data-theme="dark"] .profile-tabs > button.active { background: #fff; color: #0f1419; }
 .profile-tabs > button::after,
