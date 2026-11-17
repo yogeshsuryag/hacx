@@ -1,0 +1,317 @@
+import { test, expect } from "@playwright/test";
+
+async function openApp(page: import("@playwright/test").Page) {
+  const account = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/account",
+  );
+  await page.goto("/");
+  await account;
+}
+
+// Delay only the next-page request so the feed loader is on screen long enough
+// to sample its animation in a real browser.
+async function throttleNextPage(page: import("@playwright/test").Page, ms = 2500) {
+  await page.route(
+    (url) =>
+      url.pathname === "/api/hn" && url.searchParams.get("page") === "1",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.continue();
+    },
+  );
+}
+
+const ORB_IMAGE =
+  "data:image/svg+xml;charset=utf-8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="24"><rect width="40" height="24" fill="#e33"/></svg>',
+  );
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+});
+
+test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ page }) => {
+  await openApp(page);
+  const first = page.locator(".story:not(.story-detail)").first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+
+  const tokens = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return Object.fromEntries(
+      ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"].map((key) => [
+        key,
+        style.getPropertyValue(key).trim(),
+      ]),
+    );
+  });
+  expect(tokens).toEqual({
+    "--s1": "4px", "--s2": "8px", "--s3": "12px",
+    "--s4": "16px", "--s5": "20px", "--s6": "24px",
+  });
+
+  const cell = await first.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { padding: style.padding };
+  });
+  expect(cell.padding).toBe("12px 16px");
+
+  const avatar = first.locator(".story-side > .avatar");
+  const box = await avatar.boundingBox();
+  expect(box?.width).toBe(40);
+  expect(box?.height).toBe(40);
+
+  const boxes = await first.evaluate((el) => {
+    const pick = (selector: string) => {
+      const node = el.querySelector(selector);
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom };
+    };
+    return [
+      pick(".story-meta"),
+      pick(".story-title"),
+      pick(".story-domain"),
+      pick(".story-actions"),
+    ];
+  });
+  const present = boxes.filter((b): b is { top: number; bottom: number } => !!b);
+  expect(present.length).toBeGreaterThanOrEqual(3);
+  for (let i = 1; i < present.length; i++) {
+    expect(present[i].top, "sibling text blocks must not overlap").toBeGreaterThanOrEqual(
+      present[i - 1].bottom - 0.5,
+    );
+  }
+
+  const perScreen = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll(".story:not(.story-detail)")];
+    return cells.filter((cell) => {
+      const rect = cell.getBoundingClientRect();
+      return rect.top < window.innerHeight && rect.bottom > 96;
+    }).length;
+  });
+  expect(perScreen).toBeGreaterThanOrEqual(4);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+});
+
+test("text-only links are a single muted domain line, not a bordered box", async ({ page }) => {
+  await openApp(page);
+  const first = page.locator(".story:not(.story-detail)").first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+
+  const domain = first.locator(".story-domain");
+  await expect(domain).toBeVisible();
+  await expect(first.locator(".link-card")).toHaveCount(0);
+  await expect(first).not.toContainText("From ");
+  await expect(domain).toHaveText(/example\.test/);
+  const style = await domain.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    return {
+      fontSize: computed.fontSize,
+      lineHeight: computed.lineHeight,
+      border: computed.borderTopWidth,
+      arrow: el.querySelector("svg")?.getBoundingClientRect().width ?? 0,
+    };
+  });
+  expect(style.fontSize).toBe("13px");
+  expect(style.lineHeight).toBe("16px");
+  expect(style.border).toBe("0px");
+  expect(style.arrow).toBe(12);
+
+  // With an og:image the same component becomes a real 16px-radius card.
+  await page.route((url) => url.pathname === "/api/preview", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ image: ORB_IMAGE, description: "Fixture preview" }),
+    }),
+  );
+  await page.reload();
+  const card = page.locator(".story:not(.story-detail) .link-card").first();
+  await expect(card).toBeVisible({ timeout: 15000 });
+  const cardStyle = await card.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    return { radius: computed.borderTopLeftRadius, marginTop: computed.marginTop };
+  });
+  expect(cardStyle.radius).toBe("16px");
+  expect(cardStyle.marginTop).toBe("12px");
+});
+
+test("action row has four X actions; repost lives in the overflow sheet", async ({ page }) => {
+  await openApp(page);
+  const first = page.locator(".story:not(.story-detail)").first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+  const actions = first.locator(".story-actions button");
+  await expect(actions).toHaveCount(4);
+  const labels = await actions.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("aria-label")),
+  );
+  expect(labels.some((label) => /replies\. Open discussion/.test(label || ""))).toBe(true);
+  expect(labels).toContain("Upvote");
+  expect(labels).toContain("Bookmark post");
+  expect(labels).toContain("Share post");
+  expect(labels).not.toContain("Repost or quote");
+
+  await first.getByRole("button", { name: "Post options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Repost or quote" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("feed loader spinner runs forever with a unique keyframe while loading", async ({ page }) => {
+  await throttleNextPage(page);
+  await openApp(page);
+  await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
+
+  await page.getByRole("button", { name: "Show more stories" }).click();
+  const spinner = page.locator(".hacx-feed-spinner");
+  await expect(spinner).toBeVisible({ timeout: 5000 });
+  // Let the first style recalc start the CSS animation before sampling it.
+  await page.waitForTimeout(120);
+
+  const state = await spinner.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    const animation = el.getAnimations()[0];
+    return {
+      name: computed.animationName,
+      duration: computed.animationDuration,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      loading: el.parentElement?.getAttribute("data-loading"),
+      playState: animation?.playState,
+      iterations:
+        animation?.effect?.getTiming().iterations === Infinity
+          ? "Infinity"
+          : String(animation?.effect?.getTiming().iterations),
+      width: parseFloat(getComputedStyle(el).width),
+      statusText: el.parentElement?.textContent?.trim() ?? "",
+      rowHeight: el.parentElement?.getBoundingClientRect().height ?? 0,
+    };
+  });
+  expect(state.reduced).toBe(false);
+  expect(state.loading).toBe("true");
+  expect(state.name).toBe("hacx-spin");
+  expect(state.duration).toBe("0.75s");
+  expect(state.playState).toBe("running");
+  expect(state.iterations).toBe("Infinity");
+  expect(state.width).toBe(24);
+  expect(state.statusText).toBe("");
+  expect(state.rowHeight).toBe(56);
+
+  const transformChanged = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const el = document.querySelector(".hacx-feed-spinner")!;
+        const before = getComputedStyle(el).transform;
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            resolve(getComputedStyle(el).transform !== before),
+          ),
+        );
+      }),
+  );
+  expect(transformChanged).toBe(true);
+
+  // One persistent loader: the animation's clock advances instead of resetting
+  // when React re-renders during the load.
+  const loader = page.locator(".loading-inline.feed-spinner");
+  await expect(loader).toHaveCount(1);
+  const clockA = await spinner.evaluate(
+    (el) => Number(el.getAnimations()[0]?.currentTime ?? 0),
+  );
+  await page.waitForTimeout(250);
+  const clockB = await spinner.evaluate(
+    (el) => Number(el.getAnimations()[0]?.currentTime ?? 0),
+  );
+  expect(clockB).toBeGreaterThan(clockA);
+});
+
+test("reduced motion keeps the functional spinner turning at 1.5s", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await throttleNextPage(page);
+  await openApp(page);
+  await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
+
+  const tokens = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      easeEmph: style.getPropertyValue("--ease-emph").trim(),
+      durTab: style.getPropertyValue("--dur-tab").trim(),
+      durPush: style.getPropertyValue("--dur-push").trim(),
+    };
+  });
+  expect(tokens.easeEmph).toBe("cubic-bezier(.05,.7,.1,1)");
+  expect(tokens.durTab).toBe("150ms");
+  expect(tokens.durPush).toBe("200ms");
+
+  await page.getByRole("button", { name: "Show more stories" }).click();
+  const spinner = page.locator(".hacx-feed-spinner");
+  await expect(spinner).toBeVisible({ timeout: 5000 });
+  const state = await spinner.evaluate((el) => {
+    const computed = getComputedStyle(el);
+    const animation = el.getAnimations()[0];
+    return {
+      name: computed.animationName,
+      duration: computed.animationDuration,
+      playState: animation?.playState,
+    };
+  });
+  expect(state.name).toBe("hacx-spin");
+  expect(state.duration).toBe("1.5s");
+  expect(state.playState).toBe("running");
+});
+
+test("feed avatars are inline orbs with no text and unique gradient ids", async ({ page }) => {
+  await openApp(page);
+  const avatars = page.locator(".story:not(.story-detail) .story-side > .avatar");
+  await expect(avatars.first()).toBeVisible({ timeout: 15000 });
+  const first = avatars.first();
+  expect(await first.locator("svg").count()).toBe(1);
+  expect((await first.textContent())?.trim()).toBe("");
+  expect(await first.locator("svg text").count()).toBe(0);
+
+  const ids = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll(".story:not(.story-detail) .story-side .avatar-orb")];
+    return nodes.flatMap((node) =>
+      [...node.querySelectorAll("[id]")].map((element) => element.id),
+    );
+  });
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("dark mode at 390x844 keeps the same airy cell spacing", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("hacx-preferences", JSON.stringify({ theme: "dark" })),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  const first = page.locator(".story:not(.story-detail)").first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px");
+  expect(
+    await first.locator(".story-side > .avatar").evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return `${rect.width}x${rect.height}`;
+    }),
+  ).toBe("40x40");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  const ring = await first
+    .locator(".story-side > .avatar")
+    .evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(ring).toContain("255, 255, 255");
+});
+
+test("desktop keeps the same cells without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApp(page);
+  const first = page.locator(".story:not(.story-detail)").first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+});

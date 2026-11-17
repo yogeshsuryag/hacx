@@ -200,7 +200,8 @@ test('timeline post cells use X-sized avatars and metadata', async ({ page }) =>
   expect(box?.height).toBe(40);
   await expect(story.locator('.story-meta .author')).toHaveCSS('font-size', '15px');
   await expect(story.locator('.story-meta time')).toBeVisible();
-  await expect(story.locator('.story-actions button')).toHaveCount(5);
+  // Round 4: repost/quote moved into the "…" sheet, so four actions remain.
+  await expect(story.locator('.story-actions button')).toHaveCount(4);
 });
 
 test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
@@ -209,7 +210,8 @@ test('story row actions meet 44px touch targets at 360px', async ({ page }) => {
   const action = page.locator('.story-actions').first();
   await expect(action).toBeVisible({ timeout: 15000 });
   const buttons = action.locator('button');
-  expect(await buttons.count()).toBe(5);
+  // Round 4 moved repost/quote into the overflow sheet: four 44px targets.
+  expect(await buttons.count()).toBe(4);
   for (const button of await buttons.all()) {
     const box = await button.boundingBox();
     expect(box?.width, 'action button width').toBeGreaterThanOrEqual(44);
