@@ -1,5 +1,8 @@
 @import "tailwindcss";
 :root {
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px;
+}
+:root {
   --bg: #ffffff;
   --text: #0f1419;
   --muted: #536471;

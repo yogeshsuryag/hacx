@@ -1,4 +1,6 @@
 import { topics } from "./hn.ts";
+import { parseHomeTabs } from "./home-tabs.ts";
+import type { FeedName } from "./navigation.ts";
 export type Preferences = {
   theme: "light" | "dark" | "system";
   interests: string[];
@@ -13,6 +15,23 @@ export const defaultPreferences: Preferences = {
   hideRead: false,
   notifications: false,
 };
+/** Home tab order is device-local; a deep-linked feed is never persisted here. */
+export const HOME_TABS_KEY = "hacx-home-tabs";
+
+export function readHomeTabs(): FeedName[] {
+  try {
+    return parseHomeTabs(JSON.parse(localStorage.getItem(HOME_TABS_KEY) || "null"));
+  } catch {
+    return parseHomeTabs(null);
+  }
+}
+
+export function writeHomeTabs(tabs: readonly FeedName[]) {
+  try {
+    localStorage.setItem(HOME_TABS_KEY, JSON.stringify(parseHomeTabs(tabs)));
+  } catch { /* Private mode still allows the current session's tab choices. */ }
+}
+
 export function normalizePreferences(input: unknown): Preferences {
   const p =
     input && typeof input === "object"

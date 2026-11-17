@@ -1,12 +1,12 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, updateScrollChrome, type PullRefresh, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, type PullRefresh, type Swipe } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties } from "react";
 import {
   Home,
   Search,
@@ -65,6 +65,15 @@ import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
+
+// ROUND4 chrome thresholds: collapse only below a settled scroll position, after
+// 12px of downward travel; expand on 8px upward or as soon as we reach the top.
+function nextChromeState(hidden: boolean, previousY: number, y: number) {
+  if (y < 56) return false;
+  if (!hidden && y - previousY >= 12) return true;
+  if (hidden && previousY - y >= 8) return false;
+  return hidden;
+}
 
 export default function Hacx({
   initialView = { screen: "home" },
@@ -152,7 +161,15 @@ export default function Hacx({
     for (const selector of [".app-shell", ".mobile-topbar"]) {
       document.querySelector(selector)?.classList.toggle("chrome-hidden", hidden);
     }
+    // One source of truth, mirrored onto the shell (header) and the root (the
+    // fixed nav/FAB live outside .app-shell).
+    document.querySelector(".app-shell")?.setAttribute("data-chrome", hidden ? "hidden" : "expanded");
+    document.documentElement.dataset.chrome = hidden ? "hidden" : "expanded";
   }, []);
+  const expandChrome = useCallback(() => {
+    previousY.current = window.scrollY;
+    applyChrome(false);
+  }, [applyChrome]);
   useEffect(() => {
     let swipe: Swipe | null = null;
     let pull: PullRefresh | null = null;
@@ -173,7 +190,7 @@ export default function Hacx({
         const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
         if (keepVisible) chromeHidden.current = false;
         const y = window.scrollY;
-        if (!keepVisible) chromeHidden.current = updateScrollChrome(chromeHidden.current, previousY.current, y);
+        if (!keepVisible) chromeHidden.current = nextChromeState(chromeHidden.current, previousY.current, y);
         applyChrome(chromeHidden.current && !keepVisible);
         previousY.current = y;
       });
@@ -315,6 +332,9 @@ export default function Hacx({
       clearPull();
     };
     const refreshChrome = () => moveChrome();
+    // A sheet opening (customize tabs today, others later) keeps the chrome
+    // visible without touching the scroll tracker directly.
+    addEventListener("hacx-chrome-expand", expandChrome);
     addEventListener("scroll", moveChrome, { passive: true });
     addEventListener("resize", refreshChrome, { passive: true });
     window.visualViewport?.addEventListener("resize", refreshChrome, { passive: true });
@@ -338,6 +358,7 @@ export default function Hacx({
     return () => {
       if (chromeFrame.current) cancelAnimationFrame(chromeFrame.current);
       chromeFrame.current = 0;
+      removeEventListener("hacx-chrome-expand", expandChrome);
       removeEventListener("scroll", moveChrome);
       removeEventListener("resize", refreshChrome);
       window.visualViewport?.removeEventListener("resize", refreshChrome);
@@ -357,7 +378,7 @@ export default function Hacx({
       removeEventListener("click", suppressSwipeClick, true);
       clearSwipe();
     };
-  }, [view.screen, feed, applyChrome]);
+  }, [view.screen, feed, applyChrome, expandChrome]);
   const openComposer = useCallback(() => setComposer({}), []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   // A capture-phase listener runs before React's delegated onClick, so the
@@ -989,6 +1010,10 @@ export default function Hacx({
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "profile", label: "Profile", icon: UserRound },
   ];
+  const activeIndex = Math.max(0, links.findIndex(({ id }) => id === view.screen));
+  const previousNavIndex = useRef(activeIndex);
+  const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
+  previousNavIndex.current = activeIndex;
   return (
     <Context.Provider value={ctx}>
       <a className="skip-link" href="#main">
@@ -1139,30 +1164,51 @@ export default function Hacx({
         <strong>{view.screen === "home" ? <span className="hacx-mark">hacx<span>↗</span></span> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
         {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {links.map(({ id, label, icon: Icon }) => (
+      <nav
+        className="mobile-nav"
+        aria-label="Mobile navigation"
+        data-nav-dir={navDir}
+        style={{ "--nav-i": activeIndex } as CSSProperties}
+      >
+        <span className="nav-indicator" aria-hidden="true">
+          <span className="nav-indicator-fill" key={activeIndex} />
+        </span>
+        {links.map(({ id, label, icon: Icon }, index) => {
+          const active = view.screen === id;
+          return (
             <button
               key={id}
+              style={{ "--nav-me": index } as CSSProperties}
               aria-label={id === "explore" ? "Search" : label}
-              aria-current={view.screen === id ? "page" : undefined}
-              className={view.screen === id ? "active" : ""}
+              aria-current={active ? "page" : undefined}
+              className={active ? "active" : ""}
               onClick={() => {
-                if (view.screen === id) {
+                // A collapsed pill is a single icon: the first tap only expands.
+                if (document.documentElement.dataset.chrome === "hidden") {
+                  expandChrome();
+                  return;
+                }
+                if (active) {
                   const atTop = window.scrollY <= 2;
                   window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
                   if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
                 } else nav({ screen: id });
               }}
+              onFocus={() => {
+                if (document.documentElement.dataset.chrome === "hidden") expandChrome();
+              }}
             >
-              <Icon size={26} fill={view.screen === id ? "currentColor" : "none"} strokeWidth={view.screen === id ? 2.2 : 1.8} />
+              <span className="nav-ico-outline" aria-hidden="true"><Icon size={26} fill="none" strokeWidth={1.75} /></span>
+              <span className="nav-ico-fill" aria-hidden="true" key={active ? "on" : "off"}><Icon size={26} fill="currentColor" strokeWidth={2.25} /></span>
             </button>
-          ))}
+          );
+        })}
       </nav>
       <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
       <button
         className={`mobile-compose ${view.screen !== "home" ? "fab-hidden" : ""} ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
-        onClick={() => compose()}
+        onClick={() => { expandChrome(); compose(); }}
       >
         <Plus size={27} />
       </button>
