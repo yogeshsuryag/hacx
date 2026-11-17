@@ -1,6 +1,7 @@
-/* XMED — Hacx-mark splash for standalone (installed PWA) cold starts only.
-   Hidden in a normal tab. CSS drives everything so it works before hydration;
-   the JS handoff only shortens it once the first feed article is present. */
+/* Hacx-branded splash for standalone (installed PWA) cold starts only.
+   Hidden in a normal tab. CSS paints it before hydration; the JS handoff only
+   shortens it once the first feed article is present. The 1.2s timeline below
+   reaches its invisible/hidden stop at 83.333% = 1000ms (the hard cap). */
 
 #hacx-splash {
   display: none;
@@ -13,53 +14,78 @@
   animation: hacx-splash-cap 1.2s linear forwards;
 }
 
+/* The head bootstrap adds these classes only on the first standalone load of
+   the session. `data-standalone` also covers emulated standalone in tests. */
 @media (display-mode: standalone) {
-  #hacx-splash { display: grid; }
+  html.hacx-first-load #hacx-splash { display: grid; }
+}
+html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
+
+/* Whole-layer fallback if JS never runs: gone at 1000ms, never later. */
+@keyframes hacx-splash-cap {
+  0%, 82% { opacity: 1; visibility: visible; }
+  83.333%, 100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
-/* Hard cap: drawn over 600ms, held, then a 200ms fade ending at 1.2s.
-   Even if JS never runs, the splash can never cover content for longer. */
-@keyframes hacx-splash-cap {
-  0%, 83.333% { opacity: 1; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; pointer-events: none; }
+/* Light theme cross-fades the black launch background to white during exit.
+   Opacity only; it sits under the mark and never animates a layout property. */
+#hacx-splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-theme="light"] #hacx-splash.hacx-splash-hide::before {
+  opacity: 1;
+  transition: opacity 200ms linear;
 }
 
 .hacx-splash-inner {
-  width: 112px;
-  height: 112px;
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 96px;
   display: grid;
   place-items: center;
+  transform-origin: center;
 }
 .hacx-splash-inner svg {
   display: block;
   width: 100%;
   height: 100%;
   transform-origin: center;
-  animation: hacx-mark-settle .45s cubic-bezier(.34, 1.56, .64, 1) .6s both;
+  animation: hacx-mark-settle .3s cubic-bezier(.34, 1.56, .64, 1) .35s both;
 }
 
+/* Short stroke draw (<=400ms) so the mark is settled well inside the 1s cap. */
 .hacx-mark-h-outline,
 .hacx-mark-arrow {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: hacx-mark-draw .6s ease-out forwards;
+  animation: hacx-mark-draw .35s ease-out forwards;
 }
 .hacx-mark-h-fill {
   opacity: 0;
-  animation: hacx-mark-fill .2s ease-out .6s forwards;
+  animation: hacx-mark-fill .2s ease-out .35s forwards;
 }
 
 @keyframes hacx-mark-draw { to { stroke-dashoffset: 0; } }
 @keyframes hacx-mark-fill { to { opacity: 1; } }
 @keyframes hacx-mark-settle {
   0% { transform: scale(1); }
-  55% { transform: scale(.9); }
+  55% { transform: scale(.92); }
   100% { transform: scale(.95); }
 }
 
+/* X-style zoom-out hand-off: scale 1 -> 1.6 + fade over 280ms. */
 #hacx-splash.hacx-splash-hide .hacx-splash-inner {
-  opacity: 0;
-  transition: opacity .2s linear;
+  animation: hacx-splash-zoom-out 280ms var(--ease-in) both;
+}
+@keyframes hacx-splash-zoom-out {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.6); opacity: 0; }
 }
 #hacx-splash.hacx-splash-done { display: none; }
 
@@ -71,5 +97,14 @@
     animation: none;
   }
   .hacx-mark-h-fill { opacity: 1; }
-  #hacx-splash.hacx-splash-hide .hacx-splash-inner { transition: none; }
+  /* motion.css zeroes all transitions globally; restore a 150ms opacity-only
+     fade here with a specific !important rule so reduced motion still gets a
+     soft hand-off without any transform. */
+  #hacx-splash.hacx-splash-hide .hacx-splash-inner {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0 !important;
+    transition: opacity 150ms linear !important;
+  }
+  :root[data-theme="light"] #hacx-splash.hacx-splash-hide::before { transition: none !important; }
 }

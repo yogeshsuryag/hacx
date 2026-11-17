@@ -2,7 +2,6 @@
 import {
   Bookmark,
   ArrowUpRight,
-  Plus,
   Check,
   Download,
   Settings,
@@ -17,6 +16,7 @@ import { Preferences } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Toggle } from "@/components/common";
 import { DeviceAlerts } from "@/components/device-alerts";
+import { hasInstallPrompt } from "@/components/install";
 
 export function PreferencesScreen({
   update,
@@ -124,10 +124,12 @@ export function PreferencesScreen({
             <h2>App</h2>
           </div>
         </div>
-        <button className="outline" onClick={install}>
-          <Plus size={16} />
-          Install Hacx
-        </button>
+        {hasInstallPrompt() && (
+          <button className="outline" onClick={install}>
+            <Download size={16} />
+            Install app
+          </button>
+        )}
         <DeviceAlerts update={update} active={active} />
       </section>
       <section className="settings-section">

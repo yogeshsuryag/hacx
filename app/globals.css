@@ -1,4 +1,13 @@
 @import "tailwindcss";
+/* ROUND4 spacing scale. Shared with the other x-alpha work packages. */
+:root {
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+}
 :root {
   --bg: #ffffff;
   --text: #0f1419;
