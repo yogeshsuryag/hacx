@@ -380,8 +380,7 @@ select {
 .feed-tabs::-webkit-scrollbar {
   display: none;
 }
-.feed-tabs > button,
-.feed-tabs > a {
+.feed-tabs > [role="tab"] {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -402,20 +401,15 @@ select {
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-tab) var(--ease-out);
 }
-.feed-tabs[data-fit="true"] > button,
-.feed-tabs[data-fit="true"] > a { flex: 1 1 0; }
-.feed-tabs[data-fit="false"] > button,
-.feed-tabs[data-fit="false"] > a { flex: 0 0 auto; }
-.feed-tabs > button.active,
-.feed-tabs > a.active,
-.feed-tabs > button[aria-selected="true"],
-.feed-tabs > a[aria-selected="true"] {
+.feed-tabs[data-fit="true"] > [role="tab"] { flex: 1 1 0; }
+.feed-tabs[data-fit="false"] > [role="tab"] { flex: 0 0 auto; }
+.feed-tabs > [role="tab"].active,
+.feed-tabs > [role="tab"][aria-selected="true"] {
   color: var(--text);
   font-weight: 700;
 }
 @media (hover: hover) {
-  .feed-tabs > button:hover,
-  .feed-tabs > a:hover { background: var(--hover); }
+  .feed-tabs > [role="tab"]:hover { background: var(--hover); }
 }
 .tab-label { display: block; }
 .tab-indicator {

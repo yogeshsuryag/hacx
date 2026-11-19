@@ -46,9 +46,9 @@ test('home swipe commits forward: the old feed keeps moving left, then a new fee
       w.__r6homeOn = true;
       const tick = () => {
         if (!w.__r6homeOn) return;
-        const screen = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
-        if (screen) {
-          const style = getComputedStyle(screen);
+        const pages = document.querySelector<HTMLElement>('.screen-motion[data-active="true"] .home-feed-pages');
+        if (pages) {
+          const style = getComputedStyle(pages);
           const transform = style.transform;
           w.__r6home.push({
             at: performance.now(),
@@ -64,11 +64,36 @@ test('home swipe commits forward: the old feed keeps moving left, then a new fee
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 320 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 320 }] });
     await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
+
+    // The strip is fixed chrome: only the pages move, and the underline tracks
+    // the finger between For you's and Latest's label.
+    const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs');
+    expect(Math.abs((await strip.boundingBox())!.x)).toBeLessThanOrEqual(1);
+    const indicatorX = () => strip.locator('.tab-indicator').evaluate(el => {
+      const transform = getComputedStyle(el).transform;
+      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+    });
+    const labelXs = await strip.evaluate(node => {
+      const base = node.getBoundingClientRect().left - node.scrollLeft;
+      return {
+        forYou: node.querySelector('[data-feed="foryou"] .tab-label')!.getBoundingClientRect().left - base,
+        latest: node.querySelector('[data-feed="new"] .tab-label')!.getBoundingClientRect().left - base,
+      };
+    });
+    const during = await indicatorX();
+    expect(during, `underline ${during} not between ${labelXs.forYou} and ${labelXs.latest}`).toBeGreaterThan(labelXs.forYou);
+    expect(during).toBeLessThan(labelXs.latest);
+
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
     // The underline moves on release, before the feed finishes moving.
     await expect(latest).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
     await expect(forYou).toHaveAttribute('aria-selected', 'false');
+    const latestX = await strip.evaluate((node) => {
+      const label = node.querySelector('[data-feed="new"] .tab-label')!;
+      return label.getBoundingClientRect().left - node.getBoundingClientRect().left + node.scrollLeft;
+    });
+    await expect.poll(async () => Math.abs((await indicatorX()) - latestX), { timeout: 700, intervals: [50] }).toBeLessThanOrEqual(2);
     await page.waitForTimeout(600);
 
     const samples = await page.evaluate(() => {
@@ -116,12 +141,12 @@ test('home swipe right at the first tab resists and springs back without switchi
   const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
   const cdp = await page.context().newCDPSession(page);
-  const screen = page.locator('.screen-motion[data-active="true"]');
+  const pages = page.locator('.screen-motion[data-active="true"] .home-feed-pages');
   try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 320 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320, y: 320 }] });
     await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
-    const drag = await screen.evaluate(element => (element as HTMLElement).style.transform);
+    const drag = await pages.evaluate(element => (element as HTMLElement).style.transform);
     const match = /^translateX\((-?[\d.]+)px\)$/.exec(drag);
     expect(match, `unexpected drag transform: ${drag}`).not.toBeNull();
     expect(Number(match![1])).toBeGreaterThan(0);
@@ -131,12 +156,47 @@ test('home swipe right at the first tab resists and springs back without switchi
     await expect(page.locator('.main-column')).not.toHaveClass(/home-swiping/);
     await expect(forYou).toHaveAttribute('aria-selected', 'true');
     await expect(latest).toHaveAttribute('aria-selected', 'false');
-    expect(await screen.evaluate(element => (element as HTMLElement).style.transform)).toBe('');
-    await expect.poll(() => screen.evaluate(element => {
+    expect(await pages.evaluate(element => (element as HTMLElement).style.transform)).toBe('');
+    await expect.poll(() => pages.evaluate(element => {
       const transform = getComputedStyle(element).transform;
       return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
     })).toBe(true);
   } finally {
     await cdp.detach();
   }
+});
+
+test('tapping a tab plays a short enter on the feed pages', async ({ page }) => {
+  await openApp(page);
+  const pages = page.locator('.screen-motion[data-active="true"] .home-feed-pages');
+  await expect(pages).toBeVisible();
+  // Sample from before the click: the 180ms enter can finish during a slow
+  // Playwright round trip, but a frame during it must see the animation.
+  await page.evaluate(() => {
+    const w = window as unknown as { __tapAnim: number; __tapOn: boolean };
+    w.__tapAnim = 0;
+    w.__tapOn = true;
+    const tick = () => {
+      if (!w.__tapOn) return;
+      const el = document.querySelector<HTMLElement>('.screen-motion[data-active="true"] .home-feed-pages');
+      if (el) w.__tapAnim = Math.max(w.__tapAnim, el.getAnimations().length);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
+  await latest.click();
+  await expect(latest).toHaveAttribute('aria-selected', 'true');
+  await page.waitForTimeout(300);
+  // A tap (unlike a swipe commit) starts an enter on the wrapper itself.
+  const maxAnim = await page.evaluate(() => {
+    const w = window as unknown as { __tapAnim: number; __tapOn: boolean };
+    w.__tapOn = false;
+    return w.__tapAnim;
+  });
+  expect(maxAnim, 'tap should animate the pages').toBeGreaterThan(0);
+  await expect.poll(() => pages.evaluate(el => {
+    const transform = getComputedStyle(el).transform;
+    return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
+  })).toBe(true);
 });
