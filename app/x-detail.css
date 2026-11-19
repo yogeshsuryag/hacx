@@ -18,6 +18,13 @@
 .x-detail .story-detail .detail-timestamp a { color:inherit; }
 .x-detail .story-detail .story-actions { border-top:1px solid var(--xd-line); border-bottom:1px solid var(--xd-line); margin:12px -16px 0; padding:var(--s1) var(--s3); min-height:48px; }
 .x-detail .story-detail .story-actions button { color:var(--xd-muted); min-height:44px; }
+/* Match the feed: reply and upvote stay on the left, bookmark and share form
+   one fixed group pinned to the right edge of the action row. */
+.x-detail .story-detail .story-actions > button { flex:1 1 0; justify-content:flex-start; }
+.x-detail .story-detail .story-actions-end { display:flex; flex:0 0 auto; align-items:center; margin-left:auto; gap:0; }
+.x-detail .story-detail .story-actions-end > button { display:flex; align-items:center; justify-content:center; flex:0 0 44px; min-width:44px; min-height:44px; gap:7px; padding:7px; border-radius:22px; font-size:12px; }
+.x-detail .story-detail .story-actions-end > button:hover,
+.x-detail .story-detail .story-actions-end > button.bookmarked { color:var(--orange); }
 .x-detail .link-card { border-radius:16px; overflow:hidden; }
 .x-detail .reader-open { min-height:44px; display:flex; align-items:center; gap:8px; font-size:14px; color:var(--orange); padding:0 12px; }
 .x-detail .reply-prompt { display:flex; align-items:center; gap:10px; width:min(360px,100%); min-height:52px; height:52px; margin:0 auto; border:1px solid var(--xd-line); border-radius:999px; background:var(--xd-bg); box-shadow:var(--shadow); padding:0 var(--s3); font-size:15px; color:var(--xd-muted); text-align:left; transition:transform 250ms ease-out, opacity 250ms ease-out; }

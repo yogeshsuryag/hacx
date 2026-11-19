@@ -109,7 +109,10 @@
   max-width: 425px;
   color: var(--muted);
 }
-.story:not(.story-detail) .story-actions > button {
+.story:not(.story-detail) .story-actions > button,
+.story:not(.story-detail) .story-actions-end > button {
+  display: flex;
+  align-items: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0;
@@ -117,25 +120,42 @@
   border-radius: 999px;
   font-size: 13px;
 }
-.story:not(.story-detail) .story-actions > button:nth-child(-n+3) {
+/* Reply and upvote are the flexible left hit boxes, with their glyphs pinned
+   to the left edge. Bookmark and share live in a fixed, right-aligned group. */
+.story:not(.story-detail) .story-actions > button {
   flex: 1 1 0;
   justify-content: flex-start;
 }
-.story:not(.story-detail) .story-actions > button:nth-last-child(-n+2) {
+.story:not(.story-detail) .story-actions-end {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+  gap: 0;
+}
+.story:not(.story-detail) .story-actions-end > button {
   flex: 0 0 44px;
+  justify-content: center;
 }
 .story:not(.story-detail) .story-actions svg {
   width: 18px;
   height: 18px;
 }
-.story:not(.story-detail) .story-actions > button.liked {
+.story:not(.story-detail) .story-actions > button.liked,
+.story:not(.story-detail) .story-actions-end > button.liked {
   color: var(--orange) !important;
 }
-.story:not(.story-detail) .story-actions > button.bookmarked {
+.story:not(.story-detail) .story-actions > button.bookmarked,
+.story:not(.story-detail) .story-actions-end > button.bookmarked {
+  color: var(--orange);
+}
+.story:not(.story-detail) .story-actions-end > button:hover {
+  background: var(--orange-soft);
   color: var(--orange);
 }
 @media (max-width: 600px) {
-  .story:not(.story-detail) .story-actions > button:hover {
+  .story:not(.story-detail) .story-actions > button:hover,
+  .story:not(.story-detail) .story-actions-end > button:hover {
     background: transparent;
   }
 }

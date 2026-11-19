@@ -1,6 +1,6 @@
 "use client";
 import { AuthorActions } from "./author-actions";
-import { Timestamp } from "./time";
+import { DetailTime, Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
@@ -340,9 +340,7 @@ export function Story({
           </>}
           {detail && (
             <div className="detail-timestamp">
-              <time dateTime={new Date(item.time * 1000).toISOString()}>
-                {new Date(item.time * 1000).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })} · {new Date(item.time * 1000).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
-              </time>
+              <DetailTime time={item.time} />
               {typeof item.score === "number" && <> · {item.score} points</>}
             </div>
           )}
@@ -369,17 +367,19 @@ export function Story({
               </PopIcon>
               <CountRoll value={votes[item.id]?.score ?? item.score ?? 0} />
             </button>
-            <button
-              className={isSaved ? "bookmarked" : ""}
-              aria-label={isSaved ? "Remove bookmark" : "Bookmark post"}
-              aria-pressed={isSaved}
-              onClick={() => bookmark(item)}
-            >
-              <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
-            </button>
-            <button aria-label="Share post" onClick={() => void share()}>
-              <Share2 size={17} />
-            </button>
+            <div className="story-actions-end">
+              <button
+                className={isSaved ? "bookmarked" : ""}
+                aria-label={isSaved ? "Remove bookmark" : "Bookmark post"}
+                aria-pressed={isSaved}
+                onClick={() => bookmark(item)}
+              >
+                <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
+              </button>
+              <button aria-label="Share post" onClick={() => void share()}>
+                <Share2 size={17} />
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -29,7 +29,7 @@ import {
   read,
   saveLocal,
 } from "@/lib/client";
-import { Timestamp } from "@/components/time";
+import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
@@ -551,7 +551,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
               <p className="muted">@{name}</p>
               {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
               <div className="profile-facts">
-                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span><CalendarDays size={16} />Joined {new Date(data.user.created * 1000).toLocaleDateString("en", { month: "long", year: "numeric" })}</span>}
+                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span><CalendarDays size={16} />Joined <JoinedDate time={data.user.created} /></span>}
                 <span><strong>{data.user.karma.toLocaleString()}</strong> karma</span>
               </div>
             </div>
