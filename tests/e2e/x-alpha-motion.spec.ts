@@ -69,7 +69,7 @@ test('composer is a bottom sheet with FAB handoff, validation and delayed close'
   const dialog = page.getByRole('dialog', { name: 'Create a post' });
   await expect(dialog).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-composer', 'open');
-  await expect.poll(() => fab.evaluate(el => getComputedStyle(el).transform)).toMatch(/^matrix\(0,/);
+  await expect.poll(() => fab.evaluate(el => getComputedStyle(el).scale)).toBe('0.5');
   await expect.poll(async () => {
     const sheet = await dialog.boundingBox();
     return sheet ? Math.abs(sheet.y + sheet.height - 915) : Number.POSITIVE_INFINITY;

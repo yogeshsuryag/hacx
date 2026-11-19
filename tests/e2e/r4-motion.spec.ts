@@ -245,7 +245,7 @@ test('composer container transform originates at the FAB centre', async ({ page 
     return { name: s.animationName, duration: s.animationDuration, delay: s.animationDelay };
   });
   expect(contentStyle).toEqual({ name: 'x-compose-content-in', duration: '0.08s', delay: '0.12s' });
-  await expect.poll(() => fab.evaluate(el => getComputedStyle(el).transform)).toMatch(/^matrix\(0,/);
+  await expect.poll(() => fab.evaluate(el => getComputedStyle(el).scale)).toBe('0.5');
 });
 
 test('press contracts to .92 in 90ms and releases with the 220ms spring', async ({ page }) => {
@@ -289,7 +289,10 @@ test('reduced motion removes every transform animation', async ({ page }) => {
   expect(names.filter(n => ['screen-push-in', 'screen-underlay', 'screen-back-out', 'x-compose-in', 'menu-sheet-in', 'icon-pop', 'pop-burst', 'count-in'].includes(n))).toEqual([]);
   expect(await page.locator('.screen-motion').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   const transformAnims = await page.evaluate(() => Array.from(document.querySelectorAll('*')).reduce((count, el) =>
-    count + el.getAnimations().filter(animation =>
+    // The feed spinner is a documented functional exception (globals.css):
+    // it keeps turning, slower, under reduced motion and stays mounted while
+    // idle, so it is not decorative motion this assertion is about.
+    el.classList.contains('hacx-feed-spinner') ? count : count + el.getAnimations().filter(animation =>
       (animation.effect as KeyframeEffect | null)?.getKeyframes?.().some(frame => JSON.stringify(frame).includes('transform')),
     ).length, 0));
   expect(transformAnims).toBe(0);

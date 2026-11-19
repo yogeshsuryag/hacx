@@ -91,7 +91,7 @@ test('dark chrome nav is opaque and the active item has a white circle', async (
   await openApp(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const nav = page.locator('.mobile-nav');
-  expect(await nav.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(11, 11, 11)');
+  expect(await nav.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe('rgb(11, 11, 11)');
   const active = nav.locator('button.active');
   await expect(active).toBeVisible();
   const circle = await active.evaluate(el => {
