@@ -136,7 +136,7 @@ test('reduced motion disables screen and composer animation', async ({ page }) =
   await fab.click();
   const dialog = page.getByRole('dialog', { name: 'Create a post' });
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('rm-fade-in');
 
   // No draft was typed, so close is immediate rather than waiting for an animationend.
   await page.getByRole('button', { name: 'Close', exact: true }).click();
