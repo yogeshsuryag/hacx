@@ -443,15 +443,21 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
   // A temporary deep-linked feed must never reach the persisted list.
   const sheetTabs = tabs.filter((tab) => tab === "foryou" || tab === "new" || OPTIONAL_HOME_TABS.includes(tab));
   const openSheet = () => {
+    if (sheetOpen) { sheet.close(true); return; }
     // A sheet is chrome-visible: expand the collapsed nav before it opens.
     dispatchEvent(new Event("hacx-chrome-expand"));
+    sheet.pointerClosed.current = false;
     setSheetOpen(true);
   };
   useEffect(() => {
     if (!sheetOpen) {
       if (!hadSheetOpen.current) return;
       hadSheetOpen.current = false;
-      const frame = requestAnimationFrame(() => customizeRef.current?.focus({ preventScroll: true }));
+      const frame = requestAnimationFrame(() => {
+        // Chrome honours focusVisible:false; other engines ignore the member.
+        customizeRef.current?.focus({ preventScroll: true, focusVisible: !sheet.pointerClosed.current } as FocusOptions);
+        sheet.pointerClosed.current = false;
+      });
       return () => cancelAnimationFrame(frame);
     }
     hadSheetOpen.current = true;

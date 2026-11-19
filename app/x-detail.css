@@ -23,7 +23,8 @@
 .x-detail .story-detail .story-actions > button { flex:1 1 0; justify-content:flex-start; }
 .x-detail .story-detail .story-actions-end { display:flex; flex:0 0 auto; align-items:center; margin-left:auto; gap:0; }
 .x-detail .story-detail .story-actions-end > button { display:flex; align-items:center; justify-content:center; flex:0 0 44px; min-width:44px; min-height:44px; gap:7px; padding:7px; border-radius:22px; font-size:12px; }
-.x-detail .story-detail .story-actions-end > button:hover,
+/* r13btn: hover tint lives on the icon in x-hover.css; only the saved state
+   keeps its orange colour here. */
 .x-detail .story-detail .story-actions-end > button.bookmarked { color:var(--orange); }
 .x-detail .link-card { border-radius:16px; overflow:hidden; }
 .x-detail .reader-open { min-height:44px; display:flex; align-items:center; gap:8px; font-size:14px; color:var(--orange); padding:0 12px; }

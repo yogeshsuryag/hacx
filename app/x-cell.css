@@ -149,10 +149,8 @@
 .story:not(.story-detail) .story-actions-end > button.bookmarked {
   color: var(--orange);
 }
-.story:not(.story-detail) .story-actions-end > button:hover {
-  background: var(--orange-soft);
-  color: var(--orange);
-}
+/* r13btn: pointer tint moved to the icon in x-hover.css; the end-group hit
+   boxes stay transparent (touch keeps its existing active feedback). */
 @media (max-width: 600px) {
   .story:not(.story-detail) .story-actions > button:hover,
   .story:not(.story-detail) .story-actions-end > button:hover {

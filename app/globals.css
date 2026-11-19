@@ -708,10 +708,8 @@ select {
   padding: 7px;
   font-size: 12px;
 }
-.story-actions > button:hover {
-  background: var(--orange-soft);
-  color: var(--orange);
-}
+/* r13btn: the action tint now lives on the icon only (x-hover.css, pointer
+   devices), so the whole 44px hit box stays transparent on hover. */
 .story-actions > button.liked,
 .liked {
   color: #e85c61 !important;
