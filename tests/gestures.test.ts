@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -51,6 +51,22 @@ test("back requires distance or velocity and cannot be triggered by vertical tra
   assert.equal(shouldNavigateBack(swipe(50, 20, 50), 390), true);
   assert.equal(shouldNavigateBack(swipe(30, 20), 390), false);
   assert.equal(shouldNavigateBack(swipe(120, 180), 390), false);
+});
+
+test("home swipe targets one adjacent tab and reports null at the ends", () => {
+  assert.equal(homeSwipeTarget(0, 2, -50), 1);
+  assert.equal(homeSwipeTarget(1, 2, -50), null);
+  assert.equal(homeSwipeTarget(0, 2, 50), null);
+  assert.equal(homeSwipeTarget(2, 4, 50), 1);
+  assert.equal(homeSwipeTarget(3, 4, -50), null);
+});
+
+test("rubber band resists with rising friction and caps just below 64px", () => {
+  assert.equal(rubberBand(0), 0);
+  assert.ok(rubberBand(1000) < 64);
+  assert.ok(Math.abs(rubberBand(-160) - -40.45) < 0.01);
+  assert.ok(rubberBand(100) > 0 && rubberBand(100) < rubberBand(200));
+  assert.equal(rubberBand(-100), -rubberBand(100));
 });
 
 test("pull-to-refresh tracks downward distance only at the top and triggers at threshold", () => {
