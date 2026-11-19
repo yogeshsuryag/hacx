@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, finishPullRefresh, movePullRefresh, pullVisuals, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, type PullRefresh, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, type PullRefresh, type Swipe } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -148,7 +148,11 @@ export default function Hacx({
     // and programmatic backs read 0. A microtask (queueMicrotask) would run
     // between listener callbacks, before React's delegated onClick.
     backClick = useRef(createBackClickTracker((fn) => { setTimeout(fn, 0); })),
-    focusExplore = useRef(0);
+    focusExplore = useRef(0),
+    // A committed Home tab swipe outlives the pointerup handler (exit, then a
+    // delayed enter). Keep its timers in a ref so the tab click's effect re-run
+    // cannot orphan them, and a new touch can always cancel a half-faded feed.
+    homeSwipeAnim = useRef<{ screen: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } | null>(null);
   savedRef.current = saved;
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
@@ -223,6 +227,24 @@ export default function Hacx({
       // screen cache re-renders and data-active moves to the previous screen.
       resetSwipeVisuals();
       swipe = null;
+    };
+    const cancelHomeSwipeAnim = () => {
+      const anim = homeSwipeAnim.current;
+      if (!anim) return;
+      clearTimeout(anim.enter);
+      if (anim.frame) cancelAnimationFrame(anim.frame);
+      clearTimeout(anim.cleanup);
+      const screen = anim.screen;
+      screen?.style.removeProperty("transition");
+      screen?.style.removeProperty("transform");
+      screen?.style.removeProperty("opacity");
+      homeSwipeAnim.current = null;
+    };
+    // Read the live Home tab strip on the active screen: the selected index is
+    // what a sideways swipe moves relative to, including with 3+ opt-in tabs.
+    const homeTabs = () => {
+      const tabs = [...(main.current?.querySelectorAll<HTMLElement>('.screen-motion[data-active="true"] .home-feed-tabs [role="tab"]') ?? [])];
+      return { tabs, current: tabs.findIndex(tab => tab.getAttribute("aria-selected") === "true") };
     };
     const clearBackFrom = (screen: HTMLElement) => {
       screen.style.removeProperty("--back-from");
@@ -303,6 +325,9 @@ export default function Hacx({
       return false;
     };
     const down = (event: PointerEvent) => {
+      // A fresh touch owns the screen now: drop any in-flight Home tab exit/enter
+      // so the feed cannot stay half-faded or offset from the previous commit.
+      cancelHomeSwipeAnim();
       if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || event.pointerType !== "touch" || finePointer.matches) return;
       if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
         // A release can cut the outgoing animation short; do not let a stale
@@ -339,8 +364,14 @@ export default function Hacx({
       } else if (view.screen === "home" && Math.abs(swipe.current.x - swipe.start.x) > 10 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
         const column = main.current;
         const screens = swipeScreens();
+        const dx = swipe.current.x - swipe.start.x;
+        const { tabs, current } = homeTabs();
+        const target = current < 0 ? null : homeSwipeTarget(current, tabs.length, dx);
         if (column && !column.classList.contains("home-swiping")) column.classList.add("home-swiping");
-        if (screens?.active) screens.active.style.transform = `translateX(${swipe.current.x - swipe.start.x}px)`;
+        // At the first/last tab there is no destination: resist the finger
+        // instead of dragging the feed 1:1 into nothing.
+        const x = target === null ? rubberBand(dx) : dx;
+        if (screens?.active) screens.active.style.transform = `translateX(${x}px)`;
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
     const up = (event: PointerEvent) => {
@@ -376,8 +407,47 @@ export default function Hacx({
           else history.back();
           if (previous) settleRevealedScreen(previous, settleMs);
         } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
-          const nextTab = swipe.current.x < startX ? 1 : 0;
-          main.current?.querySelectorAll<HTMLButtonElement>(".home-feed-tabs [role=tab]")[nextTab]?.click();
+          const dx = swipe.current.x - startX;
+          const screens = swipeScreens();
+          const { tabs, current } = homeTabs();
+          const target = current < 0 ? null : homeSwipeTarget(current, tabs.length, dx);
+          if (target === null || !tabs[target]) return;
+          // 1. Switch the pill and start the new feed's fetch right away.
+          tabs[target].click();
+          const active = screens?.active;
+          if (!active) return;
+          // clearSwipe() in finally must not strip the exit/enter styles we are
+          // about to write; the timers below own this screen from here on.
+          if (swipe) swipe.active = null;
+          const dir = dx < 0 ? -1 : 1;
+          const exitMs = Math.round(80 + 120 * (1 - Math.abs(dx) / innerWidth));
+          const anim: { screen: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } = { screen: active };
+          homeSwipeAnim.current = anim;
+          // 2. Exit: keep sliding past the finger (never back toward 0) while
+          // the outgoing feed fades out. The shorter the remaining distance,
+          // the quicker the hand-off.
+          active.style.transition = `transform ${exitMs}ms var(--ease-out), opacity ${exitMs}ms var(--ease-out)`;
+          active.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .25)}px)`;
+          active.style.opacity = "0";
+          anim.enter = window.setTimeout(() => {
+            // 3. Enter: park the same screen off the opposite edge with the new
+            // tab already rendered, then ease it in on the next frame.
+            active.style.transition = "none";
+            active.style.transform = `translateX(${-dir * 100}%)`;
+            active.style.opacity = "0";
+            anim.frame = requestAnimationFrame(() => {
+              // Flush the off-screen start state so the enter transition begins
+              // there, not at the outgoing feed's position (a false reversal).
+              void active.offsetWidth;
+              active.style.transition = "transform 180ms var(--ease-out), opacity 180ms var(--ease-out)";
+              active.style.removeProperty("transform");
+              active.style.removeProperty("opacity");
+              anim.cleanup = window.setTimeout(() => {
+                active.style.removeProperty("transition");
+                if (homeSwipeAnim.current === anim) homeSwipeAnim.current = null;
+              }, 200);
+            });
+          }, exitMs);
         }
       } finally {
         // Below the threshold, removing the swiping visuals lets the active

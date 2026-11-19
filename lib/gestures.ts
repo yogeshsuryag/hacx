@@ -39,6 +39,19 @@ export function shouldNavigateBack(swipe: Swipe, width: number) {
   return dx >= 0 && dy <= dx && (dx >= width * 0.3 || (dx >= 48 && dx / elapsed >= 0.5));
 }
 
+// Home tab swipes: move one tab in the drag direction, but never past the ends
+// of the strip. A null target means there is nowhere to go (rubber-band instead).
+export function homeSwipeTarget(current: number, count: number, dx: number): number | null {
+  const target = current + (dx < 0 ? 1 : -1);
+  return target >= 0 && target < count ? target : null;
+}
+
+// Asymptotic resistance for a Home swipe at the first/last tab: rises quickly,
+// approaches 64px but never reaches it, so the feed cannot drag into nothing.
+export function rubberBand(dx: number): number {
+  return Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 160));
+}
+
 export function updateScrollChrome(hidden: boolean, previousY: number, y: number) {
   if (y <= 8) return false;
   if (!hidden && y - previousY >= 12) return true;
