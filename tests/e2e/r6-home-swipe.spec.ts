@@ -93,8 +93,10 @@ test('home swipe commits forward: the old feed keeps moving left, then a new fee
       expect(exit[i].x, `outgoing feed reversed at frame ${i}: ${exit[i - 1].x} -> ${exit[i].x}`).toBeLessThanOrEqual(exit[i - 1].x + 2);
     }
     if (teleport !== -1) {
-      // The new feed starts off the opposite edge, not at the old feed's stop.
-      expect(afterDrag[teleport].x).toBeGreaterThan(100);
+      // The new feed starts just off the opposite edge (~15% of the 412px
+      // viewport): a short fade/slide in, not a full-page pager whoosh.
+      expect(afterDrag[teleport].x).toBeGreaterThan(40);
+      expect(afterDrag[teleport].x).toBeLessThan(100);
       const settled = afterDrag.slice(teleport).find(sample => Math.abs(sample.x) < 1 && sample.opacity > .99);
       expect(settled, 'the feed never settled at identity and opacity 1').toBeDefined();
       expect(settled!.at - samples[release].at).toBeLessThanOrEqual(700);

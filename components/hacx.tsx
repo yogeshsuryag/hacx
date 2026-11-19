@@ -270,7 +270,7 @@ export default function Hacx({
           }, duration + 50);
           return;
         }
-        if (++frames >= 10) {
+        if (++frames >= 40) {
           // No activation observed; fall back to the old immediate reset.
           finish();
           return;
@@ -427,13 +427,13 @@ export default function Hacx({
           // the outgoing feed fades out. The shorter the remaining distance,
           // the quicker the hand-off.
           active.style.transition = `transform ${exitMs}ms var(--ease-out), opacity ${exitMs}ms var(--ease-out)`;
-          active.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .25)}px)`;
+          active.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .15)}px)`;
           active.style.opacity = "0";
           anim.enter = window.setTimeout(() => {
             // 3. Enter: park the same screen off the opposite edge with the new
             // tab already rendered, then ease it in on the next frame.
             active.style.transition = "none";
-            active.style.transform = `translateX(${-dir * 100}%)`;
+            active.style.transform = `translateX(${-dir * 15}%)`;
             active.style.opacity = "0";
             anim.frame = requestAnimationFrame(() => {
               // Flush the off-screen start state so the enter transition begins
