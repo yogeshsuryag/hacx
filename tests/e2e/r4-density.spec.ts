@@ -214,7 +214,7 @@ test("feed loader spinner runs forever with a unique keyframe while loading", as
 
   // One persistent loader: the animation's clock advances instead of resetting
   // when React re-renders during the load.
-  const loader = page.locator(".loading-inline.feed-spinner");
+  const loader = page.locator('.home-feed-pane[data-pane="current"] .loading-inline.feed-spinner');
   await expect(loader).toHaveCount(1);
   const clockA = await spinner.evaluate(
     (el) => Number(el.getAnimations()[0]?.currentTime ?? 0),
@@ -369,7 +369,7 @@ test("idle feed spinner and pull spinner do not tick", async ({ page }) => {
   await openApp(page);
   await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
   await expect.poll(() => page.evaluate(() => {
-    const row = document.querySelector(".loading-inline.feed-spinner");
+    const row = document.querySelector('.home-feed-pane[data-pane="current"] .loading-inline.feed-spinner');
     if (!row || row.hasAttribute("data-loading")) return "loading";
     const spin = row.querySelector(".hacx-feed-spinner")!.getAnimations()[0];
     return spin ? spin.playState : "none";
