@@ -81,6 +81,10 @@ html {
   content: "";
   border: 2px solid currentColor;
   border-top-color: transparent;
+}
+/* Spin only while the user pulls or the refresh runs, never while idle. */
+.main-column.pulling::before,
+.main-column.pull-refreshing::before {
   animation: pull-spin .7s linear infinite;
 }
 @keyframes pull-spin { to { rotate: 1turn; } }

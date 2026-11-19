@@ -164,7 +164,7 @@ test("feed loader spinner runs forever with a unique keyframe while loading", as
   await openApp(page);
   await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
 
-  await page.getByRole("button", { name: "Show more stories" }).click();
+  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
   const spinner = page.locator(".hacx-feed-spinner");
   await expect(spinner).toBeVisible({ timeout: 5000 });
   // Let the first style recalc start the CSS animation before sampling it.
@@ -244,7 +244,7 @@ test("reduced motion keeps the functional spinner turning at 1.5s", async ({ pag
   expect(tokens.durTab).toBe("150ms");
   expect(tokens.durPush).toBe("200ms");
 
-  await page.getByRole("button", { name: "Show more stories" }).click();
+  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
   const spinner = page.locator(".hacx-feed-spinner");
   await expect(spinner).toBeVisible({ timeout: 5000 });
   const state = await spinner.evaluate((el) => {
@@ -314,4 +314,66 @@ test("desktop keeps the same cells without horizontal overflow", async ({ page }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
+});
+
+test("home feed loads the next page automatically on scroll (no Show more button)", async ({ page }) => {
+  await openApp(page);
+  const stories = page.locator('.screen-motion[data-active="true"] .story:not(.story-detail)');
+  await expect(stories.first()).toBeVisible({ timeout: 15000 });
+  const before = await stories.count();
+  await expect(page.getByRole("button", { name: "Show more stories" })).toHaveCount(0);
+  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
+  await expect.poll(() => stories.count(), { timeout: 15000 }).toBeGreaterThan(before);
+});
+
+test("returning to a retained Home tab keeps auto-loading the next page", async ({ page }) => {
+  await openApp(page);
+  const tabs = page.getByRole("tablist", { name: "Home feed" });
+  const stories = page.locator('.screen-motion[data-active="true"] [data-feed="foryou"] .story:not(.story-detail)');
+  await expect(stories.first()).toBeVisible({ timeout: 15000 });
+
+  await tabs.getByRole("tab", { name: "New" }).click();
+  await expect(tabs.getByRole("tab", { name: "New" })).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.locator('.screen-motion[data-active="true"] [data-feed="new"] .story:not(.story-detail)').first(),
+  ).toBeVisible({ timeout: 15000 });
+  await tabs.getByRole("tab", { name: "For you" }).click();
+  await expect(tabs.getByRole("tab", { name: "For you" })).toHaveAttribute("aria-selected", "true");
+  await expect(stories.first()).toBeVisible({ timeout: 15000 });
+
+  const before = await stories.count();
+  await page.locator('[data-feed="foryou"] .feed-sentinel').scrollIntoViewIfNeeded();
+  await expect.poll(() => stories.count(), { timeout: 15000 }).toBeGreaterThan(before);
+});
+
+test("infinite scroll requests each next page only once", async ({ page }) => {
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname !== "/api/hn") return;
+    if (Number(url.searchParams.get("page") ?? "0") <= 0) return;
+    requested.push(request.url());
+  });
+  await openApp(page);
+  const stories = page.locator('.screen-motion[data-active="true"] .story:not(.story-detail)');
+  await expect(stories.first()).toBeVisible({ timeout: 15000 });
+  const before = await stories.count();
+  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
+  await expect.poll(() => stories.count(), { timeout: 15000 }).toBeGreaterThan(before);
+
+  expect(requested.length).toBeGreaterThan(0);
+  expect(new Set(requested).size).toBe(requested.length);
+});
+
+test("idle feed spinner and pull spinner do not tick", async ({ page }) => {
+  await openApp(page);
+  await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(() => {
+    const row = document.querySelector(".loading-inline.feed-spinner");
+    if (!row || row.hasAttribute("data-loading")) return "loading";
+    const spin = row.querySelector(".hacx-feed-spinner")!.getAnimations()[0];
+    return spin ? spin.playState : "none";
+  })).toMatch(/paused|none/);
+  const pull = await page.evaluate(() => document.querySelector(".main-column")!.getAnimations({ subtree: true }).filter(a => (a as CSSAnimation).animationName === "pull-spin").length);
+  expect(pull).toBe(0);
 });

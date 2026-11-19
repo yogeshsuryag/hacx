@@ -1129,6 +1129,10 @@ kbd {
 .loading-inline.feed-spinner[data-loading] .hacx-feed-spinner {
   will-change: transform;
 }
+/* Keep the animation's clock (no restart) but stop ticking while idle. */
+.loading-inline.feed-spinner:not([data-loading]) .hacx-feed-spinner {
+  animation-play-state: paused !important;
+}
 .hacx-feed-spinner {
   width: 24px;
   height: 24px;
