@@ -34,8 +34,8 @@
 .profile-facts > span { gap: 5px; }
 .profile-facts svg { flex: none; }
 .profile-facts strong { font-weight: 700; }
-.x-profile-collapse { position: sticky; z-index: 16; top: 0; height: 0; visibility: hidden; transform: translateY(-52px); opacity: 0; transition: transform 180ms ease, opacity 140ms ease, visibility 0s linear 140ms; }
-.x-profile-collapse.is-visible { visibility: visible; transform: translateY(0); opacity: 1; transition: transform 180ms ease, opacity 140ms ease, visibility 0s; }
+.x-profile-collapse { position: sticky; z-index: 16; top: 0; height: 0; visibility: hidden; transform: translateY(-52px); opacity: 0; transition: transform 180ms var(--ease-out), opacity 140ms var(--ease-out), visibility 0s linear 140ms; }
+.x-profile-collapse.is-visible { visibility: visible; transform: translateY(0); opacity: 1; transition: transform 180ms var(--ease-out), opacity 140ms var(--ease-out), visibility 0s; }
 .x-profile-collapse > div { height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 22px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
 .x-profile-collapse .icon-button { flex: none; }
 .x-profile-collapse strong, .x-profile-collapse span { display: block; }
