@@ -81,17 +81,52 @@ test('header hides on scroll down and returns on scroll up', async ({ page }) =>
   await expect(topbar).not.toHaveClass(/chrome-hidden/);
 });
 
-test('active Home tab is a solid pill with no sliding indicator', async ({ page }) => {
+test('active Home tab is underlined (X style)', async ({ page }) => {
   await openApp(page);
-  await expect(page.locator('.home-tab-indicator')).toHaveCount(0);
-  const active = page.locator('.screen-motion[data-active="true"] .home-feed-tabs [role="tab"][aria-selected="true"]');
-  await expect(active).toBeVisible();
+  const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
+  await expect(strip).toBeVisible();
+  const indicator = strip.locator('.tab-indicator');
+  await expect(indicator).toHaveCount(1);
+  const active = strip.locator('[role="tab"][aria-selected="true"]');
+  const box = await indicator.boundingBox();
+  const labelWidth = await active.locator('.tab-label').evaluate(el => el.getBoundingClientRect().width);
+  expect(box!.height).toBe(4);
+  expect(Math.abs(box!.width - labelWidth)).toBeLessThanOrEqual(2);
   const style = await active.evaluate(el => {
     const computed = getComputedStyle(el);
-    return { background: computed.backgroundColor, radius: parseFloat(computed.borderTopLeftRadius) };
+    return { background: computed.backgroundColor, weight: computed.fontWeight };
   });
-  expect(style.background).not.toBe('rgba(0, 0, 0, 0)');
-  expect(style.radius).toBeGreaterThanOrEqual(18);
+  expect(style.background).toBe('rgba(0, 0, 0, 0)');
+  expect(style.weight).toBe('700');
+
+  const latest = strip.locator('[role="tab"][data-feed="new"]');
+  await latest.click();
+  await expect(latest).toHaveAttribute('aria-selected', 'true');
+  const latestX = await strip.evaluate((node) => {
+    const label = node.querySelector('[data-feed="new"] .tab-label')!;
+    return label.getBoundingClientRect().left - node.getBoundingClientRect().left + node.scrollLeft;
+  });
+  await expect.poll(async () => {
+    const x = await indicator.evaluate((el) => {
+      const transform = getComputedStyle(el).transform;
+      return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+    });
+    return Math.abs(x - latestX);
+  }, { timeout: 600, intervals: [50] }).toBeLessThanOrEqual(2);
+});
+
+test('Explore topic tabs are content-sized and underlined', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  const strip = page.locator('.explore-tabs').first();
+  await expect(strip).toBeVisible();
+  await expect(strip).toHaveAttribute('data-fit', 'false');
+  const indicator = strip.locator('.tab-indicator');
+  await expect(indicator).toHaveCount(1);
+  const box = await indicator.boundingBox();
+  const labelWidth = await strip.locator('[role="tab"][aria-selected="true"] .tab-label').evaluate(el => el.getBoundingClientRect().width);
+  expect(box!.height).toBe(4);
+  expect(Math.abs(box!.width - labelWidth)).toBeLessThanOrEqual(2);
 });
 
 test('dark chrome nav is opaque and the active item has a white circle', async ({ page }) => {

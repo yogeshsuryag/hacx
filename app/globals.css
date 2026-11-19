@@ -19,6 +19,7 @@
   --soft: #eff3f4;
   --hover: #f7f9f9;
   --orange: #ef622d;
+  --tab-underline: #1d9bf0;
   --orange-soft: #fff2eb;
   --panel: #ffffff;
   --shadow: 0 12px 48px #14231913;
@@ -39,6 +40,7 @@
   --soft: #16181c;
   --hover: #16181c;
   --orange: #ff8654;
+  --tab-underline: #1d9bf0;
   --orange-soft: #302218;
   --panel: #000000;
   --shadow: 0 12px 48px #0005;
@@ -358,53 +360,77 @@ select {
 .icon-button:hover {
   background: var(--hover);
 }
+/* X-style top tab strips: plain text on a full-width underline, no pills. */
 .feed-tabs {
   display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
   position: sticky;
   top: 73px;
-  background: var(--bg);
   z-index: 14;
-  min-height: 51px;
+  height: 53px;
+  min-height: 53px;
   gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
 }
 .feed-tabs::-webkit-scrollbar {
   display: none;
 }
 .feed-tabs > button,
 .feed-tabs > a {
-  flex: 1;
-  white-space: nowrap;
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
   text-align: center;
   text-decoration: none;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  padding: 17px 14px;
-  min-width: 60px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-tab) var(--ease-out);
 }
+.feed-tabs[data-fit="true"] > button,
+.feed-tabs[data-fit="true"] > a { flex: 1 1 0; }
+.feed-tabs[data-fit="false"] > button,
+.feed-tabs[data-fit="false"] > a { flex: 0 0 auto; }
 .feed-tabs > button.active,
-.feed-tabs > a.active {
+.feed-tabs > a.active,
+.feed-tabs > button[aria-selected="true"],
+.feed-tabs > a[aria-selected="true"] {
   color: var(--text);
+  font-weight: 700;
 }
-.feed-tabs > button:hover,
-.feed-tabs > a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .feed-tabs > button:hover,
+  .feed-tabs > a:hover { background: var(--hover); }
 }
-.feed-tabs > button.active:after,
-.feed-tabs > a.active:after {
-  content: "";
+.tab-label { display: block; }
+.tab-indicator {
   position: absolute;
+  left: 0;
   bottom: 0;
-  left: 25%;
-  right: 25%;
-  height: 3px;
-  background: var(--orange);
-  border-radius: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tab-underline);
+  width: var(--tab-w, 0px);
+  transform: translateX(var(--tab-x, 0px));
+  pointer-events: none;
+  transition: transform var(--dur-indicator) var(--ease-out), width var(--dur-indicator) var(--ease-out);
 }
+.feed-tabs:not([data-indicator-ready]) .tab-indicator { transition: none; }
 .feed-category-control {
   display: flex;
   align-items: center;
@@ -1532,21 +1558,6 @@ kbd {
   color: var(--orange);
   padding: 0;
 }
-.profile-tabs {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: none;
-}
-.profile-tabs::-webkit-scrollbar {
-  display: none;
-}
-.profile-tabs > button {
-  font-size: 13px;
-  flex: 0 0 auto;
-}
-.profile-tabs > button.active {
-  color: var(--text);
-}
 .end-note {
   text-align: center;
   padding: 30px;
@@ -2271,14 +2282,6 @@ kbd {
   }
   .feed-tabs {
     top: 60px;
-    min-height: 49px;
-  }
-  .feed-tabs > button,
-  .feed-tabs > a {
-    font-size: 12px;
-    padding: 16px 17px;
-    flex: 0 0 auto;
-    min-width: 72px;
   }
   .welcome {
     margin: 16px 15px 0;

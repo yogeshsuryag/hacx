@@ -66,7 +66,7 @@ test('home swipe commits forward: the old feed keeps moving left, then a new fee
     await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
-    // The pill switches on release, before the feed finishes moving.
+    // The underline moves on release, before the feed finishes moving.
     await expect(latest).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
     await expect(forYou).toHaveAttribute('aria-selected', 'false');
     await page.waitForTimeout(600);

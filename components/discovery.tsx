@@ -31,6 +31,7 @@ import {
 } from "@/lib/client";
 import { Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
+import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
@@ -120,6 +121,7 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
 export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod, active = true, focusToken = 0 }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"]; active?: boolean; focusToken?: number }) {
   const { nav, saved, bookmark, saveSearch, removeSearch } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
+  const topicTabs = useRef<HTMLDivElement>(null), resultTabs = useRef<HTMLDivElement>(null);
   const previousQuery = useRef(initialQuery);
   const lastFocusToken = useRef(0);
   const [query, setQuery] = useState(initialQuery),
@@ -212,6 +214,10 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     };
   }, [search, type, sort, period, page, attempt, exploreTab]);
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
+  // Only one of these strips is mounted at a time; passing null while it is
+  // away also remeasures when the other strip replaces it.
+  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null);
+  useTabIndicator(resultTabs, search && !topicSearch ? sort : null);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
@@ -253,7 +259,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
         <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
-      {!search || topicSearch ? <div className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={event => {
+      {!search || topicSearch ? <div ref={topicTabs} className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" data-fit={exploreTabs.length <= 3} onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         const index = tabs.indexOf(event.target as HTMLButtonElement);
         const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -262,14 +268,16 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
           const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
           updateSearchState({ q, type, sort, period }, false, tab);
-        }}>{tab}</button>)}
-      </div> : <div className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={event => {
+        }}><span className="tab-label">{tab}</span></button>)}
+      <span className="tab-indicator" aria-hidden="true" />
+      </div> : <div ref={resultTabs} className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" data-fit={true} onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         const index = tabs.indexOf(event.target as HTMLButtonElement);
         const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
         if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
       }}>
-        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}>{tab.label}</button>)}
+        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}><span className="tab-label">{tab.label}</span></button>)}
+      <span className="tab-indicator" aria-hidden="true" />
       </div>}
       {filtersOpen && <div className="explore-sheet-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFiltersOpen(false); }}><section className="explore-filter-sheet" role="dialog" aria-modal="true" aria-label="Search filters" onKeyDown={event => { if (event.key === "Escape") setFiltersOpen(false); }}>
         <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><X size={20} /></button></div>
@@ -397,6 +405,8 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [loadingMore, setLoadingMore] = useState(false),
     [profileScrolled, setProfileScrolled] = useState(false),
     [profileMenu, setProfileMenu] = useState(false);
+  const profileTabs = useRef<HTMLDivElement>(null);
+  useTabIndicator(profileTabs, tab);
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -545,7 +555,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
               </div>
             </div>
           </section>
-          <div className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
+          <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} data-fit={false} onKeyDown={event => {
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
             const index = tabs.indexOf(event.target as HTMLButtonElement);
             const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -561,13 +571,14 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
                 key={t}
                 onClick={() => setTab(t)}
               >
-                {t === "posts"
+                <span className="tab-label">{t === "posts"
                   ? "Posts"
                   : t === "replies"
                     ? "Replies"
-                    : t === "favorites" ? "Favorites" : "Reposts & quotes"}
+                    : t === "favorites" ? "Favorites" : "Reposts & quotes"}</span>
               </button>
             ))}
+          <span className="tab-indicator" aria-hidden="true" />
           </div>
           <div role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
           {newCount > 0 && <button className="new-posts" onClick={() => {

@@ -167,8 +167,8 @@ test('Home feed tabs start with two defaults, keep keyboard order and allow deep
   const ask = page.getByRole('tab', { name: 'Ask' });
   await expect(ask).toHaveAttribute('aria-selected', 'true');
   await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.home-tab-indicator')).toHaveCount(0);
-  expect(await ask.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(page.locator('.screen-motion[data-active="true"] .home-feed-tabs .tab-indicator')).toHaveCount(1);
+  expect(await ask.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await page.evaluate(() => localStorage.getItem('hacx-home-tabs'))).toBe(null);
   await forYou.click();
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
@@ -1116,7 +1116,7 @@ test('double click on Go back pops exactly one screen', async ({ page }) => {
   await expect(page).toHaveURL(/user=fixture/);
 });
 
-test('Home feed tabs are inset and the active pill follows selection at 390px', async ({ page }) => {
+test('Home feed tabs are inset and the active underline follows selection at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   // A retained outgoing screen keeps a zero-sized strip briefly after a feed
@@ -1126,17 +1126,19 @@ test('Home feed tabs are inset and the active pill follows selection at 390px', 
   const firstTab = await strip.getByRole('tab').first().boundingBox();
   expect(firstTab, 'first tab has a box').toBeTruthy();
   expect(firstTab!.x).toBeGreaterThanOrEqual(12);
-  await expect(strip.locator('.home-tab-indicator')).toHaveCount(0);
-  const activePillMatches = async () => {
-    const active = await strip.locator('[role="tab"][aria-selected="true"]').evaluate(el => getComputedStyle(el).backgroundColor);
-    const inactive = await strip.locator('[role="tab"][aria-selected="false"]').first().evaluate(el => getComputedStyle(el).backgroundColor);
-    return active !== 'rgba(0, 0, 0, 0)' && inactive === 'rgba(0, 0, 0, 0)';
+  const indicator = strip.locator('.tab-indicator');
+  await expect(indicator).toHaveCount(1);
+  const underlineMatches = async () => {
+    const box = await indicator.boundingBox();
+    const label = await strip.locator('[role="tab"][aria-selected="true"] .tab-label').evaluate(el => el.getBoundingClientRect().width);
+    const background = await strip.locator('[role="tab"][aria-selected="true"]').evaluate(el => getComputedStyle(el).backgroundColor);
+    return !!box && Math.abs(box.width - label) <= 2 && background === 'rgba(0, 0, 0, 0)';
   };
-  await expect.poll(activePillMatches).toBe(true);
+  await expect.poll(underlineMatches).toBe(true);
   // Top is opt-in now, so reach it through the deep link instead of a hidden tab.
   await page.goto('/?feed=top');
   await expect(page).toHaveURL(/feed=top/);
-  await expect.poll(activePillMatches).toBe(true);
+  await expect.poll(underlineMatches).toBe(true);
 });
 
 test('collapsed Home chrome hides the whole tab strip and restores it on scroll up', async ({ page }) => {
@@ -1152,8 +1154,8 @@ test('collapsed Home chrome hides the whole tab strip and restores it on scroll 
   }).toBeLessThanOrEqual(0);
   await expect(strip).toHaveCSS('opacity', '0');
   await expect(strip).toHaveCSS('pointer-events', 'none');
-  // Active selection is a pill inside the strip; there is no separate indicator.
-  await expect(strip.locator('.home-tab-indicator')).toHaveCount(0);
+  // The active underline stays inside the hidden strip.
+  await expect(strip.locator('.tab-indicator')).toHaveCount(1);
   await stepScroll(page, -200);
   await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
   await expect(strip).toBeVisible();
