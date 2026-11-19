@@ -231,6 +231,7 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await page.getByRole('button', { name: 'fixture', exact: true }).first().click();
   await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.x-profile-banner')).toBeVisible();
+  expect(await page.locator('.x-profile-banner').getAttribute('style') ?? '').not.toContain('--profile-hue');
   await expect(page.getByRole('button', { name: 'More profile options' })).toBeVisible();
   await page.getByRole('button', { name: 'More profile options' }).click();
   await expect(page.getByRole('link', { name: /View on Hacker News/ })).toBeVisible();

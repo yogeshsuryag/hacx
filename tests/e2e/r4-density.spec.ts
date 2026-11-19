@@ -266,9 +266,9 @@ test("feed avatars are inline marble SVGs with no text and unique ids", async ({
   const avatars = page.locator(".story:not(.story-detail) .story-side > .avatar");
   await expect(avatars.first()).toBeVisible({ timeout: 15000 });
   const first = avatars.first();
-  expect(await first.locator("svg.avatar-marble").count()).toBe(1);
+  expect(await first.locator(".avatar-marble > svg").count()).toBe(1);
   expect(
-    await first.locator("svg.avatar-marble").evaluate((el) => el.namespaceURI),
+    await first.locator(".avatar-marble > svg").evaluate((el) => el.namespaceURI),
   ).toBe("http://www.w3.org/2000/svg");
   expect((await first.textContent())?.trim()).toBe("");
   expect(await first.locator("svg text").count()).toBe(0);
