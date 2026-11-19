@@ -100,9 +100,13 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
 /* Feed actions are wide hit boxes with the glyph at the left edge; press the
    glyph itself so the icon and count never slide sideways under the finger. */
 .story-actions > button > svg,
-.story-actions > button > .pop-icon { transition: transform 160ms var(--ease-out); }
+.story-actions-end > button > svg,
+.story-actions > button > .pop-icon,
+.story-actions-end > button > .pop-icon { transition: transform 160ms var(--ease-out); }
 .story-actions > button:active:not(:disabled) > svg,
-.story-actions > button:active:not(:disabled) > .pop-icon { transform: scale(.9); transition: transform var(--dur-press) var(--ease-out); }
+.story-actions-end > button:active:not(:disabled) > svg,
+.story-actions > button:active:not(:disabled) > .pop-icon,
+.story-actions-end > button:active:not(:disabled) > .pop-icon { transform: scale(.9); transition: transform var(--dur-press) var(--ease-out); }
 .composer-post:active:not(:disabled),
 .composer-action-sheet button:active:not(:disabled) {
   transform: scale(.97);
