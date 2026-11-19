@@ -28,7 +28,15 @@ import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 import { viewURL } from "@/lib/client";
 
-function MenuPopover({ close, closing, children }: { close: () => void; closing?: boolean; children: ReactNode }) {
+export function MenuPopover({ close, closing, children, role = "menu", label, className, modal }: {
+  close: () => void;
+  closing?: boolean;
+  children: ReactNode;
+  role?: string;
+  label?: string;
+  className?: string;
+  modal?: boolean;
+}) {
   // Portalled to the body so the mobile bottom sheet is positioned against the
   // viewport, not against a post cell with paint containment. `closing` keeps
   // the sheet mounted for its 180ms --ease-in exit before the owner unmounts it.
@@ -111,8 +119,11 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
     <div ref={backdropRef} className={`menu-sheet-backdrop${closing ? " is-closing" : ""}${flung ? " is-flung" : ""}`} aria-hidden="true" onClick={close} />
     <div
       ref={sheetRef}
-      className={`popover menu-sheet${closing ? " is-closing" : ""}${flung ? " is-flung" : ""}`}
-      role="menu"
+      className={`popover menu-sheet${className ? ` ${className}` : ""}${closing ? " is-closing" : ""}${flung ? " is-flung" : ""}`}
+      role={role}
+      aria-label={label}
+      aria-modal={modal ? "true" : undefined}
+      onKeyDown={(event) => { if (event.key === "Escape") close(); }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
@@ -124,7 +135,7 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
 
 /* Keeps a bottom-sheet menu mounted for its 180ms --ease-in exit. All dismiss
    paths (backdrop, Escape, item activation) go through the same close(). */
-function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
+export function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
   const [closing, setClosing] = useState(false);
   const close = useCallback(() => {
     if (closing) return;

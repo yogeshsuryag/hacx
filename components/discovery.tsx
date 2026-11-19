@@ -33,7 +33,7 @@ import { Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, SocialPost } from "@/components/stories";
+import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
 const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
@@ -141,6 +141,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
     [trendMenu, setTrendMenu] = useState<number | null>(null),
     [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null);
+  const sheet = useMenuSheet(filtersOpen, setFiltersOpen);
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
     if (previousQuery.current !== state.q) setQuery(state.q);
@@ -279,8 +280,8 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}><span className="tab-label">{tab.label}</span></button>)}
       <span className="tab-indicator" aria-hidden="true" />
       </div>}
-      {filtersOpen && <div className="explore-sheet-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setFiltersOpen(false); }}><section className="explore-filter-sheet" role="dialog" aria-modal="true" aria-label="Search filters" onKeyDown={event => { if (event.key === "Escape") setFiltersOpen(false); }}>
-        <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><X size={20} /></button></div>
+      {filtersOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" modal label="Search filters" className="explore-filter-sheet">
+        <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={sheet.close}><X size={20} /></button></div>
         <div className="search-controls">
         <div className="segmented">
           {["story", "comment"].map((t) => (
@@ -312,7 +313,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
           <option value="year">This year</option>
         </select>
         </div>
-      </section></div>}
+      </MenuPopover>}
       <div className={`section-label${search && !topicSearch ? " has-query" : ""}`}>
         <span>
           {search && !topicSearch
