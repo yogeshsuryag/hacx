@@ -119,6 +119,35 @@ test('active Home tab is underlined (X style)', async ({ page }) => {
   }, { timeout: 600, intervals: [50] }).toBeLessThanOrEqual(2);
 });
 
+test('Home tab underline uses the Hacx orange accent in light and dark', async ({ page }) => {
+  const underlineMatchesOrange = async () => {
+    const indicator = page.locator('.screen-motion[data-active="true"] .home-feed-tabs .tab-indicator').last();
+    await expect(indicator).toHaveCount(1);
+    const colors = await indicator.evaluate(el => {
+      // Read the resolved accent from the root token; a probe converts it to
+      // the same rgb() form getComputedStyle reports for background-color.
+      const orange = getComputedStyle(document.documentElement).getPropertyValue('--orange').trim();
+      const probe = document.createElement('span');
+      probe.style.color = orange;
+      document.body.appendChild(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return { orange, expected, actual: getComputedStyle(el).backgroundColor };
+    });
+    expect(colors.orange).not.toBe('');
+    expect(colors.actual).toBe(colors.expected);
+  };
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last()).toBeVisible();
+  await underlineMatchesOrange();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await underlineMatchesOrange();
+});
+
 test('Explore topic tabs are content-sized and underlined', async ({ page }) => {
   await openApp(page);
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
@@ -131,6 +160,24 @@ test('Explore topic tabs are content-sized and underlined', async ({ page }) => 
   const labelWidth = await strip.locator('[role="tab"][aria-selected="true"] .tab-label').evaluate(el => el.getBoundingClientRect().width);
   expect(box!.height).toBe(4);
   expect(Math.abs(box!.width - labelWidth)).toBeLessThanOrEqual(2);
+});
+
+test('Explore arrow keys keep the selected topic inside the scrollable strip', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
+  const strip = page.locator('.explore-tabs').first();
+  await expect(strip).toBeVisible();
+  await expect(strip).toHaveAttribute('data-fit', 'false');
+  const selected = strip.locator('[role="tab"][aria-selected="true"]');
+  await selected.focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  const label = strip.locator('[role="tab"][aria-selected="true"] .tab-label');
+  await expect(label).toBeVisible();
+  await expect.poll(async () => label.evaluate(el => {
+    const stripRect = el.closest('.feed-tabs')!.getBoundingClientRect();
+    const labelRect = el.getBoundingClientRect();
+    return labelRect.left >= stripRect.left - 1 && labelRect.right <= stripRect.right + 1;
+  }), { timeout: 800, intervals: [50] }).toBe(true);
 });
 
 test('dark chrome nav is opaque and the active item has a white circle', async ({ page }) => {

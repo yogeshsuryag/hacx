@@ -18,7 +18,11 @@ export function measureTab(strip: HTMLElement, tab: HTMLElement): { x: number; w
 // per strip, not once per selected-tab change, so a tab tap still slides.
 const fontsMeasured = new WeakSet<HTMLElement>();
 
-export function useTabIndicator(stripRef: RefObject<HTMLElement | null>, selectedKey: unknown) {
+export function useTabIndicator(
+  stripRef: RefObject<HTMLElement | null>,
+  selectedKey: unknown,
+  { reveal = false }: { reveal?: boolean } = {},
+) {
   useLayoutEffect(() => {
     const strip = stripRef.current;
     if (!strip || typeof ResizeObserver === "undefined") return;
@@ -49,7 +53,24 @@ export function useTabIndicator(stripRef: RefObject<HTMLElement | null>, selecte
     };
 
     const visible = () => strip.getBoundingClientRect().width > 0;
+    // Arrow-key selection can move the active tab outside the strip's scroll
+    // box. Reveal it on a selection change only: resize/font remeasures must
+    // never scroll a retained or hidden screen.
+    const revealSelected = () => {
+      if (!reveal || !visible()) return;
+      const selected = strip.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!selected) return;
+      const { x, w } = measureTab(strip, selected);
+      const left = strip.scrollLeft;
+      if (x < left || x + w > left + strip.clientWidth) {
+        strip.scrollTo({
+          left: x < left ? x - 16 : x + w - strip.clientWidth + 16,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+      }
+    };
     place();
+    revealSelected();
     if (visible()) {
       if (strip.dataset.indicatorReady !== "true") scheduleReady();
     } else {
@@ -74,5 +95,5 @@ export function useTabIndicator(stripRef: RefObject<HTMLElement | null>, selecte
       cancelAnimationFrame(readyFrame);
       observer.disconnect();
     };
-  }, [stripRef, selectedKey]);
+  }, [stripRef, selectedKey, reveal]);
 }
