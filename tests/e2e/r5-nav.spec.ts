@@ -69,3 +69,23 @@ test('the collapsed pill surface clips to the active circle', async ({ page }) =
   );
   expect(clip).toContain('inset(5px');
 });
+
+test('the collapsed nav box is unblurred and light mode adds a clipped shadow', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openApp(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await stepScroll(page, 100);
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome', 'hidden');
+  const state = await page.evaluate(() => {
+    const nav = document.querySelector('.mobile-nav')!;
+    const fab = document.querySelector('.mobile-compose')!;
+    return {
+      navBackdrop: getComputedStyle(nav).backdropFilter,
+      fabFilter: getComputedStyle(fab).filter,
+      navFilter: getComputedStyle(nav).filter,
+    };
+  });
+  expect(state.navBackdrop).toBe('none');
+  expect(state.fabFilter).toBe('none');
+  expect(state.navFilter).toContain('drop-shadow');
+});

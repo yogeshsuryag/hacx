@@ -1208,7 +1208,9 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
-  expect(await navBg()).toBe('rgba(255, 255, 255, 0.82)');
+  // Light mode uses a near-opaque pill: the nav's drop-shadow filter makes it a
+  // backdrop root, so ::before can no longer blur the page behind it.
+  expect(await navBg()).toBe('rgba(255, 255, 255, 0.96)');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   // Hacx is dark-first on device: the manifest colours match the system splash
   // (#000) and the runtime meta is repainted to #fff/#000 per resolved theme.
@@ -1233,5 +1235,5 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await forceTheme('Switch to light theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expectEveryMeta('#ffffff');
-  expect(await navBg()).toBe('rgba(255, 255, 255, 0.82)');
+  expect(await navBg()).toBe('rgba(255, 255, 255, 0.96)');
 });
