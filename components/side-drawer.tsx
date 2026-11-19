@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bookmark, Info, LogIn, LogOut, Moon, Settings, Sun, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/common";
 import type { View, Preferences } from "@/lib/client";
+import { shouldCloseDrawer } from "@/lib/gestures";
 
 type Props = {
   open: boolean;
@@ -26,31 +27,53 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
       return () => window.clearTimeout(timer);
     }
   }, [open, mounted]);
-  const swipe = useRef<{ id: number; start: number } | null>(null);
-  const moveSwipe = (start: number, x: number) => {
-    const delta = Math.max(-(panel.current?.offsetWidth ?? 0), Math.min(0, x - start));
-    panel.current?.classList.add("is-swiping");
-    panel.current?.style.setProperty("--drawer-swipe", `${delta}px`);
-  };
+  type Sample = { x: number; t: number };
+  const swipe = useRef<{ id: number; start: number; samples: Sample[] } | null>(null);
+  const layer = () => panel.current?.parentElement ?? null;
   const clearSwipe = () => {
     panel.current?.classList.remove("is-swiping");
     panel.current?.style.removeProperty("--drawer-swipe");
+    layer()?.classList.remove("is-swiping");
+    layer()?.style.removeProperty("--drawer-progress");
     swipe.current = null;
+  };
+  // Release speed from the last ~80ms of pointer samples (positive leftward).
+  const releaseVelocity = (samples: Sample[]) => {
+    if (samples.length < 2) return 0;
+    const last = samples[samples.length - 1];
+    let first = samples[0];
+    for (let i = samples.length - 1; i >= 0; i--) {
+      if (last.t - samples[i].t > 80) break;
+      first = samples[i];
+    }
+    return Math.max(0, (first.x - last.x) / Math.max(1, last.t - first.t));
   };
   useEffect(() => {
     if (!open) return;
     const down = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || event.clientX > (panel.current?.offsetWidth ?? 0)) return;
-      swipe.current = { id: event.pointerId, start: event.clientX };
+      swipe.current = { id: event.pointerId, start: event.clientX, samples: [{ x: event.clientX, t: event.timeStamp }] };
     };
     const move = (event: PointerEvent) => {
-      if (swipe.current?.id === event.pointerId) moveSwipe(swipe.current.start, event.clientX);
+      const state = swipe.current;
+      if (state?.id !== event.pointerId) return;
+      const width = panel.current?.offsetWidth ?? 0;
+      const delta = Math.max(-width, Math.min(0, event.clientX - state.start));
+      state.samples.push({ x: event.clientX, t: event.timeStamp });
+      while (state.samples.length > 2 && state.samples[0].t < event.timeStamp - 80) state.samples.shift();
+      panel.current?.classList.add("is-swiping");
+      panel.current?.style.setProperty("--drawer-swipe", `${delta}px`);
+      layer()?.classList.add("is-swiping");
+      layer()?.style.setProperty("--drawer-progress", String(width > 0 ? Math.max(0, 1 - Math.abs(delta) / width) : 1));
     };
     const end = (event: PointerEvent) => {
-      if (swipe.current?.id !== event.pointerId) return;
-      const distance = swipe.current.start - event.clientX;
+      const state = swipe.current;
+      if (state?.id !== event.pointerId) return;
+      const width = panel.current?.offsetWidth ?? 0;
+      const distance = state.start - event.clientX;
+      const velocity = releaseVelocity([...state.samples, { x: event.clientX, t: event.timeStamp }]);
       clearSwipe();
-      if (distance > 60) close();
+      if (shouldCloseDrawer(distance, width, velocity)) close();
     };
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("pointermove", move, true);

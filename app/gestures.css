@@ -39,7 +39,7 @@ html {
   box-shadow: 0 2px 8px #0003;
 }
 .main-column { position: relative; overflow-x: clip; }
-.side-drawer { touch-action: pan-y; transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.side-drawer { touch-action: pan-y; transition: transform 180ms var(--ease-out); }
 .side-drawer-layer.is-open .side-drawer.is-swiping { animation: none; transition: none; transform: translateX(var(--drawer-swipe, 0px)); }
 /* Back-swipe release uses the measured ROUND4 back curve/duration (200ms
    --ease-out). During the drag the transition is disabled below (1:1 tracking). */
