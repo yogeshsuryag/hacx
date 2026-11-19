@@ -8,7 +8,9 @@ export function startPullRefresh(x: number, y: number, atTop: boolean): PullRefr
 
 export function movePullRefresh(pull: PullRefresh, x: number, y: number, atTop: boolean): PullRefresh | null {
   if (!atTop || Math.abs(x - pull.startX) > y - pull.startY) return null;
-  return { ...pull, distance: Math.max(0, Math.min(96, y - pull.startY)) };
+  // Keep the raw finger travel, with a generous cap so the feed keeps easing
+  // down instead of hitting a wall at the old 96px clamp.
+  return { ...pull, distance: Math.max(0, Math.min(240, y - pull.startY)) };
 }
 
 export function finishPullRefresh(pull: PullRefresh | null) {
@@ -16,7 +18,13 @@ export function finishPullRefresh(pull: PullRefresh | null) {
 }
 
 export function pullVisuals(distance: number) {
-  return { content: distance * .55, opacity: Math.min(1, distance / 24) };
+  const eased = 96 * (1 - Math.exp(-distance / 96));
+  return {
+    eased,
+    content: eased,
+    opacity: Math.min(1, eased / 24),
+    rotate: eased * 4,
+  };
 }
 
 export function edgeSwipeProgress(swipe: Swipe, width: number, reducedMotion = false) {

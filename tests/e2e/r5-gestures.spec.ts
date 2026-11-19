@@ -252,9 +252,17 @@ test('pull-to-refresh follows the finger with direct styles and stops spinning w
     await expect(main).toHaveClass(/pulling/);
 
     expect(await inlineStyle(page, '.main-column')).not.toContain('--pull-');
-    expect(await inlineStyle(page, '.pull-indicator')).toContain('translate(-50%, 56px)');
+    const pullStyle = await inlineStyle(page, '.pull-indicator');
+    const pullMatch = /translate\(-50%, ([\d.]+)px\) rotate\(([\d.]+)deg\)/.exec(pullStyle);
+    expect(pullMatch, `unexpected pull indicator style: ${pullStyle}`).not.toBeNull();
+    // 105px of finger travel eases to ~64px (~24px past the 40px offset) and
+    // turns the arc ~255deg. Tolerate timing rather than pinning an exact value.
+    expect(Number(pullMatch![1])).toBeGreaterThan(18);
+    expect(Number(pullMatch![1])).toBeLessThan(30);
+    expect(Number(pullMatch![2])).toBeGreaterThan(240);
+    expect(Number(pullMatch![2])).toBeLessThan(270);
     expect(await active.evaluate(element => (element as HTMLElement).style.transform)).toMatch(/^translateY\(([\d.]+)px\)$/);
-    expect(await pullSpins()).toBeGreaterThan(0);
+    expect(await pullSpins(), "the arc must not spin while the finger controls it").toBe(0);
 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(main).toHaveClass(/pull-refreshing/);

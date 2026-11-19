@@ -72,11 +72,14 @@ html {
   from { transform: translateX(var(--back-from, 0px)); }
   to { transform: translateX(100%); }
 }
-/* Spin only while the user pulls or the refresh runs, never while idle. */
+/* The arc shows while pulling, but turns with the finger via the inline
+   transform. It only spins on its own while the refresh is running. */
 .main-column.pulling .pull-indicator,
 .main-column.pull-refreshing .pull-indicator {
   border: 2px solid currentColor;
   border-top-color: transparent;
+}
+.main-column.pull-refreshing .pull-indicator {
   animation: pull-spin .7s linear infinite;
 }
 .main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
