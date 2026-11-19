@@ -22,6 +22,8 @@ type Drag = {
   preview: number;
   samples: Sample[];
   moved: boolean;
+  velocity: number;
+  lastMoveT: number;
 };
 
 type Settle = { finish: () => void };
@@ -30,6 +32,10 @@ const SLOP = 8;
 const FLICK = 0.5; // px per ms
 const SETTLE_MS = 260;
 const SETTLE_EASE = "cubic-bezier(.34,1.3,.64,1)";
+// A pause longer than this before release means the finger stopped; the last
+// movement's speed no longer counts as a flick. Generous enough for the input
+// latency of a touch harness.
+const RELEASE_IDLE_MS = 200;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -143,6 +149,8 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
       preview: -1,
       samples: [{ x: event.clientX, t: performance.now() }],
       moved: false,
+      velocity: 0,
+      lastMoveT: 0,
     };
   }, [ids.length]);
 
@@ -167,10 +175,12 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     const now = performance.now();
     state.samples.push({ x: event.clientX, t: now });
     while (state.samples.length > 2 && now - state.samples[0].t > 120) state.samples.shift();
+    state.velocity = flickVelocity(state.samples);
+    state.lastMoveT = now;
 
     nav.style.setProperty("--nav-drag-x", `${state.x}px`);
     // Subtle speed stretch, capped well below the old 1.45 keyframe peak.
-    const stretch = Math.min(0.1, Math.abs(flickVelocity(state.samples)) * 0.02);
+    const stretch = Math.min(0.1, Math.abs(state.velocity) * 0.02);
     nav.style.setProperty("--nav-drag-stretch", stretch.toFixed(3));
 
     const preview = clamp(Math.round(state.x / state.slot), 0, ids.length - 1);
@@ -202,10 +212,10 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     }
     armClickSuppression(nav);
 
-    const now = performance.now();
-    state.samples.push({ x: event.clientX, t: now });
-    while (state.samples.length > 2 && now - state.samples[0].t > 120) state.samples.shift();
-    const velocity = flickVelocity(state.samples);
+    // Use the speed of the last movement, not a zero-delta sample from the
+    // release itself, which would dilute a quick flick. A pause before release
+    // means the finger was no longer moving and carries no extra slot.
+    const velocity = performance.now() - state.lastMoveT > RELEASE_IDLE_MS ? 0 : state.velocity;
     let target = clamp(Math.round(state.x / state.slot), 0, ids.length - 1);
     if (Math.abs(velocity) > FLICK) {
       target = clamp(target + (velocity > 0 ? 1 : -1), 0, ids.length - 1);
@@ -233,17 +243,21 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
       nav.style.removeProperty("--nav-drag-stretch");
       setPreview(nav, -1);
     };
-    settle.current = { finish };
+    const current = { finish };
+    settle.current = current;
+    const finishIfCurrent = () => {
+      if (settle.current === current) current.finish();
+    };
 
     if (reducedMotion() || !indicator) {
-      requestAnimationFrame(() => settle.current?.finish());
+      requestAnimationFrame(finishIfCurrent);
       return;
     }
     animation = indicator.animate(
       [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
       { duration: SETTLE_MS, easing: SETTLE_EASE, fill: "forwards" },
     );
-    animation.onfinish = () => requestAnimationFrame(() => settle.current?.finish());
+    animation.onfinish = () => requestAnimationFrame(finishIfCurrent);
   }, [armClickSuppression, ids, onSelect, setPreview]);
 
   const onPointerCancel = useCallback((event: ReactPointerEvent<HTMLElement>) => {
