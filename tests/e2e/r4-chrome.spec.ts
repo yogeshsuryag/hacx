@@ -75,7 +75,7 @@ test('nav collapses to the active icon on scroll down and header state matches',
     return {
       root: document.documentElement.dataset.chrome,
       shell: (document.querySelector('.app-shell') as HTMLElement | null)?.dataset.chrome,
-      expanded: getComputedStyle(nav).clipPath,
+      expanded: getComputedStyle(nav, '::before').clipPath,
       box: (() => { const r = nav.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })(),
       icons: [...nav.querySelectorAll('button')].map(button => ({
         label: button.getAttribute('aria-label'),
@@ -93,8 +93,9 @@ test('nav collapses to the active icon on scroll down and header state matches',
     if (icon.active) expect(icon.opacity).toBe(1);
     else expect(icon.opacity).toBe(0);
   }
-  const fabY = await fab.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m42);
+  const fabY = await fab.evaluate(el => parseFloat(getComputedStyle(el).translate.split(' ')[1] || '0'));
   expect(fabY).toBeGreaterThan(60);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.mobile-nav')!, '::before').clipPath)).toContain('5px');
 
   // A tap on the collapsed circle expands it without navigating.
   await nav.locator('button.active').click();
@@ -105,9 +106,23 @@ test('nav collapses to the active icon on scroll down and header state matches',
   await expect(shell).toHaveAttribute('data-chrome', 'hidden');
   await stepScroll(page, -100);
   await expect(shell).toHaveAttribute('data-chrome', 'expanded');
-  const expandedClip = await nav.evaluate(el => getComputedStyle(el).clipPath);
+  const expandedClip = await nav.evaluate(el => getComputedStyle(el, '::before').clipPath);
   expect(expandedClip).not.toBe(state.expanded);
   await expect(page.locator('.mobile-topbar')).not.toHaveClass(/chrome-hidden/);
+});
+
+test('collapsed nav passes taps through outside the active circle', async ({ page }) => {
+  await openApp(page);
+  await stepScroll(page, 100);
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome', 'hidden');
+  await page.waitForTimeout(250);
+  const hit = await page.evaluate(() => {
+    const nav = document.querySelector('.mobile-nav')!;
+    const r = nav.getBoundingClientRect();
+    const el = document.elementFromPoint(r.right - 20, r.top + r.height / 2);
+    return el ? !!el.closest('.mobile-nav') : false;
+  });
+  expect(hit).toBe(false);
 });
 
 test('collapse, expand and FAB use the measured ROUND4 durations and easing', async ({ page }) => {
@@ -118,7 +133,7 @@ test('collapse, expand and FAB use the measured ROUND4 durations and easing', as
     window.scrollBy(0, d);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-    const timings = (element: Element) => element.getAnimations().map(animation => {
+    const timings = (element: Element) => element.getAnimations({ subtree: true }).map(animation => {
       const t = animation.effect?.getTiming();
       return {
         property: (animation as CSSTransition).transitionProperty,
@@ -133,14 +148,14 @@ test('collapse, expand and FAB use the measured ROUND4 durations and easing', as
   const down = await sample(300);
   const navCollapse = down.nav.find(a => a.property === 'clip-path');
   expect(navCollapse).toMatchObject({ duration: 120, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
-  const fabDown = down.fab.find(a => a.property === 'transform');
+  const fabDown = down.fab.find(a => a.property === 'translate');
   expect(fabDown).toMatchObject({ duration: 150, delay: 40 });
 
   await page.waitForTimeout(280);
   const up = await sample(-300);
   const navExpand = up.nav.find(a => a.property === 'clip-path');
   expect(navExpand).toMatchObject({ duration: 100, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
-  const fabUp = up.fab.find(a => a.property === 'transform');
+  const fabUp = up.fab.find(a => a.property === 'translate');
   expect(fabUp).toMatchObject({ duration: 150, delay: 40 });
 });
 

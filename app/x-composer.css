@@ -227,10 +227,10 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 /* FAB handoff: it scales/fades out in the first 80ms of the open, then springs
    back (base transition in x-nav.css/x-detail.css) as the sheet reverses. */
 html[data-composer="open"] .mobile-compose {
-  transform: scale(0);
+  scale: .5;
   opacity: 0;
   pointer-events: none;
-  transition: transform 80ms var(--ease-in), opacity 80ms linear;
+  transition: scale 80ms var(--ease-in), opacity 80ms linear;
 }
 
 @keyframes x-compose-in {

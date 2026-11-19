@@ -1186,7 +1186,7 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await page.emulateMedia({ colorScheme: 'light' });
   await openApp(page);
   const themeColors = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
-  const navBg = () => page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).backgroundColor);
+  const navBg = () => page.locator('.mobile-nav').evaluate(el => getComputedStyle(el, '::before').backgroundColor);
   const expectEveryMeta = async (color: string) => {
     const colors = await themeColors();
     expect(colors.length).toBeGreaterThan(0);

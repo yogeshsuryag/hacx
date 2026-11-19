@@ -1013,6 +1013,8 @@ export default function Hacx({
   const activeIndex = Math.max(0, links.findIndex(({ id }) => id === view.screen));
   const previousNavIndex = useRef(activeIndex);
   const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
+  const navMoved = useRef(false);
+  if (activeIndex !== previousNavIndex.current) navMoved.current = true;
   previousNavIndex.current = activeIndex;
   return (
     <Context.Provider value={ctx}>
@@ -1167,7 +1169,7 @@ export default function Hacx({
       <nav
         className="mobile-nav"
         aria-label="Mobile navigation"
-        data-nav-dir={navDir}
+        data-nav-dir={navMoved.current ? navDir : undefined}
         style={{ "--nav-i": activeIndex } as CSSProperties}
       >
         <span className="nav-indicator" aria-hidden="true">
@@ -1199,7 +1201,7 @@ export default function Hacx({
               }}
             >
               <span className="nav-ico-outline" aria-hidden="true"><Icon size={26} fill="none" strokeWidth={1.75} /></span>
-              <span className="nav-ico-fill" aria-hidden="true" key={active ? "on" : "off"}><Icon size={26} fill="currentColor" strokeWidth={2.25} /></span>
+              <span className="nav-ico-fill" aria-hidden="true"><Icon size={26} fill="currentColor" strokeWidth={2.25} /></span>
             </button>
           );
         })}

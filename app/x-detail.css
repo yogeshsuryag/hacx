@@ -62,21 +62,16 @@
 .x-detail .load-replies { color:var(--orange); min-height:44px; }
 .x-detail .load-replies .thread-line { display:none; }
 .mobile-compose.detail-hidden { display:none!important; }
-/* r4mot: returning from a post used to pop the FAB in (display:none -> grid)
-   with no spring. Keep it in flow and scale it to 0 instead; removing the class
-   on back then springs it to 1 with the ROUND4 release curve. Mobile only —
-   desktop must keep the FAB hidden. Loaded after x-nav.css so it wins. */
+/* Mobile: on a post the FAB scales to .5 + fades out (kept in flow so Back can
+   spring it back via x-nav.css's `scale` transition). Desktop keeps display:none. */
 @media (max-width: 600px) {
-  button.mobile-compose {
-    transition: transform var(--dur-release) var(--ease-spring), opacity 160ms var(--ease-in), visibility 0s;
-  }
   .mobile-compose.detail-hidden {
     display: grid!important;
-    transform: scale(0);
+    scale: .5;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: transform 160ms var(--ease-in), opacity 160ms var(--ease-in), visibility 0s linear 160ms;
+    transition: scale 160ms var(--ease-out), opacity 120ms ease, visibility 0s linear 160ms;
   }
 }
 .x-detail .inline-composer .quoted-post { display:none; }
