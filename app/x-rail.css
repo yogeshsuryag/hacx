@@ -60,13 +60,20 @@
 .x-trend-more {
   flex: 0 0 28px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   min-height: 24px;
   color: var(--muted);
 }
 .x-trend-more svg {
   display: block;
+}
+
+/* Topic chips stay compact in the rail, but readable at desktop density. */
+.topic-card .topic-pills > button {
+  font-size: 14px;
+  min-height: 32px;
+  padding: 4px 12px;
 }
 
 .x-show-more.rail-more {

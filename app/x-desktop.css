@@ -1,0 +1,172 @@
+/* Desktop layout. Loaded last (after x-rail.css) so these rules win over the
+   mobile-first shared stylesheet. Every rule is gated above 600px: phone
+   layout and chrome behavior stay exactly as they are. */
+
+@media (min-width: 601px) {
+  /* Mirror the reserved scrollbar gutter so the shell centres in the viewport,
+     not 7.5px to the left of it. */
+  html {
+    scrollbar-gutter: stable both-edges;
+  }
+  :root {
+    --desk-header-h: 53px;
+    /* Explore has no title header: its search bar is 66px tall here. */
+    --desk-explore-h: 66px;
+    --desk-chrome-bg: rgba(255, 255, 255, 0.85);
+  }
+  :root[data-theme="dark"] {
+    --desk-chrome-bg: rgba(0, 0, 0, 0.65);
+  }
+  /* The title header and every tab strip form one sticky unit. The JS may still
+     toggle chrome-hidden, but on desktop it must not move the header away. */
+  .page-header {
+    min-height: var(--desk-header-h);
+    padding: 8px 16px;
+    background: var(--desk-chrome-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .app-shell.chrome-hidden .page-header {
+    transform: none;
+  }
+  .feed-tabs {
+    top: var(--desk-header-h);
+    background: var(--desk-chrome-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  /* Explore has no title header: its search bar is the header, so its topic
+     strip sticks to the search bar's bottom instead. */
+  .explore-tabs {
+    top: var(--desk-explore-h);
+  }
+  /* Library puts a filter field below its tabs on desktop. It must scroll with
+     the content, not cover the sticky header and tabs. */
+  .feed-tabs + .explore-search {
+    position: static;
+  }
+}
+
+@media (min-width: 601px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk-chrome-bg: rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* Wide X layout: 275px nav / 600px timeline / 350px rail, centred. */
+@media (min-width: 1265px) {
+  .app-shell {
+    grid-template-columns: 275px 600px 350px;
+    column-gap: 0;
+    justify-content: center;
+    max-width: 1265px;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .sidebar {
+    padding: 25px 30px 18px 12px;
+  }
+  .nav-item {
+    font-size: 20px;
+    min-height: 52px;
+    padding: 12px;
+  }
+  .post-button {
+    min-height: 52px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+}
+
+/* Mid desktop: icon-only 88px nav, 600px feed, 350px rail, centred. */
+@media (min-width: 1000px) and (max-width: 1264px) {
+  .app-shell {
+    grid-template-columns: 88px 600px minmax(0, 350px);
+    column-gap: 0;
+    max-width: 1038px;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .right-rail {
+    display: flex;
+  }
+}
+
+/* Narrow desktop/tablet: icon rail and feed only, no right rail. */
+@media (min-width: 601px) and (max-width: 999px) {
+  .app-shell {
+    grid-template-columns: 88px minmax(0, 600px);
+    column-gap: 0;
+    max-width: 688px;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .right-rail {
+    display: none;
+  }
+}
+
+/* Shared icon-only sidebar for the narrower desktop ranges above. */
+@media (min-width: 601px) and (max-width: 1264px) {
+  .sidebar {
+    padding: 25px 10px 15px 0;
+    align-items: center;
+  }
+  .sidebar > .brand {
+    font-size: 0;
+    padding: 0;
+  }
+  .sidebar > .brand:before {
+    content: "h";
+    font-size: 38px;
+    letter-spacing: -4px;
+  }
+  .sidebar > .brand > span {
+    font-size: 32px;
+  }
+  .sidebar nav {
+    margin-top: 32px;
+    gap: 14px;
+    align-items: center;
+  }
+  .nav-item {
+    padding: 13px;
+    border-radius: 50%;
+    gap: 0;
+  }
+  .nav-item span {
+    display: none;
+  }
+  .post-button {
+    width: 50px;
+    height: 50px;
+    min-height: 50px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .post-button > span {
+    display: none;
+  }
+  .post-button > svg {
+    display: block;
+  }
+  .small-note {
+    display: none;
+  }
+  .account-button {
+    padding: 8px;
+    width: 55px;
+  }
+  .account-button > span:not(.avatar),
+  .account-button > svg {
+    display: none;
+  }
+  .sidebar-foot {
+    padding-top: 15px;
+  }
+  .account-menu {
+    left: 0;
+    right: auto;
+  }
+}
