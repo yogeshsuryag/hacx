@@ -20,6 +20,16 @@ const homeTabs = (page: Page) => page.locator('.screen-motion[data-active="true"
 
 // Read animation timing in the same task that triggers the state change, so a
 // 100-200ms transition cannot finish before Playwright round-trips.
+// Under reduced motion the chrome keeps opacity/colour cross-fades but no
+// movement. Allow only those fades; any transform or movement keyframe fails.
+const FADE_PROPERTIES = ['opacity', 'color', 'background-color', 'border-color'];
+const FADE_ANIMATIONS = ['rm-fade-in', 'rm-fade-out'];
+const movementOnly = (animations: Array<{ property: string; name: string }>) =>
+  animations.filter(animation =>
+    (animation.property && !FADE_PROPERTIES.includes(animation.property)) ||
+    (animation.name && !FADE_ANIMATIONS.includes(animation.name)),
+  );
+
 async function clickNavAndReadAnimations(page: Page, label: string) {
   return page.evaluate(async (name) => {
     const nav = document.querySelector('.mobile-nav')!;
@@ -224,7 +234,7 @@ test('reduced motion has no transform animations on the chrome', async ({ page }
       })),
     };
   });
-  expect(chrome.animations).toEqual([]);
+  expect(movementOnly(chrome.animations)).toEqual([]);
   expect(chrome.state).toBe('hidden');
   await page.evaluate(async () => {
     window.scrollBy(0, -300);
@@ -232,9 +242,9 @@ test('reduced motion has no transform animations on the chrome', async ({ page }
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   });
   const switched = await clickNavAndReadAnimations(page, 'Notifications');
-  expect(switched.indicator).toEqual([]);
-  expect(switched.fill).toEqual([]);
-  expect(switched.pop).toEqual([]);
+  expect(movementOnly(switched.indicator)).toEqual([]);
+  expect(movementOnly(switched.fill)).toEqual([]);
+  expect(movementOnly(switched.pop)).toEqual([]);
 });
 
 test('fresh storage shows two tabs; the customize sheet persists and deep links stay temporary', async ({ page }) => {

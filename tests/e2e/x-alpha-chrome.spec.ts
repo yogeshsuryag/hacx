@@ -15,7 +15,15 @@ async function stepScroll(page: import('@playwright/test').Page, delta: number, 
   }
 }
 
-const instant = (durations: string) => durations.split(',').every(value => /^\s*0(?:s|ms)\s*$/.test(value));
+const MOVEMENT_PROPERTIES = ['transform', 'translate', 'scale', 'clip-path', 'all'];
+const noMovement = (properties: string) =>
+  !properties.split(',').some(value => MOVEMENT_PROPERTIES.includes(value.trim().toLowerCase()));
+const seconds = (duration: string) => {
+  const value = parseFloat(duration);
+  return /ms\s*$/.test(duration) ? value / 1000 : value;
+};
+const fadesWithin120ms = (durations: string) =>
+  durations.split(',').every(value => seconds(value) <= 0.12);
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -102,11 +110,15 @@ test('dark chrome nav is opaque and the active item has a white circle', async (
   expect(circle.width).toBeGreaterThanOrEqual(36);
 });
 
-test('reduced motion makes FAB and nav transitions instant', async ({ page }) => {
+test('reduced motion removes FAB and nav movement but keeps fades', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
-  const fabDuration = await page.locator('.mobile-compose').evaluate(el => getComputedStyle(el).transitionDuration);
-  const navDuration = await page.locator('.mobile-nav').evaluate(el => getComputedStyle(el).transitionDuration);
-  expect(instant(fabDuration)).toBe(true);
-  expect(instant(navDuration)).toBe(true);
+  for (const selector of ['.mobile-compose', '.mobile-nav button']) {
+    const style = await page.locator(selector).first().evaluate(el => {
+      const computed = getComputedStyle(el);
+      return { property: computed.transitionProperty, duration: computed.transitionDuration };
+    });
+    expect(noMovement(style.property), `${selector} transitionProperty: ${style.property}`).toBe(true);
+    expect(fadesWithin120ms(style.duration), `${selector} transitionDuration: ${style.duration}`).toBe(true);
+  }
 });
