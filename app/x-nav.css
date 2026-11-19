@@ -47,6 +47,8 @@
     /* The nav box never moves or clips; only its ::before surface clips (documented exception). */
     transform: none;
     transition: none;
+    /* Horizontal lens dragging is handled in JS; keep vertical page scroll. */
+    touch-action: pan-y;
   }
   .mobile-nav::before {
     content: "";
@@ -171,6 +173,38 @@
     0% { transform: scale(1); }
     40% { transform: scale(1.12); }
     100% { transform: scale(1); }
+  }
+  /* r13nav drag slider. At rest nothing below applies: the indicator keeps its
+     snapped --nav-i transform. During touch/pen dragging (and the release
+     settle) the hook owns the translateX in --nav-drag-x instead. */
+  .mobile-nav.nav-dragging .nav-indicator,
+  .mobile-nav.nav-settling .nav-indicator {
+    transform: translateX(var(--nav-drag-x, 0px));
+    transition: none;
+  }
+  .mobile-nav.nav-dragging .nav-indicator-fill {
+    transform: scaleX(calc(1 + var(--nav-drag-stretch, 0)));
+  }
+  /* The lens under the finger is the only filled icon while dragging. */
+  .mobile-nav button[data-preview] { color: #0f1419; }
+  :root[data-theme="dark"] .mobile-nav button[data-preview] { color: #000; }
+  .mobile-nav button[data-preview] .nav-ico-outline { opacity: 0; transform: scale(.88); }
+  .mobile-nav button[data-preview] .nav-ico-fill {
+    opacity: 1;
+    transform: scale(1);
+    transition: opacity 80ms ease, transform 100ms var(--ease-emph);
+  }
+  .mobile-nav.nav-dragging button.active:not([data-preview]),
+  .mobile-nav.nav-settling button.active:not([data-preview]) { color: #536471; }
+  :root[data-theme="dark"] .mobile-nav.nav-dragging button.active:not([data-preview]),
+  :root[data-theme="dark"] .mobile-nav.nav-settling button.active:not([data-preview]) { color: #71767b; }
+  .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-outline,
+  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-outline { opacity: 1; transform: scale(1); }
+  .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-fill,
+  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-fill {
+    opacity: 0;
+    transform: scale(.88);
+    transition: opacity 80ms ease, transform 100ms var(--ease-emph);
   }
   /* Legacy circle token kept for the existing dark-mode assertion; the visible,
      sliding circle is the shared .nav-indicator above. */
