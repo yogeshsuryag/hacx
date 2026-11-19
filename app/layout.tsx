@@ -18,6 +18,7 @@ import "./x-viewer.css";
 import "./x-skeleton.css";
 import "./x-splash.css";
 import "./x-rail.css";
+import "./x-desktop.css";
 import { SplashHandoff } from "@/components/splash";
 export const viewport: Viewport = {
   width: "device-width",

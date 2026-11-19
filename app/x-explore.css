@@ -52,10 +52,10 @@
 .explore-filter-sheet .segmented button { min-height: 44px; flex: 1; }
 [data-theme="dark"] .explore-search .search-field { background: #202327; }
 @media (max-width: 600px) {
-  body:has(.explore-screen) .mobile-topbar > strong,
-  body:has(.explore-screen) .mobile-topbar-spacer { visibility: hidden; }
-  body:has(.explore-screen) .mobile-topbar { background: transparent; border: 0; pointer-events: none; }
-  body:has(.explore-screen) .mobile-avatar-trigger { pointer-events: auto; }
+  body:has(.screen-motion[data-active="true"] .explore-screen) .mobile-topbar > strong,
+  body:has(.screen-motion[data-active="true"] .explore-screen) .mobile-topbar-spacer { visibility: hidden; }
+  body:has(.screen-motion[data-active="true"] .explore-screen) .mobile-topbar { background: transparent; border: 0; pointer-events: none; }
+  body:has(.screen-motion[data-active="true"] .explore-screen) .mobile-avatar-trigger { pointer-events: auto; }
   .explore-search { position: fixed; top: 0; left: 0; right: 0; z-index: 30; height: calc(54px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 8px 0 56px; gap: 2px; background: transparent; pointer-events: none; }
   .explore-search > * { pointer-events: auto; }
   .explore-search .search-field { height: 38px; padding: 0 12px; }
