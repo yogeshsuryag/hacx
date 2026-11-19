@@ -1,6 +1,7 @@
 export type Point = { x: number; y: number; time: number };
 export type Swipe = { start: Point; current: Point };
 export type PullRefresh = { startX: number; startY: number; distance: number };
+export type SwipeSample = { x: number; t: number };
 
 export function startPullRefresh(x: number, y: number, atTop: boolean): PullRefresh | null {
   return atTop ? { startX: x, startY: y, distance: 0 } : null;
@@ -63,6 +64,37 @@ export function homeSwipeTarget(current: number, count: number, dx: number): num
 // approaches 64px but never reaches it, so the feed cannot drag into nothing.
 export function rubberBand(dx: number): number {
   return Math.sign(dx) * 64 * (1 - Math.exp(-Math.abs(dx) / 160));
+}
+
+// Velocity of the last ~80ms of a gesture, from the {x,t} sample list kept on
+// the swipe object. Samples are pruned to the window first, so a stale point
+// from the start of a long slow drag cannot contribute to a flick.
+export function swipeVelocity(samples: SwipeSample[], now: number): number {
+  let first = samples[0];
+  for (const sample of samples) {
+    if (now - sample.t <= 80) { first = sample; break; }
+  }
+  const last = samples[samples.length - 1];
+  if (!first || !last || last.t === first.t) return 0;
+  return (last.x - first.x) / (last.t - first.t);
+}
+
+export type PagerDecision = {
+  commit: boolean;
+  duration: number;
+  dir: -1 | 1;
+};
+
+// A Home swipe commits on a fifth-width drag or a flick in the swipe direction.
+// The remaining-distance duration keeps a full-page hand-off brisk at any size.
+export function pagerDecision(dx: number, width: number, velocity: number, hasTarget: boolean): PagerDecision {
+  const dir: -1 | 1 = dx < 0 ? -1 : 1;
+  const magnitude = Math.abs(dx);
+  const commit = hasTarget && (magnitude > width * 0.2 || velocity * dir > 0.11);
+  const duration = commit
+    ? Math.max(140, Math.round(280 * (1 - magnitude / width)))
+    : Math.max(120, Math.round(220 * magnitude / width));
+  return { commit, duration, dir };
 }
 
 export function updateScrollChrome(hidden: boolean, previousY: number, y: number) {

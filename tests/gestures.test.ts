@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -109,6 +109,35 @@ test("pull visuals ease the arc with rising friction and turn with the finger", 
   assert.equal(pullVisuals(0).opacity, 0);
   assert.ok(pullVisuals(12).opacity > 0 && pullVisuals(12).opacity < 1);
   assert.equal(pullVisuals(240).opacity, 1, "opacity reaches 1 during the pull");
+});
+
+test("pager commits on distance or a directional flick and times the hand-off", () => {
+  // Past a fifth of the width: commit, quicker the further the drag went.
+  assert.deepEqual(pagerDecision(-150, 412, 0, true), { commit: true, duration: 178, dir: -1 });
+  // Short and slow: spring back, quicker the less the drag moved.
+  assert.deepEqual(pagerDecision(40, 412, 0, true), { commit: false, duration: 120, dir: 1 });
+  // A flick in the swipe direction commits even below the distance threshold.
+  assert.equal(pagerDecision(-40, 412, -0.2, true).commit, true);
+  // A flick the other way, or no neighbour at all, never commits.
+  assert.equal(pagerDecision(-40, 412, 0.2, true).commit, false);
+  assert.equal(pagerDecision(-200, 412, -0.5, false).commit, false);
+  // Long drags and edges of the distance band clamp to the minimum durations.
+  assert.equal(pagerDecision(-400, 400, 0, true).duration, 140);
+  assert.equal(pagerDecision(-380, 400, 0, true).duration, 140);
+  assert.equal(pagerDecision(83, 412, 0, true).commit, true, "just over 20%");
+  assert.equal(pagerDecision(82, 412, 0, false).duration, 120);
+});
+
+test("swipe velocity uses only the last 80ms of movement samples", () => {
+  const samples = [
+    { x: 0, t: 0 },
+    { x: 100, t: 100 },
+    { x: 110, t: 160 },
+    { x: 130, t: 200 },
+  ];
+  assert.ok(Math.abs(swipeVelocity(samples, 200) - 0.5) < 0.001, "20px over the last 40ms");
+  assert.equal(swipeVelocity([], 0), 0);
+  assert.equal(swipeVelocity([{ x: 10, t: 100 }], 100), 0);
 });
 
 test("scroll chrome uses direction hysteresis and stays visible at top", () => {

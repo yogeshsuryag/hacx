@@ -46,38 +46,114 @@ export function HomeFeed({
   useEffect(() => setHomeTabs(readHomeTabs()), []);
   // Only visited feeds are mounted: the strip can show two tabs without paying
   // for two live feed effect trees, and there is exactly one active tablist.
+  // The immediate neighbours mount shortly after Home becomes active so they can
+  // sit beside the current pane during a swipe; the first paint renders one feed.
   const [mounted, setMounted] = useState<string[]>([feed]);
+  const [outgoing, setOutgoing] = useState<string | null>(null);
+  const [neighboursReady, setNeighboursReady] = useState(false);
   // Keyboard tab moves need focus re-applied after the Activity swap, once the
   // destination feed's tablist is the visible (non-inert) one. A token keeps
   // focus off click/back-forward driven feed changes, which manage their own.
   const [focusToken, setFocusToken] = useState(0);
   const pagesRef = useRef<HTMLDivElement>(null);
   const previousFeed = useRef(feed);
-  const enterAnim = useRef<Animation | null>(null);
+  const scrollByTab = useRef(new Map<string, number>());
+  const paneAnims = useRef<Animation[]>([]);
   useEffect(() => setMounted((previous) => previous.includes(feed) ? previous : [...previous, feed]), [feed]);
+  useEffect(() => {
+    if (!active || neighboursReady) return;
+    const timer = setTimeout(() => setNeighboursReady(true), 800);
+    return () => clearTimeout(timer);
+  }, [active, neighboursReady]);
   const tabs = homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName];
-  const visible = mounted.filter((tab) => tab === feed || tabs.some((id) => id === tab));
-  // A tab tap gets a short enter on the pages. A swipe commit already animates
-  // the hand-off in hacx.tsx and opts out through data-swipe-commit.
+  const index = tabs.indexOf(feed as FeedName);
+  const neighbours = neighboursReady
+    ? [tabs[index - 1], tabs[index + 1]].filter((tab): tab is FeedName => !!tab)
+    : [];
+  const visible = [...new Set([feed, ...mounted, ...neighbours, ...(outgoing ? [outgoing] : [])])]
+    .filter((tab) => tab === feed || tab === outgoing || tabs.some((id) => id === tab));
+  // A committed swipe hands the page over in hacx.tsx; a tap (or any other feed
+  // change) slides the new pane in over the retained outgoing one. Both paths
+  // restore this tab's reading position before paint.
   useLayoutEffect(() => {
+    const el = pagesRef.current;
+    if (!el) return;
+    const panes = [...el.querySelectorAll<HTMLElement>(".home-feed-pane")];
+    const mirrorScroll = () => {
+      for (const pane of panes) {
+        const key = pane.dataset.feed;
+        if (key) pane.dataset.scrollY = String(scrollByTab.current.get(key) ?? 0);
+      }
+    };
+    mirrorScroll();
     if (previousFeed.current === feed) return;
     const oldFeed = previousFeed.current;
     previousFeed.current = feed;
-    const el = pagesRef.current;
-    if (!el) return;
-    if (el.dataset.swipeCommit === "1") {
-      delete el.dataset.swipeCommit;
-      return;
+    scrollByTab.current.set(oldFeed, window.scrollY);
+    const target = scrollByTab.current.get(feed) ?? 0;
+    window.scrollTo({ top: target, behavior: "instant" });
+    // A Home navigation also schedules a generic scroll restore in a rAF.
+    // Re-assert this tab's position in a later rAF, still before paint.
+    const raf = requestAnimationFrame(() => {
+      window.scrollTo({ top: scrollByTab.current.get(feed) ?? target, behavior: "instant" });
+      mirrorScroll();
+    });
+    const committed = el.dataset.pagerCommit === "1";
+    for (const pane of panes) {
+      pane.style.removeProperty("transform");
+      pane.style.removeProperty("transition");
+      pane.style.removeProperty("opacity");
     }
-    enterAnim.current?.cancel();
-    const dir = tabs.indexOf(feed as FeedName) > tabs.indexOf(oldFeed as FeedName) ? 1 : -1;
-    const frames: Keyframe[] = matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ transform: `translateX(${dir * 8}%)`, opacity: 0 }, { transform: "none", opacity: 1 }];
-    enterAnim.current = el.animate(frames, { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    delete el.dataset.paging;
+    if (committed) delete el.dataset.pagerCommit;
+    mirrorScroll();
+
+    paneAnims.current.forEach((animation) => animation.cancel());
+    paneAnims.current = [];
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const incoming = el.querySelector<HTMLElement>('.home-feed-pane[data-pane="current"]');
+    const outgoingPane = el.querySelector<HTMLElement>('.home-feed-pane[data-pane="outgoing"]');
+    const options: KeyframeAnimationOptions = {
+      duration: reduced ? 120 : 260,
+      easing: "cubic-bezier(.2,.8,.2,1)",
+    };
+    if (incoming && (reduced || !committed)) {
+      const dir = tabs.indexOf(feed as FeedName) > tabs.indexOf(oldFeed as FeedName) ? 1 : -1;
+      const frames: Keyframe[] = reduced
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ transform: `translateX(${dir * 100}%)` }, { transform: "none" }];
+      paneAnims.current.push(incoming.animate(frames, options));
+      if (outgoingPane && !reduced) {
+        const yOut = target - (scrollByTab.current.get(oldFeed) ?? target);
+        // The window is already scrolled to the incoming tab, so keep the
+        // outgoing pane at the same screen offset for every frame; otherwise
+        // it drifts vertically while sliding away when the two tabs differ.
+        paneAnims.current.push(outgoingPane.animate([
+          { transform: `translate(0px, ${yOut}px)` },
+          { transform: `translate(${-dir * 100}%, ${yOut}px)` },
+        ], options));
+      }
+    }
+    let remaining = paneAnims.current.length;
+    const clearOutgoing = () => setOutgoing((previous) => previous === oldFeed ? null : previous);
+    if (remaining === 0) clearOutgoing();
+    else for (const animation of paneAnims.current) {
+      animation.addEventListener("finish", () => { if (--remaining === 0) clearOutgoing(); });
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      paneAnims.current.forEach((animation) => animation.cancel());
+      paneAnims.current = [];
+    };
   }, [feed, tabs]);
   const selectFeed = (next: string, fromKeyboard = false) => {
     if (fromKeyboard) setFocusToken((token) => token + 1);
+    // A committed swipe already slid both panes to their end positions; a
+    // reduced-motion switch only fades the incoming pane. Neither keeps an
+    // outgoing pane around for a second animation.
+    if (next !== feed && pagesRef.current?.dataset.pagerCommit !== "1" && pagesRef.current?.dataset.paging !== "1" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setOutgoing(feed);
+    }
     setFeed(next);
   };
   const changeTabs = (next: FeedName[]) => {
@@ -98,17 +174,32 @@ export function HomeFeed({
     </header>
     <HomeFeedTabs feed={feed} setFeed={selectFeed} active={active} focusToken={focusToken} tabs={tabs} onTabsChange={changeTabs} />
     <div className="home-feed-pages" ref={pagesRef}>
-      {visible.map((tab) => (
-        <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
-          <div data-feed={tab}>
-            <Feed
-              feed={tab}
-              active={active && feed === tab}
-              initialItems={tab === initialFeed ? initialItems : []}
-            />
-          </div>
-        </Activity>
-      ))}
+      {visible.map((tab) => {
+        const pane = tab === feed ? "current"
+          : tab === outgoing ? "outgoing"
+          : tab === tabs[index - 1] ? "prev"
+          : tab === tabs[index + 1] ? "next"
+          : null;
+        const inactive = !active || pane !== "current";
+        return (
+          <Activity key={tab} mode={active && pane ? "visible" : "hidden"}>
+            <div
+              className="home-feed-pane"
+              data-feed={tab}
+              {...(pane ? { "data-pane": pane } : {})}
+              data-scroll-y={scrollByTab.current.get(tab) ?? 0}
+              inert={inactive}
+              aria-hidden={inactive ? true : undefined}
+            >
+              <Feed
+                feed={tab}
+                active={active && pane === "current"}
+                initialItems={tab === initialFeed ? initialItems : []}
+              />
+            </div>
+          </Activity>
+        );
+      })}
     </div>
   </>;
 }
@@ -207,7 +298,7 @@ function Feed({
   // bottom, request the next page exactly once per page.
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || loading || error || !more || typeof IntersectionObserver === "undefined") return;
+    if (!active || !el || loading || error || !more || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       if (loadInFlight.current || requestedPage.current === page) return;
@@ -217,13 +308,14 @@ function Feed({
     }, { rootMargin: "0px 0px 1200px 0px" });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loading, error, more, page, data.length, social.length]);
+  }, [active, loading, error, more, page, data.length, social.length]);
   useEffect(() => {
-    let active = true;
+    if (!active) return;
+    let mounted = true;
     const check = () => {
       if (!navigator.onLine) return;
       void load(0, true).then(fresh => {
-        if (!active) return;
+        if (!mounted) return;
         lastPublication.current = publication;
         const next = countNew(fresh);
         setNewCount(next.count);
@@ -234,8 +326,8 @@ function Feed({
     };
     if (lastPublication.current !== publication) check();
     const timer = setInterval(check, 120000);
-    return () => { active = false; clearInterval(timer); };
-  }, [feed, publication, prefs.interests.join(","), followed.join(",")]);
+    return () => { mounted = false; clearInterval(timer); };
+  }, [active, feed, publication, prefs.interests.join(","), followed.join(",")]);
   const refreshNewPosts = () => {
     requestedPage.current = -1;
     setPage(0);
