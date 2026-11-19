@@ -169,6 +169,24 @@ test("composer drafts retain all fields and separate users and quote targets", (
 });
 
 
+test("archive dates switch to the viewer's timezone only once the clock is local", () => {
+  // Apr 4 2007 19:16 UTC is already Apr 5 in Asia/Kolkata (UTC+5:30).
+  const posted = Date.parse("2007-04-04T19:16:00Z") / 1000;
+  const later = Date.parse("2026-11-20T00:00:00Z");
+  const priorZone = process.env.TZ;
+  try {
+    process.env.TZ = "Asia/Kolkata";
+    assert.equal(age(posted, later), "Apr 4, 2007");
+    assert.equal(age(posted, later, false), "Apr 4, 2007");
+    assert.equal(age(posted, later, true), "Apr 5, 2007");
+    process.env.TZ = "America/Los_Angeles";
+    assert.equal(age(posted, later, true), "Apr 4, 2007");
+  } finally {
+    if (priorZone === undefined) delete process.env.TZ;
+    else process.env.TZ = priorZone;
+  }
+});
+
 test("timestamps use the serialized clock and a stable archive date across timezones", () => {
   const posted = Date.parse("2026-10-01T00:15:00Z") / 1000;
   const clock = (posted + 3599) * 1000;
