@@ -5,6 +5,13 @@
   "compatibility_date": "2026-05-22",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "preview_urls": false,
+  // vinext emits an already-bundled ESM server; upload it as-is.
+  "no_bundle": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.js", "**/*.mjs"] }],
+  // Client JS/CSS, icons, manifest and service worker.
+  "assets": { "directory": "./dist/client" },
+  "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
@@ -12,6 +19,10 @@
       "database_id": "00000000-0000-4000-8000-000000000000",
       "migrations_dir": "drizzle"
     }
+  ],
+  // Per-IP/session quotas for reader and account routes (lib/rate-limit.ts).
+  "ratelimits": [
+    { "name": "HACX_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
   ],
   "triggers": {
     "crons": ["*/2 * * * *"]
