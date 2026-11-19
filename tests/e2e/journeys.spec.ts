@@ -119,7 +119,11 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.screen-motion').first()).toHaveCSS('animation-name', 'none');
-  expect(await page.locator('.screen-motion').first().evaluate(el => getComputedStyle(el).transitionDuration)).toMatch(/^(0s|0ms)$/);
+  // Reduced motion keeps short opacity/colour cross-fades but never moves
+  // surfaces: the transition-property list must have no transform/translate/all.
+  const transitionProperties = await page.locator('.screen-motion').first()
+    .evaluate(el => getComputedStyle(el).transitionProperty);
+  expect(transitionProperties).not.toMatch(/\b(transform|translate|all)\b/);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator('body')).toBeVisible();

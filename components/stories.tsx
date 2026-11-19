@@ -2,7 +2,7 @@
 import { AuthorActions } from "./author-actions";
 import { Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -32,9 +32,74 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
   // Portalled to the body so the mobile bottom sheet is positioned against the
   // viewport, not against a post cell with paint containment. `closing` keeps
   // the sheet mounted for its 180ms --ease-in exit before the owner unmounts it.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y: number; t: number; dy: number; moved: boolean; h: number } | null>(null);
+  const swallowClick = useRef(false);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    swallowClick.current = false;
+    if (closing || !window.matchMedia("(max-width: 600px)").matches) return;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    drag.current = { id: event.pointerId, y: event.clientY, t: event.timeStamp, dy: 0, moved: false, h: sheet.offsetHeight };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    const sheet = sheetRef.current;
+    if (!state || state.id !== event.pointerId || !sheet) return;
+    const raw = event.clientY - state.y;
+    const dy = raw >= 0 ? raw : Math.max(-24, raw * 0.2);
+    state.dy = dy;
+    if (Math.abs(raw) > 4) {
+      if (!state.moved) {
+        state.moved = true;
+        // Capture only once this is a real drag: capturing on pointerdown
+        // retargets the tap's click and would break the menu items.
+        sheet.setPointerCapture(event.pointerId);
+      }
+      sheet.classList.add("is-dragging");
+      sheet.style.transform = `translateY(${dy}px)`;
+      if (backdropRef.current) backdropRef.current.style.opacity = String(1 - Math.min(1, Math.max(0, dy) / state.h));
+    }
+  };
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    if (!state || state.id !== event.pointerId) return;
+    drag.current = null;
+    const sheet = sheetRef.current;
+    const backdrop = backdropRef.current;
+    const v = state.dy / Math.max(1, event.timeStamp - state.t);
+    if (state.moved) swallowClick.current = true;
+    if (state.dy > 0 && (state.dy > state.h * 0.25 || v > 0.11)) {
+      sheet?.style.setProperty("--sheet-from", `${state.dy}px`);
+      if (sheet) { sheet.style.transform = ""; sheet.classList.remove("is-dragging"); }
+      if (backdrop) backdrop.style.opacity = "";
+      close();
+    } else {
+      if (sheet) { sheet.classList.remove("is-dragging"); sheet.style.transform = ""; }
+      if (backdrop) backdrop.style.opacity = "";
+    }
+  };
+  const onClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!swallowClick.current) return;
+    swallowClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return createPortal(<div onPointerDown={event => event.stopPropagation()}>
-    <div className={`menu-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={close} />
-    <div className={`popover menu-sheet${closing ? " is-closing" : ""}`} role="menu">{children}</div>
+    <div ref={backdropRef} className={`menu-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={close} />
+    <div
+      ref={sheetRef}
+      className={`popover menu-sheet${closing ? " is-closing" : ""}`}
+      role="menu"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onClickCapture={onClickCapture}
+    >{children}</div>
   </div>, document.body);
 }
 

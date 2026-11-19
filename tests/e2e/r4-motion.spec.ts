@@ -248,15 +248,15 @@ test('composer container transform originates at the FAB centre', async ({ page 
   await expect.poll(() => fab.evaluate(el => getComputedStyle(el).scale)).toBe('0.5');
 });
 
-test('press contracts to .92 in 90ms and releases with the 220ms spring', async ({ page }) => {
+test('press contracts to .95 in 90ms and releases in 160ms ease-out', async ({ page }) => {
   await openApp(page);
   const button = page.getByRole('button', { name: 'Post options' }).first();
-  expect(await button.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0.22s');
-  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.34, 1.56, 0.64, 1)');
+  expect(await button.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0.16s');
+  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
   const box = await button.boundingBox();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.down();
-  await expect.poll(() => button.evaluate(el => getComputedStyle(el).transform)).toMatch(/^matrix\(0\.92,/);
+  await expect.poll(() => button.evaluate(el => getComputedStyle(el).transform)).toMatch(/^matrix\(0\.95,/);
   expect(await button.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0.09s');
   expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
   await page.mouse.up();
@@ -277,22 +277,22 @@ test('reduced motion removes every transform animation', async ({ page }) => {
   await page.locator('.mobile-compose').click();
   const dialog = page.getByRole('dialog', { name: 'Create a post' });
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('rm-fade-in');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Post options' }).first().click();
   await expect(page.getByRole('menu')).toBeVisible();
-  expect(await page.getByRole('menu').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  expect(await page.getByRole('menu').evaluate(el => getComputedStyle(el).animationName)).toBe('rm-fade-in');
 
   const names = (await recorded(page)).map(a => a.name);
   expect(names.filter(n => ['screen-push-in', 'screen-underlay', 'screen-back-out', 'x-compose-in', 'menu-sheet-in', 'icon-pop', 'pop-burst', 'count-in'].includes(n))).toEqual([]);
   expect(await page.locator('.screen-motion').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
-  const transformAnims = await page.evaluate(() => Array.from(document.querySelectorAll('*')).reduce((count, el) =>
-    // The feed spinner is a documented functional exception (globals.css):
-    // it keeps turning, slower, under reduced motion and stays mounted while
-    // idle, so it is not decorative motion this assertion is about.
-    el.classList.contains('hacx-feed-spinner') ? count : count + el.getAnimations().filter(animation =>
+  // The feed spinner is functional motion: globals.css deliberately keeps
+  // hacx-spin at 1.5s under reduced motion, so it is the one allowed transform
+  // animation. Everything else must be movement-free.
+  const transformAnims = await page.evaluate(() => Array.from(document.querySelectorAll('*:not(.hacx-feed-spinner)')).reduce((count, el) =>
+    count + el.getAnimations().filter(animation =>
       (animation.effect as KeyframeEffect | null)?.getKeyframes?.().some(frame => JSON.stringify(frame).includes('transform')),
     ).length, 0));
   expect(transformAnims).toBe(0);
