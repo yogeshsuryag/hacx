@@ -72,25 +72,14 @@ html {
   from { transform: translateX(var(--back-from, 0px)); }
   to { transform: translateX(100%); }
 }
+/* Spin only while the user pulls or the refresh runs, never while idle. */
 .main-column.pulling .pull-indicator,
 .main-column.pull-refreshing .pull-indicator {
   border: 2px solid currentColor;
   border-top-color: transparent;
   animation: pull-spin .7s linear infinite;
 }
-.main-column::before { content: none; }
-.main-column::before { content: none !important; }
 .main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
-.main-column::before {
-  content: "";
-  border: 2px solid currentColor;
-  border-top-color: transparent;
-}
-/* Spin only while the user pulls or the refresh runs, never while idle. */
-.main-column.pulling::before,
-.main-column.pull-refreshing::before {
-  animation: pull-spin .7s linear infinite;
-}
 @keyframes pull-spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) {
   .app-shell .page-header,
