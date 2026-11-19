@@ -43,7 +43,7 @@ html {
 .side-drawer-layer.is-open .side-drawer.is-swiping { animation: none; transition: none; transform: translateX(var(--drawer-swipe, 0px)); }
 /* Back-swipe release uses the measured ROUND4 back curve/duration (200ms
    --ease-out). During the drag the transition is disabled below (1:1 tracking). */
-.main-column:not(.pulling):not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform var(--dur-back) var(--ease-out); }
+.main-column:not(.pulling):not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform var(--dur-back) var(--ease-out), opacity var(--dur-back) var(--ease-out); }
 .main-column.edge-swiping .screen-motion[data-active="true"],
 .main-column.home-swiping .screen-motion[data-active="true"] { transition: none; }
 /* A retained previous screen is only ever an underlay (outgoing animation or

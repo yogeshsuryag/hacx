@@ -228,6 +228,35 @@ export default function Hacx({
       screen.style.removeProperty("--back-from");
       screen.style.removeProperty("animation-duration");
     };
+    // On a committed back swipe the revealed screen only becomes data-active
+    // after the back click re-renders ScreenCache. Keep its parallax offset
+    // until then, and let it glide to rest over the same time as the outgoing
+    // post instead of being stripped to identity in a single frame.
+    const settleRevealedScreen = (screen: HTMLElement, duration: number) => {
+      const finish = () => {
+        screen.style.removeProperty("transform");
+        screen.style.removeProperty("opacity");
+      };
+      let frames = 0;
+      const waitForActive = () => {
+        if (screen.dataset.active === "true") {
+          screen.style.transitionDuration = `${duration}ms`;
+          finish();
+          setTimeout(() => {
+            // A rapid second swipe may have installed a new duration already.
+            if (screen.style.transitionDuration === `${duration}ms`) screen.style.removeProperty("transition-duration");
+          }, duration + 50);
+          return;
+        }
+        if (++frames >= 10) {
+          // No activation observed; fall back to the old immediate reset.
+          finish();
+          return;
+        }
+        requestAnimationFrame(waitForActive);
+      };
+      requestAnimationFrame(waitForActive);
+    };
     const swipeScreens = () => {
       if (!swipe) return null;
       if (swipe.active === undefined) {
@@ -278,7 +307,10 @@ export default function Hacx({
       if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
         // A release can cut the outgoing animation short; do not let a stale
         // start offset survive into the next drag.
-        for (const screen of main.current?.querySelectorAll<HTMLElement>(".screen-motion") ?? []) clearBackFrom(screen);
+        for (const screen of main.current?.querySelectorAll<HTMLElement>(".screen-motion") ?? []) {
+          clearBackFrom(screen);
+          screen.style.removeProperty("transition-duration");
+        }
         swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
       }
     };
@@ -318,13 +350,16 @@ export default function Hacx({
       try {
         if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
           const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
-          const active = swipeScreens()?.active;
+          const screens = swipeScreens();
+          const active = screens?.active;
+          const previous = screens?.previous;
+          const settleMs = Math.round(200 * (1 - progress / innerWidth)) + 80;
           if (active) {
             // Continue the back slide from where the finger let go instead of
             // snapping to translateX(0) first; the remaining distance takes
-            // proportionally less time.
+            // proportionally less time. The revealed screen uses the same value.
             active.style.setProperty("--back-from", `${progress}px`);
-            active.style.animationDuration = `${Math.round(200 * (1 - progress / innerWidth)) + 80}ms`;
+            active.style.animationDuration = `${settleMs}ms`;
             active.style.removeProperty("transform");
             const clearWhenDone = (animation: AnimationEvent) => {
               if (animation.target !== active || animation.animationName !== "screen-back-out-from") return;
@@ -333,9 +368,13 @@ export default function Hacx({
             };
             active.addEventListener("animationend", clearWhenDone);
           }
+          // clearSwipe() must not strip the revealed screen's parallax offset;
+          // settleRevealedScreen hands it to the CSS transition instead.
+          if (swipe) swipe.previous = null;
           const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
           if (back) back.click();
           else history.back();
+          if (previous) settleRevealedScreen(previous, settleMs);
         } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
           const nextTab = swipe.current.x < startX ? 1 : 0;
           main.current?.querySelectorAll<HTMLButtonElement>(".home-feed-tabs [role=tab]")[nextTab]?.click();
