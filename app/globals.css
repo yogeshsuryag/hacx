@@ -19,7 +19,7 @@
   --soft: #eff3f4;
   --hover: #f7f9f9;
   --orange: #ef622d;
-  --tab-underline: #1d9bf0;
+  --tab-underline: var(--orange);
   --orange-soft: #fff2eb;
   --panel: #ffffff;
   --shadow: 0 12px 48px #14231913;
@@ -40,7 +40,7 @@
   --soft: #16181c;
   --hover: #16181c;
   --orange: #ff8654;
-  --tab-underline: #1d9bf0;
+  --tab-underline: var(--orange);
   --orange-soft: #302218;
   --panel: #000000;
   --shadow: 0 12px 48px #0005;

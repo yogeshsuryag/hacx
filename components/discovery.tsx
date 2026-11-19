@@ -217,7 +217,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
   // Only one of these strips is mounted at a time; passing null while it is
   // away also remeasures when the other strip replaces it.
-  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null);
+  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null, { reveal: true });
   useTabIndicator(resultTabs, search && !topicSearch ? sort : null);
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -407,7 +407,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [profileScrolled, setProfileScrolled] = useState(false),
     [profileMenu, setProfileMenu] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
-  useTabIndicator(profileTabs, tab);
+  useTabIndicator(profileTabs, tab, { reveal: true });
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -671,6 +671,8 @@ export function Library() {
   const { saved, nav } = useApp();
   const [tab, setTab] = useState("bookmark"),
     [filter, setFilter] = useState("");
+  const libraryTabs = useRef<HTMLDivElement>(null);
+  useTabIndicator(libraryTabs, tab);
   const items = saved
     .filter((s) => s.kind === tab)
     .map((s) => s.data as Item)
@@ -688,23 +690,26 @@ export function Library() {
           <h1>Your library</h1>
         </div>
       </header>
-      <div className="feed-tabs">
+      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library" data-fit={true}>
         <button
           role="tab"
           aria-selected={tab === "bookmark"}
+          tabIndex={tab === "bookmark" ? 0 : -1}
           className={tab === "bookmark" ? "active" : ""}
           onClick={() => setTab("bookmark")}
         >
-          Bookmarks
+          <span className="tab-label">Bookmarks</span>
         </button>
         <button
           role="tab"
           aria-selected={tab === "read"}
+          tabIndex={tab === "read" ? 0 : -1}
           className={tab === "read" ? "active" : ""}
           onClick={() => setTab("read")}
         >
-          Reading history
+          <span className="tab-label">Reading history</span>
         </button>
+        <span className="tab-indicator" aria-hidden="true" />
       </div>
       <div className="explore-search">
         <div className="search-field">
