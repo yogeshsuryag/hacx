@@ -1400,7 +1400,7 @@ export default function Hacx({
       >
         <Plus size={27} />
       </button>
-      <Toast message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
+      <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {login && (
         <Login
           close={() => setLogin(false)}

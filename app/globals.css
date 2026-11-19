@@ -2028,6 +2028,13 @@ kbd {
   line-height: 1.5;
   animation: toast-in 200ms var(--ease-out);
 }
+.toast.is-leaving {
+  animation: none;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+  pointer-events: none;
+}
 .toast > button {
   color: inherit;
   display: grid;
