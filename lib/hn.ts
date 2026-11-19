@@ -61,7 +61,8 @@ export function plain(value = "") {
     .replace(/\s+/g, " ")
     .trim();
 }
-export function age(time: number, now = Date.now()) {
+// `local` false = stable UTC date (SSR and first client render); true = viewer's timezone.
+export function age(time: number, now = Date.now(), local = false) {
   const s = Math.max(0, now / 1000 - time);
   return s < 60
     ? "now"
@@ -74,7 +75,7 @@ export function age(time: number, now = Date.now()) {
           : new Date(time * 1000).toLocaleDateString("en", {
               month: "short",
               day: "numeric",
-              timeZone: "UTC",
+              ...(local ? {} : { timeZone: "UTC" }),
               ...(s > 31536000 ? { year: "numeric" } : {}),
             });
 }

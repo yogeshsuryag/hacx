@@ -87,7 +87,7 @@ export function Timestamp({
   });
   return (
     <time dateTime={date.toISOString()} title={label}>
-      {detail ? label : age(time, now)}
+      {detail ? label : age(time, now, local)}
     </time>
   );
 }

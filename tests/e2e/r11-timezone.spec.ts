@@ -71,6 +71,19 @@ test("post detail renders time and action group without hydration errors in Asia
   await expect(stamp).toHaveAttribute("dateTime", "2024-03-09T16:00:00.000Z");
   await expect(stamp).toContainText("Mar 9, 2024");
 
+  // The header's short date must use the viewer's zone too, matching the detail line.
+  const header = detail.locator("time").first();
+  await expect(header).not.toHaveAttribute("title", /UTC/);
+  const expected = await header.evaluate(el => {
+    const d = new Date(el.getAttribute("datetime") || "");
+    return d.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
+  });
+  expect(expected).toBe("Mar 9, 2024");
+  await expect(header).toHaveText(expected);
+  const headerDay = await header.evaluate(el => new Date(el.getAttribute("datetime") || "").toLocaleDateString("en-CA"));
+  const detailDay = await stamp.evaluate(el => new Date(el.getAttribute("datetime") || "").toLocaleDateString("en-CA"));
+  expect(headerDay).toBe(detailDay);
+
   await expectEndGroupGeometry(detail);
   expect(hydrationErrors(errors), hydrationErrors(errors).map(e => `${e.source}: ${e.text}`).join("\n")).toEqual([]);
 });
