@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -51,6 +51,14 @@ test("back requires distance or velocity and cannot be triggered by vertical tra
   assert.equal(shouldNavigateBack(swipe(50, 20, 50), 390), true);
   assert.equal(shouldNavigateBack(swipe(30, 20), 390), false);
   assert.equal(shouldNavigateBack(swipe(120, 180), 390), false);
+});
+
+test("drawer closes on a third-width drag or a quick release flick", () => {
+  assert.equal(shouldCloseDrawer(130, 400, 0), true);
+  assert.equal(shouldCloseDrawer(60, 400, 0), false);
+  assert.equal(shouldCloseDrawer(40, 400, 0.2), true);
+  assert.equal(shouldCloseDrawer(120, 400, 0), false);
+  assert.equal(shouldCloseDrawer(40, 400, 0.11), false);
 });
 
 test("home swipe targets one adjacent tab and reports null at the ends", () => {

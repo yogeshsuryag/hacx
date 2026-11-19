@@ -47,6 +47,11 @@ export function shouldNavigateBack(swipe: Swipe, width: number) {
   return dx >= 0 && dy <= dx && (dx >= width * 0.3 || (dx >= 48 && dx / elapsed >= 0.5));
 }
 
+// Side drawer: commit the close on a deliberate drag or a quick flick.
+export function shouldCloseDrawer(distance: number, width: number, velocity: number) {
+  return distance > 0.3 * width || velocity > 0.11;
+}
+
 // Home tab swipes: move one tab in the drag direction, but never past the ends
 // of the strip. A null target means there is nowhere to go (rubber-band instead).
 export function homeSwipeTarget(current: number, count: number, dx: number): number | null {
