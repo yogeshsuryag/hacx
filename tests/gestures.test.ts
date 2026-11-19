@@ -77,6 +77,8 @@ test("pull-to-refresh tracks downward distance only at the top and triggers at t
   assert.equal(finishPullRefresh(shortPull), false);
   const ready = movePullRefresh(shortPull, 12, 100, true)!;
   assert.equal(ready.distance, 90);
+  assert.equal(movePullRefresh(start, 12, 210, true)!.distance, 200, "no clamp at 96px");
+  assert.equal(movePullRefresh(start, 12, 1000, true)!.distance, 240, "generous raw-travel cap");
   assert.equal(finishPullRefresh(ready), true);
   assert.equal(finishPullRefresh(movePullRefresh(start, 12, 0, true)), false);
   assert.equal(movePullRefresh(start, 12, 100, false), null);
@@ -84,16 +86,21 @@ test("pull-to-refresh tracks downward distance only at the top and triggers at t
   assert.equal(finishPullRefresh(null), false);
 });
 
-test("pull visuals follow the finger with resistance and ramp the spinner in", () => {
-  assert.deepEqual(pullVisuals(0), { content: 0, opacity: 0 });
-  const halfway = pullVisuals(12);
-  assert.ok(Math.abs(halfway.content - 6.6) < 1e-9);
-  assert.equal(halfway.opacity, .5);
-  const ready = pullVisuals(96);
-  assert.ok(Math.abs(ready.content - 52.8) < 1e-9);
-  assert.ok(ready.content < 96, "content travels less than the finger");
+test("pull visuals ease the arc with rising friction and turn with the finger", () => {
+  assert.deepEqual(pullVisuals(0), { eased: 0, content: 0, opacity: 0, rotate: 0 });
+  const ready = pullVisuals(72);
+  assert.ok(Math.abs(ready.eased - 50.7) < 0.1, `eased at trigger: ${ready.eased}`);
+  assert.equal(ready.content, ready.eased);
+  assert.equal(ready.rotate, ready.eased * 4);
   assert.equal(ready.opacity, 1);
-  assert.equal(pullVisuals(240).opacity, 1);
+  assert.ok(pullVisuals(240).eased < 96, "content approaches but never reaches 96px");
+  assert.ok(Math.abs(pullVisuals(200).content - 84) < 0.1, "pull 200px moves the feed ~84px");
+  for (let distance = 1; distance <= 240; distance++) {
+    assert.ok(pullVisuals(distance).eased > pullVisuals(distance - 1).eased, `not monotonic at ${distance}`);
+  }
+  assert.equal(pullVisuals(0).opacity, 0);
+  assert.ok(pullVisuals(12).opacity > 0 && pullVisuals(12).opacity < 1);
+  assert.equal(pullVisuals(240).opacity, 1, "opacity reaches 1 during the pull");
 });
 
 test("scroll chrome uses direction hysteresis and stays visible at top", () => {

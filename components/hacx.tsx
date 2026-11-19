@@ -298,10 +298,12 @@ export default function Hacx({
       // A horizontal Home swipe may own the active screen's transform.
       if (active?.style.transform.startsWith("translateY(")) active.style.removeProperty("transform");
     };
-    const setPullVisuals = (distance: number, opacity: number, content: number) => {
+    const setPullVisuals = (distance: number, opacity: number, content: number, rotate = 0) => {
       const indicator = pullIndicator.current;
       if (indicator) {
-        indicator.style.transform = `translate(-50%, ${distance - 40}px)`;
+        // The refreshing hold passes no rotate; only the drag turns the arc.
+        const turn = rotate ? ` rotate(${rotate}deg)` : "";
+        indicator.style.transform = `translate(-50%, ${distance - 40}px)${turn}`;
         indicator.style.opacity = String(opacity);
       }
       if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
@@ -433,7 +435,7 @@ export default function Hacx({
             // 3. Enter: park the same screen off the opposite edge with the new
             // tab already rendered, then ease it in on the next frame.
             active.style.transition = "none";
-            active.style.transform = `translateX(${-dir * 15}%)`;
+            active.style.transform = `translateX(${-dir * 8}%)`;
             active.style.opacity = "0";
             anim.frame = requestAnimationFrame(() => {
               // Flush the off-screen start state so the enter transition begins
@@ -490,7 +492,7 @@ export default function Hacx({
       pull = moved;
       const visuals = pullVisuals(pull.distance);
       main.current?.classList.add("pulling");
-      setPullVisuals(pull.distance, visuals.opacity, visuals.content);
+      setPullVisuals(visuals.eased, visuals.opacity, visuals.content, visuals.rotate);
     };
     const touchEnd = () => {
       if (finishPullRefresh(pull)) {
