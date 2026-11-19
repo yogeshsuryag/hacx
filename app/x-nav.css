@@ -252,8 +252,7 @@
   .drawer-theme { width: 48px; height: 48px; display: grid; place-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .side-drawer, .side-drawer-scrim { transition: none !important; }
   .mobile-nav, .mobile-nav::before, .nav-indicator, .nav-indicator-fill, .mobile-nav button,
   .nav-ico-outline, .nav-ico-fill, button.mobile-compose,
-  button.mobile-compose.fab-hidden { transition: none !important; animation: none !important; }
+  button.mobile-compose.fab-hidden { animation: none !important; }
 }

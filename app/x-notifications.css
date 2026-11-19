@@ -43,4 +43,4 @@
   .x-notifications-list { padding-top:calc(44px + env(safe-area-inset-top)); }
   .x-notifications-empty { padding-top:calc(76px + env(safe-area-inset-top)); }
 }
-@media (prefers-reduced-motion:reduce) { .notification,.notification-settings,.notification-actions button,.notification-tabs > button { transition:none!important; scroll-behavior:auto!important; } }
+@media (prefers-reduced-motion:reduce) { .notification,.notification-settings,.notification-actions button,.notification-tabs > button { scroll-behavior:auto!important; } }
