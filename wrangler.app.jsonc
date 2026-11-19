@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "hacx",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "c982de56-c2e4-4f16-9d4d-56338661b400",
       "migrations_dir": "drizzle"
     }
   ],
