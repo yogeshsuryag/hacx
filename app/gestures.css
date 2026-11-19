@@ -20,15 +20,14 @@ html {
 .main-column {
   touch-action: pan-y pinch-zoom;
 }
-.main-column::before {
-  content: "↓";
+.pull-indicator {
   position: fixed;
   z-index: 30;
   top: calc(env(safe-area-inset-top) + 52px);
   left: 50%;
   pointer-events: none;
-  transform: translate(-50%, calc(var(--pull-refresh, 0px) - 40px));
-  opacity: var(--pull-opacity, 0);
+  transform: translate(-50%, -40px);
+  opacity: 0;
   transition: opacity 100ms ease;
   width: 32px;
   height: 32px;
@@ -42,8 +41,6 @@ html {
 .main-column { position: relative; overflow-x: clip; }
 .side-drawer { touch-action: pan-y; transition: transform .18s cubic-bezier(.2,.8,.2,1); }
 .side-drawer-layer.is-open .side-drawer.is-swiping { animation: none; transition: none; transform: translateX(var(--drawer-swipe, 0px)); }
-.main-column.pulling .screen-motion[data-active="true"],
-.main-column.pull-refreshing .screen-motion[data-active="true"] { transform: translateY(var(--pull-content, 0px)); }
 /* Back-swipe release uses the measured ROUND4 back curve/duration (200ms
    --ease-out). During the drag the transition is disabled below (1:1 tracking). */
 .main-column:not(.pulling):not(.pull-refreshing) .screen-motion[data-active="true"] { transition: transform var(--dur-back) var(--ease-out); }
@@ -55,7 +52,6 @@ html {
 .screen-motion[data-previous="true"] { visibility: hidden; position: absolute; inset: 0 auto auto 0; width: 100%; pointer-events: none; }
 .main-column.edge-swiping .screen-motion[data-active="true"],
 .main-column.home-swiping .screen-motion[data-active="true"] {
-  transform: translateX(var(--edge-swipe, var(--home-swipe, 0)));
   transition: none;
   animation: none;
 }
@@ -64,18 +60,26 @@ html {
   position: absolute;
   inset: 0 auto auto 0;
   width: 100%;
-  transform: translateX(calc(-30% + var(--edge-swipe, 0) * .3));
-  opacity: calc(.7 + (var(--edge-swipe, 0) / 1000));
 }
 .main-column.edge-swiping .screen-motion[data-active="true"] { animation: none; }
 .main-column.home-swiping .screen-motion[data-active="true"] {
-  transform: translateX(var(--home-swipe, 0));
   transition: none;
 }
-.main-column.home-swiping .home-feed-tabs > button.active::after {
-  transform: translateX(var(--home-swipe, 0)) scaleX(1);
-  transition: none;
+/* Continue the back slide from the finger's release point. The duration and
+   easing come from motion.css; only the starting translateX is supplied here. */
+.screen-motion[data-direction="pop"][data-outgoing="true"] { animation-name: screen-back-out-from; }
+@keyframes screen-back-out-from {
+  from { transform: translateX(var(--back-from, 0px)); }
+  to { transform: translateX(100%); }
 }
+.main-column.pulling .pull-indicator,
+.main-column.pull-refreshing .pull-indicator {
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: pull-spin .7s linear infinite;
+}
+.main-column::before { content: none; }
+.main-column::before { content: none !important; }
 .main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
 .main-column::before {
   content: "";

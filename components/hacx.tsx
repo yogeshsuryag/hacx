@@ -117,6 +117,7 @@ export default function Hacx({
     lastExploreState = useRef(exploreSearchState(initialView)),
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
+    pullIndicator = useRef<HTMLDivElement>(null),
     accountMenuRef = useRef<HTMLDivElement>(null),
     moreMenuRef = useRef<HTMLDivElement>(null),
     drawerTrigger = useRef<HTMLButtonElement>(null),
@@ -171,8 +172,15 @@ export default function Hacx({
     applyChrome(false);
   }, [applyChrome]);
   useEffect(() => {
-    let swipe: Swipe | null = null;
+    // The gesture visuals are written directly on the moved screens. Custom
+    // properties on .main-column would inherit into the whole retained feed and
+    // invalidate its style every frame.
+    type GestureSwipe = Swipe & { active?: HTMLElement | null; previous?: HTMLElement | null };
+    let swipe: GestureSwipe | null = null;
     let pull: PullRefresh | null = null;
+    // The pull target is resolved once per gesture too; a per-frame querySelector
+    // is unnecessary while the same Home screen is under the finger.
+    let pullActive: HTMLElement | null | undefined;
     let refreshing = false;
     previousY.current = window.scrollY;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -203,20 +211,57 @@ export default function Hacx({
       const column = main.current;
       if (!column) return;
       column.classList.remove("edge-swiping", "home-swiping");
-      column.style.removeProperty("--edge-swipe");
-      column.style.removeProperty("--home-swipe");
+      const active = swipe?.active;
+      const previous = swipe?.previous;
+      active?.style.removeProperty("transform");
+      active?.style.removeProperty("opacity");
+      previous?.style.removeProperty("transform");
+      previous?.style.removeProperty("opacity");
     };
     const clearSwipe = () => {
-      swipe = null;
+      // Reset while the cached nodes are still reachable; after a back the
+      // screen cache re-renders and data-active moves to the previous screen.
       resetSwipeVisuals();
+      swipe = null;
+    };
+    const clearBackFrom = (screen: HTMLElement) => {
+      screen.style.removeProperty("--back-from");
+      screen.style.removeProperty("animation-duration");
+    };
+    const swipeScreens = () => {
+      if (!swipe) return null;
+      if (swipe.active === undefined) {
+        const column = main.current;
+        swipe.active = column?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
+        swipe.previous = column?.querySelector<HTMLElement>('.screen-motion[data-previous="true"]') ?? null;
+      }
+      return swipe;
+    };
+    const resetPullVisuals = () => {
+      const indicator = pullIndicator.current;
+      if (indicator) {
+        indicator.style.transform = "translate(-50%, -40px)";
+        indicator.style.opacity = "0";
+      }
+      const active = pullActive ?? main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
+      // A horizontal Home swipe may own the active screen's transform.
+      if (active?.style.transform.startsWith("translateY(")) active.style.removeProperty("transform");
+    };
+    const setPullVisuals = (distance: number, opacity: number, content: number) => {
+      const indicator = pullIndicator.current;
+      if (indicator) {
+        indicator.style.transform = `translate(-50%, ${distance - 40}px)`;
+        indicator.style.opacity = String(opacity);
+      }
+      if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
+      if (pullActive) pullActive.style.transform = `translateY(${content}px)`;
     };
     const clearPull = () => {
       pull = null;
       main.current?.classList.remove("pulling");
       if (!refreshing) {
-        main.current?.style.setProperty("--pull-refresh", "0px");
-        main.current?.style.setProperty("--pull-content", "0px");
-        main.current?.style.setProperty("--pull-opacity", "0");
+        resetPullVisuals();
+        pullActive = undefined;
       }
     };
     const excludedEdgeTarget = (target: EventTarget | null) => {
@@ -230,8 +275,12 @@ export default function Hacx({
     };
     const down = (event: PointerEvent) => {
       if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || event.pointerType !== "touch" || finePointer.matches) return;
-      if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target)))
+      if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
+        // A release can cut the outgoing animation short; do not let a stale
+        // start offset survive into the next drag.
+        for (const screen of main.current?.querySelectorAll<HTMLElement>(".screen-motion") ?? []) clearBackFrom(screen);
         swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
+      }
     };
     const move = (event: PointerEvent) => {
       if (!swipe) return;
@@ -243,15 +292,23 @@ export default function Hacx({
         }
         const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
         if (progress) {
-          main.current?.classList.add("edge-swiping");
-          main.current?.style.setProperty("--edge-swipe", `${progress}px`);
+          const column = main.current;
+          const screens = swipeScreens();
+          if (column && !column.classList.contains("edge-swiping")) column.classList.add("edge-swiping");
+          if (screens?.active) screens.active.style.transform = `translateX(${progress}px)`;
+          if (screens?.previous) {
+            screens.previous.style.transform = `translateX(calc(-30% + ${progress * 0.3}px))`;
+            screens.previous.style.opacity = String(Math.min(1, 0.7 + progress / innerWidth * 0.3));
+          }
         } else {
           // Dragged back to the start (or beyond): no swipe progress to show.
           resetSwipeVisuals();
         }
       } else if (view.screen === "home" && Math.abs(swipe.current.x - swipe.start.x) > 10 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
-        main.current?.classList.add("home-swiping");
-        main.current?.style.setProperty("--home-swipe", `${swipe.current.x - swipe.start.x}px`);
+        const column = main.current;
+        const screens = swipeScreens();
+        if (column && !column.classList.contains("home-swiping")) column.classList.add("home-swiping");
+        if (screens?.active) screens.active.style.transform = `translateX(${swipe.current.x - swipe.start.x}px)`;
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
     const up = (event: PointerEvent) => {
@@ -260,6 +317,22 @@ export default function Hacx({
       const startX = swipe.start.x;
       try {
         if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
+          const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
+          const active = swipeScreens()?.active;
+          if (active) {
+            // Continue the back slide from where the finger let go instead of
+            // snapping to translateX(0) first; the remaining distance takes
+            // proportionally less time.
+            active.style.setProperty("--back-from", `${progress}px`);
+            active.style.animationDuration = `${Math.round(200 * (1 - progress / innerWidth)) + 80}ms`;
+            active.style.removeProperty("transform");
+            const clearWhenDone = (animation: AnimationEvent) => {
+              if (animation.target !== active || animation.animationName !== "screen-back-out-from") return;
+              clearBackFrom(active);
+              active.removeEventListener("animationend", clearWhenDone);
+            };
+            active.addEventListener("animationend", clearWhenDone);
+          }
           const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
           if (back) back.click();
           else history.back();
@@ -291,30 +364,31 @@ export default function Hacx({
     const touchStart = (event: TouchEvent) => {
       if (refreshing || drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || view.screen !== "home" || event.touches.length !== 1) return;
       const touch = event.touches[0];
-      pull = startPullRefresh(touch.clientX, touch.clientY, window.scrollY <= 2);
+      const started = startPullRefresh(touch.clientX, touch.clientY, window.scrollY <= 2);
+      if (started) {
+        pull = started;
+        pullActive = undefined;
+      }
     };
     const touchMove = (event: TouchEvent) => {
       if (!pull || event.touches.length !== 1) return;
       const touch = event.touches[0];
-      pull = movePullRefresh(pull, touch.clientX, touch.clientY, window.scrollY <= 2);
-      if (!pull) {
+      const moved = movePullRefresh(pull, touch.clientX, touch.clientY, window.scrollY <= 2);
+      if (!moved) {
         clearPull();
         return;
       }
+      pull = moved;
       const visuals = pullVisuals(pull.distance);
       main.current?.classList.add("pulling");
-      main.current?.style.setProperty("--pull-refresh", `${pull.distance}px`);
-      main.current?.style.setProperty("--pull-content", `${visuals.content}px`);
-      main.current?.style.setProperty("--pull-opacity", String(visuals.opacity));
+      setPullVisuals(pull.distance, visuals.opacity, visuals.content);
     };
     const touchEnd = () => {
       if (finishPullRefresh(pull)) {
         refreshing = true;
         clearPull();
         main.current?.classList.add("pull-refreshing");
-        main.current?.style.setProperty("--pull-refresh", "52px");
-        main.current?.style.setProperty("--pull-content", "52px");
-        main.current?.style.setProperty("--pull-opacity", "1");
+        setPullVisuals(52, 1, 52);
         dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
       } else {
         clearPull();
@@ -1117,6 +1191,7 @@ export default function Hacx({
           </div>
         </aside>
         <main id="main" tabIndex={-1} ref={main} className="main-column">
+          <div className="pull-indicator" aria-hidden="true" ref={pullIndicator} />
           {!online && (
             <div className="offline-banner">
               <WifiOff size={15} />
