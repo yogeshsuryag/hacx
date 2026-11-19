@@ -56,6 +56,7 @@ import { Notifications } from "@/components/notifications";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { ScreenCache } from "@/components/screen-cache";
 import { measureTab } from "@/components/tab-indicator";
+import { useNavDrag } from "@/hooks/use-nav-drag";
 import { Discussion } from "@/components/discussion";
 import { Reader } from "@/components/reader";
 import { PreferencesScreen, About } from "@/components/settings";
@@ -1339,6 +1340,20 @@ export default function Hacx({
     { id: "profile", label: "Profile", icon: UserRound },
   ];
   const activeIndex = Math.max(0, links.findIndex(({ id }) => id === view.screen));
+  // One navigation path for a tap and for a committed drag. A collapsed pill is
+  // still a single icon: the first tap only expands it.
+  const selectTab = useCallback((id: string) => {
+    if (document.documentElement.dataset.chrome === "hidden") {
+      expandChrome();
+      return;
+    }
+    if (view.screen === id) {
+      const atTop = window.scrollY <= 2;
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
+    } else nav({ screen: id });
+  }, [expandChrome, feed, nav, view.screen]);
+  const navDrag = useNavDrag({ ids: links.map(({ id }) => id), activeIndex, onSelect: selectTab });
   const previousNavIndex = useRef(activeIndex);
   const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
   const navMoved = useRef(false);
@@ -1496,6 +1511,11 @@ export default function Hacx({
         {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
+        ref={navDrag.ref}
+        onPointerDown={navDrag.onPointerDown}
+        onPointerMove={navDrag.onPointerMove}
+        onPointerUp={navDrag.onPointerUp}
+        onPointerCancel={navDrag.onPointerCancel}
         className="mobile-nav"
         aria-label="Mobile navigation"
         data-nav-dir={navMoved.current ? navDir : undefined}
@@ -1513,18 +1533,7 @@ export default function Hacx({
               aria-label={id === "explore" ? "Search" : label}
               aria-current={active ? "page" : undefined}
               className={active ? "active" : ""}
-              onClick={() => {
-                // A collapsed pill is a single icon: the first tap only expands.
-                if (document.documentElement.dataset.chrome === "hidden") {
-                  expandChrome();
-                  return;
-                }
-                if (active) {
-                  const atTop = window.scrollY <= 2;
-                  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-                  if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
-                } else nav({ screen: id });
-              }}
+              onClick={() => selectTab(id)}
               onFocus={() => {
                 if (document.documentElement.dataset.chrome === "hidden") expandChrome();
               }}
