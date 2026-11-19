@@ -175,3 +175,5 @@
   .home-feed-tabs { scroll-behavior: auto; }
   .home-new-posts { animation: none; transition: none; }
 }
+/* Infinite-scroll trigger (feed.tsx). Zero-size, never visible. */
+.feed-sentinel { height: 1px; margin-top: -1px; pointer-events: none; }

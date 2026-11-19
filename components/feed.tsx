@@ -6,7 +6,6 @@ import {
   UserRound,
   ArrowUpRight,
   SlidersHorizontal,
-  ChevronDown,
   Flame,
   ArrowUp,
   Hash,
@@ -118,6 +117,9 @@ function Feed({
   const lastPublication = useRef(publication),
     content = useRef({ data, social }),
     lastLoad = useRef<{ key: string; time: number } | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null),
+    requestedPage = useRef(-1),
+    loadInFlight = useRef(false);
   content.current = { data, social };
   const load = (index: number, fresh = false) => loadHomeFeed(feed, index, prefs.interests, followed, fresh);
   function countNew(fresh: HomeFeedPage) {
@@ -140,6 +142,7 @@ function Feed({
     ) return;
     const revalidating = lastLoad.current?.key === key;
     let active = true;
+    loadInFlight.current = true;
     setLoading(!revalidating);
     setError("");
     void load(revalidating ? 0 : page, refresh > 0 || revalidating)
@@ -162,16 +165,35 @@ function Feed({
         if (active) setError(e.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          loadInFlight.current = false;
+          setLoading(false);
+        }
         if (refresh > 0 && page === 0) dispatchEvent(new CustomEvent("hacx-feed-refreshed", { detail: { feed } }));
       });
     return () => {
       active = false;
+      loadInFlight.current = false;
     };
   }, [
     feed, page, refresh,
     prefs.interests.join(","), followed.join(","),
   ]);
+  // X-style infinite scroll: when the sentinel is within 1200px of the viewport
+  // bottom, request the next page exactly once per page.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || loading || error || !more || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      if (loadInFlight.current || requestedPage.current === page) return;
+      loadInFlight.current = true;
+      requestedPage.current = page;
+      setPage(page + 1);
+    }, { rootMargin: "0px 0px 1200px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, error, more, page, data.length, social.length]);
   useEffect(() => {
     let active = true;
     const check = () => {
@@ -191,6 +213,7 @@ function Feed({
     return () => { active = false; clearInterval(timer); };
   }, [feed, publication, prefs.interests.join(","), followed.join(",")]);
   const refreshNewPosts = () => {
+    requestedPage.current = -1;
     setPage(0);
     setRefresh((x) => x + 1);
     setNewCount(0);
@@ -257,6 +280,9 @@ function Feed({
             <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} />
           )}
           {(items.length > 0 || social.length > 0) && more && (
+            <div ref={sentinel} className="feed-sentinel" aria-hidden="true" />
+          )}
+          {(items.length > 0 || social.length > 0) && more && (
             <Loading
               label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"}
               inline
@@ -277,12 +303,6 @@ function Feed({
                 </button>
               }
             />
-          )}
-          {!loading && !error && more && (
-            <button className="load-more" onClick={() => setPage((x) => x + 1)}>
-              Show more stories
-              <ChevronDown size={16} />
-            </button>
           )}
       </>
     </>
