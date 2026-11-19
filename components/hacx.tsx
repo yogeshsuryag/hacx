@@ -526,6 +526,16 @@ export default function Hacx({
           // no mounted neighbour; the slide/spring paths do.
           const hasTarget = !!targetTab && (reduced.matches || !!pager?.neighbour);
           const decision = pagerDecision(dx, width, velocity, hasTarget);
+          // The neighbour pane mounts shortly after Home opens. Before then
+          // there is nothing to slide, so a committed drag switches tabs through
+          // the tap path, which slides the new pane in over the retained current
+          // one. Clear the dragged pane's inline transform so it springs back.
+          if (!reduced.matches && targetTab && !pager?.neighbour && pagerDecision(dx, width, velocity, true).commit) {
+            pager?.currentPane?.style.removeProperty("transform");
+            clearHomeIndicator(screen);
+            targetTab.click();
+            return;
+          }
           if (reduced.matches) {
             // Reduced motion: the drag moved no panes, so there is nothing to
             // settle. Past the distance threshold, switch with a plain fade.

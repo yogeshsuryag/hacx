@@ -164,8 +164,8 @@ test("feed loader spinner runs forever with a unique keyframe while loading", as
   await openApp(page);
   await expect(page.locator(".story:not(.story-detail)").first()).toBeVisible({ timeout: 15000 });
 
-  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
-  const spinner = page.locator(".hacx-feed-spinner");
+  await page.locator('.home-feed-pane[data-pane="current"] .feed-sentinel').scrollIntoViewIfNeeded();
+  const spinner = page.locator('.home-feed-pane[data-pane="current"] .hacx-feed-spinner');
   await expect(spinner).toBeVisible({ timeout: 5000 });
   // Let the first style recalc start the CSS animation before sampling it.
   await page.waitForTimeout(120);
@@ -201,7 +201,7 @@ test("feed loader spinner runs forever with a unique keyframe while loading", as
   const transformChanged = await page.evaluate(
     () =>
       new Promise<boolean>((resolve) => {
-        const el = document.querySelector(".hacx-feed-spinner")!;
+        const el = document.querySelector('.home-feed-pane[data-pane="current"] .hacx-feed-spinner')!;
         const before = getComputedStyle(el).transform;
         requestAnimationFrame(() =>
           requestAnimationFrame(() =>
@@ -244,8 +244,8 @@ test("reduced motion keeps the functional spinner turning at 1.5s", async ({ pag
   expect(tokens.durTab).toBe("150ms");
   expect(tokens.durPush).toBe("200ms");
 
-  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
-  const spinner = page.locator(".hacx-feed-spinner");
+  await page.locator('.home-feed-pane[data-pane="current"] .feed-sentinel').scrollIntoViewIfNeeded();
+  const spinner = page.locator('.home-feed-pane[data-pane="current"] .hacx-feed-spinner');
   await expect(spinner).toBeVisible({ timeout: 5000 });
   const state = await spinner.evaluate((el) => {
     const computed = getComputedStyle(el);
@@ -322,7 +322,7 @@ test("home feed loads the next page automatically on scroll (no Show more button
   await expect(stories.first()).toBeVisible({ timeout: 15000 });
   const before = await stories.count();
   await expect(page.getByRole("button", { name: "Show more stories" })).toHaveCount(0);
-  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
+  await page.locator('.home-feed-pane[data-pane="current"] .feed-sentinel').scrollIntoViewIfNeeded();
   await expect.poll(() => stories.count(), { timeout: 15000 }).toBeGreaterThan(before);
 });
 
@@ -358,7 +358,7 @@ test("infinite scroll requests each next page only once", async ({ page }) => {
   const stories = page.locator('.screen-motion[data-active="true"] .story:not(.story-detail)');
   await expect(stories.first()).toBeVisible({ timeout: 15000 });
   const before = await stories.count();
-  await page.locator(".feed-sentinel").scrollIntoViewIfNeeded();
+  await page.locator('.home-feed-pane[data-pane="current"] .feed-sentinel').scrollIntoViewIfNeeded();
   await expect.poll(() => stories.count(), { timeout: 15000 }).toBeGreaterThan(before);
 
   expect(requested.length).toBeGreaterThan(0);

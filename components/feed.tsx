@@ -125,8 +125,11 @@ export function HomeFeed({
       paneAnims.current.push(incoming.animate(frames, options));
       if (outgoingPane && !reduced) {
         const yOut = target - (scrollByTab.current.get(oldFeed) ?? target);
+        // The window is already scrolled to the incoming tab, so keep the
+        // outgoing pane at the same screen offset for every frame; otherwise
+        // it drifts vertically while sliding away when the two tabs differ.
         paneAnims.current.push(outgoingPane.animate([
-          { transform: "translate(0px, 0px)" },
+          { transform: `translate(0px, ${yOut}px)` },
           { transform: `translate(${-dir * 100}%, ${yOut}px)` },
         ], options));
       }

@@ -497,6 +497,7 @@ test.describe('touch navigation', () => {
     };
     await drag(300, 80);
     await expect(page.getByRole('tab', { name: 'New' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.home-feed-pane[data-pane="prev"][data-feed="foryou"]')).toHaveCount(1);
     await drag(80, 300);
     await expect(page.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
     await cdp.detach();

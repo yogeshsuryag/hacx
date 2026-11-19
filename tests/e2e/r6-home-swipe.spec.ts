@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
 const externalHnRequests: string[] = [];
 
-type PaneSample = { at: number; feed: string; role: string; x: number; visible: boolean };
+type PaneSample = { at: number; feed: string; role: string; x: number; y: number; visible: boolean };
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
@@ -14,7 +14,7 @@ async function openApp(page: Page) {
 
 async function installSampler(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __pager: { at: number; feed: string; role: string; x: number; visible: boolean }[]; __pagerOn: boolean };
+    const w = window as unknown as { __pager: PaneSample[]; __pagerOn: boolean };
     w.__pager = [];
     w.__pagerOn = true;
     const tick = () => {
@@ -28,6 +28,7 @@ async function installSampler(page: Page) {
             feed: pane.dataset.feed || '',
             role: pane.dataset.pane || '',
             x: style.transform === 'none' ? 0 : new DOMMatrixReadOnly(style.transform).m41,
+            y: style.transform === 'none' ? 0 : new DOMMatrixReadOnly(style.transform).m42,
             visible: style.visibility !== 'hidden' && style.display !== 'none',
           });
         }
@@ -215,6 +216,38 @@ test('tapping a tab slides the outgoing and incoming panes in opposite direction
 
     await expect.poll(() => paneX(page, 'current', 'new')).toBeLessThanOrEqual(1);
     await expect(page.locator('.home-feed-pane[data-pane="outgoing"]')).toHaveCount(0);
+  } finally {
+    await cdp.detach();
+  }
+});
+
+test('tapping a tab holds the outgoing pane at a constant vertical offset', async ({ page }) => {
+  await openApp(page);
+  await waitForNeighbours(page);
+  await page.evaluate(() => window.scrollTo(0, 800));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(700);
+  await installSampler(page);
+  // Slow only the browser's animation clock so the per-frame m42 sampler
+  // observes the outgoing pane throughout the whole slide.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });
+    const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
+    await latest.click();
+    await expect(latest).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(1400);
+
+    const samples = await readSamples(page);
+    // Only frames where the pane is actually sliding: once the animation ends
+    // its transform falls back to none (m42 = 0) for a frame before React drops
+    // the outgoing pane, which is not part of the outgoing slide.
+    const outgoing = samples.filter(sample => sample.role === 'outgoing' && sample.feed === 'foryou' && sample.x < -1 && sample.visible);
+    expect(outgoing.length, 'no outgoing pane frames sampled').toBeGreaterThan(0);
+    const firstY = outgoing[0].y;
+    for (let i = 1; i < outgoing.length; i++) {
+      expect(Math.abs(outgoing[i].y - firstY), `outgoing pane drifted vertically at frame ${i}: ${firstY} -> ${outgoing[i].y}`).toBeLessThanOrEqual(2);
+    }
   } finally {
     await cdp.detach();
   }
