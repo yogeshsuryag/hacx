@@ -1,6 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, type PullRefresh, type Swipe } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -150,12 +150,10 @@ export default function Hacx({
     // between listener callbacks, before React's delegated onClick.
     backClick = useRef(createBackClickTracker((fn) => { setTimeout(fn, 0); })),
     focusExplore = useRef(0),
-    // A committed Home tab swipe outlives the pointerup handler (exit, then a
-    // delayed enter). Keep its timers in a ref so the tab click's effect re-run
-    // cannot orphan them, and a new touch can always cancel a half-faded feed.
-    // The moved node is the active screen's .home-feed-pages, so the tab strip
-    // (and the underline) stay put while only the pages slide.
-    homeSwipeAnim = useRef<{ pages: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } | null>(null);
+    // A Home pager settle (commit or spring-back) outlives the pointerup
+    // handler. Keep its end handler here so a new pointerdown can jump it to
+    // the finished state instead of stacking two animations on the same panes.
+    homePagerSettle = useRef<{ finish: () => void } | null>(null);
   savedRef.current = saved;
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
@@ -182,7 +180,27 @@ export default function Hacx({
     // The gesture visuals are written directly on the moved screens. Custom
     // properties on .main-column would inherit into the whole retained feed and
     // invalidate its style every frame.
-    type GestureSwipe = Swipe & { active?: HTMLElement | null; previous?: HTMLElement | null };
+    type PaneTarget = { x: number; w: number };
+    type HomePager = {
+      tabs: HTMLElement[];
+      current: number;
+      target: number | null;
+      currentPane: HTMLElement | null;
+      neighbour: HTMLElement | null;
+      saved: number;
+      targetSaved: number;
+      yTarget: number;
+      from: PaneTarget | null;
+      to: PaneTarget | null;
+    };
+    type GestureSwipe = Swipe & {
+      active?: HTMLElement | null;
+      previous?: HTMLElement | null;
+      pages?: HTMLElement | null;
+      width?: number;
+      samples?: SwipeSample[];
+      pager?: HomePager;
+    };
     let swipe: GestureSwipe | null = null;
     let pull: PullRefresh | null = null;
     // The pull target is resolved once per gesture too; a per-frame querySelector
@@ -222,6 +240,15 @@ export default function Hacx({
       indicator?.style.removeProperty("transform");
       indicator?.style.removeProperty("width");
     };
+    const clearPagerVisuals = (pages: HTMLElement | null) => {
+      if (!pages) return;
+      for (const pane of pages.querySelectorAll<HTMLElement>(".home-feed-pane")) {
+        pane.style.removeProperty("transform");
+        pane.style.removeProperty("transition");
+        pane.style.removeProperty("opacity");
+      }
+      delete pages.dataset.paging;
+    };
     const resetSwipeVisuals = () => {
       const column = main.current;
       if (!column) return;
@@ -232,12 +259,8 @@ export default function Hacx({
       active?.style.removeProperty("opacity");
       previous?.style.removeProperty("transform");
       previous?.style.removeProperty("opacity");
-      // A Home swipe moves .home-feed-pages, not the screen: clear its inline
-      // visuals too so the spring-back transition starts from the finger.
-      const pages = active?.querySelector<HTMLElement>(".home-feed-pages");
-      pages?.style.removeProperty("transform");
-      pages?.style.removeProperty("opacity");
-      pages?.style.removeProperty("transition");
+      const pages = swipe?.pages ?? active?.querySelector<HTMLElement>(".home-feed-pages") ?? null;
+      clearPagerVisuals(pages);
       clearHomeIndicator(active ?? null);
     };
     const clearSwipe = () => {
@@ -246,18 +269,26 @@ export default function Hacx({
       resetSwipeVisuals();
       swipe = null;
     };
-    const cancelHomeSwipeAnim = () => {
-      const anim = homeSwipeAnim.current;
-      if (!anim) return;
-      clearTimeout(anim.enter);
-      if (anim.frame) cancelAnimationFrame(anim.frame);
-      clearTimeout(anim.cleanup);
-      const pages = anim.pages;
-      pages?.style.removeProperty("transition");
-      pages?.style.removeProperty("transform");
-      pages?.style.removeProperty("opacity");
-      clearHomeIndicator(pages?.closest<HTMLElement>(".screen-motion") ?? null);
-      homeSwipeAnim.current = null;
+    const settleHomeIndicator = (screen: HTMLElement | null, target: PaneTarget | null, duration: number) => {
+      const indicator = screen?.querySelector<HTMLElement>(".home-feed-tabs .tab-indicator");
+      if (!indicator) return;
+      indicator.style.transition = `transform ${duration}ms var(--ease-out), width ${duration}ms var(--ease-out)`;
+      if (target) {
+        indicator.style.transform = `translateX(${target.x}px)`;
+        indicator.style.width = `${target.w}px`;
+      } else {
+        indicator.style.removeProperty("transform");
+        indicator.style.removeProperty("width");
+      }
+    };
+    // A fresh pointerdown jumps any in-flight settle to its end state. The end
+    // handler is idempotent: it runs once either from transitionend, its timeout,
+    // or here, and always clears its own timer and settle registration.
+    const finishHomeSettle = () => {
+      const settle = homePagerSettle.current;
+      if (!settle) return;
+      homePagerSettle.current = null;
+      settle.finish();
     };
     // Read the live Home tab strip on the active screen: the selected index is
     // what a sideways swipe moves relative to, including with 3+ opt-in tabs.
@@ -346,9 +377,9 @@ export default function Hacx({
       return false;
     };
     const down = (event: PointerEvent) => {
-      // A fresh touch owns the screen now: drop any in-flight Home tab exit/enter
-      // so the feed cannot stay half-faded or offset from the previous commit.
-      cancelHomeSwipeAnim();
+      // A fresh touch owns the screen now: jump any in-flight Home pager settle
+      // to its end state so two gestures never stack on the same panes.
+      finishHomeSettle();
       if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || event.pointerType !== "touch" || finePointer.matches) return;
       if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
         // A release can cut the outgoing animation short; do not let a stale
@@ -357,12 +388,16 @@ export default function Hacx({
           clearBackFrom(screen);
           screen.style.removeProperty("transition-duration");
         }
-        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp } };
+        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp }, samples: [{ x: event.clientX, t: event.timeStamp }] };
       }
     };
     const move = (event: PointerEvent) => {
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      if (swipe.samples) {
+        swipe.samples.push({ x: event.clientX, t: event.timeStamp });
+        if (swipe.samples.length > 16) swipe.samples.shift();
+      }
       if (swipe.start.x <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks") {
         if (shouldAbandonEdgeSwipe(swipe)) {
           clearSwipe();
@@ -385,23 +420,59 @@ export default function Hacx({
       } else if (view.screen === "home" && Math.abs(swipe.current.x - swipe.start.x) > 10 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
         const column = main.current;
         const screens = swipeScreens();
+        const screen = screens?.active ?? null;
         const dx = swipe.current.x - swipe.start.x;
-        const { tabs, current } = homeTabs();
-        const target = current < 0 ? null : homeSwipeTarget(current, tabs.length, dx);
         if (column && !column.classList.contains("home-swiping")) column.classList.add("home-swiping");
-        // At the first/last tab there is no destination: resist the finger
-        // instead of dragging the feed 1:1 into nothing.
-        const x = target === null ? rubberBand(dx) : dx;
-        const pages = screens?.active?.querySelector<HTMLElement>(".home-feed-pages");
-        if (pages) pages.style.transform = `translateX(${x}px)`;
-        // The underline follows the finger between the current and target tabs.
-        // At a rubber-band edge there is no target, so leave it on the current tab.
-        if (target !== null && tabs[current] && tabs[target]) {
-          const strip = screens?.active?.querySelector<HTMLElement>(".home-feed-tabs");
+        if (!swipe.pages && screen) {
+          const pages = screen.querySelector<HTMLElement>(".home-feed-pages");
+          if (!pages) return;
+          // One width read per gesture; frames only write transforms.
+          swipe.pages = pages;
+          swipe.width = pages.getBoundingClientRect().width;
+        }
+        const pages = swipe.pages;
+        const width = swipe.width ?? 0;
+        if (!pages || !width) return;
+        if (!swipe.pager) {
+          const { tabs, current } = homeTabs();
+          if (current < 0 || !tabs[current]) return;
+          const target = homeSwipeTarget(current, tabs.length, dx);
+          const wantedFeed = target === null ? null : tabs[target]?.dataset.feed ?? null;
+          const currentPane = pages.querySelector<HTMLElement>('.home-feed-pane[data-pane="current"]');
+          const neighbour = wantedFeed
+            ? [...pages.querySelectorAll<HTMLElement>('.home-feed-pane[data-pane="next"], .home-feed-pane[data-pane="prev"]')]
+                .find((pane) => pane.dataset.feed === wantedFeed) ?? null
+            : null;
+          const strip = screen?.querySelector<HTMLElement>(".home-feed-tabs");
+          swipe.pager = {
+            tabs, current, target, currentPane, neighbour,
+            saved: Number(currentPane?.dataset.scrollY ?? 0),
+            targetSaved: Number(neighbour?.dataset.scrollY ?? 0),
+            yTarget: window.scrollY - Number(neighbour?.dataset.scrollY ?? 0),
+            from: strip ? measureTab(strip, tabs[current]) : null,
+            to: target !== null && strip ? measureTab(strip, tabs[target]) : null,
+          };
+          if (neighbour && !reduced.matches) pages.dataset.paging = "1";
+        }
+        const pager = swipe.pager;
+        if (!reduced.matches) {
+          if (pager.neighbour && pager.target !== null) {
+            // Left: current dx, neighbour dx + w. Right: current dx,
+            // neighbour dx - w. Both track the finger 1:1.
+            const x = dx + (dx < 0 ? width : -width);
+            pager.currentPane?.style.setProperty("transform", `translate3d(${dx}px, 0, 0)`);
+            pager.neighbour.style.setProperty("transform", `translate3d(${x}px, ${pager.yTarget}px, 0)`);
+          } else {
+            // At the first/last tab there is no destination: resist the finger.
+            pager.currentPane?.style.setProperty("transform", `translate3d(${rubberBand(dx)}px, 0, 0)`);
+          }
+        }
+        // The underline still follows the finger between the two tab labels.
+        if (pager.from && pager.to) {
+          const strip = screen?.querySelector<HTMLElement>(".home-feed-tabs");
           const indicator = strip?.querySelector<HTMLElement>(".tab-indicator");
           if (strip && indicator) {
-            const a = measureTab(strip, tabs[current]);
-            const b = measureTab(strip, tabs[target]);
+            const a = pager.from, b = pager.to;
             const p = Math.min(1, Math.abs(dx) / innerWidth);
             indicator.style.transition = "none";
             indicator.style.transform = `translateX(${a.x + (b.x - a.x) * p}px)`;
@@ -413,6 +484,7 @@ export default function Hacx({
     const up = (event: PointerEvent) => {
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      swipe.samples?.push({ x: event.clientX, t: event.timeStamp });
       const startX = swipe.start.x;
       try {
         if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
@@ -442,54 +514,75 @@ export default function Hacx({
           if (back) back.click();
           else history.back();
           if (previous) settleRevealedScreen(previous, settleMs);
-        } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > innerWidth * .2 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
+        } else if (view.screen === "home" && Math.abs(swipe.current.x - startX) > 10 && Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) {
           const dx = swipe.current.x - startX;
-          const screens = swipeScreens();
-          const { tabs, current } = homeTabs();
-          const target = current < 0 ? null : homeSwipeTarget(current, tabs.length, dx);
-          if (target === null || !tabs[target]) return;
-          const screen = screens?.active ?? null;
-          const pages = screen?.querySelector<HTMLElement>(".home-feed-pages") ?? null;
-          // 1. Opt the feed side out of its tap-enter, then switch the pill and
-          // start the new feed's fetch right away.
-          if (pages) pages.dataset.swipeCommit = "1";
-          tabs[target].click();
-          // The strip now marks the target selected: release the underline to
-          // the CSS transition so it carries from the finger to that tab.
-          clearHomeIndicator(screen);
-          if (!pages) return;
-          // clearSwipe() in finally must not strip the exit/enter styles we are
-          // about to write; the timers below own this element from here on.
-          if (swipe) swipe.active = null;
-          const dir = dx < 0 ? -1 : 1;
-          const exitMs = Math.round(80 + 120 * (1 - Math.abs(dx) / innerWidth));
-          const anim: { pages: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } = { pages };
-          homeSwipeAnim.current = anim;
-          // 2. Exit: keep sliding past the finger (never back toward 0) while
-          // the outgoing feed fades out. The shorter the remaining distance,
-          // the quicker the hand-off.
-          pages.style.transition = `transform ${exitMs}ms var(--ease-out), opacity ${exitMs}ms var(--ease-out)`;
-          pages.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .15)}px)`;
-          pages.style.opacity = "0";
-          anim.enter = window.setTimeout(() => {
-            // 3. Enter: park the same pages off the opposite edge with the new
-            // tab already rendered, then ease it in on the next frame.
-            pages.style.transition = "none";
-            pages.style.transform = `translateX(${-dir * 8}%)`;
-            pages.style.opacity = "0";
-            anim.frame = requestAnimationFrame(() => {
-              // Flush the off-screen start state so the enter transition begins
-              // there, not at the outgoing feed's position (a false reversal).
-              void pages.offsetWidth;
-              pages.style.transition = "transform 180ms var(--ease-out), opacity 180ms var(--ease-out)";
-              pages.style.removeProperty("transform");
-              pages.style.removeProperty("opacity");
-              anim.cleanup = window.setTimeout(() => {
-                pages.style.removeProperty("transition");
-                if (homeSwipeAnim.current === anim) homeSwipeAnim.current = null;
-              }, 200);
-            });
-          }, exitMs);
+          const pager = swipe.pager;
+          const pages = swipe.pages;
+          const screen = swipe.active ?? null;
+          const width = swipe.width ?? innerWidth;
+          const targetTab = pager?.target === null || pager?.target === undefined ? null : pager.tabs[pager.target] ?? null;
+          const velocity = swipeVelocity(swipe.samples ?? [], event.timeStamp);
+          // Reduced motion switches tab without a pane animation, so it needs
+          // no mounted neighbour; the slide/spring paths do.
+          const hasTarget = !!targetTab && (reduced.matches || !!pager?.neighbour);
+          const decision = pagerDecision(dx, width, velocity, hasTarget);
+          if (reduced.matches) {
+            // Reduced motion: the drag moved no panes, so there is nothing to
+            // settle. Past the distance threshold, switch with a plain fade.
+            if (decision.commit) {
+              if (pages) pages.dataset.pagerCommit = "1";
+              targetTab?.click();
+            }
+            clearPagerVisuals(pages ?? null);
+            clearHomeIndicator(screen);
+            return;
+          }
+          if (!pager || !pages || !pager.currentPane) return;
+          const currentPane = pager.currentPane;
+          const neighbour = pager.neighbour;
+          let timer = 0;
+          let finished = false;
+          const clearSettle = () => {
+            clearTimeout(timer);
+            neighbour?.removeEventListener("transitionend", onTransitionEnd);
+            homePagerSettle.current = null;
+          };
+          const onTransitionEnd = (event: TransitionEvent) => {
+            if (event.target !== neighbour || event.propertyName !== "transform") return;
+            finish();
+          };
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearSettle();
+            if (decision.commit) {
+              // The neighbour has reached the current tab's origin: hand over
+              // to HomeFeed, which restores this tab's scroll before paint.
+              pages.dataset.pagerCommit = "1";
+              targetTab?.click();
+              clearHomeIndicator(screen);
+            } else {
+              clearPagerVisuals(pages);
+              clearHomeIndicator(screen);
+            }
+          };
+          settleHomeIndicator(screen, decision.commit ? pager.to ?? pager.from : pager.from ?? pager.to, decision.duration);
+          currentPane.style.setProperty("transition", `transform ${decision.duration}ms var(--ease-out)`);
+          if (neighbour) neighbour.style.setProperty("transition", `transform ${decision.duration}ms var(--ease-out)`);
+          // Flush the dragged (or rubber-banded) positions before writing the
+          // end state so the transition starts exactly where the finger left it.
+          void pages.offsetWidth;
+          currentPane.style.setProperty("transform", `translate3d(${decision.commit ? decision.dir * width : 0}px, 0, 0)`);
+          if (neighbour) {
+            neighbour.style.setProperty("transform", `translate3d(${decision.commit ? 0 : -decision.dir * width}px, ${pager.yTarget}px, 0)`);
+            neighbour.addEventListener("transitionend", onTransitionEnd);
+          }
+          timer = window.setTimeout(finish, decision.duration + 50);
+          homePagerSettle.current = { finish };
+          // clearSwipe() in finally must not strip the settle visuals: the
+          // finish handler owns both panes and the underline from here on.
+          swipe.active = null;
+          swipe.pages = null;
         }
       } finally {
         // Below the threshold, removing the swiping visuals lets the active

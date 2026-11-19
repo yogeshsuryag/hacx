@@ -91,6 +91,8 @@
   transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
+/* Only the visible tab owns the floating "new posts" pill. */
+.home-feed-pane:not([data-pane="current"]) .home-new-posts { display: none; }
 .home-new-posts-avatars { display: flex; align-items: center; }
 .home-new-posts-avatars .avatar {
   width: 22px !important;

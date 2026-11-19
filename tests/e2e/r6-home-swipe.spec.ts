@@ -3,11 +3,68 @@ import { test, expect, type Page } from '@playwright/test';
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
 const externalHnRequests: string[] = [];
 
+type PaneSample = { at: number; feed: string; role: string; x: number; visible: boolean };
+
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto('/');
   await accountResponse;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible({ timeout: 15000 });
+}
+
+async function installSampler(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __pager: { at: number; feed: string; role: string; x: number; visible: boolean }[]; __pagerOn: boolean };
+    w.__pager = [];
+    w.__pagerOn = true;
+    const tick = () => {
+      if (!w.__pagerOn) return;
+      const pages = document.querySelector<HTMLElement>('.screen-motion[data-active="true"] .home-feed-pages');
+      if (pages) {
+        for (const pane of pages.querySelectorAll<HTMLElement>('.home-feed-pane[data-pane]')) {
+          const style = getComputedStyle(pane);
+          w.__pager.push({
+            at: performance.now(),
+            feed: pane.dataset.feed || '',
+            role: pane.dataset.pane || '',
+            x: style.transform === 'none' ? 0 : new DOMMatrixReadOnly(style.transform).m41,
+            visible: style.visibility !== 'hidden' && style.display !== 'none',
+          });
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+function readSamples(page: Page): Promise<PaneSample[]> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __pager: PaneSample[]; __pagerOn: boolean };
+    w.__pagerOn = false;
+    return w.__pager;
+  });
+}
+
+function paneX(page: Page, role: string, feed?: string) {
+  const selector = `.screen-motion[data-active="true"] .home-feed-pane[data-pane="${role}"]${feed ? `[data-feed="${feed}"]` : ''}`;
+  return page.locator(selector).evaluate((element) => {
+    const transform = getComputedStyle(element).transform;
+    return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+  });
+}
+
+async function drag(page: Page, cdp: import('playwright-core').CDPSession, fromX: number, toX: number, y = 320) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y }] });
+}
+
+async function release(cdp: import('playwright-core').CDPSession) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function waitForNeighbours(page: Page) {
+  await expect(page.locator('.home-feed-pages [data-pane="next"], .home-feed-pages [data-pane="prev"]').first()).toHaveCount(1);
 }
 
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
@@ -29,46 +86,25 @@ test.afterEach(() => {
   expect(externalHnRequests, `Unexpected external Hacker News requests: ${externalHnRequests.join(', ')}`).toEqual([]);
 });
 
-test('home swipe commits forward: the old feed keeps moving left, then a new feed enters from the right', async ({ page, browserName }) => {
+test('drag holds the current pane beside its neighbour and the strip stays put', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
   await openApp(page);
-  const forYou = page.locator('.home-feed-tabs [role="tab"][data-feed="foryou"]');
-  const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
-  await expect(forYou).toHaveAttribute('aria-selected', 'true');
-  await expect(latest).toHaveAttribute('aria-selected', 'false');
+  await waitForNeighbours(page);
+  const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs');
+  const pages = page.locator('.home-feed-pages');
+  const width = (await pages.boundingBox())!.width;
   const cdp = await page.context().newCDPSession(page);
   try {
-    // Install the per-frame sampler before the gesture: a round trip between
-    // touchMove and touchEnd can delay the release long enough to lose it.
-    await page.evaluate(() => {
-      const w = window as unknown as { __r6home: { at: number; x: number; opacity: number }[]; __r6homeOn: boolean };
-      w.__r6home = [];
-      w.__r6homeOn = true;
-      const tick = () => {
-        if (!w.__r6homeOn) return;
-        const pages = document.querySelector<HTMLElement>('.screen-motion[data-active="true"] .home-feed-pages');
-        if (pages) {
-          const style = getComputedStyle(pages);
-          const transform = style.transform;
-          w.__r6home.push({
-            at: performance.now(),
-            x: transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41,
-            opacity: Number(style.opacity),
-          });
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 320 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 320 }] });
+    await drag(page, cdp, 320, 170);
     await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
 
-    // The strip is fixed chrome: only the pages move, and the underline tracks
-    // the finger between For you's and Latest's label.
-    const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs');
+    const current = await paneX(page, 'current', 'foryou');
+    const next = await paneX(page, 'next', 'new');
+    expect(Math.abs(current + 150), `current pane at ${current}`).toBeLessThanOrEqual(25);
+    expect(Math.abs(next - (width - 150)), `next pane at ${next}, w=${width}`).toBeLessThanOrEqual(25);
+    expect(await page.locator('.home-feed-pane[data-pane="next"]').evaluate(el => getComputedStyle(el).visibility)).toBe('visible');
     expect(Math.abs((await strip.boundingBox())!.x)).toBeLessThanOrEqual(1);
+
     const indicatorX = () => strip.locator('.tab-indicator').evaluate(el => {
       const transform = getComputedStyle(el).transform;
       return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
@@ -83,120 +119,148 @@ test('home swipe commits forward: the old feed keeps moving left, then a new fee
     const during = await indicatorX();
     expect(during, `underline ${during} not between ${labelXs.forYou} and ${labelXs.latest}`).toBeGreaterThan(labelXs.forYou);
     expect(during).toBeLessThan(labelXs.latest);
-
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-
-    // The underline moves on release, before the feed finishes moving.
-    await expect(latest).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-    await expect(forYou).toHaveAttribute('aria-selected', 'false');
-    const latestX = await strip.evaluate((node) => {
-      const label = node.querySelector('[data-feed="new"] .tab-label')!;
-      return label.getBoundingClientRect().left - node.getBoundingClientRect().left + node.scrollLeft;
-    });
-    await expect.poll(async () => Math.abs((await indicatorX()) - latestX), { timeout: 700, intervals: [50] }).toBeLessThanOrEqual(2);
-    await page.waitForTimeout(600);
-
-    const samples = await page.evaluate(() => {
-      const w = window as unknown as { __r6home: { at: number; x: number; opacity: number }[]; __r6homeOn: boolean };
-      w.__r6homeOn = false;
-      return w.__r6home;
-    });
-
-    const dragEnd = samples.findIndex(sample => sample.x <= -138);
-    expect(dragEnd, 'the feed never followed the finger left').toBeGreaterThanOrEqual(0);
-    // Opacity only starts changing at release. Playwright's assertion/CDP round
-    // trip can delay touchEnd by hundreds of ms under a parallel run, so the
-    // first faded frame — not the last dragged frame — is the timing origin.
-    const release = samples.findIndex(sample => sample.opacity < .99);
-    expect(release, 'the outgoing feed never faded').toBeGreaterThanOrEqual(0);
-    const afterDrag = samples.slice(dragEnd);
-    const teleport = afterDrag.findIndex(sample => sample.x > 0);
-    const exit = teleport === -1 ? afterDrag : afterDrag.slice(0, teleport);
-    expect(exit.length, 'no outgoing frames were sampled').toBeGreaterThan(1);
-    // A committed swipe must never slide the old content back toward 0 first.
-    for (let i = 1; i < exit.length; i++) {
-      expect(exit[i].x, `outgoing feed reversed at frame ${i}: ${exit[i - 1].x} -> ${exit[i].x}`).toBeLessThanOrEqual(exit[i - 1].x + 2);
-    }
-    if (teleport !== -1) {
-      // The new feed starts just off the opposite edge (~8% of the 412px
-      // viewport = ~33px): a short fade/slide in, not a full-page pager whoosh.
-      expect(afterDrag[teleport].x).toBeGreaterThan(20);
-      expect(afterDrag[teleport].x).toBeLessThan(50);
-      const settled = afterDrag.slice(teleport).find(sample => Math.abs(sample.x) < 1 && sample.opacity > .99);
-      expect(settled, 'the feed never settled at identity and opacity 1').toBeDefined();
-      expect(settled!.at - samples[release].at).toBeLessThanOrEqual(700);
-    } else {
-      const settled = afterDrag.find(sample => Math.abs(sample.x) < 1 && sample.opacity > .99);
-      expect(settled, 'the feed never settled at identity and opacity 1').toBeDefined();
-    }
   } finally {
+    await release(cdp);
     await cdp.detach();
   }
 });
 
-test('home swipe right at the first tab resists and springs back without switching tabs', async ({ page, browserName }) => {
+test('released swipe commits without reversing the outgoing pane', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
   await openApp(page);
-  const forYou = page.locator('.home-feed-tabs [role="tab"][data-feed="foryou"]');
+  await waitForNeighbours(page);
+  await installSampler(page);
   const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
-  await expect(forYou).toHaveAttribute('aria-selected', 'true');
   const cdp = await page.context().newCDPSession(page);
-  const pages = page.locator('.screen-motion[data-active="true"] .home-feed-pages');
   try {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 320 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320, y: 320 }] });
-    await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
-    const drag = await pages.evaluate(element => (element as HTMLElement).style.transform);
-    const match = /^translateX\((-?[\d.]+)px\)$/.exec(drag);
-    expect(match, `unexpected drag transform: ${drag}`).not.toBeNull();
-    expect(Number(match![1])).toBeGreaterThan(0);
-    expect(Number(match![1])).toBeLessThanOrEqual(64);
+    await drag(page, cdp, 320, 170);
+    await release(cdp);
+    await expect(latest).toHaveAttribute('aria-selected', 'true', { timeout: 700 });
+    await expect(page.locator('.home-feed-pane[data-pane="current"][data-feed="new"]')).toHaveCount(1);
+    await expect.poll(() => paneX(page, 'current', 'new')).toBeLessThanOrEqual(1);
 
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page.locator('.main-column')).not.toHaveClass(/home-swiping/);
-    await expect(forYou).toHaveAttribute('aria-selected', 'true');
-    await expect(latest).toHaveAttribute('aria-selected', 'false');
-    expect(await pages.evaluate(element => (element as HTMLElement).style.transform)).toBe('');
-    await expect.poll(() => pages.evaluate(element => {
-      const transform = getComputedStyle(element).transform;
-      return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
-    })).toBe(true);
+    const samples = await readSamples(page);
+    const moved = samples.findIndex(sample => sample.feed === 'foryou' && sample.role === 'current' && sample.x <= -100);
+    expect(moved, 'the outgoing pane never followed the finger').toBeGreaterThanOrEqual(0);
+    const outgoing = samples.slice(moved).filter(sample => sample.feed === 'foryou' && sample.role === 'current' && sample.visible);
+    expect(outgoing.length, 'no outgoing pane frames sampled').toBeGreaterThan(0);
+    expect(outgoing[0].x).toBeLessThan(-100);
+    for (let i = 1; i < outgoing.length; i++) {
+      expect(outgoing[i].x, `outgoing pane reversed at frame ${i}: ${outgoing[i - 1].x} -> ${outgoing[i].x}`).toBeLessThanOrEqual(outgoing[i - 1].x + 2);
+    }
   } finally {
     await cdp.detach();
   }
 });
 
-test('tapping a tab plays a short enter on the feed pages', async ({ page }) => {
+test('a short slow drag springs both panes back', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
   await openApp(page);
-  const pages = page.locator('.screen-motion[data-active="true"] .home-feed-pages');
-  await expect(pages).toBeVisible();
-  // Sample from before the click: the 180ms enter can finish during a slow
-  // Playwright round trip, but a frame during it must see the animation.
-  await page.evaluate(() => {
-    const w = window as unknown as { __tapAnim: number; __tapOn: boolean };
-    w.__tapAnim = 0;
-    w.__tapOn = true;
-    const tick = () => {
-      if (!w.__tapOn) return;
-      const el = document.querySelector<HTMLElement>('.screen-motion[data-active="true"] .home-feed-pages');
-      if (el) w.__tapAnim = Math.max(w.__tapAnim, el.getAnimations().length);
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  await waitForNeighbours(page);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await drag(page, cdp, 320, 280);
+    await page.waitForTimeout(400);
+    await release(cdp);
+    await expect(page.locator('.home-feed-tabs [role="tab"][data-feed="foryou"]')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => paneX(page, 'current', 'foryou')).toBeLessThanOrEqual(1);
+    await expect(page.locator('.home-feed-pages')).not.toHaveAttribute('data-paging', /.*/);
+    const next = page.locator('.home-feed-pane[data-pane="next"][data-feed="new"]');
+    expect(await next.evaluate(el => getComputedStyle(el).visibility)).toBe('hidden');
+  } finally {
+    await cdp.detach();
+  }
+});
+
+test('right drag at the first tab resists and never reveals a previous pane', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
+  await openApp(page);
+  await waitForNeighbours(page);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await drag(page, cdp, 120, 320);
+    const current = await paneX(page, 'current', 'foryou');
+    expect(current).toBeGreaterThan(0);
+    expect(current).toBeLessThanOrEqual(64);
+    expect(await page.locator('.home-feed-pane[data-pane="prev"]').count()).toBe(0);
+    await release(cdp);
+    await expect(page.locator('.home-feed-tabs [role="tab"][data-feed="foryou"]')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => paneX(page, 'current', 'foryou')).toBeLessThanOrEqual(1);
+  } finally {
+    await cdp.detach();
+  }
+});
+
+test('tapping a tab slides the outgoing and incoming panes in opposite directions', async ({ page }) => {
+  await openApp(page);
+  await waitForNeighbours(page);
+  await installSampler(page);
+  // A loaded CI worker can stall the main thread for longer than the 260ms
+  // animation. Slow only the browser's animation clock so the per-frame m41
+  // sampler observes both panes mid-slide.
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.2 });
+    const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
+    await latest.click();
+    await expect(latest).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(1400);
+
+    const samples = await readSamples(page);
+    const outgoingFrame = samples.find(sample => sample.role === 'outgoing' && sample.feed === 'foryou' && sample.x < -1);
+    expect(outgoingFrame, 'no outgoing pane sliding left').toBeDefined();
+    const incomingFrame = samples.find(sample => sample.role === 'current' && sample.feed === 'new' && sample.x > 1 && sample.at <= outgoingFrame!.at + 150);
+    expect(incomingFrame, 'no incoming pane sliding in from the right in the first 150ms').toBeDefined();
+
+    await expect.poll(() => paneX(page, 'current', 'new')).toBeLessThanOrEqual(1);
+    await expect(page.locator('.home-feed-pane[data-pane="outgoing"]')).toHaveCount(0);
+  } finally {
+    await cdp.detach();
+  }
+});
+
+test('each tab restores its own scroll position across swipes', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
+  await openApp(page);
+  await waitForNeighbours(page);
+  await page.evaluate(() => window.scrollTo(0, 800));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(700);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await drag(page, cdp, 320, 170);
+    await release(cdp);
+    await expect(page.locator('.home-feed-tabs [role="tab"][data-feed="new"]')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(40);
+
+    await waitForNeighbours(page);
+    await expect(page.locator('.home-feed-pane[data-pane="prev"][data-feed="foryou"]')).toHaveCount(1);
+    await drag(page, cdp, 120, 320);
+    await release(cdp);
+    await expect(page.locator('.home-feed-tabs [role="tab"][data-feed="foryou"]')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(760);
+  } finally {
+    await cdp.detach();
+  }
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('the drag moves no panes but still switches tabs on release', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
+    await openApp(page);
+    await installSampler(page);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await drag(page, cdp, 320, 170);
+      await expect(page.locator('.main-column')).toHaveClass(/home-swiping/);
+      await release(cdp);
+      const during = (await readSamples(page)).filter(sample => Math.abs(sample.x) > 1);
+      expect(during, 'panes moved during a reduced-motion drag').toEqual([]);
+      await expect(page.locator('.home-feed-tabs [role="tab"][data-feed="new"]')).toHaveAttribute('aria-selected', 'true', { timeout: 700 });
+    } finally {
+      await cdp.detach();
+    }
   });
-  const latest = page.locator('.home-feed-tabs [role="tab"][data-feed="new"]');
-  await latest.click();
-  await expect(latest).toHaveAttribute('aria-selected', 'true');
-  await page.waitForTimeout(300);
-  // A tap (unlike a swipe commit) starts an enter on the wrapper itself.
-  const maxAnim = await page.evaluate(() => {
-    const w = window as unknown as { __tapAnim: number; __tapOn: boolean };
-    w.__tapOn = false;
-    return w.__tapAnim;
-  });
-  expect(maxAnim, 'tap should animate the pages').toBeGreaterThan(0);
-  await expect.poll(() => pages.evaluate(el => {
-    const transform = getComputedStyle(el).transform;
-    return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;
-  })).toBe(true);
 });
