@@ -1,0 +1,86 @@
+/* Round 13 — desktop pointer states. Every rule here is gated to a real mouse
+   so touch devices keep the existing tap feedback exactly as before. */
+@media (hover: hover) and (pointer: fine) {
+  /* Action rows keep their 44px hit boxes; the tint belongs to the icon, not
+     to the full-width button (18px glyph + 8px ring = a 34px X-style circle). */
+  .story:not(.story-detail) .story-actions > button:hover,
+  .story:not(.story-detail) .story-actions-end > button:hover,
+  .x-detail .story-detail .story-actions > button:hover,
+  .x-detail .story-detail .story-actions-end > button:hover,
+  .x-detail .comment-actions button:hover {
+    background: transparent;
+  }
+
+  .story:not(.story-detail) .story-actions > button > svg,
+  .story:not(.story-detail) .story-actions > button > .pop-icon,
+  .story:not(.story-detail) .story-actions-end > button > svg,
+  .story:not(.story-detail) .story-actions-end > button > .pop-icon,
+  .x-detail .story-detail .story-actions > button > svg,
+  .x-detail .story-detail .story-actions > button > .pop-icon,
+  .x-detail .story-detail .story-actions-end > button > svg,
+  .x-detail .story-detail .story-actions-end > button > .pop-icon,
+  .x-detail .comment-actions button > svg,
+  .x-detail .comment-actions button > .pop-icon {
+    position: relative;
+    transition:
+      background-color 150ms ease,
+      box-shadow 150ms ease,
+      color 150ms ease,
+      transform 160ms var(--ease-out);
+  }
+
+  /* Reply — blue circle on the glyph, blue count outside it. */
+  .story:not(.story-detail) .story-actions > button:first-child:hover > svg,
+  .x-detail .story-detail .story-actions > button:first-child:hover > svg,
+  .x-detail .comment-actions button[aria-label="Reply"]:hover > svg {
+    background-color: rgba(29, 155, 240, 0.1);
+    box-shadow: 0 0 0 8px rgba(29, 155, 240, 0.1);
+    border-radius: 50%;
+    color: #1d9bf0;
+  }
+  .story:not(.story-detail) .story-actions > button:first-child:hover > span,
+  .x-detail .story-detail .story-actions > button:first-child:hover > span {
+    color: #1d9bf0;
+  }
+
+  /* Upvote — orange circle; the roll/count follows the same accent. */
+  .story:not(.story-detail) .story-actions > button[data-kbd="vote"]:hover > .pop-icon,
+  .x-detail .story-detail .story-actions > button[data-kbd="vote"]:hover > .pop-icon,
+  .x-detail .comment-actions button[data-kbd="vote"]:hover > .pop-icon {
+    background-color: color-mix(in srgb, var(--orange) 10%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 10%, transparent);
+    border-radius: 50%;
+    color: var(--orange);
+  }
+  .story:not(.story-detail) .story-actions > button[data-kbd="vote"]:hover .count-roll,
+  .x-detail .story-detail .story-actions > button[data-kbd="vote"]:hover .count-roll {
+    color: var(--orange);
+  }
+
+  /* Bookmark — orange; Share — blue. Both are icon-only in the end group. */
+  .story:not(.story-detail) .story-actions-end > button[aria-label*="Bookmark"]:hover > .pop-icon,
+  .x-detail .story-detail .story-actions-end > button[aria-label*="Bookmark"]:hover > .pop-icon {
+    background-color: color-mix(in srgb, var(--orange) 10%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 10%, transparent);
+    border-radius: 50%;
+    color: var(--orange);
+  }
+  .story:not(.story-detail) .story-actions-end > button[aria-label="Share post"]:hover > svg,
+  .x-detail .story-detail .story-actions-end > button[aria-label="Share post"]:hover > svg,
+  .x-detail .comment-actions button[aria-label="Share reply"]:hover > svg {
+    background-color: rgba(29, 155, 240, 0.1);
+    box-shadow: 0 0 0 8px rgba(29, 155, 240, 0.1);
+    border-radius: 50%;
+    color: #1d9bf0;
+  }
+
+  /* The rest of the desktop chrome already matches X; fill in the one control
+     that had no pointer feedback and keep the active nav icon solid. */
+  .home-tabs-customize:hover {
+    border-radius: 50%;
+    background: var(--hover);
+  }
+  .nav-item.active svg {
+    fill: currentColor;
+  }
+}

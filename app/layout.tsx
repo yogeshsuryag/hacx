@@ -20,6 +20,7 @@ import "./x-splash.css";
 import "./x-rail.css";
 import "./x-desktop.css";
 import { SplashHandoff } from "@/components/splash";
+import "./x-hover.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

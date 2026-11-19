@@ -137,7 +137,16 @@ export function MenuPopover({ close, closing, children, role = "menu", label, cl
    paths (backdrop, Escape, item activation) go through the same close(). */
 export function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
   const [closing, setClosing] = useState(false);
-  const close = useCallback(() => {
+  // Owners focus() the trigger when a sheet closes. Remember whether the
+  // dismissal came from a pointer so that return focus can opt out of the
+  // focus ring; keyboard dismissal still gets one. React passes the MouseEvent
+  // when close is used directly as onClick; pointer clicks have detail > 0
+  // while keyboard-activated clicks have detail 0.
+  const pointerClosed = useRef(false);
+  const close = useCallback((source?: unknown) => {
+    if (source === true || (typeof source === "object" && source !== null && "detail" in source && (source as { detail: number }).detail > 0)) {
+      pointerClosed.current = true;
+    }
     if (closing) return;
     setClosing(true);
     window.setTimeout(() => { setOpen(false); setClosing(false); }, 180);
@@ -147,7 +156,7 @@ export function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
     else { setClosing(false); setOpen(true); }
   }, [open, close, setOpen]);
   const show = useCallback(() => { setClosing(false); setOpen(true); }, [setOpen]);
-  return { closing, close, toggle, show };
+  return { closing, close, pointerClosed, toggle, show };
 }
 
 const POP_BURST_ANGLES = [0, 60, 120, 180, 240, 300];
