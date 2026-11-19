@@ -1,6 +1,5 @@
 "use client";
 import { Activity, useState, useEffect, useRef, useLayoutEffect } from "react";
-import { createPortal } from "react-dom";
 import {
   Search,
   UserRound,
@@ -23,7 +22,7 @@ import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, SocialPost } from "@/components/stories";
+import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 
 export function HomeFeed({
   feed,
@@ -323,21 +322,25 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
   const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
   const lastFocusToken = useRef(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const sheet = useMenuSheet(sheetOpen, setSheetOpen);
+  const hadSheetOpen = useRef(false);
   // A temporary deep-linked feed must never reach the persisted list.
   const sheetTabs = tabs.filter((tab) => tab === "foryou" || tab === "new" || OPTIONAL_HOME_TABS.includes(tab));
-  const closeSheet = () => {
-    setSheetOpen(false);
-    requestAnimationFrame(() => customizeRef.current?.focus({ preventScroll: true }));
-  };
   const openSheet = () => {
     // A sheet is chrome-visible: expand the collapsed nav before it opens.
     dispatchEvent(new Event("hacx-chrome-expand"));
     setSheetOpen(true);
   };
   useEffect(() => {
-    if (!sheetOpen) return;
+    if (!sheetOpen) {
+      if (!hadSheetOpen.current) return;
+      hadSheetOpen.current = false;
+      const frame = requestAnimationFrame(() => customizeRef.current?.focus({ preventScroll: true }));
+      return () => cancelAnimationFrame(frame);
+    }
+    hadSheetOpen.current = true;
     const frame = requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".home-tab-option input:not(:disabled)")?.focus({ preventScroll: true }));
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeSheet(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") sheet.close(); };
     document.addEventListener("keydown", onKey);
     return () => { cancelAnimationFrame(frame); document.removeEventListener("keydown", onKey); };
   }, [sheetOpen]);
@@ -413,25 +416,22 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
       ><Plus size={18} aria-hidden="true" /></button>
       <span className="tab-indicator" aria-hidden="true" />
     </div>
-    {sheetOpen && createPortal(<div onPointerDown={event => event.stopPropagation()}>
-      <div className="menu-sheet-backdrop" aria-hidden="true" onClick={closeSheet} />
-      <div className="popover menu-sheet home-tabs-sheet" role="dialog" aria-label="Customize your tabs">
-        <h2 className="home-tabs-sheet-title">Customize your tabs</h2>
-        {(["foryou", "new", ...OPTIONAL_HOME_TABS] as FeedName[]).map((id) => (
-          <label className="home-tab-option" key={id} data-locked={id === "foryou" || undefined}>
-            <input
-              type="checkbox"
-              checked={tabs.includes(id)}
-              disabled={id === "foryou"}
-              onChange={() => onTabsChange(toggleHomeTab(sheetTabs, id))}
-            />
-            <span>{HOME_TAB_LABELS[id]}</span>
-            {tabs.includes(id) && <Check size={18} aria-hidden="true" />}
-          </label>
-        ))}
-        <button className="home-tabs-sheet-done" onClick={closeSheet}>Done</button>
-      </div>
-    </div>, document.body)}
+    {sheetOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" label="Customize your tabs" className="home-tabs-sheet">
+      <h2 className="home-tabs-sheet-title">Customize your tabs</h2>
+      {(["foryou", "new", ...OPTIONAL_HOME_TABS] as FeedName[]).map((id) => (
+        <label className="home-tab-option" key={id} data-locked={id === "foryou" || undefined}>
+          <input
+            type="checkbox"
+            checked={tabs.includes(id)}
+            disabled={id === "foryou"}
+            onChange={() => onTabsChange(toggleHomeTab(sheetTabs, id))}
+          />
+          <span>{HOME_TAB_LABELS[id]}</span>
+          {tabs.includes(id) && <Check size={18} aria-hidden="true" />}
+        </label>
+      ))}
+      <button className="home-tabs-sheet-done" onClick={sheet.close}>Done</button>
+    </MenuPopover>}
   </>;
 }
 

@@ -42,14 +42,14 @@
 .explore-trend-row:active { background: var(--hover); }
 .explore-trend-menu { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
 .explore-trend-menu .icon-button { min-width: 44px; min-height: 44px; color: var(--muted); }
-.explore-sheet-backdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; background: #0008; }
-.explore-filter-sheet { width: 100%; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: var(--panel); color: var(--text); box-shadow: var(--shadow); animation: explore-sheet-in var(--dur-sheet-in) var(--ease-emph); }
+/* The shared .menu-sheet supplies the backdrop, radius and slide/exit/drag;
+   only the roomier filter padding differs. */
+.popover.menu-sheet.explore-filter-sheet { padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }
 .explore-sheet-heading { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 17px; }
 .explore-filter-sheet .search-controls { display: grid; gap: 14px; padding: 12px 0 0; border: 0; }
 .explore-filter-sheet .search-controls select { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); }
 .explore-filter-sheet .segmented { display: flex; width: 100%; }
 .explore-filter-sheet .segmented button { min-height: 44px; flex: 1; }
-@keyframes explore-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 [data-theme="dark"] .explore-search .search-field { background: #202327; }
 @media (max-width: 600px) {
   body:has(.explore-screen) .mobile-topbar > strong,
@@ -68,6 +68,4 @@
   .explore-tabs { top: calc(54px + env(safe-area-inset-top)); }
   .explore-screen { padding-top: calc(54px + env(safe-area-inset-top)); }
   .explore-screen > .section-label { margin-top: 0; }
-  .explore-filter-sheet { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
-@media (prefers-reduced-motion: reduce) { .explore-filter-sheet { animation: none; } }
