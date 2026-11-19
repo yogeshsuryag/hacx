@@ -1,12 +1,26 @@
 "use client";
-import React, { useState, useEffect, useRef, useLayoutEffect, memo } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect, memo, useId, useMemo } from "react";
 import { Search, X, RefreshCw, WifiOff } from "lucide-react";
-import BoringAvatar from "boring-avatars";
+import { Style, Avatar as DiceBearAvatar } from "@dicebear/core";
+import marbles from "@dicebear/styles/marbles.json" with { type: "json" };
 import { plain, safeUrl } from "@/lib/hn";
 
-// Hacx orange, apricot, cream, deep teal, slate. Boring Avatars picks from
-// this palette by name, so a username always renders the same marble.
-const AVATAR_PALETTE = ["#EF622D", "#FFB38A", "#FDE6C8", "#2E8A88", "#33415C"];
+const MARBLES = new Style(marbles);
+// topProbability 0 = never draw the hat/hair "top"; scale+translateY centre the
+// sphere so it fills the round .avatar frame.
+const MARBLE_OPTIONS = { topProbability: 0, scale: 1.38, translateY: -8.3 } as const;
+const marbleCache = new Map<string, string>();
+
+export function marbleSvg(seed: string): string {
+  const cached = marbleCache.get(seed);
+  if (cached) return cached;
+  const svg = new DiceBearAvatar(MARBLES, { seed, ...MARBLE_OPTIONS })
+    .toString()
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<metadata[\s\S]*?<\/metadata>/g, "");
+  marbleCache.set(seed, svg);
+  return svg;
+}
 
 export const Avatar = memo(function Avatar({
   name = "hn",
@@ -18,6 +32,14 @@ export const Avatar = memo(function Avatar({
   onClick?: () => void;
 }) {
   const Tag = onClick ? "button" : "span";
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const svg = useMemo(() => {
+    const prefix = `-${uid}-`;
+    return marbleSvg(name)
+      .replace(/id="([^"]+)"/g, `id="${prefix}$1"`)
+      .replace(/url\(#([^)]+)\)/g, `url(#${prefix}$1)`)
+      .replace(/href="#([^"]+)"/g, `href="#${prefix}$1"`);
+  }, [name, uid]);
   return (
     <Tag
       className="avatar"
@@ -25,16 +47,7 @@ export const Avatar = memo(function Avatar({
       onClick={onClick}
       aria-label={onClick ? `View ${name}'s profile` : undefined}
     >
-      <BoringAvatar
-        variant="marble"
-        name={name}
-        colors={AVATAR_PALETTE}
-        size="100%"
-        square
-        title={false}
-        className="avatar-marble"
-        aria-hidden="true"
-      />
+      <span className="avatar-marble" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
     </Tag>
   );
 });

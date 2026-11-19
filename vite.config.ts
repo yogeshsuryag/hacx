@@ -1,5 +1,6 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
+import { resolve } from "node:path";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
 
@@ -42,6 +43,22 @@ export default defineConfig(async ({ command }) => {
         : {}),
     },
     plugins: [
+      // The Marbles definition is fixed and trusted, so skip DiceBear's
+      // generated JSON-schema validators in the client bundle (unit tests
+      // still bundle the real validators to validate the options).
+      {
+        name: "dicebear-validator-stub",
+        enforce: "pre",
+        resolveId(source: string, importer: string | undefined) {
+          if (
+            importer?.includes("@dicebear/core") &&
+            (source.endsWith("/Validator/StyleValidator.js") ||
+              source.endsWith("/Validator/OptionsValidator.js"))
+          ) {
+            return resolve(process.cwd(), "lib/dicebear-validator-stub.ts");
+          }
+        },
+      },
       vinext(),
       ...sitePlugins,
       cloudflare({

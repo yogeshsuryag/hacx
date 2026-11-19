@@ -1,27 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-const PALETTE = ["#EF622D", "#FFB38A", "#FDE6C8", "#2E8A88", "#33415C"];
-const BORING_DEFAULTS = ["#92A1C6", "#146A7C", "#F0AB3D", "#C271B4", "#C20D90"];
+const marblesDefinition = JSON.parse(
+  readFileSync(
+    resolve(root, "node_modules/@dicebear/styles/dist/marbles.min.json"),
+    "utf8",
+  ),
+);
+const TOP_VARIANTS = Object.keys(marblesDefinition.components.top.variants) as string[];
 
 type AvatarModule = {
   Avatar: (props: { name?: string; size?: number; onClick?: () => void }) => unknown;
+  marbleSvg: (seed: string) => string;
   createElement: (type: unknown, props?: unknown, ...children: unknown[]) => unknown;
   renderToStaticMarkup: (element: unknown) => string;
 };
 
 // Node runs the unit tests as plain .ts files, but Avatar lives in a .tsx file
-// with JSX and the "@/..." alias. Bundle it once with esbuild (already a Vite
-// dependency, so no new package) and render it with react-dom/server.
+// with JSX, an import attribute and the "@/..." alias. Bundle it once with
+// esbuild (already a Vite dependency, so no new package) and render with
+// react-dom/server. The real DiceBear validators are used here, so the options
+// are validated even though the browser bundle stubs them.
 async function loadAvatar(): Promise<AvatarModule> {
   const result = await build({
     stdin: {
-      contents: `export { Avatar } from "./components/common.tsx";
+      contents: `export { Avatar, marbleSvg } from "./components/common.tsx";
 export { createElement } from "react";
 export { renderToStaticMarkup } from "react-dom/server";`,
       resolveDir: root,
@@ -43,12 +51,13 @@ export { renderToStaticMarkup } from "react-dom/server";`,
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`) as Promise<AvatarModule>;
 }
 
-// Boring Avatars uses React useId for its mask/filter ids. Strip those so the
-// comparison checks only the name-derived marble, not per-instance ids.
+// Per-instance ids are prefixed with useId, so normalise them before comparing
+// the markup of two otherwise identical avatars.
 function withoutInstanceIds(markup: string) {
   return markup
-    .replace(/id="(?:filter_)?[^"]+"/g, 'id="ID"')
-    .replace(/url\(#(?:filter_)?[^)]+\)/g, "url(#ID)");
+    .replace(/id="[^"]+"/g, 'id="ID"')
+    .replace(/url\(#[^)]+\)/g, "url(#ID)")
+    .replace(/href="#[^"]+"/g, 'href="#ID"');
 }
 
 function render(m: AvatarModule, name: string) {
@@ -57,33 +66,48 @@ function render(m: AvatarModule, name: string) {
 
 test("the same username renders an identical marble, different names do not", async () => {
   const m = await loadAvatar();
+  assert.equal(m.marbleSvg("pcomp"), m.marbleSvg("pcomp"));
+  assert.notEqual(m.marbleSvg("pcomp"), m.marbleSvg("craigmart"));
   assert.equal(withoutInstanceIds(render(m, "pcomp")), withoutInstanceIds(render(m, "pcomp")));
   assert.notEqual(withoutInstanceIds(render(m, "pcomp")), withoutInstanceIds(render(m, "craigmart")));
 });
 
-test("marble is an inline SVG in the Hacx palette with no letter text", async () => {
+test("Marbles generation has no top variant, no text, and no generator markup", async () => {
+  const m = await loadAvatar();
+  for (const seed of ["pcomp", "craigmart", "alice", "hn", "a", "1", "user-42"]) {
+    const svg = m.marbleSvg(seed);
+    assert.match(svg, /^<svg /);
+    assert.doesNotMatch(svg, /<!--/, "generator comment stripped");
+    assert.doesNotMatch(svg, /<metadata/, "metadata block stripped");
+    assert.doesNotMatch(svg, /<text[\s>]/i, "no SVG text element");
+    assert.equal(svg.replace(/<[^>]*>/g, "").trim(), "", "no letter text nodes");
+    for (const variant of TOP_VARIANTS) {
+      assert.doesNotMatch(
+        svg,
+        new RegExp(`top-${variant}-`),
+        `top variant ${variant} is never drawn`,
+      );
+    }
+    assert.doesNotMatch(svg, /\bid="top-/, "no top component id");
+  }
+  assert.ok(TOP_VARIANTS.length > 0, "checked the real Marbles top variants");
+});
+
+test("the inline marble is decorative and lives in the avatar span", async () => {
   const m = await loadAvatar();
   for (const name of ["pcomp", "craigmart"]) {
     const source = render(m, name);
-    assert.match(source, /<svg[^>]*class="avatar-marble"/, "inline SVG carries the marble class");
-    assert.match(source, /aria-hidden="true"/, "decorative SVG is hidden from assistive tech");
-    assert.match(source, /<feGaussianBlur/, "marble blurs its colour layers by design");
-    assert.doesNotMatch(source, /<text[\s>]/i, "no SVG text element");
+    assert.match(source, /^<span class="avatar"/, "existing avatar frame kept");
+    assert.match(
+      source,
+      /<span class="avatar-marble" aria-hidden="true"><svg/,
+      "decorative span wraps the inline SVG",
+    );
     assert.doesNotMatch(source, /<title[\s>]/i, "no SVG title text");
-    assert.equal(source.replace(/<[^>]*>/g, "").trim(), "", "no letter text nodes");
-
-    const fills = [...source.matchAll(/fill="(#[0-9A-Fa-f]{6})"/g)].map((match) => match[1]);
-    assert.ok(fills.length >= 4, "mask and marble layers are filled");
-    for (const fill of fills) {
-      // The clipping mask is white; every visible marble colour is our palette.
-      assert.ok(fill === "#FFFFFF" || PALETTE.includes(fill.toUpperCase()), `unexpected fill ${fill}`);
-      assert.ok(!BORING_DEFAULTS.includes(fill.toUpperCase()), `default palette leaked: ${fill}`);
-    }
-    assert.ok(fills.some((fill) => PALETTE.includes(fill.toUpperCase())), "palette colours are used");
   }
 });
 
-test("mask/filter ids are unique per instance and a click keeps the accessible name", async () => {
+test("svg ids are unique per instance and a click keeps the accessible name", async () => {
   const m = await loadAvatar();
   const list = m.renderToStaticMarkup(
     m.createElement(
@@ -94,17 +118,12 @@ test("mask/filter ids are unique per instance and a click keeps the accessible n
     ),
   );
   const ids = [...list.matchAll(/id="([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(ids.length >= 4, "each marble has a mask and a filter id");
+  assert.ok(ids.length >= 6, "each marble carries several ids");
   assert.equal(new Set(ids).size, ids.length, "no id collisions in a list");
-  const refs = [...list.matchAll(/url\(#([^)]+)\)/g)].map((match) => match[1]);
-  assert.ok(refs.length >= 6, "each marble references its mask and both blurred layers");
+  const refs = [...list.matchAll(/(?:url\(#|href="#)([^)"]+)/g)].map((match) => match[1]);
+  assert.ok(refs.length > 0, "marble references its defs");
   for (const ref of refs) assert.ok(ids.includes(ref), `dangling id reference ${ref}`);
-  // The filter id is reused by the two blurred paths within one marble, but
-  // the mask id is per instance, so no two marbles share a clipping mask.
-  const masks = refs.filter((ref) => !ref.startsWith("filter_"));
-  assert.equal(masks.length, 2, "one mask reference per instance");
-  assert.equal(new Set(masks).size, masks.length, "no mask shared between instances");
-  assert.equal((list.match(/aria-hidden="true"/g) || []).length, 2, "both SVGs are decorative");
+  assert.equal((list.match(/class="avatar-marble" aria-hidden="true"/g) || []).length, 2, "both SVGs are decorative");
 
   const button = m.renderToStaticMarkup(
     m.createElement(m.Avatar, { name: "alice", onClick: () => {} }),
