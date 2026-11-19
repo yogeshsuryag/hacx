@@ -21,6 +21,7 @@ import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
+import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost } from "@/components/stories";
 
@@ -350,9 +351,8 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
     const frame = requestAnimationFrame(() => tabRefs.current.get(feed)?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [active, focusToken, feed]);
-  // Keep the selected pill in view. The active tab is its own pill, so there is
-  // no measured sliding indicator: one offset read on feed change, and no layout
-  // reads during scroll or animation.
+  // Keep the selected tab in view. One offset read on feed change, and no layout
+  // reads during scroll or animation; the underline follows it via the hook.
   useLayoutEffect(() => {
     const stripNode = strip.current;
     const selected = tabRefs.current.get(feed);
@@ -368,12 +368,14 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
       });
     }
   }, [feed]);
+  useTabIndicator(strip, feed);
   return <>
     <div
       ref={strip}
       className="feed-tabs home-feed-tabs"
       role="tablist"
       aria-label="Home feed"
+      data-fit={tabs.length <= 3}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
@@ -400,7 +402,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
         className={feed === key ? "active" : ""}
         key={key}
         onClick={event => { event.preventDefault(); setFeed(key); }}
-      ><span>{labelForHomeTab(key)}</span></a>)}
+      ><span className="tab-label">{labelForHomeTab(key)}</span></a>)}
       <button
         ref={customizeRef}
         className="home-tabs-customize"
@@ -409,6 +411,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
         aria-expanded={sheetOpen}
         onClick={openSheet}
       ><Plus size={18} aria-hidden="true" /></button>
+      <span className="tab-indicator" aria-hidden="true" />
     </div>
     {sheetOpen && createPortal(<div onPointerDown={event => event.stopPropagation()}>
       <div className="menu-sheet-backdrop" aria-hidden="true" onClick={closeSheet} />

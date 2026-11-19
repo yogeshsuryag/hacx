@@ -41,11 +41,6 @@
 .x-profile-collapse strong, .x-profile-collapse span { display: block; }
 .x-profile-collapse strong { font-size: 16px; line-height: 19px; }
 .x-profile-collapse span { color: var(--muted); font-size: 12px; line-height: 16px; }
-/* Profile tabs: the same 36px pill as Home, black in light and white in dark. */
-.profile-tabs { top: 52px; min-height: 52px; padding-inline: 16px; gap: 8px; }
-.profile-tabs > button { flex: 0 0 auto; min-width: 0; height: 36px; min-height: 36px; margin: 8px 0; padding: 0 var(--s3); border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--muted); background: transparent; }
-.profile-tabs > button.active { background: #000; color: #fff; font-weight: 700; }
-:root[data-theme="dark"] .profile-tabs > button.active { background: #fff; color: #0f1419; }
-.profile-tabs > button::after,
-.profile-tabs > button.active::after { content: none !important; }
+/* Profile tabs keep their sticky offset; shape comes from .feed-tabs. */
+.profile-tabs { top: 52px; }
 @media (prefers-reduced-motion: reduce) { .x-profile-collapse { transition: none; } }

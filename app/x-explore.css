@@ -31,12 +31,7 @@
 .explore-filter-button, .explore-cancel { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 999px; }
 .explore-filter-button:active, .explore-cancel:active { background: var(--hover); }
 .explore-cancel { color: var(--orange); white-space: nowrap; }
-.explore-tabs { top: 64px; z-index: 14; min-height: 50px; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); }
-.explore-tabs > button { flex: 0 0 auto; min-width: 0; padding: 15px 16px; font-size: 15px; font-weight: 500; }
-.explore-tabs > button.active { font-weight: 700; }
-.explore-tabs > button.active:after { left: 25%; right: 25%; height: 4px; border-radius: 999px; }
-.explore-result-tabs { justify-content: space-around; }
-.explore-result-tabs > button { flex: 1; }
+.explore-tabs { top: 64px; z-index: 14; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); }
 .explore-screen > .section-label { min-height: 40px; margin: 4px 0 0; padding: 10px 16px 6px; color: var(--muted); font-size: 13px; }
 .explore-screen > .section-label:not(.has-query) { display: none; }
 .explore-screen > .section-label button { color: var(--orange); }

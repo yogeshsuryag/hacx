@@ -5,60 +5,29 @@
   display: flex;
   align-items: center;
   flex: none;
-  gap: var(--s2);
+  gap: 0;
   padding-inline: var(--s4);
   scroll-padding-inline: var(--s4);
-  min-height: 44px;
+  min-height: 53px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
-  border-bottom: .5px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
 .home-feed-tabs::-webkit-scrollbar { display: none; }
-/* Active tab is its own pill; there is no sliding indicator. */
-.home-feed-tabs > a {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--s1);
-  height: 32px;
-  min-height: 32px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 500;
-  white-space: nowrap;
-  /* A crossfade between two pill states, never a sliding indicator. */
-  transition: background-color var(--dur-tab) var(--ease-emph), color var(--dur-tab) var(--ease-emph), opacity var(--dur-tab) var(--ease-emph);
-  -webkit-tap-highlight-color: transparent;
-}
-.home-feed-tabs > a > span { display: block; }
-.home-feed-tabs > a.active {
-  background: #000;
-  color: #fff;
-  font-weight: 700;
-}
-:root[data-theme="dark"] .home-feed-tabs > a.active { background: #fff; color: #0f1419; }
-.home-feed-tabs > a:active:not(.active) { opacity: .72; }
-.home-feed-tabs > a::after,
-.home-feed-tabs > a.active::after { content: none !important; }
 .home-tabs-customize {
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  margin-left: var(--s2);
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 999px;
-  background: var(--soft);
+  border-radius: 0;
+  background: transparent;
   color: var(--muted);
 }
 .home-tabs-customize:active { opacity: .72; }
@@ -89,25 +58,6 @@
   font-weight: 700;
 }
 :root[data-theme="dark"] .home-tabs-sheet-done { background: #fff; color: #0f1419; }
-/* Shared pill treatment for the other .feed-tabs strips (Explore, profile).
-   These are instant state changes: no underline, no sliding indicator. */
-.feed-tabs { align-items: center; }
-.feed-tabs > button,
-.feed-tabs > a { border-radius: 999px; background: transparent; }
-.feed-tabs > button.active,
-.feed-tabs > a.active { background: #000; color: #fff; }
-:root[data-theme="dark"] .feed-tabs > button.active,
-:root[data-theme="dark"] .feed-tabs > a.active { background: #fff; color: #0f1419; }
-.feed-tabs > button.active::after,
-.feed-tabs > a.active::after { content: none !important; }
-.feed-tabs.explore-tabs > button,
-.feed-tabs.explore-result-tabs > button {
-  height: 36px;
-  min-height: 36px;
-  margin: 8px 0;
-  padding: 0 14px;
-  font-size: 14px;
-}
 /* Floating "new posts" pill. The fixed box stays at the safe area; only
    transform and opacity move it under the header (or up when the header hides). */
 .home-new-posts {
