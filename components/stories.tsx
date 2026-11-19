@@ -34,20 +34,27 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
   // the sheet mounted for its 180ms --ease-in exit before the owner unmounts it.
   const sheetRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; y: number; t: number; dy: number; moved: boolean; h: number } | null>(null);
+  const drag = useRef<{ id: number; y: number; t: number; dy: number; moved: boolean; h: number; samples: { y: number; t: number }[] } | null>(null);
   const swallowClick = useRef(false);
+  // className is owned by React, so the drag-dismiss flag must be rendered
+  // with the closing classes rather than added with classList.add.
+  const [flung, setFlung] = useState(false);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     swallowClick.current = false;
     if (closing || !window.matchMedia("(max-width: 600px)").matches) return;
     const sheet = sheetRef.current;
     if (!sheet) return;
-    drag.current = { id: event.pointerId, y: event.clientY, t: event.timeStamp, dy: 0, moved: false, h: sheet.offsetHeight };
+    drag.current = { id: event.pointerId, y: event.clientY, t: event.timeStamp, dy: 0, moved: false, h: sheet.offsetHeight, samples: [{ y: event.clientY, t: event.timeStamp }] };
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     const sheet = sheetRef.current;
     if (!state || state.id !== event.pointerId || !sheet) return;
+    // Keep only the last ~100ms of moves so a held finger cannot carry a stale
+    // fling into the release.
+    state.samples.push({ y: event.clientY, t: event.timeStamp });
+    while (state.samples.length > 1 && event.timeStamp - state.samples[0].t > 100) state.samples.shift();
     const raw = event.clientY - state.y;
     const dy = raw >= 0 ? raw : Math.max(-24, raw * 0.2);
     state.dy = dy;
@@ -69,9 +76,21 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
     drag.current = null;
     const sheet = sheetRef.current;
     const backdrop = backdropRef.current;
-    const v = state.dy / Math.max(1, event.timeStamp - state.t);
+    const samples = state.samples;
+    const last = samples[samples.length - 1];
+    const v = samples.length >= 2
+      ? (last.y - samples[0].y) / Math.max(1, last.t - samples[0].t)
+      : state.dy / Math.max(1, event.timeStamp - state.t);
     if (state.moved) swallowClick.current = true;
     if (state.dy > 0 && (state.dy > state.h * 0.25 || v > 0.11)) {
+      // Start both exits where the finger left them: the sheet at its dragged
+      // offset and the dim at its current opacity, with the flick's speed.
+      const dim = backdrop ? Number(backdrop.style.opacity || "1") : 1;
+      backdrop?.style.setProperty("--backdrop-from", String(dim));
+      const duration = state.h > 0 ? Math.max(120, Math.round(180 * (1 - state.dy / state.h))) : 180;
+      if (sheet) sheet.style.animationDuration = `${duration}ms`;
+      if (backdrop) backdrop.style.animationDuration = `${duration}ms`;
+      setFlung(true);
       sheet?.style.setProperty("--sheet-from", `${state.dy}px`);
       if (sheet) { sheet.style.transform = ""; sheet.classList.remove("is-dragging"); }
       if (backdrop) backdrop.style.opacity = "";
@@ -89,10 +108,10 @@ function MenuPopover({ close, closing, children }: { close: () => void; closing?
   };
 
   return createPortal(<div onPointerDown={event => event.stopPropagation()}>
-    <div ref={backdropRef} className={`menu-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={close} />
+    <div ref={backdropRef} className={`menu-sheet-backdrop${closing ? " is-closing" : ""}${flung ? " is-flung" : ""}`} aria-hidden="true" onClick={close} />
     <div
       ref={sheetRef}
-      className={`popover menu-sheet${closing ? " is-closing" : ""}`}
+      className={`popover menu-sheet${closing ? " is-closing" : ""}${flung ? " is-flung" : ""}`}
       role="menu"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

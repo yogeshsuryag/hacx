@@ -186,6 +186,9 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
 .menu-sheet-backdrop { display: none; }
 @keyframes menu-sheet-out { from { transform: translateY(var(--sheet-from, 0px)); } to { transform: translateY(100%); } }
 @keyframes sheet-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+/* Menu sheets need their own backdrop-out keyframe: x-composer.css loads later
+   and redefines sheet-backdrop-out, so editing that one has no effect here. */
+@keyframes menu-backdrop-out { from { opacity: var(--backdrop-from, 1); } to { opacity: 0; } }
 @media (max-width: 600px) {
   .menu-sheet-backdrop {
     display: block;
@@ -196,7 +199,11 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     animation: sheet-backdrop-in var(--dur-sheet-in) var(--ease-emph) backwards;
   }
   .menu-sheet-backdrop.is-closing {
-    animation: sheet-backdrop-out 160ms var(--ease-in) both;
+    animation: menu-backdrop-out 160ms var(--ease-in) both;
+  }
+  /* Drag-dismiss carries the flick's speed; taps and Escape keep --ease-in. */
+  .menu-sheet-backdrop.is-closing.is-flung {
+    animation-timing-function: var(--ease-out);
   }
   .popover.menu-sheet {
     /* Raised surface so the rounded top edge reads against the dim backdrop. */
@@ -225,6 +232,9 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
   }
   .popover.menu-sheet.is-closing {
     animation: menu-sheet-out var(--dur-sheet-out) var(--ease-in) both;
+  }
+  .popover.menu-sheet.is-closing.is-flung {
+    animation-timing-function: var(--ease-out);
   }
   .popover.menu-sheet::before {
     content: "";

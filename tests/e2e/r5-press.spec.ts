@@ -3,6 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
 const externalHnRequests: string[] = [];
 
+type DimSample = { opacity: number; released: boolean };
+type DimProbe = { samples: DimSample[]; released: boolean };
+
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto('/');
@@ -85,6 +88,45 @@ test('bottom sheet follows a downward drag, flings away, and springs back after 
   await expect(menu).toBeVisible();
   await expect.poll(() => menu.evaluate(el => getComputedStyle(el).transform)).toBe('none');
   await expect.poll(() => page.locator('.menu-sheet-backdrop').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+});
+
+test('drag-dismiss fades the dim from where the finger left it', async ({ page }) => {
+  await openApp(page);
+  const menu = await openPostOptions(page);
+  const box = await menu.boundingBox();
+  expect(box).toBeTruthy();
+  const x = box!.x + box!.width / 2;
+  const y = box!.y + 16;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + Math.round(box!.height * 0.5), { steps: 6 });
+
+  await page.evaluate(() => {
+    const probe: DimProbe = { samples: [], released: false };
+    (window as unknown as { __sheetDim?: DimProbe }).__sheetDim = probe;
+    const tick = () => {
+      const backdrop = document.querySelector<HTMLElement>('.menu-sheet-backdrop');
+      if (!backdrop) return;
+      probe.samples.push({ opacity: Number(getComputedStyle(backdrop).opacity), released: probe.released });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const atRelease = await page.locator('.menu-sheet-backdrop').evaluate(el => Number(getComputedStyle(el).opacity));
+  expect(atRelease).toBeLessThan(1);
+  await page.evaluate(() => {
+    (window as unknown as { __sheetDim?: DimProbe }).__sheetDim!.released = true;
+  });
+  await page.mouse.up();
+  await expect(menu).toHaveCount(0, { timeout: 500 });
+
+  const after = await page.evaluate(() =>
+    (window as unknown as { __sheetDim?: DimProbe }).__sheetDim!.samples
+      .filter(sample => sample.released)
+      .map(sample => sample.opacity));
+  expect(after.length).toBeGreaterThan(0);
+  // The dim may only get lighter: no frame may jump back to the full backdrop.
+  expect(Math.max(...after)).toBeLessThanOrEqual(atRelease + 0.02);
 });
 
 test('reduced motion fades entering surfaces without moving them', async ({ page }) => {
