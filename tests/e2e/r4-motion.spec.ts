@@ -102,8 +102,8 @@ test('back slides the top page right in 200ms with the measured back curve', asy
   await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
 
   const anims = await recorded(page);
-  const back = anims.find(a => a.name === 'screen-back-out');
-  expect(back, `missing screen-back-out in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
+  const back = anims.find(a => a.name === 'screen-back-out-from');
+  expect(back, `missing screen-back-out-from in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
   expect(back!.duration).toBe(200);
   expect(back!.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
   expect(back!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(100%)']);
