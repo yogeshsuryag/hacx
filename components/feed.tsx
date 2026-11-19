@@ -51,7 +51,31 @@ export function HomeFeed({
   // destination feed's tablist is the visible (non-inert) one. A token keeps
   // focus off click/back-forward driven feed changes, which manage their own.
   const [focusToken, setFocusToken] = useState(0);
+  const pagesRef = useRef<HTMLDivElement>(null);
+  const previousFeed = useRef(feed);
+  const enterAnim = useRef<Animation | null>(null);
   useEffect(() => setMounted((previous) => previous.includes(feed) ? previous : [...previous, feed]), [feed]);
+  const tabs = homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName];
+  const visible = mounted.filter((tab) => tab === feed || tabs.some((id) => id === tab));
+  // A tab tap gets a short enter on the pages. A swipe commit already animates
+  // the hand-off in hacx.tsx and opts out through data-swipe-commit.
+  useLayoutEffect(() => {
+    if (previousFeed.current === feed) return;
+    const oldFeed = previousFeed.current;
+    previousFeed.current = feed;
+    const el = pagesRef.current;
+    if (!el) return;
+    if (el.dataset.swipeCommit === "1") {
+      delete el.dataset.swipeCommit;
+      return;
+    }
+    enterAnim.current?.cancel();
+    const dir = tabs.indexOf(feed as FeedName) > tabs.indexOf(oldFeed as FeedName) ? 1 : -1;
+    const frames: Keyframe[] = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ transform: `translateX(${dir * 8}%)`, opacity: 0 }, { transform: "none", opacity: 1 }];
+    enterAnim.current = el.animate(frames, { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }, [feed, tabs]);
   const selectFeed = (next: string, fromKeyboard = false) => {
     if (fromKeyboard) setFocusToken((token) => token + 1);
     setFeed(next);
@@ -61,8 +85,6 @@ export function HomeFeed({
     writeHomeTabs(next);
     setMounted((previous) => previous.filter((tab) => tab === feed || next.some((id) => id === tab)));
   };
-  const tabs = homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName];
-  const visible = mounted.filter((tab) => tab === feed || tabs.some((id) => id === tab));
   return <>
     <header className="page-header">
       <h1>Home</h1>
@@ -75,17 +97,19 @@ export function HomeFeed({
       </button>
     </header>
     <HomeFeedTabs feed={feed} setFeed={selectFeed} active={active} focusToken={focusToken} tabs={tabs} onTabsChange={changeTabs} />
-    {visible.map((tab) => (
-      <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
-        <div data-feed={tab}>
-          <Feed
-            feed={tab}
-            active={active && feed === tab}
-            initialItems={tab === initialFeed ? initialItems : []}
-          />
-        </div>
-      </Activity>
-    ))}
+    <div className="home-feed-pages" ref={pagesRef}>
+      {visible.map((tab) => (
+        <Activity key={tab} mode={active && feed === tab ? "visible" : "hidden"}>
+          <div data-feed={tab}>
+            <Feed
+              feed={tab}
+              active={active && feed === tab}
+              initialItems={tab === initialFeed ? initialItems : []}
+            />
+          </div>
+        </Activity>
+      ))}
+    </div>
   </>;
 }
 

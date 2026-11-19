@@ -55,6 +55,7 @@ import {
 import { Notifications } from "@/components/notifications";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { ScreenCache } from "@/components/screen-cache";
+import { measureTab } from "@/components/tab-indicator";
 import { Discussion } from "@/components/discussion";
 import { Reader } from "@/components/reader";
 import { PreferencesScreen, About } from "@/components/settings";
@@ -152,7 +153,9 @@ export default function Hacx({
     // A committed Home tab swipe outlives the pointerup handler (exit, then a
     // delayed enter). Keep its timers in a ref so the tab click's effect re-run
     // cannot orphan them, and a new touch can always cancel a half-faded feed.
-    homeSwipeAnim = useRef<{ screen: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } | null>(null);
+    // The moved node is the active screen's .home-feed-pages, so the tab strip
+    // (and the underline) stay put while only the pages slide.
+    homeSwipeAnim = useRef<{ pages: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } | null>(null);
   savedRef.current = saved;
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
@@ -211,6 +214,14 @@ export default function Hacx({
     // (release, cancel, progress back to zero, capture loss, screen change) runs
     // this so the active/previous screens never keep the transform/animation:none
     // overrides after the gesture is over.
+    // Release the underline's inline finger-follow styles so the CSS transition
+    // carries it from the finger position to the tab the strip now marks selected.
+    const clearHomeIndicator = (screen: HTMLElement | null) => {
+      const indicator = screen?.querySelector<HTMLElement>(".home-feed-tabs .tab-indicator");
+      indicator?.style.removeProperty("transition");
+      indicator?.style.removeProperty("transform");
+      indicator?.style.removeProperty("width");
+    };
     const resetSwipeVisuals = () => {
       const column = main.current;
       if (!column) return;
@@ -221,6 +232,13 @@ export default function Hacx({
       active?.style.removeProperty("opacity");
       previous?.style.removeProperty("transform");
       previous?.style.removeProperty("opacity");
+      // A Home swipe moves .home-feed-pages, not the screen: clear its inline
+      // visuals too so the spring-back transition starts from the finger.
+      const pages = active?.querySelector<HTMLElement>(".home-feed-pages");
+      pages?.style.removeProperty("transform");
+      pages?.style.removeProperty("opacity");
+      pages?.style.removeProperty("transition");
+      clearHomeIndicator(active ?? null);
     };
     const clearSwipe = () => {
       // Reset while the cached nodes are still reachable; after a back the
@@ -234,10 +252,11 @@ export default function Hacx({
       clearTimeout(anim.enter);
       if (anim.frame) cancelAnimationFrame(anim.frame);
       clearTimeout(anim.cleanup);
-      const screen = anim.screen;
-      screen?.style.removeProperty("transition");
-      screen?.style.removeProperty("transform");
-      screen?.style.removeProperty("opacity");
+      const pages = anim.pages;
+      pages?.style.removeProperty("transition");
+      pages?.style.removeProperty("transform");
+      pages?.style.removeProperty("opacity");
+      clearHomeIndicator(pages?.closest<HTMLElement>(".screen-motion") ?? null);
       homeSwipeAnim.current = null;
     };
     // Read the live Home tab strip on the active screen: the selected index is
@@ -373,7 +392,22 @@ export default function Hacx({
         // At the first/last tab there is no destination: resist the finger
         // instead of dragging the feed 1:1 into nothing.
         const x = target === null ? rubberBand(dx) : dx;
-        if (screens?.active) screens.active.style.transform = `translateX(${x}px)`;
+        const pages = screens?.active?.querySelector<HTMLElement>(".home-feed-pages");
+        if (pages) pages.style.transform = `translateX(${x}px)`;
+        // The underline follows the finger between the current and target tabs.
+        // At a rubber-band edge there is no target, so leave it on the current tab.
+        if (target !== null && tabs[current] && tabs[target]) {
+          const strip = screens?.active?.querySelector<HTMLElement>(".home-feed-tabs");
+          const indicator = strip?.querySelector<HTMLElement>(".tab-indicator");
+          if (strip && indicator) {
+            const a = measureTab(strip, tabs[current]);
+            const b = measureTab(strip, tabs[target]);
+            const p = Math.min(1, Math.abs(dx) / innerWidth);
+            indicator.style.transition = "none";
+            indicator.style.transform = `translateX(${a.x + (b.x - a.x) * p}px)`;
+            indicator.style.width = `${a.w + (b.w - a.w) * p}px`;
+          }
+        }
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
     const up = (event: PointerEvent) => {
@@ -414,38 +448,44 @@ export default function Hacx({
           const { tabs, current } = homeTabs();
           const target = current < 0 ? null : homeSwipeTarget(current, tabs.length, dx);
           if (target === null || !tabs[target]) return;
-          // 1. Switch the pill and start the new feed's fetch right away.
+          const screen = screens?.active ?? null;
+          const pages = screen?.querySelector<HTMLElement>(".home-feed-pages") ?? null;
+          // 1. Opt the feed side out of its tap-enter, then switch the pill and
+          // start the new feed's fetch right away.
+          if (pages) pages.dataset.swipeCommit = "1";
           tabs[target].click();
-          const active = screens?.active;
-          if (!active) return;
+          // The strip now marks the target selected: release the underline to
+          // the CSS transition so it carries from the finger to that tab.
+          clearHomeIndicator(screen);
+          if (!pages) return;
           // clearSwipe() in finally must not strip the exit/enter styles we are
-          // about to write; the timers below own this screen from here on.
+          // about to write; the timers below own this element from here on.
           if (swipe) swipe.active = null;
           const dir = dx < 0 ? -1 : 1;
           const exitMs = Math.round(80 + 120 * (1 - Math.abs(dx) / innerWidth));
-          const anim: { screen: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } = { screen: active };
+          const anim: { pages: HTMLElement | null; enter?: number; frame?: number; cleanup?: number } = { pages };
           homeSwipeAnim.current = anim;
           // 2. Exit: keep sliding past the finger (never back toward 0) while
           // the outgoing feed fades out. The shorter the remaining distance,
           // the quicker the hand-off.
-          active.style.transition = `transform ${exitMs}ms var(--ease-out), opacity ${exitMs}ms var(--ease-out)`;
-          active.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .15)}px)`;
-          active.style.opacity = "0";
+          pages.style.transition = `transform ${exitMs}ms var(--ease-out), opacity ${exitMs}ms var(--ease-out)`;
+          pages.style.transform = `translateX(${dir * (Math.abs(dx) + innerWidth * .15)}px)`;
+          pages.style.opacity = "0";
           anim.enter = window.setTimeout(() => {
-            // 3. Enter: park the same screen off the opposite edge with the new
+            // 3. Enter: park the same pages off the opposite edge with the new
             // tab already rendered, then ease it in on the next frame.
-            active.style.transition = "none";
-            active.style.transform = `translateX(${-dir * 8}%)`;
-            active.style.opacity = "0";
+            pages.style.transition = "none";
+            pages.style.transform = `translateX(${-dir * 8}%)`;
+            pages.style.opacity = "0";
             anim.frame = requestAnimationFrame(() => {
               // Flush the off-screen start state so the enter transition begins
               // there, not at the outgoing feed's position (a false reversal).
-              void active.offsetWidth;
-              active.style.transition = "transform 180ms var(--ease-out), opacity 180ms var(--ease-out)";
-              active.style.removeProperty("transform");
-              active.style.removeProperty("opacity");
+              void pages.offsetWidth;
+              pages.style.transition = "transform 180ms var(--ease-out), opacity 180ms var(--ease-out)";
+              pages.style.removeProperty("transform");
+              pages.style.removeProperty("opacity");
               anim.cleanup = window.setTimeout(() => {
-                active.style.removeProperty("transition");
+                pages.style.removeProperty("transition");
                 if (homeSwipeAnim.current === anim) homeSwipeAnim.current = null;
               }, 200);
             });

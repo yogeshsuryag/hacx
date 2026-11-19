@@ -85,6 +85,10 @@ test('active Home tab is underlined (X style)', async ({ page }) => {
   await openApp(page);
   const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
   await expect(strip).toBeVisible();
+  // The "Customize your tabs" button is chrome, not a tab: it stays a 44px
+  // square instead of inheriting the tab rule's flex/padding.
+  const customizeBox = await strip.getByRole('button', { name: 'Customize your tabs' }).boundingBox();
+  expect(Math.abs(customizeBox!.width - 44)).toBeLessThanOrEqual(1);
   const indicator = strip.locator('.tab-indicator');
   await expect(indicator).toHaveCount(1);
   const active = strip.locator('[role="tab"][aria-selected="true"]');

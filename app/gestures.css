@@ -65,6 +65,10 @@ html {
 .main-column.home-swiping .screen-motion[data-active="true"] {
   transition: none;
 }
+/* Home tab paging moves only the feed pages, never the tab strip. The pages
+   track the finger 1:1 while swiping, then spring back (or hand off) on release. */
+.home-feed-pages { transition: transform var(--dur-back) var(--ease-out), opacity var(--dur-back) var(--ease-out); }
+.main-column.home-swiping .home-feed-pages { transition: none; }
 /* Continue the back slide from the finger's release point. The duration and
    easing come from motion.css; only the starting translateX is supplied here. */
 .screen-motion[data-direction="pop"][data-outgoing="true"] { animation-name: screen-back-out-from; }

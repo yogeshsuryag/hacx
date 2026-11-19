@@ -690,12 +690,16 @@ export function Library() {
       </header>
       <div className="feed-tabs">
         <button
+          role="tab"
+          aria-selected={tab === "bookmark"}
           className={tab === "bookmark" ? "active" : ""}
           onClick={() => setTab("bookmark")}
         >
           Bookmarks
         </button>
         <button
+          role="tab"
+          aria-selected={tab === "read"}
           className={tab === "read" ? "active" : ""}
           onClick={() => setTab("read")}
         >
