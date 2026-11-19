@@ -261,17 +261,22 @@ test("reduced motion keeps the functional spinner turning at 1.5s", async ({ pag
   expect(state.playState).toBe("running");
 });
 
-test("feed avatars are inline orbs with no text and unique gradient ids", async ({ page }) => {
+test("feed avatars are inline marble SVGs with no text and unique ids", async ({ page }) => {
   await openApp(page);
   const avatars = page.locator(".story:not(.story-detail) .story-side > .avatar");
   await expect(avatars.first()).toBeVisible({ timeout: 15000 });
   const first = avatars.first();
-  expect(await first.locator("svg").count()).toBe(1);
+  expect(await first.locator("svg.avatar-marble").count()).toBe(1);
+  expect(
+    await first.locator("svg.avatar-marble").evaluate((el) => el.namespaceURI),
+  ).toBe("http://www.w3.org/2000/svg");
   expect((await first.textContent())?.trim()).toBe("");
   expect(await first.locator("svg text").count()).toBe(0);
 
+  // Marble blurs its colour layers by design, so assert inline markup and
+  // collision-free useId references instead of the old no-filter rule.
   const ids = await page.evaluate(() => {
-    const nodes = [...document.querySelectorAll(".story:not(.story-detail) .story-side .avatar-orb")];
+    const nodes = [...document.querySelectorAll(".story:not(.story-detail) .story-side .avatar-marble")];
     return nodes.flatMap((node) =>
       [...node.querySelectorAll("[id]")].map((element) => element.id),
     );
