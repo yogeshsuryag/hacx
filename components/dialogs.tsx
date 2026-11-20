@@ -1,6 +1,6 @@
 "use client";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ArrowUpRight,
   CalendarClock,
@@ -22,6 +22,7 @@ import type { PublicationAttempt, PublicationResult } from "@/lib/publication-ty
 import { useApp } from "@/components/app-context";
 import { Avatar, Dialog } from "@/components/common";
 import { capturePushRevision, reconcilePushIdentity } from "@/lib/push-client";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 
 export function Login({
   close,
@@ -34,6 +35,17 @@ export function Login({
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  // The keyboard arrives after focus, so reveal the field both on focus and on
+  // the following visualViewport resize. "nearest" scrolls the short sheet the
+  // minimum needed to keep the field and the Sign in button together.
+  const revealFocusedField = useCallback(() => {
+    const field = formRef.current?.querySelector<HTMLElement>("input:focus, button:focus");
+    if (!field) return;
+    requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+    window.setTimeout(() => field.scrollIntoView({ block: "nearest" }), 250);
+  }, []);
+  useVisualViewport(true, revealFocusedField);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -62,7 +74,13 @@ export function Login({
           hacx<span>↗</span>
         </div>
         <h2>Sign in with Hacker News</h2>
-        <form onSubmit={submit}>
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          onFocus={(event) => {
+            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) revealFocusedField();
+          }}
+        >
           <label>
             Username
             <input

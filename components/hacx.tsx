@@ -120,6 +120,7 @@ export default function Hacx({
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
     pullIndicator = useRef<HTMLDivElement>(null),
+    pullArc = useRef<HTMLSpanElement>(null),
     accountMenuRef = useRef<HTMLDivElement>(null),
     moreMenuRef = useRef<HTMLDivElement>(null),
     drawerTrigger = useRef<HTMLButtonElement>(null),
@@ -345,6 +346,8 @@ export default function Hacx({
         indicator.style.transform = "translate(-50%, -40px)";
         indicator.style.opacity = "0";
       }
+      const arc = pullArc.current;
+      if (arc) arc.style.transform = "";
       const active = pullActive ?? main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
       // A horizontal Home swipe may own the active screen's transform.
       if (active?.style.transform.startsWith("translateY(")) active.style.removeProperty("transform");
@@ -352,10 +355,15 @@ export default function Hacx({
     const setPullVisuals = (distance: number, opacity: number, content: number, rotate = 0) => {
       const indicator = pullIndicator.current;
       if (indicator) {
-        // The refreshing hold passes no rotate; only the drag turns the arc.
-        const turn = rotate ? ` rotate(${rotate}deg)` : "";
-        indicator.style.transform = `translate(-50%, ${distance - 40}px)${turn}`;
+        // Only the wrapper translates; rotating it here would orbit the arc
+        // around an off-centre point once the refresh spin starts.
+        indicator.style.transform = `translate(-50%, ${distance - 40}px)`;
         indicator.style.opacity = String(opacity);
+      }
+      const arc = pullArc.current;
+      if (arc) {
+        // The refreshing hold passes no rotate; CSS owns the spin then.
+        arc.style.transform = rotate ? `rotate(${rotate}deg)` : "";
       }
       if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
       if (pullActive) pullActive.style.transform = `translateY(${content}px)`;
@@ -1460,7 +1468,9 @@ export default function Hacx({
           </div>
         </aside>
         <main id="main" tabIndex={-1} ref={main} className="main-column">
-          <div className="pull-indicator" aria-hidden="true" ref={pullIndicator} />
+          <div className="pull-indicator" aria-hidden="true" ref={pullIndicator}>
+            <span className="pull-indicator-arc" ref={pullArc} />
+          </div>
           {!online && (
             <div className="offline-banner">
               <WifiOff size={15} />
