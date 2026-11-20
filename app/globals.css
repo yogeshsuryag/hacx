@@ -401,6 +401,9 @@ select {
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-tab) var(--ease-out);
 }
+/* Before the fit measurement runs (server HTML, first paint) tabs grow to
+   fill a strip they fit in and keep natural widths when they overflow. */
+.feed-tabs:not([data-fit]) > [role="tab"] { flex: 1 0 auto; }
 .feed-tabs[data-fit="true"] > [role="tab"] { flex: 1 1 0; }
 .feed-tabs[data-fit="false"] > [role="tab"] { flex: 0 0 auto; }
 .feed-tabs > [role="tab"].active,
