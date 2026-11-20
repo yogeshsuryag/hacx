@@ -2,8 +2,16 @@ import http from "node:http";
 const host = process.env.HN_FIXTURE_HOST || "127.0.0.1";
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('Fixture must bind to loopback');
 const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${id}`, score: 42, descendants: id === 1000 ? 2 : 0, time: 1710000000, kids: id === 1000 ? [101, 102] : [], url: 'https://example.test/story' });
-const ids = Array.from({ length: 48 }, (_, i) => 1000 - i);
+// Two extra stories at the end of the list, classified into different topics.
+const specialItems = {
+  1990: { id: 1990, type: 'story', by: 'fixture', title: 'A new CSS typography engine', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://smashingmagazine.com/x' },
+  1991: { id: 1991, type: 'story', by: 'fixture', title: 'Quantum telescope results', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://quantamagazine.org/x' },
+};
+const ids = [...Array.from({ length: 48 }, (_, i) => 1000 - i), ...Object.keys(specialItems).map(Number)];
 const trendingIds = Array.from({ length: 24 }, (_, i) => 900 - i);
+// The two new stories are also evergreen "best" entries so they appear in the
+// very first page of both feeds (the feed API serves 24 ids per page).
+const bestIds = [...Object.keys(specialItems).map(Number), ...trendingIds];
 const publications = [];
 const reply = { id: 202, type: 'comment', by: 'other-user', text: 'A fixture reply to your HN conversation', time: Math.floor(Date.now() / 1000), parent: 101, kids: [] };
 const send = (res, data, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -29,11 +37,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/e2e/reset') { publications.length = 0; send(res, { ok: true }); return; }
   if (url.pathname.startsWith('/v0/') && /(?:^|\/)(?:login|vote|item|submit|comment|reply|delete|edit)(?:\/|$)/.test(url.pathname) && url.searchParams.has('write')) { res.writeHead(405).end(); return; }
   let data;
-  if (/\/v0\/beststories\.json$/.test(url.pathname)) data = trendingIds;
+  if (/\/v0\/beststories\.json$/.test(url.pathname)) data = bestIds;
   else if (/\/v0\/(top|new|best|ask|show|job)stories\.json$/.test(url.pathname)) data = ids;
   else if (/\/v0\/item\/\d+\.json$/.test(url.pathname)) {
     const id = Number(url.pathname.match(/item\/(\d+)/)[1]);
-    data = id === 101 ? { id, type: 'comment', by: 'fixture', text: 'A fixture reply', time: 1710000001, parent: 1000, kids: [103] } : id === 103 ? { id, type: 'comment', by: 'nested-fixture', text: 'Nested fixture reply', time: 1710000002, parent: 101, kids: [] } : item(id);
+    data = specialItems[id] || (id === 101 ? { id, type: 'comment', by: 'fixture', text: 'A fixture reply', time: 1710000001, parent: 1000, kids: [103] } : id === 103 ? { id, type: 'comment', by: 'nested-fixture', text: 'Nested fixture reply', time: 1710000002, parent: 101, kids: [] } : item(id));
   } else if (/\/v0\/user\//.test(url.pathname)) data = { id: 'fixture', created: 1, karma: 10, submitted: ids };
   else if (url.pathname === '/v0/maxitem.json') data = 1000;
   else if (url.pathname.includes('/api/v1/')) data = { hits: ids.map(id => ({ objectID: String(id), title: `Fixture story ${id}`, author: 'fixture', points: 42, num_comments: 2, created_at_i: 1710000000, url: 'https://example.test/story' })), nbPages: 2, nbHits: ids.length };

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
 import { FeedResponse, read, displayedItem } from "@/lib/client";
+import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll } from "@/components/stories";
@@ -29,6 +30,7 @@ export function Discussion({
 }) {
   const { nav, goBack, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
+  const expandTracked = useRef<number | null>(null);
   const pillRef = useRef<HTMLButtonElement>(null), inlineHostRef = useRef<HTMLDivElement>(null);
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
   visible.current = active;
@@ -167,8 +169,17 @@ export function Discussion({
   }, [inlineReply]);
   const item = data?.item ? displayedItem(data.item, itemUpdates[data.item.id]) : undefined;
   const remaining = remainingIds(item?.kids, requested);
+  // Delegated so every way of opening replies (load more, show replies, expand
+  // a collapsed thread) counts once per post view, wherever the button lives.
+  const trackExpand = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!item || expandTracked.current === item.id) return;
+    if (!(event.target as HTMLElement).closest(".load-replies, .load-more, .comment-collapse")) return;
+    expandTracked.current = item.id;
+    trackSignal(item, "expand_comments");
+  };
+  useEffect(() => { expandTracked.current = null; }, [id]);
   return (
-    <div className="x-detail">
+    <div className="x-detail" onClick={trackExpand}>
       <header className="page-header">
         <button
           className="icon-button"

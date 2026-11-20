@@ -120,7 +120,7 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
 }
 
 export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod, active = true, focusToken = 0 }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"]; active?: boolean; focusToken?: number }) {
-  const { nav, saved, bookmark, saveSearch, removeSearch } = useApp();
+  const { nav, saved, bookmark, saveSearch, removeSearch, prefs, update } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const topicTabs = useRef<HTMLDivElement>(null), resultTabs = useRef<HTMLDivElement>(null);
   const previousQuery = useRef(initialQuery);
@@ -281,6 +281,21 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}><span className="tab-label">{tab.label}</span></button>)}
       <span className="tab-indicator" aria-hidden="true" />
       </div>}
+      {topics.includes(exploreTab) && (
+        <div className="topic-pills explore-topic-follow">
+          <button
+            aria-pressed={prefs.interests.includes(exploreTab)}
+            className={prefs.interests.includes(exploreTab) ? "selected" : ""}
+            onClick={() => update({
+              interests: prefs.interests.includes(exploreTab)
+                ? prefs.interests.filter((i) => i !== exploreTab)
+                : [...prefs.interests, exploreTab],
+            })}
+          >
+            {prefs.interests.includes(exploreTab) ? "Following" : "Follow"} {exploreTab}
+          </button>
+        </div>
+      )}
       {filtersOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" modal label="Search filters" className="explore-filter-sheet">
         <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={sheet.close}><X size={20} /></button></div>
         <div className="search-controls">

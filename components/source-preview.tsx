@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { ArrowUpRight, ExternalLink, Globe } from "lucide-react";
 import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
+import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "./app-context";
 import { ImageViewer } from "./image-viewer";
 
@@ -90,6 +91,7 @@ export function SourcePreview({ item }: { item: Item }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={label}
+          onClick={() => trackSignal(item, "open_link")}
         >
           <span>{site}</span>
           <ArrowUpRight size={12} aria-hidden="true" />
@@ -107,6 +109,7 @@ export function SourcePreview({ item }: { item: Item }) {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={label}
+        onClick={() => trackSignal(item, "open_link")}
       >
         <div className="source-image" ref={imageRef} onClick={openViewer}>
           <img

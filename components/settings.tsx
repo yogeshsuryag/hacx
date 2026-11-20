@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { topics } from "@/lib/hn";
 import { Preferences } from "@/lib/client";
+import { resetForYou } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Toggle } from "@/components/common";
 import { DeviceAlerts } from "@/components/device-alerts";
@@ -27,7 +28,7 @@ export function PreferencesScreen({
   install: () => void;
   active?: boolean;
 }) {
-  const { prefs, user, nav, saved, login } = useApp();
+  const { prefs, user, nav, saved, login, notice } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -55,7 +56,7 @@ export function PreferencesScreen({
         <div className="setting-title">
           <Sparkles size={20} />
           <div>
-            <h2>Interests</h2>
+            <h2>Your topics</h2>
           </div>
         </div>
         <div className="interest-grid">
@@ -78,6 +79,16 @@ export function PreferencesScreen({
             </button>
           ))}
         </div>
+        <button
+          className="danger-link"
+          onClick={() => {
+            if (!window.confirm("Reset For You? Hacx forgets what you’ve read and hidden. Your followed topics stay.")) return;
+            resetForYou();
+            notice("For you was reset");
+          }}
+        >
+          Reset For You
+        </button>
       </section>
       <section className="settings-section">
         <div className="setting-title">

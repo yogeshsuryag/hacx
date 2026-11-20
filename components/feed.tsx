@@ -18,11 +18,20 @@ import { readHomeTabs, writeHomeTabs } from "@/lib/preferences";
 import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, toggleHomeTab } from "@/lib/home-tabs";
 import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
+import { FORYOU_CHANGED, isHiddenForYou } from "@/lib/foryou/client";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
+import { TopicPicker } from "@/components/topic-picker";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
+
+// Activity suspends a hidden feed's effects, so a For you change made on another
+// screen must be remembered until the feed is revealed again.
+let forYouRevision = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener(FORYOU_CHANGED, () => { forYouRevision += 1; });
+}
 
 export function HomeFeed({
   feed,
@@ -222,7 +231,20 @@ function Feed({
     [refresh, setRefresh] = useState(0),
     [newCount, setNewCount] = useState(0),
     [newAuthors, setNewAuthors] = useState<string[]>([]),
-    [social, setSocial] = useState<HacxPost[]>([]);
+    [social, setSocial] = useState<HacxPost[]>([]),
+    [reasons, setReasons] = useState<Record<number, string>>({}),
+    // Read after hydration so a dismissed prompt cannot mismatch the server HTML.
+    [topicPickerDismissed, setTopicPickerDismissed] = useState(true),
+    // Once shown, the card stays until Done (so a tapped chip visibly selects)
+    // or until the next load with topics already followed.
+    [topicPickerSession, setTopicPickerSession] = useState(false);
+  const lastForYouRevision = useRef(forYouRevision);
+  useEffect(() => {
+    let dismissed = true;
+    try { dismissed = localStorage.getItem("hacx-topic-picker-dismissed") === "1"; } catch { /* private mode */ }
+    setTopicPickerDismissed(dismissed);
+    setTopicPickerSession(!dismissed && prefs.interests.length === 0);
+  }, []);
   const followed = [
     ...new Set([
       ...saved.filter((s) => s.kind === "follow").map((s) => s.target),
@@ -275,6 +297,10 @@ function Feed({
           setData(prev => page === 0 ? d.items : mergeRetainedItems(prev, d.items));
           setMore(Boolean(d.more));
         }
+        if (feed === "foryou") {
+          const nextReasons = d.reasons || {};
+          setReasons(prev => page === 0 && !revalidating ? { ...nextReasons } : { ...prev, ...nextReasons });
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -294,6 +320,28 @@ function Feed({
     feed, page, refresh,
     prefs.interests.join(","), followed.join(","),
   ]);
+  // For you changes (not interested / show more / reset / undo) are local and
+  // immediate: drop hidden posts now, then re-rank with a short debounce.
+  useEffect(() => {
+    if (feed !== "foryou") return;
+    let timer: ReturnType<typeof setTimeout>;
+    const changed = () => {
+      lastForYouRevision.current = forYouRevision;
+      setData(prev => prev.filter(i => !isHiddenForYou(i.id)));
+      clearTimeout(timer);
+      timer = setTimeout(() => setRefresh(x => x + 1), 300);
+    };
+    window.addEventListener(FORYOU_CHANGED, changed);
+    return () => { window.removeEventListener(FORYOU_CHANGED, changed); clearTimeout(timer); };
+  }, [feed]);
+  // Reconcile changes that happened while this pane was hidden (e.g. a reset
+  // from Settings): the module listener counted them even without our effect.
+  useEffect(() => {
+    if (feed !== "foryou" || !active || lastForYouRevision.current === forYouRevision) return;
+    lastForYouRevision.current = forYouRevision;
+    setData(prev => prev.filter(i => !isHiddenForYou(i.id)));
+    setRefresh(x => x + 1);
+  }, [active, feed]);
   // X-style infinite scroll: when the sentinel is within 1200px of the viewport
   // bottom, request the next page exactly once per page.
   useEffect(() => {
@@ -372,22 +420,18 @@ function Feed({
                 }
               />
             ))}
-          {items.map((i, n) =>
+          {feed === "foryou" && !topicPickerDismissed && (topicPickerSession || prefs.interests.length === 0) && (
+            <TopicPicker variant="card" />
+          )}
+          {items.map((i) =>
             i.type === "comment" ? (
               <Comment key={i.id} item={i} />
             ) : (
               <Story
                 key={i.id}
                 item={i}
-                reason={
-                  feed === "foryou" && Date.now() / 1000 - i.time > 604800
-                    ? "From the archive · worth another look"
-                    : feed === "foryou" &&
-                        prefs.interests.includes(category(i)) &&
-                        n % 3 === 0
-                      ? `Because you’re into ${category(i)}`
-                      : undefined
-                }
+                reason={feed === "foryou" ? reasons[i.id] : undefined}
+                trackDwell={feed === "foryou"}
               />
             ),
           )}

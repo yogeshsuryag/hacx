@@ -18,8 +18,12 @@ import {
   Link2,
   Trash2,
   LoaderCircle,
+  EyeOff,
+  ThumbsUp,
 } from "lucide-react";
 import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
+import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
+import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -211,10 +215,12 @@ export function Story({
   item: original,
   detail = false,
   reason,
+  trackDwell = false,
 }: {
   item: Item;
   detail?: boolean;
   reason?: string;
+  trackDwell?: boolean;
 }) {
   const { nav, saved, bookmark, vote, compose, notice, votes, itemUpdates } = useApp();
   const item = displayedItem(original, itemUpdates[original.id]);
@@ -223,11 +229,16 @@ export function Story({
     [more, setMore] = useState(false);
   const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  useForYouDwell(cardRef, item, trackDwell && !detail);
   useDismissMenu(more, menu.close, menuRef);
   const isSaved = saved.some(
     (s) => s.kind === "bookmark" && s.target === String(item.id),
   );
-  const open = () => nav({ screen: "post", id: item.id });
+  const open = () => {
+    trackSignal(item, "open_post");
+    nav({ screen: "post", id: item.id });
+  };
   const openReader = () => nav({ screen: "reader", id: item.id });
   const url = safeUrl(item.url);
   const prefetch = () => {
@@ -242,26 +253,28 @@ export function Story({
   async function like() {
     if (voting) return;
     setVoting(true);
-    await vote(item, liked);
+    const succeeded = await vote(item, liked);
+    if (succeeded && !liked) trackSignal(item, "upvote");
     setVoting(false);
   }
   async function share() {
     const url = `${location.origin}/?post=${item.id}`;
     try {
-      if (navigator.share)
+      if (navigator.share) {
         await navigator.share({
           title: plain(item.title || "HN discussion"),
           url,
         });
-      else {
+      } else {
         await navigator.clipboard.writeText(url);
         notice("Link copied");
       }
+      trackSignal(item, "share");
     } catch {}
   }
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
-    <article data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
+    <article ref={cardRef} data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
       <div className="story-layout">
         {detail ? avatar : (
           <div className="story-side">
@@ -299,10 +312,35 @@ export function Story({
                     Repost or quote
                   </button>
                   {url && <button role="menuitem" onClick={() => { openReader(); menu.close(); }}><BookOpen size={16} />Read in Hacx</button>}
+                  {!detail && <>
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        trackSignal(item, "not_interested");
+                        menu.close();
+                        notice("You’ll see fewer posts like this", { label: "Undo", undo: () => undoNotInterestedSignal(item.id) });
+                      }}
+                    >
+                      <EyeOff size={16} />
+                      Not interested in this post
+                    </button>
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        trackSignal(item, "show_more");
+                        menu.close();
+                        notice("Got it — more like this in For you");
+                      }}
+                    >
+                      <ThumbsUp size={16} />
+                      Show more like this
+                    </button>
+                  </>}
                   <ItemAccountActions item={item} close={menu.close} />
                   <button
                     role="menuitem"
                     onClick={() => {
+                      if (!isSaved) trackSignal(item, "bookmark");
                       bookmark(item);
                       menu.close();
                     }}
@@ -315,6 +353,7 @@ export function Story({
                     href={`https://news.ycombinator.com/item?id=${item.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => trackSignal(item, "open_link")}
                   >
                     <ExternalLink size={16} />
                     View on Hacker News
@@ -333,6 +372,7 @@ export function Story({
               )}
             </div>
           </div>
+          {reason && <div className="story-reason">{reason}</div>}
           <button
             className="story-title"
             onClick={open}
@@ -381,7 +421,10 @@ export function Story({
                 className={isSaved ? "bookmarked" : ""}
                 aria-label={isSaved ? "Remove bookmark" : "Bookmark post"}
                 aria-pressed={isSaved}
-                onClick={() => bookmark(item)}
+                onClick={() => {
+                  if (!isSaved) trackSignal(item, "bookmark");
+                  bookmark(item);
+                }}
               >
                 <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
               </button>
