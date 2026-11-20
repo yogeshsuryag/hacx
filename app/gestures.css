@@ -89,8 +89,10 @@ html {
 }
 .home-feed-pane[data-pane="prev"],
 .home-feed-pane[data-pane="next"] { visibility: hidden; }
-.home-feed-pages[data-paging] .home-feed-pane[data-pane="prev"],
-.home-feed-pages[data-paging] .home-feed-pane[data-pane="next"] { visibility: visible; }
+/* Only the neighbour being paged in is revealed (data-paging="prev"|"next");
+   the other one stays hidden instead of showing through at translateX(0). */
+.home-feed-pages[data-paging="prev"] .home-feed-pane[data-pane="prev"],
+.home-feed-pages[data-paging="next"] .home-feed-pane[data-pane="next"] { visibility: visible; }
 .home-feed-pages[data-paging] .home-feed-pane { will-change: transform; }
 /* Continue the back slide from the finger's release point. The duration and
    easing come from motion.css; only the starting translateX is supplied here. */

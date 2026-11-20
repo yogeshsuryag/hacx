@@ -472,7 +472,9 @@ export default function Hacx({
             from: strip ? measureTab(strip, tabs[current]) : null,
             to: target !== null && strip ? measureTab(strip, tabs[target]) : null,
           };
-          if (neighbour && !reduced.matches) pages.dataset.paging = "1";
+          // Reveal only the pane being paged in; the opposite neighbour stays
+          // hidden so it cannot show through beside the moving current pane.
+          if (neighbour && !reduced.matches) pages.dataset.paging = neighbour.dataset.pane === "prev" ? "prev" : "next";
         }
         const pager = swipe.pager;
         if (!reduced.matches) {

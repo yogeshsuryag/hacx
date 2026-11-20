@@ -160,7 +160,7 @@ export function HomeFeed({
     // A committed swipe already slid both panes to their end positions; a
     // reduced-motion switch only fades the incoming pane. Neither keeps an
     // outgoing pane around for a second animation.
-    if (next !== feed && pagesRef.current?.dataset.pagerCommit !== "1" && pagesRef.current?.dataset.paging !== "1" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (next !== feed && pagesRef.current?.dataset.pagerCommit !== "1" && pagesRef.current?.dataset.paging === undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setOutgoing(feed);
     }
     setFeed(next);
