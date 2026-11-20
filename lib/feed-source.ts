@@ -1,7 +1,9 @@
-import { category, topicQuery } from "./hn.ts";
+import { loadForYouPage } from "./foryou/source.ts";
 import { api, read, type FeedResponse, type HacxPost } from "./client.ts";
 
-export type HomeFeedPage = FeedResponse & { posts?: HacxPost[] };
+/** `reasons` (For you only): item id -> "Because you follow X" style label. */
+export type HomeFeedPage = FeedResponse & { posts?: HacxPost[]; reasons?: Record<number, string> };
+let forYouServed = new Set<number>();
 export async function loadHomeFeed(feed: string, page: number, interests: string[], followed: string[], fresh = false): Promise<HomeFeedPage> {
   if (feed === "following") {
     if (!followed.length) return { items: [], more: false };
@@ -13,20 +15,9 @@ export async function loadHomeFeed(feed: string, page: number, interests: string
     return { ...data, posts: social.posts, more: Boolean(data.more || social.more) };
   }
   if (feed !== "foryou") return read<FeedResponse>(`/api/hn?feed=${feed}&page=${page}`, fresh);
-  const live = await read<FeedResponse>(`/api/hn?feed=top&page=${page}`, fresh);
-  const interest = interests[page % Math.max(1, interests.length)];
-  const archive = await read<FeedResponse>(
-    `/api/hn?action=search&q=${encodeURIComponent(interest ? topicQuery[interest] : "programming")}&page=${page}`, fresh,
-  ).catch(() => ({ items: [] }));
-  const ranked = [...live.items].sort((a, b) => Number(interests.includes(category(b))) - Number(interests.includes(category(a))));
-  const seen = new Set<number>(), items = [];
-  for (let index = 0; index < ranked.length; index++) {
-    const item = ranked[index];
-    if (!seen.has(item.id)) { items.push(item); seen.add(item.id); }
-    if (index % 5 === 4) {
-      const old = archive.items[Math.floor(index / 5)];
-      if (old && !seen.has(old.id)) { items.push(old); seen.add(old.id); }
-    }
-  }
-  return { items, more: live.more };
+  // For you: live top/best/new/show/ask ranked locally by lib/foryou (followed
+  // topics = prefs.interests, plus learned signals in localStorage).
+  if (page === 0) forYouServed = new Set<number>();
+  const ranked = await loadForYouPage(page, interests, { read, fresh, served: forYouServed });
+  return { items: ranked.items, more: ranked.more, reasons: ranked.reasons };
 }
