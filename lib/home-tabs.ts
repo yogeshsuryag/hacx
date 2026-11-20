@@ -1,7 +1,9 @@
 import { homeFeeds, type FeedName } from "./navigation.ts";
 
-/** The two tabs shown on a fresh install. For you is never removed. */
-export const DEFAULT_HOME_TABS: FeedName[] = ["foryou", "new"];
+/** The three tabs shown on a fresh install. For you is never removed. */
+export const DEFAULT_HOME_TABS: FeedName[] = ["foryou", "new", "top"];
+/** The old two-tab default. A stored list equal to it migrates to DEFAULT_HOME_TABS. */
+const LEGACY_DEFAULT_HOME_TABS: readonly FeedName[] = ["foryou", "new"];
 export const MAX_HOME_TABS = 6;
 
 export const HOME_TAB_LABELS: Record<FeedName, string> = {
@@ -34,11 +36,25 @@ export function labelForHomeTab(tab: string): string {
 }
 
 /**
- * Validate a persisted tab list. Unknown ids and duplicates are dropped, For you
- * is always first, and the strip never grows past MAX_HOME_TABS. A missing or
- * non-array value falls back to the two default tabs.
+ * True when a persisted value is exactly the old two-tab default. Only that
+ * value migrates; any other stored list is a person's customisation and stays.
+ */
+export function isLegacyDefaultHomeTabs(input: unknown): input is FeedName[] {
+  return (
+    Array.isArray(input) &&
+    input.length === LEGACY_DEFAULT_HOME_TABS.length &&
+    LEGACY_DEFAULT_HOME_TABS.every((tab, index) => input[index] === tab)
+  );
+}
+
+/**
+ * Validate a persisted tab list. The old default is upgraded to the three-tab
+ * default; unknown ids and duplicates are dropped, For you is always first,
+ * and the strip never grows past MAX_HOME_TABS. A missing or non-array value
+ * falls back to the three default tabs.
  */
 export function parseHomeTabs(input: unknown): FeedName[] {
+  if (isLegacyDefaultHomeTabs(input)) return [...DEFAULT_HOME_TABS];
   if (!Array.isArray(input)) return [...DEFAULT_HOME_TABS];
   const tabs: FeedName[] = ["foryou"];
   for (const value of input) {

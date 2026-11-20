@@ -18,10 +18,30 @@ export function measureTab(strip: HTMLElement, tab: HTMLElement): { x: number; w
 // per strip, not once per selected-tab change, so a tab tap still slides.
 const fontsMeasured = new WeakSet<HTMLElement>();
 
+/**
+ * Decide whether the strip can show every tab at its natural width. Measurement
+ * runs with [data-fit="false"], where tabs are `flex: 0 0 auto` and the strip's
+ * scrollWidth reports their real total (labels, each tab's 16px side padding,
+ * and any fixed non-tab control such as Home's "+" button). If that total fits
+ * the visible strip, [data-fit="true"] lets every tab flex equally; otherwise
+ * the strip keeps scrolling. Reading scrollWidth forces layout, so this is safe
+ * inside a layout effect or a resize callback and never paints an intermediate.
+ */
+function applyTabFit(strip: HTMLElement): boolean {
+  const previous = strip.dataset.fit;
+  strip.dataset.fit = "false";
+  const fits = strip.scrollWidth <= strip.clientWidth + 1;
+  strip.dataset.fit = fits ? "true" : "false";
+  return strip.dataset.fit !== previous;
+}
+
 export function useTabIndicator(
   stripRef: RefObject<HTMLElement | null>,
   selectedKey: unknown,
-  { reveal = false }: { reveal?: boolean } = {},
+  {
+    reveal = false,
+    fitKey,
+  }: { reveal?: boolean; fitKey?: unknown } = {},
 ) {
   useLayoutEffect(() => {
     const strip = stripRef.current;
@@ -48,6 +68,7 @@ export function useTabIndicator(
     // transition off for this measurement, then it is restored next frame.
     const remeasure = () => {
       delete strip.dataset.indicatorReady;
+      applyTabFit(strip);
       place();
       scheduleReady();
     };
@@ -69,6 +90,7 @@ export function useTabIndicator(
         });
       }
     };
+    applyTabFit(strip);
     place();
     revealSelected();
     if (visible()) {
@@ -95,5 +117,5 @@ export function useTabIndicator(
       cancelAnimationFrame(readyFrame);
       observer.disconnect();
     };
-  }, [stripRef, selectedKey, reveal]);
+  }, [stripRef, selectedKey, reveal, fitKey]);
 }
