@@ -404,7 +404,9 @@ select {
 /* Before the fit measurement runs (server HTML, first paint) tabs grow to
    fill a strip they fit in and keep natural widths when they overflow. */
 .feed-tabs:not([data-fit]) > [role="tab"] { flex: 1 0 auto; }
-.feed-tabs[data-fit="true"] > [role="tab"] { flex: 1 1 0; }
+/* Equal shares when they fit, but a long label (Profile "Reposts & quotes")
+   never shrinks below its own width. */
+.feed-tabs[data-fit="true"] > [role="tab"] { flex: 1 1 0; min-width: max-content; }
 .feed-tabs[data-fit="false"] > [role="tab"] { flex: 0 0 auto; }
 .feed-tabs > [role="tab"].active,
 .feed-tabs > [role="tab"][aria-selected="true"] {

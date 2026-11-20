@@ -102,7 +102,9 @@ test('Profile tabs fill the 600px desktop column', async ({ page }) => {
   });
   expect(m.clientWidth).toBeLessThanOrEqual(600);
   expect(m.tabs.length).toBe(4);
-  const widths = m.tabs.map(tab => tab.width);
+  // Equal shares, except a label wider than its share (Reposts & quotes) keeps
+  // its own width and the rest split what is left.
+  const widths = m.tabs.map(tab => tab.width).sort((a, b) => a - b).slice(0, 3);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(2);
   // The four tabs absorb the whole strip rather than using their natural 410px.
   expect(Math.abs(m.tabs[m.tabs.length - 1].right - m.tabs[0].x - m.clientWidth)).toBeLessThanOrEqual(2);
@@ -156,4 +158,28 @@ test('Explore tabs fill when they fit and scroll when they do not', async ({ pag
   const widths = await results.evaluate(el => [...el.querySelectorAll('[role="tab"]')].map(tab => tab.getBoundingClientRect().width));
   expect(widths.length).toBe(2);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(2);
+});
+
+test('Profile tabs fill 412px without clipping the long Reposts & quotes label', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await openApp(page, '/?user=fixture');
+  const strip = page.locator('.screen-motion[data-active="true"] .profile-tabs');
+  await expect(strip).toBeVisible({ timeout: 15000 });
+  const m = await strip.evaluate((el) => ({
+    clientWidth: el.clientWidth,
+    scrollWidth: el.scrollWidth,
+    tabs: [...el.querySelectorAll<HTMLElement>('[role="tab"]')].map(tab => {
+      const r = tab.getBoundingClientRect();
+      const label = (tab.querySelector('.tab-label') ?? tab).getBoundingClientRect();
+      return { x: r.x, right: r.right, labelX: label.x, labelRight: label.right };
+    }),
+    left: el.getBoundingClientRect().x,
+  }));
+  expect(m.tabs.length).toBe(4);
+  for (const tab of m.tabs) {
+    expect(tab.labelX).toBeGreaterThanOrEqual(tab.x - 0.5);
+    expect(tab.labelRight).toBeLessThanOrEqual(tab.right + 0.5);
+  }
+  // Either the strip fills exactly, or (if it overflows) it scrolls; never a gap.
+  expect(m.tabs[m.tabs.length - 1].right - m.left).toBeGreaterThanOrEqual(m.clientWidth - 2);
 });
