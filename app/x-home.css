@@ -20,11 +20,13 @@
 }
 .home-feed-tabs::-webkit-scrollbar { display: none; }
 .home-tabs-customize {
+  /* Fixed width, never flexed: the tabs absorb the free space so each one is
+     equal and the "+" sits flush after the last tab. No auto margin here: it
+     would swallow free space before flex-grow and pack the tabs to the left. */
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
   min-height: 44px;
-  margin-left: auto;
   display: grid;
   place-items: center;
   padding: 0;
@@ -121,7 +123,6 @@
   .home-feed-tabs > a:focus-visible { outline: 2px solid var(--orange); outline-offset: -3px; }
 }
 @media (min-width: 601px) {
-  .home-feed-tabs { justify-content: flex-start; }
   .home-new-posts { --home-new-posts-y: 130px; }
 }
 @media (prefers-reduced-motion: reduce) {

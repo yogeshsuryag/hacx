@@ -131,14 +131,15 @@ test('tab navigation, deep links, search URL, responsive and reduced motion', as
   }
 });
 
-test('Home feed tabs start with two defaults, keep keyboard order and allow deep links', async ({ page }) => {
+test('Home feed tabs start with three defaults, keep keyboard order and allow deep links', async ({ page }) => {
   await openApp(page);
   const tabs = page.getByRole('tablist', { name: 'Home feed' });
-  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest']);
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest', 'Top']);
   await expect(page.getByRole('combobox', { name: 'Hacker News feed' })).toHaveCount(0);
   const forYou = tabs.getByRole('tab', { name: 'For you' });
   // "Latest" keeps the legacy "New" role/name so existing callers still work.
   const latest = tabs.getByRole('tab', { name: 'New' });
+  const top = tabs.getByRole('tab', { name: 'Top' });
   await forYou.focus();
   await page.keyboard.press('ArrowRight');
   await expect(latest).toHaveAttribute('aria-selected', 'true');
@@ -146,23 +147,25 @@ test('Home feed tabs start with two defaults, keep keyboard order and allow deep
   await page.keyboard.press('Home');
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
+  await expect(top).toBeFocused();
+  await expect(top).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/feed=top/);
+  await page.keyboard.press('ArrowLeft');
   await expect(latest).toBeFocused();
   await expect(latest).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/feed=new/);
-  await page.keyboard.press('ArrowLeft');
-  await expect(forYou).toBeFocused();
-  await expect(forYou).toHaveAttribute('aria-selected', 'true');
-  await expect(latest).not.toHaveAttribute('aria-selected', 'true');
-  await expect(forYou).toHaveAttribute('tabindex', '0');
+  await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
+  await expect(forYou).toHaveAttribute('tabindex', '-1');
   await page.goBack();
+  await expect(page).toHaveURL(/feed=top/);
+  await expect(top).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
   await expect(page).toHaveURL(/feed=new/);
   await expect(latest).toHaveAttribute('aria-selected', 'true');
-  await page.goForward();
-  await expect(page).toHaveURL(/feed=foryou/);
+  await forYou.click();
   await expect(forYou).toHaveAttribute('aria-selected', 'true');
 
   // A hidden feed stays reachable by deep link as a temporary tab, without
-  // being written into the persisted two-tab list.
+  // being written into the persisted three-tab list.
   await page.goto('/?feed=ask');
   const ask = page.getByRole('tab', { name: 'Ask' });
   await expect(ask).toHaveAttribute('aria-selected', 'true');
@@ -1137,7 +1140,7 @@ test('Home feed tabs are inset and the active underline follows selection at 390
     return !!box && Math.abs(box.width - label) <= 2 && background === 'rgba(0, 0, 0, 0)';
   };
   await expect.poll(underlineMatches).toBe(true);
-  // Top is opt-in now, so reach it through the deep link instead of a hidden tab.
+  // Check the underline again on a different default tab.
   await page.goto('/?feed=top');
   await expect(page).toHaveURL(/feed=top/);
   await expect.poll(underlineMatches).toBe(true);

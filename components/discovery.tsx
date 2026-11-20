@@ -217,7 +217,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
   // Only one of these strips is mounted at a time; passing null while it is
   // away also remeasures when the other strip replaces it.
-  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null, { reveal: true });
+  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null, { reveal: true, fitKey: exploreTabs.join(",") });
   useTabIndicator(resultTabs, search && !topicSearch ? sort : null);
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -260,7 +260,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
         <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
-      {!search || topicSearch ? <div ref={topicTabs} className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" data-fit={exploreTabs.length <= 3} onKeyDown={event => {
+      {!search || topicSearch ? <div ref={topicTabs} className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         const index = tabs.indexOf(event.target as HTMLButtonElement);
         const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -271,7 +271,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
           updateSearchState({ q, type, sort, period }, false, tab);
         }}><span className="tab-label">{tab}</span></button>)}
       <span className="tab-indicator" aria-hidden="true" />
-      </div> : <div ref={resultTabs} className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" data-fit={true} onKeyDown={event => {
+      </div> : <div ref={resultTabs} className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={event => {
         const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         const index = tabs.indexOf(event.target as HTMLButtonElement);
         const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -407,7 +407,9 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [profileScrolled, setProfileScrolled] = useState(false),
     [profileMenu, setProfileMenu] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
-  useTabIndicator(profileTabs, tab, { reveal: true });
+  // The strip mounts only after the profile request resolves, so its first
+  // render is not the one the layout effect saw. Re-measure when it appears.
+  useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -556,7 +558,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
               </div>
             </div>
           </section>
-          <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} data-fit={false} onKeyDown={event => {
+          <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
             const index = tabs.indexOf(event.target as HTMLButtonElement);
             const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
@@ -690,7 +692,7 @@ export function Library() {
           <h1>Your library</h1>
         </div>
       </header>
-      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library" data-fit={true}>
+      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library">
         <button
           role="tab"
           aria-selected={tab === "bookmark"}

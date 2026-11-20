@@ -247,10 +247,10 @@ test('reduced motion has no transform animations on the chrome', async ({ page }
   expect(movementOnly(switched.pop)).toEqual([]);
 });
 
-test('fresh storage shows two tabs; the customize sheet persists and deep links stay temporary', async ({ page }) => {
+test('fresh storage shows three tabs; the customize sheet persists and deep links stay temporary', async ({ page }) => {
   await openApp(page);
   const tabs = homeTabs(page);
-  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest']);
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest', 'Top']);
   const customize = page.getByRole('button', { name: 'Customize your tabs' });
   await expect(customize).toBeVisible();
 
@@ -262,10 +262,10 @@ test('fresh storage shows two tabs; the customize sheet persists and deep links 
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(tabs.getByRole('tab', { name: 'Ask' })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hacx-home-tabs') || 'null'))).toEqual(['foryou', 'new', 'ask']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hacx-home-tabs') || 'null'))).toEqual(['foryou', 'new', 'top', 'ask']);
 
   await page.reload();
-  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest', 'Ask']);
+  await expect(tabs.getByRole('tab')).toHaveText(['For you', 'Latest', 'Top', 'Ask']);
 
   // The app's canonical id for Jobs is "job" (lib/navigation.ts homeFeeds).
   const deepLinkAccount = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
@@ -274,7 +274,7 @@ test('fresh storage shows two tabs; the customize sheet persists and deep links 
   await expect(tabs.getByRole('tab', { name: 'Jobs' })).toHaveAttribute('aria-selected', 'true');
   await tabs.getByRole('tab', { name: 'For you' }).click();
   await expect(tabs.getByRole('tab', { name: 'Jobs' })).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('hacx-home-tabs'))).toBe(JSON.stringify(['foryou', 'new', 'ask']));
+  expect(await page.evaluate(() => localStorage.getItem('hacx-home-tabs'))).toBe(JSON.stringify(['foryou', 'new', 'top', 'ask']));
 });
 
 test('the shared indicator is opaque white in dark mode and subtle in light', async ({ page }) => {

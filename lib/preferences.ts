@@ -1,5 +1,5 @@
 import { topics } from "./hn.ts";
-import { parseHomeTabs } from "./home-tabs.ts";
+import { isLegacyDefaultHomeTabs, parseHomeTabs } from "./home-tabs.ts";
 import type { FeedName } from "./navigation.ts";
 export type Preferences = {
   theme: "light" | "dark" | "system";
@@ -20,7 +20,13 @@ export const HOME_TABS_KEY = "hacx-home-tabs";
 
 export function readHomeTabs(): FeedName[] {
   try {
-    return parseHomeTabs(JSON.parse(localStorage.getItem(HOME_TABS_KEY) || "null"));
+    const raw = localStorage.getItem(HOME_TABS_KEY);
+    const stored = raw === null ? null : JSON.parse(raw);
+    const tabs = parseHomeTabs(stored);
+    // Someone who never customised the strip still has the old two-tab list.
+    // Upgrade it once so their next edit starts from the new default.
+    if (isLegacyDefaultHomeTabs(stored)) writeHomeTabs(tabs);
+    return tabs;
   } catch {
     return parseHomeTabs(null);
   }

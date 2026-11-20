@@ -40,12 +40,12 @@ export function HomeFeed({
   const { nav } = useApp();
   // The persisted list is the permanent strip. A ?feed= deep link adds a
   // temporary tab that disappears as soon as the person switches away.
-  // Start from the same two tabs on server and client; localStorage is read
+  // Start from the same three tabs on server and client; localStorage is read
   // after hydration so a persisted strip cannot cause a hydration mismatch.
   const [homeTabs, setHomeTabs] = useState<FeedName[]>(() => parseHomeTabs(null));
   useEffect(() => setHomeTabs(readHomeTabs()), []);
-  // Only visited feeds are mounted: the strip can show two tabs without paying
-  // for two live feed effect trees, and there is exactly one active tablist.
+  // Only visited feeds are mounted: the strip can show several tabs without
+  // paying for several live feed effect trees, and there is one active tablist.
   // The immediate neighbours mount shortly after Home becomes active so they can
   // sit beside the current pane during a swipe; the first paint renders one feed.
   const [mounted, setMounted] = useState<string[]>([feed]);
@@ -493,14 +493,13 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
       });
     }
   }, [feed]);
-  useTabIndicator(strip, feed);
+  useTabIndicator(strip, feed, { fitKey: tabs.join(",") });
   return <>
     <div
       ref={strip}
       className="feed-tabs home-feed-tabs"
       role="tablist"
       aria-label="Home feed"
-      data-fit={tabs.length <= 3}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
