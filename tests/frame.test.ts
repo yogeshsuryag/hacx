@@ -65,10 +65,10 @@ test("inspectFrame reads headers only and reports the final URL and decision", a
 });
 
 test("dev fixture mapping is dev-only, loopback-only and validation is origin-bound", () => {
-  assert.equal(devFixtureURL("https://example.test/e2e/frame-ok", undefined), undefined);
-  assert.equal(devFixtureURL("https://real.example/story", "http://127.0.0.1:4453"), undefined);
-  assert.equal(devFixtureURL("https://example.test/e2e/frame-ok", "https://evil.example"), undefined);
-  const fixture = devFixtureURL("https://example.test/e2e/frame-ok", "http://127.0.0.1:4453");
+  assert.equal(devFixtureURL("https://example.test/story", "/e2e/frame-ok", undefined), undefined);
+  assert.equal(devFixtureURL("https://real.example/story", "/e2e/frame-ok", "http://127.0.0.1:4453"), undefined);
+  assert.equal(devFixtureURL("https://example.test/story", "/e2e/frame-ok", "https://evil.example"), undefined);
+  const fixture = devFixtureURL("https://example.test/story", "/e2e/frame-ok", "http://127.0.0.1:4453");
   assert.equal(fixture, "http://127.0.0.1:4453/e2e/frame-ok");
   const validate = devFixtureValidator(fixture!);
   assert.equal(validate(fixture!)?.href, fixture);

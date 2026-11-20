@@ -16,7 +16,12 @@ export async function GET(request: Request) {
     if (!item?.url) throw new Error("This post has no article link.");
     // The dev-only fixture serves loopback stand-ins; production keeps the
     // public URL and the full SSRF guard. Never accept a URL from the client.
-    const fixture = devFixtureURL(item.url);
+    // Dev-only stand-ins for the two browser-journey stories. Production never
+    // reaches this branch: devFixtureURL has no fixture base outside dev.
+    const devPage = import.meta.env?.DEV === true
+      ? ({ 1988: "/e2e/frame-ok", 1989: "/e2e/frame-deny" } as Record<number, string>)[id]
+      : undefined;
+    const fixture = devPage ? devFixtureURL(item.url, devPage) : undefined;
     const fixtureOrigin = fixture ? new URL(fixture).origin : undefined;
     const result = await inspectFrame(fixture || item.url, {
       validate: fixture ? devFixtureValidator(fixture) : undefined,

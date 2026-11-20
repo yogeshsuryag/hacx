@@ -52,7 +52,8 @@ export function WebSheet({
   const secure = /^https:/i.test(target);
   const title = plain(item.title || site);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const progress = frame ? (frame.frameable && !useReader ? (loaded ? "done" : "loading") : "done") : "loading";
+  const readerMode = !!frame && (!frame.frameable || useReader);
+  const progress = frame ? (frame.frameable && !readerMode ? (loaded ? "done" : "loading") : "done") : "loading";
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
@@ -176,8 +177,8 @@ export function WebSheet({
   };
   const showReader = () => { setUseReader(true); setTimedOut(false); };
 
-  const iframe = frame?.frameable && frame.finalUrl && !useReader && !(timedOut && !loaded);
-  const offer = timedOut && !loaded && !useReader;
+  const iframe = frame?.frameable && frame.finalUrl && !readerMode && !(timedOut && !loaded);
+  const offer = timedOut && !loaded && !readerMode;
 
   return createPortal(<div className="web-sheet-layer">
     <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={requestClose} />
@@ -218,7 +219,7 @@ export function WebSheet({
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
-        /> : useReader ? <>
+        /> : readerMode ? <>
           <ArticleView id={state.id} onError={setReaderError} />
           <div className="web-fallback">
             <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>

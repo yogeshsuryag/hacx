@@ -5,8 +5,8 @@ const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${
 // Extra stories at the end of the list: two topic-classified items and two
 // article stand-ins for the in-app browser (one frameable, one XFO: DENY).
 const webItems = {
-  1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 42, descendants: 3, time: 1710000000, kids: [], url: 'https://example.test/e2e/frame-ok' },
-  1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 7, descendants: 1, time: 1710000000, kids: [], url: 'https://example.test/e2e/frame-deny' },
+  1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 10, descendants: 3, time: 1709999999, kids: [], url: 'https://example.test/story' },
+  1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 5, descendants: 1, time: 1709999998, kids: [], url: 'https://example.test/story' },
 };
 const specialItems = {
   ...webItems,

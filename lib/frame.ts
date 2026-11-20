@@ -52,14 +52,14 @@ export function createFrameCache(limit = 500, ttlMs = 6 * 60 * 60 * 1000) {
  * fixture binding is configured only by the dev Worker, and only loopback
  * hosts are accepted. Production always returns undefined here.
  */
-export function devFixtureURL(source: string, base = devFixtureBase()): string | undefined {
+export function devFixtureURL(source: string, pathname: string, base = devFixtureBase()): string | undefined {
   if (!base) return undefined;
   let from: URL, to: URL;
   try { from = new URL(source); to = new URL(base); } catch { return undefined; }
   if (from.hostname !== "example.test") return undefined;
   if (!["127.0.0.1", "localhost", "[::1]"].includes(to.hostname)) return undefined;
-  to.pathname = from.pathname;
-  to.search = from.search;
+  to.pathname = pathname;
+  to.search = "";
   return to.href;
 }
 
