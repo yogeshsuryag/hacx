@@ -19,6 +19,7 @@ import {
   MoreHorizontal,
   Share2,
   Settings,
+  UserRound,
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
@@ -666,6 +667,24 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         </>
       )}
     </>
+  );
+}
+
+/** X-style "own profile" while signed out: never someone else's profile. */
+export function SignedOutProfile() {
+  const { login } = useApp();
+  return (
+    <section className="signed-out-profile" aria-label="Profile">
+      <header className="page-header">
+        <h1>Profile</h1>
+      </header>
+      <div className="signed-out-profile-body">
+        <span className="guest-avatar signed-out-profile-avatar" aria-hidden="true"><UserRound size={36} /></span>
+        <h2>You’re not signed in</h2>
+        <p>Sign in with Hacker News to see your posts, replies and favorites.</p>
+        <button className="primary" onClick={login}>Sign in</button>
+      </div>
+    </section>
   );
 }
 
