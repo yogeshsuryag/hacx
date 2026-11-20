@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowBigUp,
@@ -40,6 +40,8 @@ export function WebSheet({
   const [readerError, setReaderError] = useState("");
   const [menu, setMenu] = useState(false);
   const [closing, setClosing] = useState(false);
+  // Set when a drag dismisses the sheet: the exit continues from the finger.
+  const [flingMs, setFlingMs] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -55,12 +57,15 @@ export function WebSheet({
   const readerMode = !!frame && (!frame.frameable || useReader);
   const progress = frame ? (frame.frameable && !readerMode ? (loaded ? "done" : "loading") : "done") : "loading";
 
-  const requestClose = useCallback(() => {
+  // Exit timings mirror app/web-sheet.css: --dur-sheet-out (180ms) for a tap
+  // or Escape, the fling's remaining distance for a drag, the 120ms
+  // rm-fade-out when reduced motion is on.
+  const requestClose = useCallback((flingMs?: number) => {
     if (closingRef.current) return;
     closingRef.current = true;
     setClosing(true);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.setTimeout(close, reduced ? 0 : 200);
+    window.setTimeout(close, reduced ? 120 : flingMs ?? 180);
   }, [close]);
 
   // The sheet is an overlay: lock the background scroller and restore it on
@@ -147,7 +152,7 @@ export function WebSheet({
     const raw = event.clientY - state.y;
     state.dy = raw >= 0 ? raw : Math.max(-24, raw * 0.2);
     if (Math.abs(raw) > 4) {
-      if (!state.moved) { state.moved = true; sheet.setPointerCapture(event.pointerId); }
+      if (!state.moved) { state.moved = true; event.currentTarget.setPointerCapture(event.pointerId); }
       sheet.classList.add("is-dragging");
       sheet.style.transform = `translateY(${state.dy}px)`;
     }
@@ -161,8 +166,20 @@ export function WebSheet({
     const velocity = state.samples.length >= 2
       ? (last.y - state.samples[0].y) / Math.max(1, last.t - state.samples[0].t)
       : 0;
+    const dismiss = state.dy > 120 || velocity > 0.11;
+    if (dismiss && state.moved && sheet) {
+      // Carry on from where the finger let go at the flick's speed (clamped
+      // to 120-240ms) instead of snapping back to the top and replaying the
+      // exit from zero.
+      const remaining = Math.max(0, sheet.offsetHeight - state.dy);
+      const flingMs = Math.round(Math.min(240, Math.max(120, remaining / Math.max(velocity, 1.5))));
+      setFlingMs(flingMs);
+      requestClose(flingMs);
+      return;
+    }
+    // Under the threshold: release springs back on the .web-sheet transition.
     if (state.moved) { sheet?.classList.remove("is-dragging"); if (sheet) sheet.style.transform = ""; }
-    if (state.dy > 120 || velocity > 0.11) requestClose();
+    if (dismiss) requestClose();
   };
 
   const copyLink = async () => {
@@ -181,10 +198,11 @@ export function WebSheet({
   const offer = timedOut && !loaded && !readerMode;
 
   return createPortal(<div className="web-sheet-layer">
-    <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={requestClose} />
+    <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={() => requestClose()} />
     <section
       ref={sheetRef}
-      className={`web-sheet${closing ? " is-closing" : ""}`}
+      className={`web-sheet${flingMs !== null ? " is-flung" : closing ? " is-closing" : ""}`}
+      style={flingMs !== null ? ({ "--web-fling-ms": `${flingMs}ms` } as CSSProperties) : undefined}
       role="dialog"
       aria-modal="true"
       aria-label="In-app browser"
@@ -196,7 +214,7 @@ export function WebSheet({
         onPointerUp={onTopPointerUp}
         onPointerCancel={onTopPointerUp}
       >
-        <button ref={closeRef} className="icon-button" aria-label="Close browser" onClick={requestClose}><X size={22} /></button>
+        <button ref={closeRef} className="icon-button" aria-label="Close browser" onClick={() => requestClose()}><X size={22} /></button>
         <div className="web-title">
           <span className="web-domain">{secure && <Lock size={12} aria-label="Secure" />}{site || "Hacx"}</span>
           <span className="web-page-title">{title}</span>
@@ -218,6 +236,7 @@ export function WebSheet({
           src={frame.finalUrl}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
+          className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
         /> : readerMode ? <>
           <ArticleView id={state.id} onError={setReaderError} />

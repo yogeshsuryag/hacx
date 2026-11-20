@@ -44,3 +44,32 @@ export function surfaceOriginFromFab(fab: RectLike, surface: RectLike): { x: num
     y: fab.top + fab.height / 2 - surface.top,
   };
 }
+
+/* Collapses a feed row that is leaving (Not interested, Done on the topic
+   card) so the rows below glide up instead of jumping. Height is the
+   documented exception to transform/opacity: one element, an occasional
+   action. Opacity is gone by the halfway point so the row never shows clipped
+   text. Reduced motion keeps only the fade. `done` runs exactly once. */
+export const COLLAPSE_MS = 220;
+export function collapseOut(el: HTMLElement | null, done: () => void): void {
+  let finished = false;
+  const finish = () => { if (!finished) { finished = true; done(); } };
+  if (!el || typeof el.animate !== "function") { finish(); return; }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const style = getComputedStyle(el);
+  const frames: Keyframe[] = reduce
+    ? [{ opacity: 1 }, { opacity: 0 }]
+    : [
+        { height: `${el.offsetHeight}px`, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom, opacity: 1 },
+        { opacity: 0, offset: 0.5 },
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+      ];
+  el.style.overflow = "hidden";
+  const animation = el.animate(frames, {
+    duration: reduce ? 150 : COLLAPSE_MS,
+    easing: "cubic-bezier(.2,.8,.2,1)", // --ease-out
+    fill: "forwards",
+  });
+  animation.onfinish = finish;
+  animation.oncancel = finish;
+}

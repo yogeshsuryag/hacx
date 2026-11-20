@@ -155,12 +155,43 @@
   white-space: nowrap;
 }
 .topic-picker-card .topic-pills > button.selected,
-.topic-picker-inline .topic-pills > button.selected,
-.topic-picker-card .topic-pills > button:hover,
-.topic-picker-inline .topic-pills > button:hover {
+.topic-picker-inline .topic-pills > button.selected {
   background: var(--text);
   border-color: var(--text);
   color: var(--bg);
+}
+/* Chips, Done and the Explore follow pills: the selected fill eases in (a
+   state change, not a teleport) and a press gives a subtle .97 squeeze with
+   the shared --ease-out / --dur-press tokens. */
+.topic-picker-card .topic-pills > button,
+.topic-picker-inline .topic-pills > button,
+.explore-topic-follow > button,
+.topic-picker-done {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+.topic-picker-card .topic-pills > button:active,
+.topic-picker-inline .topic-pills > button:active,
+.explore-topic-follow > button:active,
+.topic-picker-done:active {
+  transform: scale(.97);
+  transition-duration: 150ms, 150ms, 150ms, var(--dur-press);
+}
+/* Hover is a soft tint, never the selected fill, and only on real pointers:
+   touch keeps :hover after a tap, which made a deselected chip look selected. */
+@media (hover: hover) and (pointer: fine) {
+  .topic-picker-card .topic-pills > button:not(.selected):hover,
+  .topic-picker-inline .topic-pills > button:not(.selected):hover,
+  .explore-topic-follow > button:not(.selected):hover { background: var(--hover); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic-picker-card .topic-pills > button:active,
+  .topic-picker-inline .topic-pills > button:active,
+  .explore-topic-follow > button:active,
+  .topic-picker-done:active { transform: none; opacity: .8; }
 }
 .topic-picker-done {
   min-height: 40px;
@@ -197,4 +228,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-.danger-link:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .danger-link:hover { text-decoration: underline; }
+}

@@ -85,13 +85,37 @@ test.describe('mobile in-app browser', () => {
       await expect(sheet.getByRole('menuitem', { name: 'Share' })).toBeVisible();
   });
 
+  test('a drag dismiss continues from the finger instead of snapping back', async ({ page }) => {
+    await openApp(page);
+    await storyLink(page, 1988).click();
+    const sheet = page.getByRole('dialog', { name: 'In-app browser' });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(350);
+    const bar = await sheet.locator('.web-topbar .web-title').boundingBox();
+    const x = bar!.x + bar!.width / 2, y = bar!.y + bar!.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let step = 1; step <= 8; step++) await page.mouse.move(x, y + step * 25);
+    await page.mouse.up();
+    const after = await sheet.evaluate(element => ({
+      flung: element.classList.contains('is-flung'),
+      y: new DOMMatrix(getComputedStyle(element).transform).m42,
+    }));
+    expect(after.flung).toBe(true);
+    expect(after.y, 'the exit starts where the finger let go').toBeGreaterThan(150);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).not.toHaveURL(/post=/);
+  });
+
   test('reduced motion removes the sheet slide animation', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openApp(page);
     await storyLink(page, 1988).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
-    expect(await sheet.evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+    // Gentler, not zero: a short opacity fade and no slide.
+    expect(await sheet.evaluate(element => getComputedStyle(element).animationName)).toBe('rm-fade-in');
+    expect(await sheet.evaluate(element => getComputedStyle(element).transform)).toBe('none');
   });
 });
 
