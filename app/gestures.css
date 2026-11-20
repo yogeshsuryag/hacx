@@ -38,6 +38,15 @@ html {
   background: var(--panel);
   box-shadow: 0 2px 8px #0003;
 }
+/* The ring lives on the inner span so the finger-driven rotate and the
+   refreshing spin never touch the wrapper's translate(-50%, y). */
+.pull-indicator-arc {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+}
 .main-column { position: relative; overflow-x: clip; }
 .side-drawer { touch-action: pan-y; transition: transform 180ms var(--ease-out); }
 .side-drawer-layer.is-open .side-drawer.is-swiping { animation: none; transition: none; transform: translateX(var(--drawer-swipe, 0px)); }
@@ -92,16 +101,16 @@ html {
 }
 /* The arc shows while pulling, but turns with the finger via the inline
    transform. It only spins on its own while the refresh is running. */
-.main-column.pulling .pull-indicator,
-.main-column.pull-refreshing .pull-indicator {
+.main-column.pulling .pull-indicator-arc,
+.main-column.pull-refreshing .pull-indicator-arc {
   border: 2px solid currentColor;
   border-top-color: transparent;
 }
-.main-column.pull-refreshing .pull-indicator {
+.main-column.pull-refreshing .pull-indicator-arc {
   animation: pull-spin .7s linear infinite;
 }
 .main-column.suppress-edge-click { -webkit-user-select: none; user-select: none; }
-@keyframes pull-spin { to { rotate: 1turn; } }
+@keyframes pull-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
   .app-shell .page-header,
   .mobile-nav {

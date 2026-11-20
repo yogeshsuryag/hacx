@@ -2539,8 +2539,16 @@ kbd {
   .dialog.composer-dialog .dialog-inner {
     min-height: 100%;
   }
+  /* Keyboard-aware sign-in/other bottom sheets. The visual-viewport hook sets
+     --vv-height/--vv-offset while a software keyboard is up; at rest both fall
+     back to the current layout, so the sheet looks exactly as before. */
   .dialog:not(.composer-dialog) {
-    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: min(
+      calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+      calc(var(--vv-height, 100dvh) - env(safe-area-inset-top) - 8px)
+    );
+    transform: translateY(calc(-1 * var(--vv-offset, 0px)));
+    overflow-y: auto;
   }
   .login-content {
     padding: 10px 20px 20px;

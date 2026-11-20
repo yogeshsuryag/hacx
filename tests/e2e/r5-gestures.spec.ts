@@ -243,8 +243,9 @@ test('pull-to-refresh follows the finger with direct styles and stops spinning w
   const cdp = await page.context().newCDPSession(page);
   const main = page.locator('.main-column');
   const indicator = page.locator('.pull-indicator');
+  const arc = page.locator('.pull-indicator-arc');
   const active = page.locator('.screen-motion[data-active="true"]');
-  const pullSpins = () => indicator.evaluate(element =>
+  const pullSpins = () => arc.evaluate(element =>
     element.getAnimations().filter(animation => (animation as CSSAnimation).animationName === 'pull-spin').length);
   try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });
@@ -253,14 +254,18 @@ test('pull-to-refresh follows the finger with direct styles and stops spinning w
 
     expect(await inlineStyle(page, '.main-column')).not.toContain('--pull-');
     const pullStyle = await inlineStyle(page, '.pull-indicator');
-    const pullMatch = /translate\(-50%, ([\d.]+)px\) rotate\(([\d.]+)deg\)/.exec(pullStyle);
+    const pullMatch = /translate\(-50%, ([\d.]+)px\)/.exec(pullStyle);
     expect(pullMatch, `unexpected pull indicator style: ${pullStyle}`).not.toBeNull();
+    const arcStyle = await inlineStyle(page, '.pull-indicator-arc');
+    const rotateMatch = /rotate\(([\d.]+)deg\)/.exec(arcStyle);
+    expect(rotateMatch, `unexpected pull arc style: ${arcStyle}`).not.toBeNull();
     // 105px of finger travel eases to ~64px (~24px past the 40px offset) and
     // turns the arc ~255deg. Tolerate timing rather than pinning an exact value.
     expect(Number(pullMatch![1])).toBeGreaterThan(18);
     expect(Number(pullMatch![1])).toBeLessThan(30);
-    expect(Number(pullMatch![2])).toBeGreaterThan(240);
-    expect(Number(pullMatch![2])).toBeLessThan(270);
+    expect(Number(rotateMatch![1])).toBeGreaterThan(240);
+    expect(Number(rotateMatch![1])).toBeLessThan(270);
+    expect(pullStyle).not.toContain('rotate(');
     expect(await active.evaluate(element => (element as HTMLElement).style.transform)).toMatch(/^translateY\(([\d.]+)px\)$/);
     expect(await pullSpins(), "the arc must not spin while the finger controls it").toBe(0);
 
