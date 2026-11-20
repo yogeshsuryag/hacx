@@ -8,15 +8,18 @@ import { useApp } from "@/components/app-context";
 const DISMISSED_KEY = "hacx-topic-picker-dismissed";
 
 /** Topic onboarding. `card` is the For you prompt; `inline` is chips only. */
-export function TopicPicker({ variant }: { variant: "card" | "inline" }) {
+export function TopicPicker({ variant, onPick }: { variant: "card" | "inline"; onPick?: () => void }) {
   const { prefs, update } = useApp();
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
-  const toggle = (topic: string) => update({
-    interests: prefs.interests.includes(topic)
-      ? prefs.interests.filter((i) => i !== topic)
-      : [...prefs.interests, topic],
-  });
+  const toggle = (topic: string) => {
+    onPick?.();
+    update({
+      interests: prefs.interests.includes(topic)
+        ? prefs.interests.filter((i) => i !== topic)
+        : [...prefs.interests, topic],
+    });
+  };
   const chips = (
     <div className="topic-pills">
       {topics.map((topic) => {

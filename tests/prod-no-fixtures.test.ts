@@ -4,10 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { e2eAuthEnabled } from "../lib/e2e-auth.ts";
 import { hnFixtureUrl } from "../lib/hn.ts";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const sourceDirs = ["app", "components", "lib", "hooks", "worker"];
 function files(dir: string): string[] {
   const full = join(root, dir);

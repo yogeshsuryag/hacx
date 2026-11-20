@@ -2756,4 +2756,4 @@ kbd {
 .signed-out-profile-body h2 { margin: 4px 0 0; font-size: 23px; font-weight: 800; }
 .signed-out-profile-body p { margin: 0; max-width: 320px; color: var(--muted); font-size: 15px; line-height: 20px; }
 .signed-out-profile-body .primary { margin-top: 8px; min-width: 160px; }
-.signed-out-profile-avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); }
+.signed-out-profile-body .signed-out-profile-avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); }

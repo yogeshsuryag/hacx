@@ -1,5 +1,5 @@
 "use client";
-import { Activity, useState, useEffect, useRef, useLayoutEffect } from "react";
+import { Activity, useState, useEffect, useRef, useLayoutEffect, Fragment } from "react";
 import {
   Search,
   UserRound,
@@ -235,15 +235,14 @@ function Feed({
     [reasons, setReasons] = useState<Record<number, string>>({}),
     // Read after hydration so a dismissed prompt cannot mismatch the server HTML.
     [topicPickerDismissed, setTopicPickerDismissed] = useState(true),
-    // Once shown, the card stays until Done (so a tapped chip visibly selects)
-    // or until the next load with topics already followed.
+    // Once a chip in the card is tapped, the card stays until Done (so the
+    // selection is visible); on the next load followed topics hide it.
     [topicPickerSession, setTopicPickerSession] = useState(false);
   const lastForYouRevision = useRef(forYouRevision);
   useEffect(() => {
     let dismissed = true;
     try { dismissed = localStorage.getItem("hacx-topic-picker-dismissed") === "1"; } catch { /* private mode */ }
     setTopicPickerDismissed(dismissed);
-    setTopicPickerSession(!dismissed && prefs.interests.length === 0);
   }, []);
   const followed = [
     ...new Set([
@@ -420,21 +419,24 @@ function Feed({
                 }
               />
             ))}
-          {feed === "foryou" && !topicPickerDismissed && (topicPickerSession || prefs.interests.length === 0) && (
-            <TopicPicker variant="card" />
-          )}
-          {items.map((i) =>
-            i.type === "comment" ? (
-              <Comment key={i.id} item={i} />
-            ) : (
-              <Story
-                key={i.id}
-                item={i}
-                reason={feed === "foryou" ? reasons[i.id] : undefined}
-                trackDwell={feed === "foryou"}
-              />
-            ),
-          )}
+          {items.map((i, index) => (
+            <Fragment key={i.id}>
+              {i.type === "comment" ? (
+                <Comment item={i} />
+              ) : (
+                <Story
+                  item={i}
+                  reason={feed === "foryou" ? reasons[i.id] : undefined}
+                  trackDwell={feed === "foryou"}
+                />
+              )}
+              {/* X-style inline module after the fifth post: it appears after
+                  hydration (localStorage), so placing it below the fold keeps
+                  the first screen free of layout shift. */}
+              {index === Math.min(4, items.length - 1) && feed === "foryou" && !topicPickerDismissed &&
+                (topicPickerSession || prefs.interests.length === 0) && <TopicPicker variant="card" onPick={() => setTopicPickerSession(true)} />}
+            </Fragment>
+          ))}
           {error && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={() => setRefresh((x) => x + 1)} />}
           {loading && !(items.length || social.length) && (
             <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} />

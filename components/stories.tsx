@@ -353,7 +353,7 @@ export function Story({
                     href={`https://news.ycombinator.com/item?id=${item.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => trackSignal(item, "open_link")}
+                    onClick={() => trackSignal(item, "open_post")}
                   >
                     <ExternalLink size={16} />
                     View on Hacker News

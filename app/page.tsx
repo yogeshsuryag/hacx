@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { homeFeed, viewFromSearchParams } from "@/lib/navigation";
 import Hacx from "@/components/hacx";
 import { ClockProvider } from "@/components/time";
-import { getItem, getItems, upstream, plain, frontPage } from "@/lib/hn";
+import { getItem, getItems, upstream, plain } from "@/lib/hn";
 async function requestOrigin() {
   if (process.env.HACX_ORIGIN) return new URL(process.env.HACX_ORIGIN).origin;
   const requestHeaders = await headers();
@@ -48,11 +48,12 @@ export default async function Home({
   const initialFeed =
     homeFeed(Array.isArray(p.feed) ? p.feed[0] : p.feed) ||
     homeFeed(jar.get("hacx_home_feed")?.value) || "foryou";
-  const initialItems = initialView.screen !== "home" || initialFeed === "following"
+  // For you is ranked on the device (follows + local signals), so server HTML
+  // in HN order would be reshuffled right after hydration (a visible layout
+  // shift). It starts from the loading state instead; other feeds stay SSR'd.
+  const initialItems = initialView.screen !== "home" || initialFeed === "following" || initialFeed === "foryou"
     ? []
-    : initialFeed === "foryou"
-      ? await frontPage().catch(() => [])
-      : await upstream<number[]>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
+    : await upstream<number[]>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
           .then((ids) => getItems(ids.slice(0, 24)))
           .catch(() => []);
   const initialItem =
