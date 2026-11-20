@@ -33,6 +33,7 @@ import {
 import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
+import { useStripSwipe } from "@/hooks/use-strip-swipe";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
@@ -220,13 +221,15 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   // away also remeasures when the other strip replaces it.
   useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null, { reveal: true, fitKey: exploreTabs.join(",") });
   useTabIndicator(resultTabs, search && !topicSearch ? sort : null);
+  const exploreScreen = useRef<HTMLDivElement>(null);
+  useStripSwipe(exploreScreen, topicTabs, ".explore-results");
   function submit(e: React.FormEvent) {
     e.preventDefault();
     updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
   }
   return (
     <>
-      <div className="explore-screen">
+      <div ref={exploreScreen} className="explore-screen">
       <header className="explore-search">
         <form className="search-field" role="search" onSubmit={submit}>
           <Search size={18} />
@@ -426,6 +429,8 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   // The strip mounts only after the profile request resolves, so its first
   // render is not the one the layout effect saw. Re-measure when it appears.
   useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
+  const profilePanel = useRef<HTMLDivElement>(null);
+  useStripSwipe(profilePanel, profileTabs, undefined, data ? "ready" : "loading");
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -599,7 +604,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             ))}
           <span className="tab-indicator" aria-hidden="true" />
           </div>
-          <div role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
+          <div ref={profilePanel} className="profile-tabpanel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
           {newCount > 0 && <button className="new-posts" onClick={() => {
             setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
             setSocial(previous => mergeRetainedItems(pendingSocial, previous));
