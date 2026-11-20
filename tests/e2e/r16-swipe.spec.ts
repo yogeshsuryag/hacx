@@ -149,3 +149,26 @@ test('Home: a sideways drag on an open post menu sheet never pages the feed', as
   await page.keyboard.press('Escape');
   await expect(homeTab(page)).toHaveText('For you');
 });
+
+test('Home: from a middle tab only the neighbour being paged in is revealed (no double exposure)', async ({ page }) => {
+  await openHome(page);
+  const cdp = await page.context().newCDPSession(page);
+  await touchSwipe(page, cdp, 340, 60);
+  await expect(homeTab(page)).toHaveText('Latest');
+  await expect(page.locator('.home-feed-pages [data-pane="prev"]')).toHaveCount(1);
+  await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
+  const vis = (pane: string) => page.locator(`.screen-motion[data-active="true"] .home-feed-pane[data-pane="${pane}"]`).evaluate(el => getComputedStyle(el).visibility);
+  await touchSwipe(page, cdp, 340, 200, 520, 520, async () => {
+    expect(await vis('next')).toBe('visible');
+    expect(await vis('prev')).toBe('hidden');
+  });
+  await expect(homeTab(page)).toHaveText('Top');
+  await touchSwipe(page, cdp, 60, 340);
+  await expect(homeTab(page)).toHaveText('Latest');
+  await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
+  await touchSwipe(page, cdp, 60, 200, 520, 520, async () => {
+    expect(await vis('prev')).toBe('visible');
+    expect(await vis('next')).toBe('hidden');
+  });
+  await expect(homeTab(page)).toHaveText('For you');
+});
