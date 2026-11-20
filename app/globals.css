@@ -2056,7 +2056,10 @@ kbd {
   text-decoration: underline;
 }
 @media (prefers-reduced-motion: reduce) {
-  .toast { animation: none; }
+  /* Gentler, not zero: the shared rm-fade-in (motion.css), no 8px rise; the
+     exit keeps motion.css's 120ms opacity transition without the drop. */
+  .toast { animation: rm-fade-in 150ms ease both !important; }
+  .toast.is-leaving { transform: translateX(-50%); }
 }
 .offline-banner {
   display: flex;
@@ -2606,15 +2609,9 @@ kbd {
     display: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *:before,
-  *:after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-}
+/* (The old global reduced-motion "transition: none" block lived here; it was
+   dead code under motion.css's later opacity/colour crossfade rule and
+   contradicted it. motion.css owns reduced motion.) */
 .social-post {
   border-bottom: 1px solid var(--line);
   padding-top: 12px;

@@ -4,11 +4,16 @@
   inset: 0;
   z-index: 130;
 }
+/* Motion uses the shared sheet tokens (app/motion.css): enter 280ms on the
+   iOS-style --ease-sheet curve, leave in --dur-sheet-out on --ease-in like
+   every other Hacx sheet (ROUND4). A drag release under the threshold springs
+   back on a transition so it retargets mid-flight; a drag dismiss continues
+   from the finger's position (.is-flung, driven from web-sheet.tsx). */
 .web-sheet-backdrop {
   position: absolute;
   inset: 0;
   background: #0009;
-  animation: web-backdrop-in 280ms var(--ease-out) both;
+  animation: web-backdrop-in 280ms var(--ease-sheet) both;
 }
 .web-sheet {
   position: absolute;
@@ -16,18 +21,23 @@
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  animation: web-sheet-in 280ms var(--ease-out) both;
-  transition: transform 200ms var(--ease-out);
+  animation: web-sheet-in 280ms var(--ease-sheet) both;
+  transition: transform 220ms var(--ease-sheet);
 }
 .web-sheet.is-closing {
-  animation: web-sheet-out 200ms ease-in both;
+  animation: web-sheet-out var(--dur-sheet-out) var(--ease-in) both;
 }
 .web-sheet.is-dragging {
   animation: none;
   transition: none;
 }
+.web-sheet.is-flung {
+  animation: none;
+  transform: translateY(100%) !important;
+  transition: transform var(--web-fling-ms, 180ms) var(--ease-out);
+}
 .web-sheet-backdrop.is-closing {
-  animation: web-backdrop-out 200ms ease-in both;
+  animation: web-backdrop-out var(--dur-sheet-out) var(--ease-in) both;
 }
 @keyframes web-sheet-in {
   from { transform: translateY(100%); }
@@ -66,7 +76,9 @@
   border-radius: 50%;
   color: var(--text);
 }
-.web-topbar .icon-button:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) {
+  .web-topbar .icon-button:hover { background: var(--hover); }
+}
 .web-title {
   flex: 1;
   min-width: 0;
@@ -98,6 +110,9 @@
 }
 .web-menu-wrap { position: relative; flex: 0 0 40px; }
 .web-menu {
+  /* Grows from the ⋯ trigger (top right), never from nothing. */
+  transform-origin: top right;
+  animation: web-menu-in 150ms var(--ease-out);
   position: absolute;
   top: 44px;
   right: 0;
@@ -121,8 +136,15 @@
   font-size: 14px;
   text-align: left;
 }
-.web-menu a:hover,
-.web-menu button:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) {
+  .web-menu a:hover,
+  .web-menu button:hover { background: var(--hover); }
+}
+.web-menu a:active,
+.web-menu button:active { background: var(--hover); }
+@keyframes web-menu-in {
+  from { opacity: 0; transform: scale(.95); }
+}
 
 .web-progress {
   flex: 0 0 2px;
@@ -130,25 +152,27 @@
   background: color-mix(in srgb, var(--orange) 16%, transparent);
   overflow: hidden;
 }
+/* Compositor-only progress: a 40% segment sweeps (constant motion = linear)
+   while loading, then grows to full width from the left and fades. */
 .web-progress > span {
   display: block;
   height: 100%;
-  width: 0;
+  width: 100%;
   background: var(--orange);
-  transition: width 220ms var(--ease-out);
+  transform-origin: left center;
+  transform: scaleX(0);
 }
 .web-progress[data-progress="loading"] > span {
-  width: 70%;
-  animation: web-progress-pulse 1.1s ease-in-out infinite;
+  animation: web-progress-sweep 1.1s linear infinite;
 }
 .web-progress[data-progress="done"] > span {
-  width: 100%;
+  transform: scaleX(1);
   opacity: 0;
-  transition: width 180ms var(--ease-out), opacity 220ms 180ms linear;
+  transition: transform 180ms var(--ease-out), opacity 200ms 180ms ease;
 }
-@keyframes web-progress-pulse {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(150%); }
+@keyframes web-progress-sweep {
+  from { transform: translateX(-40%) scaleX(.4); }
+  to { transform: translateX(100%) scaleX(.4); }
 }
 
 .web-content {
@@ -157,20 +181,20 @@
   overflow: auto;
   background: var(--bg);
 }
+/* The page stays invisible until it has loaded, then fades in: no white
+   flash over the dark theme and no half-painted page. The progress bar above
+   is the single loading indicator. */
 .web-content iframe {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
   background: #fff;
+  opacity: 0;
+  transition: opacity 150ms ease;
 }
-.web-loading {
-  height: 3px;
-  background: linear-gradient(90deg, var(--line), var(--orange), var(--line));
-  background-size: 200% 100%;
-  animation: web-load 1.2s linear infinite;
-}
-@keyframes web-load { to { background-position: -200% 0; } }
+.web-content iframe.is-loaded { opacity: 1; }
+.web-loading { height: 100%; }
 
 .web-offer {
   display: flex;
@@ -202,7 +226,13 @@
   font-weight: 650;
   text-decoration: none;
 }
-.web-open-browser:hover { filter: brightness(1.06); }
+@media (hover: hover) and (pointer: fine) {
+  .web-open-browser:hover { filter: brightness(1.06); }
+}
+.web-open-browser,
+.web-discussion { transition: transform 160ms var(--ease-out); }
+.web-open-browser:active,
+.web-discussion:active { transform: scale(.97); transition-duration: var(--dur-press); }
 .web-text-link {
   display: inline-flex;
   align-items: center;
@@ -237,13 +267,17 @@
   color: var(--muted);
   font-size: 13px;
 }
+/* Reduced motion (motion.css convention): no slide, no sweep, no squeeze; the
+   shared 150ms rm-fade-in / 120ms rm-fade-out keep open and close legible.
+   !important is needed to beat motion.css's global "animation: none". */
 @media (prefers-reduced-motion: reduce) {
   .web-sheet,
-  .web-sheet.is-closing,
   .web-sheet-backdrop,
-  .web-sheet-backdrop.is-closing,
-  .web-loading,
-  .web-progress > span {
-    animation: none;
-  }
+  .web-menu { animation: rm-fade-in 150ms ease both !important; }
+  .web-sheet.is-closing,
+  .web-sheet-backdrop.is-closing { animation: rm-fade-out 120ms ease both !important; }
+  .web-sheet.is-flung { transform: none !important; opacity: 0; }
+  .web-progress[data-progress="loading"] > span { transform: scaleX(.4); }
+  .web-open-browser:active,
+  .web-discussion:active { transform: none; }
 }

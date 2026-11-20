@@ -24,6 +24,7 @@ import {
 import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
+import { collapseOut } from "@/lib/motion";
 import { HacxPost, api, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
@@ -316,9 +317,12 @@ export function Story({
                     <button
                       role="menuitem"
                       onClick={() => {
-                        trackSignal(item, "not_interested");
                         menu.close();
                         notice("You’ll see fewer posts like this", { label: "Undo", undo: () => undoNotInterestedSignal(item.id) });
+                        // In For you the post leaves the feed: collapse it first
+                        // so the posts below glide up (other feeds keep it).
+                        if (trackDwell) collapseOut(cardRef.current, () => trackSignal(item, "not_interested"));
+                        else trackSignal(item, "not_interested");
                       }}
                     >
                       <EyeOff size={16} />

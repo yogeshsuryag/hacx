@@ -90,3 +90,40 @@ test('show more like this confirms with a toast', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Show more like this' }).click();
   await expect(page.getByText('Got it — more like this in For you')).toBeVisible();
 });
+
+test('not interested collapses the post in place and Undo restores it to the same slot', async ({ page }) => {
+  await openApp(page);
+  const second = activeStories(page).nth(1);
+  const title = (await second.locator('.story-title').textContent() || '').trim();
+  const before = await storyTitles(page);
+  // Record the collapse (it can finish before a poll would see it).
+  await page.evaluate(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, frames, options) {
+      if (Array.isArray(frames) && frames.some(frame => 'height' in frame)) (window as unknown as { __collapsed?: string }).__collapsed = this.getAttribute('data-item-id') || '';
+      return original.call(this, frames, options);
+    } as typeof original;
+  });
+  const id = await second.getAttribute('data-item-id');
+  await second.getByRole('button', { name: 'Post options' }).click();
+  await page.getByRole('menuitem', { name: 'Not interested in this post' }).click();
+  // The row animates its height away before it leaves the DOM.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __collapsed?: string }).__collapsed)).toBe(id);
+  await expect(activeStories(page).filter({ hasText: title })).toHaveCount(0);
+  // The rest of the feed is not reshuffled.
+  expect(await storyTitles(page)).toEqual(before.filter(t => t !== before[1]));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => storyTitles(page)).toEqual(before);
+});
+
+test('picking topics in the card does not reshuffle the posts on screen', async ({ page }) => {
+  await openApp(page);
+  const before = await storyTitles(page);
+  const card = page.locator('.topic-picker-card');
+  await card.getByRole('button', { name: 'Design' }).click();
+  await expect(card.getByRole('button', { name: 'Design' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(800);
+  expect(await storyTitles(page)).toEqual(before);
+  await card.getByRole('button', { name: 'Done' }).click();
+  await expect(card).toHaveCount(0);
+});

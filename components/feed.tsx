@@ -237,7 +237,14 @@ function Feed({
     [topicPickerDismissed, setTopicPickerDismissed] = useState(true),
     // Once a chip in the card is tapped, the card stays until Done (so the
     // selection is visible); on the next load followed topics hide it.
-    [topicPickerSession, setTopicPickerSession] = useState(false);
+    [topicPickerSession, setTopicPickerSession] = useState(false),
+    // Topics picked in the inline card re-rank the NEXT load (more pages, pull
+    // to refresh, coming back to Home), never the posts already on screen: the
+    // load key keeps the interests from before the first tap.
+    [frozenInterests, setFrozenInterests] = useState<string | null>(null);
+  // Posts dropped by "Not interested", with their slot, so Undo puts the post
+  // back exactly where it was instead of re-ranking the whole feed.
+  const removedForYou = useRef(new Map<number, { item: Item; index: number }>());
   const lastForYouRevision = useRef(forYouRevision);
   useEffect(() => {
     let dismissed = true;
@@ -269,7 +276,7 @@ function Feed({
   }
   useEffect(() => {
     const key = JSON.stringify([
-      feed, page, refresh, prefs.interests, followed,
+      feed, page, refresh, frozenInterests ?? prefs.interests.join(","), followed,
     ]);
     // Activity replays effects on reveal; keep recent loaded pages immediately usable.
     if (
@@ -317,21 +324,36 @@ function Feed({
     };
   }, [
     feed, page, refresh,
-    prefs.interests.join(","), followed.join(","),
+    frozenInterests ?? prefs.interests.join(","), followed.join(","),
   ]);
-  // For you changes (not interested / show more / reset / undo) are local and
-  // immediate: drop hidden posts now, then re-rank with a short debounce.
+  useEffect(() => {
+    if (!active) setFrozenInterests(null);
+  }, [active]);
+  // For you changes (not interested / show more / undo) are local and
+  // immediate, but only for the post they target: hidden posts drop out (the
+  // card has already collapsed itself), an undone post returns to its slot, and
+  // the new weights shape the next load rather than reshuffling what is being read.
   useEffect(() => {
     if (feed !== "foryou") return;
-    let timer: ReturnType<typeof setTimeout>;
     const changed = () => {
       lastForYouRevision.current = forYouRevision;
-      setData(prev => prev.filter(i => !isHiddenForYou(i.id)));
-      clearTimeout(timer);
-      timer = setTimeout(() => setRefresh(x => x + 1), 300);
+      setData(prev => {
+        const removed = removedForYou.current;
+        const next = prev.filter((item, index) => {
+          if (!isHiddenForYou(item.id)) return true;
+          removed.set(item.id, { item, index });
+          return false;
+        });
+        for (const [id, entry] of [...removed].sort((a, b) => a[1].index - b[1].index)) {
+          if (isHiddenForYou(id)) continue;
+          removed.delete(id);
+          if (!next.some(item => item.id === id)) next.splice(Math.min(entry.index, next.length), 0, entry.item);
+        }
+        return next;
+      });
     };
     window.addEventListener(FORYOU_CHANGED, changed);
-    return () => { window.removeEventListener(FORYOU_CHANGED, changed); clearTimeout(timer); };
+    return () => window.removeEventListener(FORYOU_CHANGED, changed);
   }, [feed]);
   // Reconcile changes that happened while this pane was hidden (e.g. a reset
   // from Settings): the module listener counted them even without our effect.
@@ -434,7 +456,13 @@ function Feed({
                   hydration (localStorage), so placing it below the fold keeps
                   the first screen free of layout shift. */}
               {index === Math.min(4, items.length - 1) && feed === "foryou" && !topicPickerDismissed &&
-                (topicPickerSession || prefs.interests.length === 0) && <TopicPicker variant="card" onPick={() => setTopicPickerSession(true)} />}
+                (topicPickerSession || prefs.interests.length === 0) && <TopicPicker
+                  variant="card"
+                  onPick={() => {
+                    setTopicPickerSession(true);
+                    setFrozenInterests(current => current ?? prefs.interests.join(","));
+                  }}
+                />}
             </Fragment>
           ))}
           {error && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={() => setRefresh((x) => x + 1)} />}
