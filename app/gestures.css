@@ -117,3 +117,14 @@ html {
     transition: none;
   }
 }
+
+/* Explore / Profile strip swipe (hooks/use-strip-swipe.ts): after a committed
+   sideways swipe the new tab's panel slides in from the side the finger came
+   from. Transform + opacity only; reduced motion never adds these classes. */
+.strip-swipe-in-left { animation: strip-swipe-in-left 200ms var(--ease-out); }
+.strip-swipe-in-right { animation: strip-swipe-in-right 200ms var(--ease-out); }
+@keyframes strip-swipe-in-left { from { transform: translate3d(32px, 0, 0); opacity: .4; } }
+@keyframes strip-swipe-in-right { from { transform: translate3d(-32px, 0, 0); opacity: .4; } }
+/* An empty or short Profile tab still fills the screen, so the whole area
+   below the tabs stays swipeable (and the page height does not jump). */
+.profile-tabpanel { min-height: calc(100dvh - 160px); }

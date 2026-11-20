@@ -397,7 +397,10 @@ export default function Hacx({
       // A fresh touch owns the screen now: jump any in-flight Home pager settle
       // to its end state so two gestures never stack on the same panes.
       finishHomeSettle();
-      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || event.pointerType !== "touch" || finePointer.matches) return;
+      // Overlays own their gestures: the drawer, the in-app browser, menu
+      // sheets, dialogs (composer) and the media viewer never page the screen
+      // underneath.
+      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer, .web-sheet-layer, .menu-sheet, .menu-sheet-backdrop, dialog, .x-viewer")) || event.pointerType !== "touch" || finePointer.matches) return;
       if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
         // A release can cut the outgoing animation short; do not let a stale
         // start offset survive into the next drag.
