@@ -2745,3 +2745,15 @@ kbd {
 .compose-mode button { flex: 1; min-height: 44px; font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; }
 .compose-mode button[aria-selected="true"] { color: var(--orange); border-bottom-color: var(--orange); }
 .publication-actions { padding: 0 0 16px; }
+/* Signed-out "own profile" (Profile tab while signed out). */
+.signed-out-profile-body {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 32px;
+  text-align: center;
+}
+.signed-out-profile-body h2 { margin: 4px 0 0; font-size: 23px; font-weight: 800; }
+.signed-out-profile-body p { margin: 0; max-width: 320px; color: var(--muted); font-size: 15px; line-height: 20px; }
+.signed-out-profile-body .primary { margin-top: 8px; min-width: 160px; }
+.signed-out-profile-avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); }

@@ -2,7 +2,7 @@
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
-import { exploreSearchState, homeFeed, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
+import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
@@ -50,6 +50,7 @@ import { HomeFeed, RightRail } from "@/components/feed";
 import {
   Explore,
   Profile,
+  SignedOutProfile,
   Library,
 } from "@/components/discovery";
 import { Notifications } from "@/components/notifications";
@@ -1033,7 +1034,7 @@ export default function Hacx({
       if (action === "b" || action === "bookmarks") nav({ screen: "bookmarks" });
       if (action === "explore") nav({ screen: "explore" });
       if (action === "notifications") nav({ screen: "notifications" });
-      if (action === "profile" && user) nav({ screen: "profile", name: user.id });
+      if (action === "profile") nav(profileDestination(user));
     }
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -1355,12 +1356,17 @@ export default function Hacx({
       expandChrome();
       return;
     }
-    if (view.screen === id) {
+    const destination = id === "profile" ? profileDestination(user) : { screen: id };
+    // Tapping Profile while viewing someone else must go to your own profile,
+    // not merely scroll the other person's profile to the top.
+    const onOwnProfile = id === "profile" && view.screen === "profile" &&
+      (user ? view.name === user.id : !view.name);
+    if (view.screen === id && (id !== "profile" || onOwnProfile)) {
       const atTop = window.scrollY <= 2;
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
-    } else nav({ screen: id });
-  }, [expandChrome, feed, nav, view.screen]);
+    } else nav(destination);
+  }, [expandChrome, feed, nav, user, view.name, view.screen]);
   const navDrag = useNavDrag({ ids: links.map(({ id }) => id), activeIndex, onSelect: selectTab });
   const previousNavIndex = useRef(activeIndex);
   const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
@@ -1388,14 +1394,7 @@ export default function Hacx({
                 aria-label={label}
                 aria-current={view.screen === id ? "page" : undefined}
                 className={`nav-item ${view.screen === id ? "active" : ""}`}
-                onClick={() =>
-                  id === "profile" && !user
-                    ? setLogin(true)
-                    : nav({
-                        screen: id,
-                        ...(id === "profile" ? { name: user!.id } : {}),
-                      })
-                }
+                onClick={() => nav(id === "profile" ? profileDestination(user) : { screen: id })}
               >
                 <Icon
                   size={25}
@@ -1498,7 +1497,11 @@ export default function Hacx({
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "profile" ? (
-                <Profile name={screen.name || user?.id || "dang"} active={active} />
+                screen.name || user ? (
+                  <Profile name={screen.name || user!.id} active={active} />
+                ) : (
+                  <SignedOutProfile />
+                )
               ) : screen.screen === "bookmarks" ? (
                 <Library />
               ) : screen.screen === "notifications" ? (

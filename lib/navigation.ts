@@ -49,6 +49,11 @@ export function viewFromURL(search = location.search): View {
   return view;
 }
 
+/** The Profile tab always resolves to the signed-in account's own profile. */
+export function profileDestination(user: { id: string } | null | undefined): View {
+  return user ? { screen: "profile", name: user.id } : { screen: "profile" };
+}
+
 export function viewFromSearchParams(params: Record<string, string | string[] | undefined>): View {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
