@@ -2,8 +2,14 @@ import http from "node:http";
 const host = process.env.HN_FIXTURE_HOST || "127.0.0.1";
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('Fixture must bind to loopback');
 const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${id}`, score: 42, descendants: id === 1000 ? 2 : 0, time: 1710000000, kids: id === 1000 ? [101, 102] : [], url: 'https://example.test/story' });
-// Two extra stories at the end of the list, classified into different topics.
+// Extra stories at the end of the list: two topic-classified items and two
+// article stand-ins for the in-app browser (one frameable, one XFO: DENY).
+const webItems = {
+  1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 42, descendants: 3, time: 1710000000, kids: [], url: 'https://example.test/e2e/frame-ok' },
+  1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 7, descendants: 1, time: 1710000000, kids: [], url: 'https://example.test/e2e/frame-deny' },
+};
 const specialItems = {
+  ...webItems,
   1990: { id: 1990, type: 'story', by: 'fixture', title: 'A new CSS typography engine', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://smashingmagazine.com/x' },
   1991: { id: 1991, type: 'story', by: 'fixture', title: 'Quantum telescope results', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://quantamagazine.org/x' },
 };
@@ -35,6 +41,13 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/e2e/state') { send(res, { publications }); return; }
   if (url.pathname === '/e2e/reset') { publications.length = 0; send(res, { ok: true }); return; }
+  if (url.pathname === '/e2e/frame-ok' || url.pathname === '/e2e/frame-deny') {
+    const deny = url.pathname === '/e2e/frame-deny';
+    const html = `<!doctype html><html><head><title>${deny ? 'Unframeable' : 'Frameable'} fixture page</title></head><body><article><h1>${deny ? 'Unframeable' : 'Frameable'} fixture page</h1><p>A stand-in article served by the offline Hacker News fixture for in-app browser checks. It contains enough readable text to exercise the reader fallback when framing is refused.</p></article></body></html>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(deny ? { 'x-frame-options': 'DENY' } : {}) });
+    res.end(html);
+    return;
+  }
   if (url.pathname.startsWith('/v0/') && /(?:^|\/)(?:login|vote|item|submit|comment|reply|delete|edit)(?:\/|$)/.test(url.pathname) && url.searchParams.has('write')) { res.writeHead(405).end(); return; }
   let data;
   if (/\/v0\/beststories\.json$/.test(url.pathname)) data = bestIds;

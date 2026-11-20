@@ -19,6 +19,7 @@ import "./x-skeleton.css";
 import "./x-splash.css";
 import "./x-rail.css";
 import "./x-desktop.css";
+import "./web-sheet.css";
 import { SplashHandoff } from "@/components/splash";
 import "./x-hover.css";
 export const viewport: Viewport = {

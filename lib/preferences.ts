@@ -7,6 +7,7 @@ export type Preferences = {
   compact: boolean;
   hideRead: boolean;
   notifications: boolean;
+  openLinksInHacx: boolean;
 };
 export const defaultPreferences: Preferences = {
   theme: "system",
@@ -14,6 +15,7 @@ export const defaultPreferences: Preferences = {
   compact: false,
   hideRead: false,
   notifications: false,
+  openLinksInHacx: true,
 };
 /** Home tab order is device-local; a deep-linked feed is never persisted here. */
 export const HOME_TABS_KEY = "hacx-home-tabs";
@@ -57,5 +59,6 @@ export function normalizePreferences(input: unknown): Preferences {
     compact: p.compact === true,
     hideRead: p.hideRead === true,
     notifications: p.notifications === true,
+    openLinksInHacx: p.openLinksInHacx !== false,
   };
 }
