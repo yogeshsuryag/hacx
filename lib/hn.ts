@@ -110,6 +110,14 @@ let runtimeFixtureUrl: string | undefined;
 export function configureHnFixture(fixture: string | undefined, development: boolean) {
   runtimeFixtureUrl = development ? fixture : undefined;
 }
+/**
+ * Loopback fixture base for dev-only article stand-ins (e.g. the in-app
+ * browser's frame check). Undefined in production builds and dev runs that do
+ * not explicitly configure an e2e fixture.
+ */
+export function devFixtureBase(): string | undefined {
+  return import.meta.env?.DEV === true ? runtimeFixtureUrl : undefined;
+}
 function hnUrl(url: string): string {
   return hnFixtureUrl(url, runtimeFixtureUrl, import.meta.env?.DEV === true);
 }

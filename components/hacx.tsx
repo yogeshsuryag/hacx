@@ -23,7 +23,7 @@ import {
   LogOut,
   PenLine,
 } from "lucide-react";
-import { type Item, plain } from "@/lib/hn";
+import { type Item, plain, safeUrl } from "@/lib/hn";
 import {
   Saved,
   ItemUpdate,
@@ -60,6 +60,7 @@ import { measureTab } from "@/components/tab-indicator";
 import { useNavDrag } from "@/hooks/use-nav-drag";
 import { Discussion } from "@/components/discussion";
 import { Reader } from "@/components/reader";
+import { WebSheet, type WebSheetState } from "@/components/web-sheet";
 import { PreferencesScreen, About } from "@/components/settings";
 import { Login, Compose } from "@/components/dialogs";
 import { createVoteOrdering } from "@/lib/vote-operation";
@@ -112,8 +113,13 @@ export default function Hacx({
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
-    >({});
-  const positions = useRef<Record<string, ScrollPosition>>({}),
+    >({}),
+    [webSheet, setWebSheet] = useState<WebSheetState | null>(null);
+  const webSheetRef = useRef<WebSheetState | null>(null),
+    // A sheet close pops only its own history entry; the pending popstate must
+    // not restore or re-apply the underlying screen.
+    webSheetClosing = useRef(false),
+    positions = useRef<Record<string, ScrollPosition>>({}),
     currentEntry = useRef<ReturnType<typeof hacxEntry>>(undefined),
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
@@ -160,6 +166,7 @@ export default function Hacx({
   savedRef.current = saved;
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
+  webSheetRef.current = webSheet;
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
   // The mobile topbar is unmounted on detail screens and remounted on Back as a
@@ -882,6 +889,13 @@ export default function Hacx({
     const handlePop = (event: PopStateEvent) => {
       if (location.pathname !== "/") return;
       event.stopImmediatePropagation();
+      // A pop while the in-app browser is open is its own history entry closing
+      // (OS/Back button or our close control). Keep the underlying view intact.
+      if (webSheetRef.current || webSheetClosing.current) {
+        webSheetClosing.current = false;
+        if (webSheetRef.current) setWebSheet(null);
+        return;
+      }
       // An in-app back already applied this destination synchronously. Consume
       // its popstate by key whenever WebKit delivers it (possibly long after,
       // and after a second back) so a late pop cannot re-apply an older view.
@@ -938,6 +952,26 @@ export default function Hacx({
     currentEntry.current = target.entry;
     restoreView(target.view);
   }, [nav, restoreView]);
+  // The browser sheet is an overlay, not a screen. Its push adds a history
+  // entry with a marker so Android/OS Back closes only the sheet; the pop is
+  // consumed before it can change the underlying view or scroll position.
+  const openWeb = useCallback((item: Item, opener?: HTMLElement | null) => {
+    if (!safeUrl(item.url)) return;
+    webSheetClosing.current = false;
+    const state = { ...(history.state && typeof history.state === "object" ? history.state : {}), hacxWebSheet: item.id };
+    history.pushState(state, "", location.href);
+    setWebSheet({ id: item.id, item, opener });
+  }, []);
+  const closeWeb = useCallback(() => {
+    if (!webSheetRef.current || webSheetClosing.current) return;
+    webSheetClosing.current = true;
+    history.back();
+    setWebSheet(null);
+  }, []);
+  const openWebPost = useCallback((id: number) => {
+    closeWeb();
+    nav({ screen: "post", id });
+  }, [closeWeb, nav]);
   useEffect(() => {
     if (!ready) return;
     saveLocal("hacx-preferences", prefs);
@@ -1332,6 +1366,7 @@ export default function Hacx({
     loadVotes,
     nav,
     goBack,
+    openWeb,
     notice,
     login: () => setLogin(true),
     bookmark,
@@ -1595,6 +1630,7 @@ export default function Hacx({
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}
+      {webSheet && <WebSheet state={webSheet} close={closeWeb} openPost={openWebPost} />}
       {installHelp && (
         <Dialog close={() => setInstallHelp(false)} label="Install Hacx">
           <div className="install-help">

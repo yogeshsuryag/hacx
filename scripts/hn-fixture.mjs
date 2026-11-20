@@ -2,17 +2,23 @@ import http from "node:http";
 const host = process.env.HN_FIXTURE_HOST || "127.0.0.1";
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('Fixture must bind to loopback');
 const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${id}`, score: 42, descendants: id === 1000 ? 2 : 0, time: 1710000000, kids: id === 1000 ? [101, 102] : [], url: 'https://example.test/story' });
-// Two extra stories classified into different topics (For you tests).
+// Extra stories: two topic-classified items (For you tests) and two article
+// stand-ins for the in-app browser (one frameable, one XFO: DENY).
+const webItems = {
+  1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 10, descendants: 3, time: 1709999999, kids: [], url: 'https://example.test/story' },
+  1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 5, descendants: 1, time: 1709999998, kids: [], url: 'https://example.test/story' },
+};
 const specialItems = {
+  ...webItems,
   1990: { id: 1990, type: 'story', by: 'fixture', title: 'A new CSS typography engine', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://smashingmagazine.com/x' },
   1991: { id: 1991, type: 'story', by: 'fixture', title: 'Quantum telescope results', score: 42, descendants: 0, time: 1710000000, kids: [], url: 'https://quantamagazine.org/x' },
 };
 const ids = Array.from({ length: 48 }, (_, i) => 1000 - i);
 const trendingIds = Array.from({ length: 24 }, (_, i) => 900 - i);
-// The two topic stories sit at the end of Top's first page (positions 23-24),
-// so For you's page-0 pool sees them; Best/Trending and the first 22 Top
-// stories are unchanged.
-const topIds = [...ids.slice(0, 22), 1991, 1990, ...ids.slice(22)];
+// The extra stories sit at the end of Top's first page (positions 21-24), so
+// For you's page-0 pool sees them; Best/Trending and the first 20 Top stories
+// are unchanged.
+const topIds = [...ids.slice(0, 20), 1988, 1989, 1991, 1990, ...ids.slice(20)];
 const publications = [];
 const reply = { id: 202, type: 'comment', by: 'other-user', text: 'A fixture reply to your HN conversation', time: Math.floor(Date.now() / 1000), parent: 101, kids: [] };
 const send = (res, data, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -36,6 +42,13 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/e2e/state') { send(res, { publications }); return; }
   if (url.pathname === '/e2e/reset') { publications.length = 0; send(res, { ok: true }); return; }
+  if (url.pathname === '/e2e/frame-ok' || url.pathname === '/e2e/frame-deny') {
+    const deny = url.pathname === '/e2e/frame-deny';
+    const html = `<!doctype html><html><head><title>${deny ? 'Unframeable' : 'Frameable'} fixture page</title></head><body><article><h1>${deny ? 'Unframeable' : 'Frameable'} fixture page</h1><p>A stand-in article served by the offline Hacker News fixture for in-app browser checks. It contains enough readable text to exercise the reader fallback when framing is refused.</p></article></body></html>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(deny ? { 'x-frame-options': 'DENY' } : {}) });
+    res.end(html);
+    return;
+  }
   if (url.pathname.startsWith('/v0/') && /(?:^|\/)(?:login|vote|item|submit|comment|reply|delete|edit)(?:\/|$)/.test(url.pathname) && url.searchParams.has('write')) { res.writeHead(405).end(); return; }
   let data;
   if (/\/v0\/beststories\.json$/.test(url.pathname)) data = trendingIds;

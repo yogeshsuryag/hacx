@@ -101,24 +101,47 @@ async function readBody(response: Response) {
   return new TextDecoder().decode(bytes);
 }
 
-export async function fetchArticle(input: string, fetcher: typeof fetch = fetch) {
-  let url = safeReaderURL(input);
+export type ValidateURL = (input: string) => URL | undefined;
+
+/**
+ * Shared SSRF-safe fetch: validate the source, follow manual redirects, and
+ * re-validate every hop. Callers either read the body (Reader) or cancel it
+ * immediately and inspect headers only (frame checks). `validate` defaults to
+ * the Reader guard, so restricted callers cannot accidentally widen it.
+ */
+export async function fetchValidatedResponse(
+  input: string,
+  options: {
+    fetcher?: typeof fetch;
+    timeoutMs?: number;
+    validate?: ValidateURL;
+  } = {},
+) {
+  const fetcher = options.fetcher || fetch;
+  const validate = options.validate || safeReaderURL;
+  const timeoutMs = options.timeoutMs || 8000;
+  let url = validate(input);
   if (!url) throw new Error("This source cannot be opened in Reader.");
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Hacx/1.0 (reader)" } });
+    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Hacx/1.0 (reader)" } });
     if (response.status >= 300 && response.status < 400) {
       if (hop === MAX_REDIRECTS) throw new Error("Too many redirects.");
       const location: string | null = response.headers.get("location");
-      url = location ? safeReaderURL(new URL(location, url).href) : undefined;
+      url = location ? validate(new URL(location, url).href) : undefined;
       await response.body?.cancel().catch(() => {});
       if (!url) throw new Error("This source redirected to a blocked address.");
       continue;
     }
-    if (!response.ok) throw new Error("The source could not be loaded.");
-    if (!/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")) throw new Error("This source is not an HTML article.");
-    const article = extract(await readBody(response), url.href);
-    if (!article.content) throw new Error("No readable article content was found.");
-    return { ...article, url: url.href };
+    return { response, url };
   }
   throw new Error("Too many redirects.");
+}
+
+export async function fetchArticle(input: string, fetcher: typeof fetch = fetch) {
+  const { response, url } = await fetchValidatedResponse(input, { fetcher });
+  if (!response.ok) throw new Error("The source could not be loaded.");
+  if (!/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")) throw new Error("This source is not an HTML article.");
+  const article = extract(await readBody(response), url.href);
+  if (!article.content) throw new Error("No readable article content was found.");
+  return { ...article, url: url.href };
 }

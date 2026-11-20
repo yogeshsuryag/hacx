@@ -16,6 +16,8 @@ export type AppContext = {
   update: (p: Partial<Preferences>) => void;
   nav: (v: View, options?: { focus?: boolean; replace?: boolean }) => void;
   goBack: (fallback?: View) => void;
+  /** Opens a story's article in the in-app browser sheet. */
+  openWeb: (item: Item, opener?: HTMLElement | null) => void;
   notice: (s: string, action?: { label: string; undo: () => void }) => void;
   login: () => void;
   bookmark: (item: Item) => void;

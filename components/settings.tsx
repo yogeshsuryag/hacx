@@ -141,6 +141,11 @@ export function PreferencesScreen({
             Install app
           </button>
         )}
+        <Toggle
+          checked={prefs.openLinksInHacx}
+          onChange={(v) => update({ openLinksInHacx: v })}
+          title="Open links in Hacx"
+        />
         <DeviceAlerts update={update} active={active} />
       </section>
       <section className="settings-section">

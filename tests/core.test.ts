@@ -139,6 +139,7 @@ test("malformed or stale preferences cannot break the application", () => {
     compact: false,
     hideRead: false,
     notifications: false,
+    openLinksInHacx: true,
   });
   assert.deepEqual(
     normalizePreferences({
@@ -152,6 +153,9 @@ test("malformed or stale preferences cannot break the application", () => {
   assert.equal(normalizePreferences({ theme: "dark" }).theme, "dark");
   assert.equal(normalizePreferences({ theme: "light" }).theme, "light");
   assert.equal(normalizePreferences({ theme: "invalid" }).theme, "system");
+  assert.equal(normalizePreferences({}).openLinksInHacx, true);
+  assert.equal(normalizePreferences({ openLinksInHacx: false }).openLinksInHacx, false);
+  assert.equal(normalizePreferences({ openLinksInHacx: "no" }).openLinksInHacx, true);
 });
 
 test("composer drafts retain all fields and separate users and quote targets", () => {

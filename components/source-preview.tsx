@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowUpRight, ExternalLink, Globe } from "lucide-react";
 import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
+import { shouldOpenInApp } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "./app-context";
 import { ImageViewer } from "./image-viewer";
@@ -16,7 +17,7 @@ type ViewerState = {
 };
 
 export function SourcePreview({ item }: { item: Item }) {
-  const { prefs } = useApp(),
+  const { prefs, openWeb } = useApp(),
     ref = useRef<HTMLAnchorElement>(null),
     imageRef = useRef<HTMLDivElement>(null),
     imageButtonRef = useRef<HTMLButtonElement>(null),
@@ -60,6 +61,39 @@ export function SourcePreview({ item }: { item: Item }) {
       naturalHeight: thumb?.naturalHeight ?? 0,
     });
   };
+  // A long press must reach the browser's context menu / new-tab gesture.
+  // The guard only suppresses the in-app sheet for that same press.
+  const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
+  const onLinkPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    press.current.long = false;
+    press.current.x = event.clientX;
+    press.current.y = event.clientY;
+    if (event.pointerType !== "touch") return;
+    window.clearTimeout(press.current.timer);
+    press.current.timer = window.setTimeout(() => { press.current.long = true; }, 500);
+  };
+  const cancelLongPress = () => window.clearTimeout(press.current.timer);
+  const onLinkPointerMove = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    if (Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) cancelLongPress();
+  };
+  const onLinkContextMenu = () => { press.current.long = true; cancelLongPress(); };
+  const onSourceClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    trackSignal(item, "open_link");
+    const inApp = shouldOpenInApp(event, prefs.openLinksInHacx) && !press.current.long;
+    press.current.long = false;
+    if (inApp) {
+      event.preventDefault();
+      openWeb(item, event.currentTarget);
+    }
+  };
+  const linkHandlers = {
+    onClick: onSourceClick,
+    onPointerDown: onLinkPointerDown,
+    onPointerMove: onLinkPointerMove,
+    onPointerUp: cancelLongPress,
+    onPointerCancel: cancelLongPress,
+    onContextMenu: onLinkContextMenu,
+  };
   if (!url) return null;
   const label = `Read ${title} on ${site} (opens a new tab)`;
   const viewerNode = viewer ? (
@@ -91,7 +125,7 @@ export function SourcePreview({ item }: { item: Item }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={label}
-          onClick={() => trackSignal(item, "open_link")}
+          {...linkHandlers}
         >
           <span>{site}</span>
           <ArrowUpRight size={12} aria-hidden="true" />
@@ -109,7 +143,7 @@ export function SourcePreview({ item }: { item: Item }) {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={label}
-        onClick={() => trackSignal(item, "open_link")}
+        {...linkHandlers}
       >
         <div className="source-image" ref={imageRef} onClick={openViewer}>
           <img
