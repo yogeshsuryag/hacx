@@ -133,3 +133,68 @@
 }
 /* Infinite-scroll trigger (feed.tsx). Zero-size, never visible. */
 .feed-sentinel { height: 1px; margin-top: -1px; pointer-events: none; }
+
+/* For you topic prompt, feedback and follow controls (r15algo). */
+.topic-picker-card {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.topic-picker-card h2 { font-size: 17px; line-height: 24px; font-weight: 800; }
+.topic-picker-card p { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
+.topic-picker-card .topic-pills,
+.topic-picker-inline .topic-pills { padding: 0; gap: 8px; }
+.topic-picker-card .topic-pills > button,
+.topic-picker-inline .topic-pills > button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.topic-picker-card .topic-pills > button.selected,
+.topic-picker-inline .topic-pills > button.selected,
+.topic-picker-card .topic-pills > button:hover,
+.topic-picker-inline .topic-pills > button:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.topic-picker-done {
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 700;
+}
+.explore-topic-follow { padding: 8px 16px; gap: 8px; }
+.explore-topic-follow > button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.explore-topic-follow > button.selected {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.danger-link {
+  align-self: flex-start;
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 0 4px;
+  background: transparent;
+  color: #d32f3d;
+  font-size: 14px;
+  font-weight: 600;
+}
+.danger-link:hover { text-decoration: underline; }

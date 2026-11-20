@@ -1327,6 +1327,7 @@ export default function Hacx({
     user,
     saved,
     prefs,
+    update,
     votes,
     loadVotes,
     nav,

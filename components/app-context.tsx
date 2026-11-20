@@ -12,6 +12,8 @@ export type AppContext = {
   published: (location?: string, parent?: number) => void;
   saved: Saved[];
   prefs: Preferences;
+  /** Persists and syncs a preference patch (same helper Settings uses). */
+  update: (p: Partial<Preferences>) => void;
   nav: (v: View, options?: { focus?: boolean; replace?: boolean }) => void;
   goBack: (fallback?: View) => void;
   notice: (s: string, action?: { label: string; undo: () => void }) => void;
