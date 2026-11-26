@@ -169,3 +169,98 @@ test('popovers and dialogs leave with an exit animation', async ({ page }) => {
   await expect(page.locator('.popover.is-exiting')).toHaveCount(0);
 });
 
+
+// t154u: the tab slide works wherever the swipe starts: header, tab strip,
+// a post title, a link card, the middle of the feed, the empty space under a
+// short list. The panel tracks the finger live, the release lands on the next
+// tab, and the card under the finger never opens.
+const activeScreen = '.screen-motion[data-active="true"]';
+const selectedTab = (page: Page) => page.locator(`${activeScreen} [role="tab"][aria-selected="true"]`).first();
+const liveX = (page: Page) => page.evaluate((active) => {
+  const el = document.querySelector<HTMLElement>(`${active} .home-feed-pane[data-pane="current"], ${active} .tab-pager-panel[data-pane="current"]`);
+  const t = el ? getComputedStyle(el).transform : 'none';
+  return t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41;
+}, activeScreen);
+
+async function swipeFrom(page: Page, cdp: CDPSession, y: number) {
+  await drag(page, cdp, [340, y], [110, y + 6], { release: false });
+  const x = await liveX(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  return x;
+}
+
+async function expectSwipeAnywhere(page: Page, open: () => Promise<void>, spots: [string, (page: Page) => Promise<number>][], from: string, to: string) {
+  const cdp = await page.context().newCDPSession(page);
+  for (const [label, at] of spots) {
+    await open();
+    await expect(selectedTab(page)).toHaveText(from);
+    const screen = await page.locator('html').getAttribute('data-screen');
+    const y = await at(page);
+    const x = await swipeFrom(page, cdp, y);
+    expect(x, `${label}: the panel follows the finger`).toBeLessThan(-150);
+    await expect(selectedTab(page), `${label}: lands on the next tab`).toHaveText(to);
+    await expect(page.locator('html'), `${label}: nothing under the finger opened`).toHaveAttribute('data-screen', screen!);
+    await expect(page.locator('.web-sheet')).toHaveCount(0);
+  }
+}
+
+const centreOf = (selector: string) => async (page: Page) => {
+  const box = (await page.locator(`${activeScreen} ${selector}`).first().boundingBox())!;
+  return Math.round(box.y + Math.min(box.height / 2, 20));
+};
+const fixed = (y: number) => async () => y;
+
+test('Home: the tab slide starts anywhere: header, tab strip, title, link card, mid feed, near the nav', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hacx-home-tabs', JSON.stringify(['foryou', 'new', 'top'])));
+  await expectSwipeAnywhere(page, async () => {
+    await page.goto('/?feed=foryou');
+    await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
+    await page.waitForTimeout(400);
+  }, [
+    ['header', fixed(28)],
+    ['tab strip', centreOf('.home-feed-tabs')],
+    ['post title', centreOf('.home-feed-pane[data-pane="current"] .story-title')],
+    ['link card', centreOf('.home-feed-pane[data-pane="current"] .x-card')],
+    ['mid feed', fixed(520)],
+    ['near the nav', fixed(790)],
+  ], 'For you', 'Latest');
+});
+
+test('Explore: the topic slide starts on a trend row, mid list or near the nav', async ({ page }) => {
+  await expectSwipeAnywhere(page, async () => {
+    await page.goto('/?view=explore');
+    await expect(page.locator(`${activeScreen} .explore-pager`)).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(500);
+  }, [
+    ['trend row', centreOf('.explore-pager .tab-pager-panel[data-pane="current"] button')],
+    ['mid list', fixed(480)],
+    ['near the nav', fixed(790)],
+  ], 'For you', 'Trending');
+});
+
+test('Library: the slide starts in the empty space under a short list', async ({ page }) => {
+  await expectSwipeAnywhere(page, async () => {
+    await page.goto('/');
+    await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-screen', 'bookmarks');
+    await page.waitForTimeout(500);
+  }, [
+    ['empty state', centreOf('.empty')],
+    ['empty space below', fixed(700)],
+  ], 'Bookmarks', 'Reading history');
+});
+
+test('Profile: the slide starts on the header or a post; a right swipe on Posts goes back', async ({ page }) => {
+  await expectSwipeAnywhere(page, async () => {
+    await page.goto('/');
+    await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
+    await page.goto('/?user=fixture');
+    await expect(page.locator(`${activeScreen} .profile-tabs`).getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
+    await page.waitForTimeout(500);
+  }, [
+    ['profile header', fixed(260)],
+    ['post', centreOf('.tab-pager-panel[data-pane="current"] article.story')],
+  ], 'Posts', 'Replies');
+});

@@ -108,3 +108,7 @@ export function updateScrollChrome(hidden: boolean, previousY: number, y: number
   if (hidden && previousY - y >= 12) return false;
   return hidden;
 }
+
+/** Bottom-nav roots: no back swipe; every other screen is pushed (X). */
+export const ROOT_SCREENS: readonly string[] = ["home", "explore", "notifications", "bookmarks"];
+export const isRootScreen = (screen: string | undefined) => !!screen && ROOT_SCREENS.includes(screen);

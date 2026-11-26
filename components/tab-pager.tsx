@@ -10,7 +10,8 @@ import {
   type RefObject,
 } from "react";
 import { measureTab } from "@/components/tab-indicator";
-import { pagerDecision, rubberBand, swipeVelocity, type SwipeSample } from "@/lib/gestures";
+import { isRootScreen, pagerDecision, rubberBand, swipeVelocity, type SwipeSample } from "@/lib/gestures";
+import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
 
 /** Duration of a tab tap page slide; the underline uses the same token. */
 export const TAB_PAGE_MS = 280;
@@ -210,10 +211,16 @@ export function TabPager<K extends string>({
       return at >= 0 && at < list.length ? list[at] : null;
     };
     const tabNode = (tab: K) => [...(stripRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])][tabsRef.current.indexOf(tab)] ?? null;
+    // t154u: the whole screen is the swipe surface (header, tab strip, cards,
+    // links, media, the empty space under a short list), not just the panel.
+    const surface: HTMLElement = pager.closest<HTMLElement>(".screen-motion") ?? pager;
     const excluded = (target: EventTarget | null) => {
-      if (!(target instanceof Element)) return true;
-      if (target.closest('input,textarea,select,[contenteditable=true],pre,code,dialog,.web-sheet-layer,.menu-sheet,.menu-sheet-backdrop,.x-viewer')) return true;
-      for (let element: Element | null = target; element && element !== pager; element = element.parentElement) {
+      if (!(target instanceof Element) || !surface.contains(target)) return true;
+      if (target.closest('input,textarea,select,[contenteditable=true],pre,code,dialog,.web-sheet-layer,.menu-sheet,.menu-sheet-backdrop,.x-viewer,.mobile-nav')) return true;
+      // Another pager nested deeper (or a sibling pager) owns its own touches.
+      const owner = target.closest(".tab-pager");
+      if (owner && owner !== pager) return true;
+      for (let element: Element | null = target; element && element !== surface; element = element.parentElement) {
         const style = getComputedStyle(element);
         if (/(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth) return true;
       }
@@ -251,11 +258,12 @@ export function TabPager<K extends string>({
       }
     };
     const finishSettle = () => { const end = settle; settle = null; end?.(); };
-    const down = (event: PointerEvent) => {
-      if (event.pointerType !== "touch" || drag || event.clientX <= 20 || excluded(event.target)) return;
+    const down = (event: GesturePoint) => {
+      suppressClick = false;
+      if (drag || excluded(event.target)) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, locked: null, samples: [{ x: event.clientX, t: event.timeStamp }], width: pager.getBoundingClientRect().width || innerWidth, depth: 0, dir: 0, neighbour: null, ty: 0 };
     };
-    const move = (event: PointerEvent) => {
+    const move = (event: GesturePoint) => {
       const d = drag;
       if (!d || d.id !== event.pointerId) return;
       const dx = event.clientX - d.x, dy = event.clientY - d.y;
@@ -263,6 +271,9 @@ export function TabPager<K extends string>({
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
         d.locked = Math.abs(dx) > Math.abs(dy) * 1.2;
         if (!d.locked) { drag = null; return; }
+        // On a pushed screen (a profile) the first tab hands a right swipe to
+        // the back gesture instead of rubber-banding against it.
+        if (dx > 0 && !tabAt(-1) && !isRootScreen(document.documentElement.dataset.screen)) { drag = null; return; }
         // A new drag takes over: land any running slide first.
         finishSettle();
         for (const animation of animations.current) animation.finish();
@@ -275,7 +286,7 @@ export function TabPager<K extends string>({
       if (d.samples.length > 16) d.samples.shift();
       if (!reducedMotion()) place(d);
     };
-    const up = (event: PointerEvent) => {
+    const up = (event: GesturePoint) => {
       const d = drag;
       if (!d || d.id !== event.pointerId) return;
       drag = null;
@@ -283,8 +294,11 @@ export function TabPager<K extends string>({
       // The release point closes the velocity window: a drag that paused
       // before lifting reads as slow, not as the average of the whole drag.
       d.samples.push({ x: event.clientX, t: event.timeStamp });
+      // A dragged release never opens the card under the finger. The tap
+      // (if any) comes after touchend in its own task, so hold the guard a
+      // little; the next touch clears it.
       suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 0);
+      setTimeout(() => { suppressClick = false; }, 350);
       const targetTab = d.dx === 0 ? null : tabAt(d.dx < 0 ? 1 : -1);
       const reduced = reducedMotion();
       const hasTarget = !!targetTab && (reduced || !!d.neighbour);
@@ -353,17 +367,11 @@ export function TabPager<K extends string>({
       event.preventDefault();
       event.stopPropagation();
     };
-    pager.addEventListener("pointerdown", down, { passive: true });
-    pager.addEventListener("click", click, true);
-    window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("pointerup", up, { passive: true });
-    window.addEventListener("pointercancel", up, { passive: true });
+    surface.addEventListener("click", click, true);
+    const unbind = bindTouchGesture(surface, { down, move, up }, window);
     return () => {
-      pager.removeEventListener("pointerdown", down);
-      pager.removeEventListener("click", click, true);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      unbind();
+      surface.removeEventListener("click", click, true);
       finishSettle();
       drag = null;
     };

@@ -1,7 +1,8 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { installExitGhosts } from "@/lib/exit-ghost";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
+import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
@@ -377,28 +378,30 @@ export default function Hacx({
     const excludedEdgeTarget = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return true;
       if (target.closest("input,textarea,select,[contenteditable=true],pre,code")) return true;
-      // A tab pager past its first tab pages back first (X profile tabs); only
-      // from its first tab does a right swipe become a back swipe.
-      if (target.closest('.tab-pager:not([data-at-start="true"])')) return true;
+      // A tab pager past its first tab pages back first (X profile tabs), from
+      // anywhere on the screen; only from its first tab is a right swipe a
+      // back swipe. The bottom nav and the FAB keep their own touches.
+      if (main.current?.querySelector('.screen-motion[data-active="true"] .tab-pager:not([data-at-start="true"])')) return true;
+      if (target.closest(".mobile-nav, .mobile-compose")) return true;
       for (let element: Element | null = target; element && element !== main.current; element = element.parentElement) {
         const style = getComputedStyle(element);
         if (/(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth) return true;
       }
       return false;
     };
-    const down = (event: PointerEvent) => {
+    const down = (event: GesturePoint) => {
       // A fresh touch owns the screen now: jump any in-flight Home pager settle
       // to its end state so two gestures never stack on the same panes.
       finishHomeSettle();
       // Overlays own their gestures: the drawer, the in-app browser, menu
       // sheets, dialogs (composer) and the media viewer never page the screen
       // underneath.
-      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer, .web-sheet-layer, .menu-sheet, .menu-sheet-backdrop, dialog, .x-viewer")) || event.pointerType !== "touch" || finePointer.matches) return;
+      if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer, .web-sheet-layer, .menu-sheet, .menu-sheet-backdrop, dialog, .x-viewer")) || finePointer.matches) return;
       // t151u: back swipes start anywhere on a pushed screen (X). A 20px edge
       // zone sits inside Android's system back-gesture area, so on a real
       // phone the OS took the swipe and Hacx never saw it.
-      const pushed = view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks";
-      if ((pushed && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
+      const pushed = !isRootScreen(view.screen);
+      if ((pushed || view.screen === "home") && !excludedEdgeTarget(event.target)) {
         // A release can cut the outgoing animation short; do not let a stale
         // start offset survive into the next drag.
         for (const screen of main.current?.querySelectorAll<HTMLElement>(".screen-motion") ?? []) {
@@ -408,7 +411,7 @@ export default function Hacx({
         swipe = { back: pushed, start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp }, samples: [{ x: event.clientX, t: event.timeStamp }] };
       }
     };
-    const move = (event: PointerEvent) => {
+    const move = (event: GesturePoint) => {
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
       if (swipe.samples) {
@@ -500,13 +503,13 @@ export default function Hacx({
         }
       } else if (Math.abs(swipe.current.x - swipe.start.x) > Math.abs(swipe.current.y - swipe.start.y)) clearSwipe();
     };
-    const up = (event: PointerEvent) => {
+    const up = (event: GesturePoint) => {
       if (!swipe) return;
       swipe.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
       swipe.samples?.push({ x: event.clientX, t: event.timeStamp });
       const startX = swipe.start.x;
       try {
-        if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && swipe.back && shouldNavigateBack(swipe, innerWidth, swipeVelocity(swipe.samples ?? [], event.timeStamp))) {
+        if (!isRootScreen(view.screen) && swipe.back && shouldNavigateBack(swipe, innerWidth, swipeVelocity(swipe.samples ?? [], event.timeStamp))) {
           const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
           const screens = swipeScreens();
           const active = screens?.active;
@@ -640,7 +643,7 @@ export default function Hacx({
         event.stopPropagation();
       }
     };
-    const clickAfterEdgeSwipe = (event: PointerEvent) => {
+    const clickAfterEdgeSwipe = (event: GesturePoint) => {
       if (swipe?.back && swipe.current.x - swipe.start.x > 10 && Math.abs(swipe.current.y - swipe.start.y) <= swipe.current.x - swipe.start.x) main.current?.classList.add("suppress-edge-click");
     };
     const touchStart = (event: TouchEvent) => {
@@ -704,14 +707,15 @@ export default function Hacx({
     document.addEventListener("touchend", touchEnd, { passive: true });
     document.addEventListener("touchcancel", touchCancel, { passive: true });
     addEventListener("hacx-feed-refreshed", refreshComplete);
-    addEventListener("pointerdown", down, { passive: true });
-    addEventListener("pointermove", move, { passive: true });
-    addEventListener("pointerup", clickAfterEdgeSwipe, { capture: true, passive: true });
-    addEventListener("pointerup", up, { passive: true });
-    addEventListener("pointercancel", cancel, { passive: true });
-    // Touch pointers are implicitly captured; losing that capture (including
-    // the normal pointerup teardown) is a terminal path for an active swipe.
-    addEventListener("lostpointercapture", cancel, { passive: true });
+    // t154u: Touch Events, not Pointer Events (lib/touch-gesture.ts): Android
+    // Chrome cancels a touch pointer as soon as it claims the gesture, which
+    // killed the Home pager and back swipe mid-drag on real phones.
+    const unbindTouch = bindTouchGesture(window, {
+      down,
+      move,
+      up: point => { clickAfterEdgeSwipe(point); up(point); },
+      cancel,
+    });
     addEventListener("click", suppressSwipeClick, { capture: true });
     moveChrome();
     return () => {
@@ -728,12 +732,7 @@ export default function Hacx({
       document.removeEventListener("touchend", touchEnd);
       document.removeEventListener("touchcancel", touchCancel);
       removeEventListener("hacx-feed-refreshed", refreshComplete);
-      removeEventListener("pointerdown", down);
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", clickAfterEdgeSwipe, true);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", cancel);
-      removeEventListener("lostpointercapture", cancel);
+      unbindTouch();
       removeEventListener("click", suppressSwipeClick, true);
       clearSwipe();
     };
