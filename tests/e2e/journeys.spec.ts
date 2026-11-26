@@ -349,7 +349,7 @@ test('Explore trend rows are X-style, tabs differ, and the tab survives open-pos
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   const topics = page.getByRole('tablist', { name: 'Explore topics' });
   await expect(topics.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
-  const rows = page.locator('.explore-trend-row');
+  const rows = page.locator('.explore-results .explore-trend-row');
   await expect(rows.first()).toBeVisible({ timeout: 15000 });
   await expect(rows.first().locator('.story')).toHaveCount(0);
   await expect(rows.first().locator('.explore-trend-context')).toHaveText('Trending on Hacker News');

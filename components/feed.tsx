@@ -23,6 +23,7 @@ import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
 import { TopicPicker } from "@/components/topic-picker";
 import { useTabIndicator } from "@/components/tab-indicator";
+import { TAB_PAGE_MS } from "@/components/tab-pager";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 
@@ -123,7 +124,7 @@ export function HomeFeed({
     const incoming = el.querySelector<HTMLElement>('.home-feed-pane[data-pane="current"]');
     const outgoingPane = el.querySelector<HTMLElement>('.home-feed-pane[data-pane="outgoing"]');
     const options: KeyframeAnimationOptions = {
-      duration: reduced ? 120 : 260,
+      duration: reduced ? 120 : TAB_PAGE_MS,
       easing: "cubic-bezier(.2,.8,.2,1)",
     };
     if (incoming && (reduced || !committed)) {
@@ -147,7 +148,13 @@ export function HomeFeed({
     const clearOutgoing = () => setOutgoing((previous) => previous === oldFeed ? null : previous);
     if (remaining === 0) clearOutgoing();
     else for (const animation of paneAnims.current) {
-      animation.addEventListener("finish", () => { if (--remaining === 0) clearOutgoing(); });
+      animation.addEventListener("finish", () => {
+        if (--remaining) return;
+        // Hide the old pane in the frame its slide ends instead of letting it
+        // flash at rest under the new one until React re-renders.
+        outgoingPane?.style.setProperty("visibility", "hidden");
+        clearOutgoing();
+      });
     }
     return () => {
       cancelAnimationFrame(raf);
@@ -155,6 +162,13 @@ export function HomeFeed({
       paneAnims.current = [];
     };
   }, [feed, tabs]);
+  // A pane that has finished sliding out loses its inline hide once it is
+  // parked again, so the CSS paging rules own its visibility.
+  useLayoutEffect(() => {
+    for (const pane of pagesRef.current?.querySelectorAll<HTMLElement>('.home-feed-pane:not([data-pane="outgoing"])') ?? []) {
+      pane.style.removeProperty("visibility");
+    }
+  }, [outgoing, feed]);
   const selectFeed = (next: string, fromKeyboard = false) => {
     if (fromKeyboard) setFocusToken((token) => token + 1);
     // A committed swipe already slid both panes to their end positions; a

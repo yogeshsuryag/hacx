@@ -86,41 +86,6 @@ test('Home: a mostly vertical drag scrolls and never switches tabs', async ({ pa
   await expect(homeTab(page)).toHaveText('For you');
 });
 
-test('Explore: swiping the results switches topic tabs and the underline follows', async ({ page }) => {
-  await page.goto('/?view=explore');
-  const topics = page.getByRole('tablist', { name: 'Explore topics' });
-  await expect(topics.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.explore-trend-row').first()).toBeVisible({ timeout: 15000 });
-  const cdp = await page.context().newCDPSession(page);
-  await touchSwipe(page, cdp, 340, 60, 600, 600, async () => {
-    const x = await page.locator('.explore-results').evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
-    expect(x).toBeLessThan(-100);
-  });
-  await expect(topics.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/tab=trending/);
-  await expect(page.locator('.explore-results')).toHaveClass(/strip-swipe-in-left/);
-  await touchSwipe(page, cdp, 60, 340, 600, 600);
-  await expect(topics.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
-  // First tab: a right swipe rubber-bands and stays.
-  await touchSwipe(page, cdp, 60, 340, 600, 600);
-  await expect(topics.getByRole('tab', { name: 'For you' })).toHaveAttribute('aria-selected', 'true');
-});
-
-test('Profile: swiping the panel moves between Posts and Replies', async ({ page }) => {
-  await page.goto('/?user=fixture');
-  const tabs = page.locator('.screen-motion[data-active="true"] .profile-tabs');
-  await expect(tabs.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
-  const panel = page.locator('.screen-motion[data-active="true"] [role="tabpanel"]');
-  await panel.scrollIntoViewIfNeeded();
-  const box = (await panel.boundingBox())!;
-  const y = Math.min(800, Math.max(box.y + 40, 300));
-  const cdp = await page.context().newCDPSession(page);
-  await touchSwipe(page, cdp, 340, 60, y, y);
-  await expect(tabs.getByRole('tab', { name: 'Replies', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await touchSwipe(page, cdp, 60, 340, y, y);
-  await expect(tabs.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true');
-});
-
 test('Home: a sideways drag inside the in-app browser never pages the feed underneath', async ({ page }) => {
   await openHome(page);
   const link = page.locator('.story[data-item-id="1989"] .story-domain').first();

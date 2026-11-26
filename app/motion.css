@@ -10,7 +10,7 @@
   --dur-release: 220ms;
   --dur-pop: 200ms;
   --dur-tab: 150ms;
-  --dur-indicator: 220ms;
+  --dur-indicator: 280ms; /* = tab page slide (TAB_PAGE_MS) */
   --dur-chrome: 120ms;
   --dur-chrome-in: 100ms;
   --dur-sheet-in: 210ms;

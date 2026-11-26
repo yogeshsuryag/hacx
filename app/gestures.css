@@ -77,7 +77,9 @@ html {
 /* Home tab paging moves the individual panes, never the tab strip or the
    wrapper. The current pane is in flow; its neighbours are parked beside it
    and only revealed once data-paging is set for a gesture. */
-.home-feed-pages { position: relative; }
+/* Clip like .tab-pager: a sliding pane must never paint over the desktop
+   side columns, and parked panes must not stretch the page. */
+.home-feed-pages { position: relative; overflow: clip; min-height: calc(100dvh - 120px); }
 .home-feed-pane[data-pane="prev"],
 .home-feed-pane[data-pane="next"],
 .home-feed-pane[data-pane="outgoing"] {
@@ -120,13 +122,26 @@ html {
   }
 }
 
-/* Explore / Profile strip swipe (hooks/use-strip-swipe.ts): after a committed
-   sideways swipe the new tab's panel slides in from the side the finger came
-   from. Transform + opacity only; reduced motion never adds these classes. */
-.strip-swipe-in-left { animation: strip-swipe-in-left 200ms var(--ease-out); }
-.strip-swipe-in-right { animation: strip-swipe-in-right 200ms var(--ease-out); }
-@keyframes strip-swipe-in-left { from { transform: translate3d(32px, 0, 0); opacity: .4; } }
-@keyframes strip-swipe-in-right { from { transform: translate3d(-32px, 0, 0); opacity: .4; } }
-/* An empty or short Profile tab still fills the screen, so the whole area
-   below the tabs stays swipeable (and the page height does not jump). */
-.profile-tabpanel { min-height: calc(100dvh - 160px); }
+/* Tab pager (components/tab-pager.tsx) for Explore, Profile and Library.
+   The current panel is in flow; visited/neighbour panels are parked on top of
+   it, hidden, and only the one being swiped in (data-paging) or sliding out
+   is revealed. overflow: clip keeps panels off the desktop side columns and
+   keeps parked panels from stretching the page, without making a scroll
+   container (sticky children keep working). */
+.tab-pager {
+  position: relative;
+  overflow: clip;
+  min-height: calc(100dvh - 160px);
+}
+.tab-pager > .tab-pager-panel:not([data-pane="current"]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+.tab-pager[data-paging="prev"] > .tab-pager-panel[data-pane="prev"],
+.tab-pager[data-paging="next"] > .tab-pager-panel[data-pane="next"],
+.tab-pager > .tab-pager-panel[data-pane="outgoing"] { visibility: visible; }
+.tab-pager[data-paging] > .tab-pager-panel { will-change: transform; }

@@ -33,11 +33,13 @@ import {
 import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
-import { useStripSwipe } from "@/hooks/use-strip-swipe";
+import { TabPager } from "@/components/tab-pager";
 import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
+const libraryTabKeys = ["bookmark", "read"];
+const profileTabKeys = ["posts", "replies", "favorites", "hacx"];
 const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
 
 function exploreTabSlug(tab: string) {
@@ -120,8 +122,123 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
   );
 }
 
+type ExploreListStatus = { loading: boolean; count: number; total: number };
+
+/**
+ * One Explore list (a topic tab, or one result order of a search). Each pager
+ * panel owns its own request, items and paging, so neighbours are ready to
+ * slide in beside the current one. A query change keeps the previous results
+ * on screen until the new ones arrive.
+ */
+function ExploreList({ q, trending, type, sort, period, browse, tab, active, current, onStatus, onEmptyAction, children }: {
+  q: string;
+  trending: boolean;
+  type: ExploreSearchState["type"];
+  sort: ExploreSearchState["sort"];
+  period: ExploreSearchState["period"];
+  /** Topic browsing (trend rows) rather than a search (story cards). */
+  browse: boolean;
+  tab: string;
+  active: boolean;
+  /** Mark this list as the selected one (.explore-results, aria-busy). */
+  current: boolean;
+  onStatus?: (status: ExploreListStatus) => void;
+  onEmptyAction: () => void;
+  children?: React.ReactNode;
+}) {
+  const { nav, saved, bookmark } = useApp();
+  const [items, setItems] = useState<Item[]>([]),
+    [page, setPage] = useState(0),
+    [pages, setPages] = useState(0),
+    [total, setTotal] = useState(0),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [attempt, setAttempt] = useState(0),
+    [trendMenu, setTrendMenu] = useState<number | null>(null);
+  const queryKey = `${trending}|${q}|${type}|${sort}|${period}`;
+  const [lastKey, setLastKey] = useState(queryKey);
+  if (lastKey !== queryKey) {
+    setLastKey(queryKey);
+    setPage(0);
+    setTrendMenu(null);
+  }
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setError("");
+    void read<FeedResponse>(
+      trending
+        ? "/api/hn?feed=best"
+        : `/api/hn?action=search&q=${encodeURIComponent(q)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
+    )
+      .then((d) => {
+        if (!live) return;
+        const list = trending
+          ? [...d.items].sort((a, b) => pointsVelocity(b) - pointsVelocity(a) || b.id - a.id)
+          : d.items;
+        setItems((prev) => (page === 0 ? list : [...prev, ...list]));
+        setPages(trending ? 0 : d.pages || 0);
+        setTotal(trending ? list.length : d.total || 0);
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [q, trending, type, sort, period, page, attempt]);
+  useEffect(() => {
+    if (active) onStatus?.({ loading, count: items.length, total });
+  }, [active, loading, items.length, total, onStatus]);
+  const search = Boolean(q) && !browse;
+  return (
+    <>
+      {children}
+      <div className={current ? "explore-results explore-results-list" : "explore-results-list"} aria-busy={loading}>
+        {error && <Failure title="Search didn’t finish" retryLabel="Retry search" message={error} retry={() => setAttempt((value) => value + 1)} />}
+        {items.map((i) =>
+          i.type === "comment" ? (
+            <div className="search-comment" key={i.id}>
+              <button onClick={() => nav({ screen: "post", id: i.id })}>
+                {plain(i.title || "Discussion")}
+              </button>
+              <Comment item={i} />
+            </div>
+          ) : !browse ? (
+            <Story key={i.id} item={i} />
+          ) : (
+            <TrendRow
+              key={i.id}
+              item={i}
+              context={tab === "For you" || tab === "Trending" ? "Trending on Hacker News" : exploreTabContext(tab)}
+              bookmarked={saved.some((s) => s.kind === "bookmark" && s.target === String(i.id))}
+              menu={trendMenu === i.id}
+              onOpen={() => nav({ screen: "post", id: i.id })}
+              onBookmark={() => { bookmark(i); setTrendMenu(null); }}
+              onToggleMenu={() => setTrendMenu((current) => current === i.id ? null : i.id)}
+            />
+          ),
+        )}
+        {loading && <Loading label={page ? "Loading more search results" : "Searching Hacker News"} inline={Boolean(items.length)} />}
+        {!loading && !error && !items.length && <Empty title={search || (browse && q) ? "No matching stories or comments" : "Explore Hacker News"} action={!q ? <button className="outline" onClick={onEmptyAction}>Search Hacker News</button> : undefined} />}
+        {!loading && !error && page + 1 < pages && (
+          <button className="load-more" onClick={() => setPage((x) => x + 1)}>
+            More results
+            <ChevronDown size={16} />
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+const exploreResultTabs = [{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }] as const;
+
 export function Explore({ initialQuery = "", initialTab, initialType, initialSort, initialPeriod, active = true, focusToken = 0 }: { initialQuery?: string; initialTab?: string; initialType?: ExploreSearchState["type"]; initialSort?: ExploreSearchState["sort"]; initialPeriod?: ExploreSearchState["period"]; active?: boolean; focusToken?: number }) {
-  const { nav, saved, bookmark, saveSearch, removeSearch, prefs, update } = useApp();
+  const { nav, saved, saveSearch, removeSearch, prefs, update } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const topicTabs = useRef<HTMLDivElement>(null), resultTabs = useRef<HTMLDivElement>(null);
   const previousQuery = useRef(initialQuery);
@@ -131,17 +248,10 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     [type, setType] = useState<ExploreSearchState["type"]>(initialType || "story"),
     [sort, setSort] = useState<ExploreSearchState["sort"]>(initialSort || "relevance"),
     [period, setPeriod] = useState<ExploreSearchState["period"]>(initialPeriod || "all"),
-    [items, setItems] = useState<Item[]>([]),
-    [page, setPage] = useState(0),
-    [pages, setPages] = useState(0),
-    [total, setTotal] = useState(0),
-    [loading, setLoading] = useState(false),
-    [error, setError] = useState(""),
-    [attempt, setAttempt] = useState(0),
+    [status, setStatus] = useState<ExploreListStatus>({ loading: true, count: 0, total: 0 }),
     [focused, setFocused] = useState(false),
     [filtersOpen, setFiltersOpen] = useState(false),
     [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
-    [trendMenu, setTrendMenu] = useState<number | null>(null),
     [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null);
   const sheet = useMenuSheet(filtersOpen, setFiltersOpen);
   useEffect(() => {
@@ -152,7 +262,6 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     setType(state.type);
     setSort(state.sort);
     setPeriod(state.period);
-    setPage(0);
     setExploreTab(exploreTabFromSlug(initialTab));
   }, [initialQuery, initialTab, initialType, initialSort, initialPeriod]);
   // The "/" shortcut focuses Explore's own input, but only once this screen is
@@ -172,9 +281,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     setType(state.type);
     setSort(state.sort);
     setPeriod(state.period);
-    setPage(0);
     setExploreTab(tab);
-    setTrendMenu(null);
     setSavedSearchMenu(null);
     nav({ screen: "explore", tab: exploreTabSlug(tab), ...state }, { focus: false });
   }
@@ -187,49 +294,99 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
       filterTrigger.current?.focus();
     }
   }, [filtersOpen]);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    const trendingFeed = exploreTab === "Trending" && !search;
-    void read<FeedResponse>(
-      trendingFeed
-        ? "/api/hn?feed=best"
-        : `/api/hn?action=search&q=${encodeURIComponent(search)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
-    )
-      .then((d) => {
-        if (!active) return;
-        const list = trendingFeed
-          ? [...d.items].sort((a, b) => pointsVelocity(b) - pointsVelocity(a) || b.id - a.id)
-          : d.items;
-        setItems((prev) => (page === 0 ? list : [...prev, ...list]));
-        setPages(trendingFeed ? 0 : d.pages || 0);
-        setTotal(trendingFeed ? list.length : d.total || 0);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [search, type, sort, period, page, attempt, exploreTab]);
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
+  const browsing = !search || topicSearch;
   // Only one of these strips is mounted at a time; passing null while it is
   // away also remeasures when the other strip replaces it.
-  useTabIndicator(topicTabs, !search || topicSearch ? exploreTab : null, { reveal: true, fitKey: exploreTabs.join(",") });
-  useTabIndicator(resultTabs, search && !topicSearch ? sort : null);
-  const exploreScreen = useRef<HTMLDivElement>(null);
-  useStripSwipe(exploreScreen, topicTabs, ".explore-results");
+  useTabIndicator(topicTabs, browsing ? exploreTab : null, { reveal: true, fitKey: exploreTabs.join(",") });
+  useTabIndicator(resultTabs, !browsing ? sort : null);
+  const selectTopic = (tab: string) => {
+    const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
+    updateSearchState({ q, type, sort, period }, false, tab);
+  };
+  const selectOrder = (value: ExploreSearchState["sort"]) => updateSearchState({ q: search, type, sort: value, period }, true);
+  const focusSearch = () => searchInput.current?.focus();
+  const savedSearches = saved.filter((s) => s.kind === "search");
+  const topicPanel = (tab: string, isActive: boolean) => (
+    <ExploreList
+      q={tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab)}
+      trending={tab === "Trending"}
+      type={type}
+      sort={sort}
+      period={period}
+      browse
+      tab={tab}
+      active={isActive && active}
+      current={isActive}
+      onStatus={setStatus}
+      onEmptyAction={focusSearch}
+    >
+      {topics.includes(tab) && (
+        <div className="topic-pills explore-topic-follow">
+          <button
+            aria-pressed={prefs.interests.includes(tab)}
+            className={prefs.interests.includes(tab) ? "selected" : ""}
+            onClick={() => update({
+              interests: prefs.interests.includes(tab)
+                ? prefs.interests.filter((i) => i !== tab)
+                : [...prefs.interests, tab],
+            })}
+          >
+            {prefs.interests.includes(tab) ? "Following" : "Follow"} {tab}
+          </button>
+        </div>
+      )}
+      {/* Saved searches live on For you only, so exactly one panel owns them. */}
+      {tab === "For you" && savedSearches.length > 0 && (
+        <section className="saved-searches" aria-labelledby="saved-searches-heading">
+          <h2 id="saved-searches-heading" className="saved-searches-heading">Saved searches</h2>
+          {savedSearches.map((s) => (
+            <SavedSearchRow
+              key={s.target}
+              target={s.target}
+              menu={savedSearchMenu === s.target}
+              onOpen={() => updateSearchState({ q: s.target, type, sort, period }, false, "For you")}
+              onToggleMenu={() => setSavedSearchMenu(current => current === s.target ? null : s.target)}
+              onRemove={() => { removeSearch(s.target); setSavedSearchMenu(null); }}
+            />
+          ))}
+        </section>
+      )}
+    </ExploreList>
+  );
+  const orderPanel = (value: ExploreSearchState["sort"], isActive: boolean) => (
+    <ExploreList
+      q={search}
+      trending={false}
+      type={type}
+      sort={value}
+      period={period}
+      browse={false}
+      tab={exploreTab}
+      active={isActive && active}
+      current={isActive}
+      onStatus={setStatus}
+      onEmptyAction={focusSearch}
+    />
+  );
   function submit(e: React.FormEvent) {
     e.preventDefault();
     updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
   }
+  const strip = (ref: React.RefObject<HTMLDivElement | null>, extra: string, label: string, buttons: React.ReactNode) => (
+    <div ref={ref} className={`feed-tabs explore-tabs${extra}`} role="tablist" aria-label={label} onKeyDown={event => {
+      const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      const index = tabs.indexOf(event.target as HTMLButtonElement);
+      const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+      if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
+    }}>
+      {buttons}
+      <span className="tab-indicator" aria-hidden="true" />
+    </div>
+  );
   return (
     <>
-      <div ref={exploreScreen} className="explore-screen">
+      <div className="explore-screen">
       <header className="explore-search">
         <form className="search-field" role="search" onSubmit={submit}>
           <Search size={18} />
@@ -264,41 +421,9 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
         <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
-      {!search || topicSearch ? <div ref={topicTabs} className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={event => {
-        const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-        const index = tabs.indexOf(event.target as HTMLButtonElement);
-        const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-      }}>
-        {exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => {
-          const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
-          updateSearchState({ q, type, sort, period }, false, tab);
-        }}><span className="tab-label">{tab}</span></button>)}
-      <span className="tab-indicator" aria-hidden="true" />
-      </div> : <div ref={resultTabs} className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={event => {
-        const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-        const index = tabs.indexOf(event.target as HTMLButtonElement);
-        const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-        if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-      }}>
-        {[{ label: "Top", value: "relevance" }, { label: "Latest", value: "new" }].map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => updateSearchState({ q: search, type, sort: tab.value as ExploreSearchState["sort"], period }, true)}><span className="tab-label">{tab.label}</span></button>)}
-      <span className="tab-indicator" aria-hidden="true" />
-      </div>}
-      {topics.includes(exploreTab) && (
-        <div className="topic-pills explore-topic-follow">
-          <button
-            aria-pressed={prefs.interests.includes(exploreTab)}
-            className={prefs.interests.includes(exploreTab) ? "selected" : ""}
-            onClick={() => update({
-              interests: prefs.interests.includes(exploreTab)
-                ? prefs.interests.filter((i) => i !== exploreTab)
-                : [...prefs.interests, exploreTab],
-            })}
-          >
-            {prefs.interests.includes(exploreTab) ? "Following" : "Follow"} {exploreTab}
-          </button>
-        </div>
-      )}
+      {browsing
+        ? strip(topicTabs, "", "Explore topics", exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>))
+        : strip(resultTabs, " explore-result-tabs", "Search result order", exploreResultTabs.map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => selectOrder(tab.value)}><span className="tab-label">{tab.label}</span></button>))}
       {filtersOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" modal label="Search filters" className="explore-filter-sheet">
         <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={sheet.close}><X size={20} /></button></div>
         <div className="search-controls">
@@ -333,70 +458,24 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         </select>
         </div>
       </MenuPopover>}
-      <div className={`section-label${search && !topicSearch ? " has-query" : ""}`}>
+      <div className={`section-label${!browsing ? " has-query" : ""}`}>
         <span>
-          {search && !topicSearch
-            ? loading
-              ? items.length ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
-              : `${total.toLocaleString()} results for “${search}”`
+          {!browsing
+            ? status.loading
+              ? status.count ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
+              : `${status.total.toLocaleString()} results for “${search}”`
             : ""}
         </span>
-        {search && !topicSearch && (
+        {!browsing && (
           <button onClick={() => saveSearch(search)}>
             <Plus size={14} />
             Save search
           </button>
         )}
       </div>
-      {!search && saved.filter((s) => s.kind === "search").length > 0 && (
-        <section className="saved-searches" aria-labelledby="saved-searches-heading">
-          <h2 id="saved-searches-heading" className="saved-searches-heading">Saved searches</h2>
-          {saved.filter((s) => s.kind === "search").map((s) => (
-            <SavedSearchRow
-              key={s.target}
-              target={s.target}
-              menu={savedSearchMenu === s.target}
-              onOpen={() => updateSearchState({ q: s.target, type, sort, period }, false, "For you")}
-              onToggleMenu={() => setSavedSearchMenu(current => current === s.target ? null : s.target)}
-              onRemove={() => { removeSearch(s.target); setSavedSearchMenu(null); }}
-            />
-          ))}
-        </section>
-      )}
-      <div className="explore-results" aria-busy={loading}>
-          {error && <Failure title="Search didn’t finish" retryLabel="Retry search" message={error} retry={() => setAttempt((value) => value + 1)} />}
-          {items.map((i) =>
-            i.type === "comment" ? (
-              <div className="search-comment" key={i.id}>
-                <button onClick={() => nav({ screen: "post", id: i.id })}>
-                  {plain(i.title || "Discussion")}
-                </button>
-                <Comment item={i} />
-              </div>
-            ) : search && !topicSearch ? (
-              <Story key={i.id} item={i} />
-            ) : (
-              <TrendRow
-                key={i.id}
-                item={i}
-                context={exploreTab === "For you" || exploreTab === "Trending" ? "Trending on Hacker News" : exploreTabContext(exploreTab)}
-                bookmarked={saved.some((s) => s.kind === "bookmark" && s.target === String(i.id))}
-                menu={trendMenu === i.id}
-                onOpen={() => nav({ screen: "post", id: i.id })}
-                onBookmark={() => { bookmark(i); setTrendMenu(null); }}
-                onToggleMenu={() => setTrendMenu((current) => current === i.id ? null : i.id)}
-              />
-            ),
-          )}
-          {loading && <Loading label={page ? "Loading more search results" : "Searching Hacker News"} inline={Boolean(items.length)} />}
-          {!loading && !error && !items.length && <Empty title={search ? "No matching stories or comments" : "Explore Hacker News"} action={!search ? <button className="outline" onClick={() => searchInput.current?.focus()}>Search Hacker News</button> : undefined} />}
-          {!loading && !error && page + 1 < pages && (
-            <button className="load-more" onClick={() => setPage((x) => x + 1)}>
-              More results
-              <ChevronDown size={16} />
-            </button>
-          )}
-      </div>
+      {browsing
+        ? <TabPager key="topics" tabs={exploreTabs} current={exploreTab} onSelect={selectTopic} stripRef={topicTabs} render={topicPanel} className="explore-pager" />
+        : <TabPager key="orders" tabs={exploreResultTabs.map(tab => tab.value)} current={sort} onSelect={selectOrder} stripRef={resultTabs} render={orderPanel} className="explore-pager" />}
       </div>
     </>
   );
@@ -429,8 +508,6 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   // The strip mounts only after the profile request resolves, so its first
   // render is not the one the layout effect saw. Re-measure when it appears.
   useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
-  const profilePanel = useRef<HTMLDivElement>(null);
-  useStripSwipe(profilePanel, profileTabs, undefined, data ? "ready" : "loading");
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
@@ -464,7 +541,10 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     return () => { active = false; };
   }, [name, attempt]);
   useEffect(() => {
-    if (!shouldLoadFavorites(tab, favoritesLoaded)) return;
+    // Load as soon as Favorites is the current tab or its neighbour, so its
+    // panel is ready to slide in beside the current one.
+    const nearFavorites = Math.abs(profileTabKeys.indexOf(tab) - profileTabKeys.indexOf("favorites")) <= 1;
+    if (!shouldLoadFavorites(nearFavorites ? "favorites" : tab, favoritesLoaded)) return;
     let active = true;
     void api<{ items: Item[]; more?: boolean }>(`/api/account/actions?action=favorites&name=${encodeURIComponent(name)}&page=0`)
       .then(result => { if (active) { setFavorites(result.items); setFavoritesMore(Boolean(result.more)); setFavoritesLoaded(true); } })
@@ -585,7 +665,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
             if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
           }}>
-            {["posts", "replies", "favorites", "hacx"].map((t) => (
+            {profileTabKeys.map((t) => (
               <button
                 className={tab === t ? "active" : ""}
                 id={`profile-tab-${t}`}
@@ -604,8 +684,15 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             ))}
           <span className="tab-indicator" aria-hidden="true" />
           </div>
-          <div ref={profilePanel} className="profile-tabpanel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`}>
-          {newCount > 0 && <button className="new-posts" onClick={() => {
+          <TabPager
+            tabs={profileTabKeys}
+            current={tab}
+            onSelect={setTab}
+            stripRef={profileTabs}
+            panelClassName="profile-tabpanel"
+            panelProps={(t) => ({ role: "tabpanel", "aria-labelledby": `profile-tab-${t}` })}
+            render={(tab, isActive) => <>
+          {isActive && newCount > 0 && <button className="new-posts" onClick={() => {
             setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
             setSocial(previous => mergeRetainedItems(pendingSocial, previous));
             setPendingItems([]); setPendingSocial([]);
@@ -683,7 +770,8 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
               <ChevronDown size={16} />
             </button>
           )}
-          </div>
+          </>}
+          />
         </>
       )}
     </>
@@ -714,8 +802,8 @@ export function Library() {
     [filter, setFilter] = useState("");
   const libraryTabs = useRef<HTMLDivElement>(null);
   useTabIndicator(libraryTabs, tab);
-  const items = saved
-    .filter((s) => s.kind === tab)
+  const itemsFor = (kind: string) => saved
+    .filter((s) => s.kind === kind)
     .map((s) => s.data as Item)
     .filter(
       (i) =>
@@ -766,19 +854,28 @@ export function Library() {
           />
         </div>
       </div>
-      {items.length ? (
-        items.map((i) => <Story key={i.id} item={i} />)
-      ) : (
-        <Empty
-          icon={Bookmark}
-          title={tab === "bookmark" ? "No bookmarks yet" : "No reading history"}
-          action={
-            <button className="primary" onClick={() => nav({ screen: "home" })}>
-              Discover stories
-            </button>
-          }
-        />
-      )}
+      <TabPager
+        tabs={libraryTabKeys}
+        current={tab}
+        onSelect={setTab}
+        stripRef={libraryTabs}
+        render={(kind) => {
+          const items = itemsFor(kind);
+          return items.length ? (
+            items.map((i) => <Story key={i.id} item={i} />)
+          ) : (
+            <Empty
+              icon={Bookmark}
+              title={kind === "bookmark" ? "No bookmarks yet" : "No reading history"}
+              action={
+                <button className="primary" onClick={() => nav({ screen: "home" })}>
+                  Discover stories
+                </button>
+              }
+            />
+          );
+        }}
+      />
     </>
   );
 }
