@@ -63,9 +63,16 @@
 .x-detail .comment-subtree-content > .rich, .x-detail .comment-subtree-content > p { font-size:15px; line-height:20px; margin:0 0 8px; }
 .x-detail .comment-actions { display:flex; justify-content:space-between; max-width:360px; margin-left:-6px; }
 .x-detail .comment-actions button { display:grid;place-items:center; width:44px;height:44px; color:var(--xd-muted); }
-.x-detail .comment-children { border-left:2px solid var(--xd-line); margin:0 0 0 -31px; padding-left:12px; }
-.x-detail .comment-children .comment { padding-left:4px; padding-right:0; border:0; }
-.x-detail .comment-children .comment-head > .avatar { left:4px; }
+/* X-style threads: a reply to a reply sits in the same avatar column as its
+   parent (no indent, so nothing is clipped at any depth), joined to it by a
+   2px line that runs from under the parent avatar to the reply. The reply's
+   own background masks the line from its top down. */
+.x-detail .comment-subtree { position:relative; }
+.x-detail .comment-subtree-content { overflow:visible; overflow-wrap:anywhere; }
+.x-detail .comment-subtree:has(> .comment-subtree-content > .comment-children > .comment)::before { content:""; position:absolute; left:19px; top:4px; bottom:0; width:2px; border-radius:1px; background:var(--xd-line); }
+.x-detail .comment-children { border-left:0; margin:0 0 0 -50px; padding-left:0; }
+.x-detail .comment-children > .comment { position:relative; z-index:1; padding:12px 0 0; border:0; background:var(--xd-bg); }
+.x-detail .comment-children .comment-head > .avatar { left:0; top:12px; }
 .x-detail .comment-children .comment-subtree { margin-left:0; }
 .x-detail .load-replies { color:var(--orange); min-height:44px; }
 .x-detail .load-replies .thread-line { display:none; }
