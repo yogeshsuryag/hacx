@@ -53,33 +53,17 @@ export default function RootLayout({
       </head>
       <body>
         <div id="hacx-splash" aria-hidden="true">
+          {/* X-style launch: black with a small Hacx tile (matches the OS splash
+              from the maskable icon). On hand-off the black layer, which has a
+              tile-shaped hole, zooms up so the hole reveals the feed. */}
           <div className="hacx-splash-inner">
-            <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
-              <rect width="128" height="128" rx="28" fill="#ef622d" />
-              <path
-                className="hacx-mark-h-outline"
-                pathLength="1"
-                d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="6"
-                strokeLinejoin="round"
-              />
-              <path
-                className="hacx-mark-arrow"
-                pathLength="1"
-                d="M83 29h22v22M104 30 81 53"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                className="hacx-mark-h-fill"
-                d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z"
-                fill="#fff"
-              />
+            <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+              <path className="hacx-splash-cover" fillRule="evenodd" d="M-6400-6400h12928v12928h-12928zM28 0h72a28 28 0 0 1 28 28v72a28 28 0 0 1-28 28H28A28 28 0 0 1 0 100V28A28 28 0 0 1 28 0z" fill="#000" />
+              <g className="hacx-splash-mark">
+                <rect width="128" height="128" rx="28" fill="#ef622d" />
+                <path d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z" fill="#fff" />
+                <path d="M83 29h22v22M104 30 81 53" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
             </svg>
           </div>
         </div>

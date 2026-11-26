@@ -120,6 +120,14 @@ test("generated icons are opaque, full-bleed and correctly sized", async () => {
     ["apple-touch-icon.png", 180], ["favicon-32.png", 32],
   ] as const) {
     const img = await icon(name);
+    if (name.startsWith("maskable")) {
+      // Maskable icons are opaque black (the launch background), see below.
+      for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
+        const p = pixel(img, x, y);
+        assert.ok(p.a === 255 && p.r + p.g + p.b < 30, `${name} corner ${x},${y} must be opaque black`);
+      }
+      continue;
+    }
     assert.equal(img.width, size, `${name} width`);
     assert.equal(img.height, size, `${name} height`);
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
@@ -131,14 +139,18 @@ test("generated icons are opaque, full-bleed and correctly sized", async () => {
   assert.notDeepEqual(big.data, other.data, "any and maskable must not be identical bytes");
 });
 
-test("maskable glyph stays inside the centre 64% safe zone", async () => {
+test("maskable icon is a small centred Hacx tile on black (X-style OS splash)", async () => {
   for (const [name, size] of [["maskable-192.png", 192], ["maskable-512.png", 512]] as const) {
-    const box = glyphBBox(await icon(name));
+    const img = await icon(name);
+    const box = glyphBBox(img);
     assert.ok(box.maxX >= 0, `${name}: no white glyph found`);
-    assert.ok(box.minX >= size * 0.18, `${name}: glyph left ${box.minX} outside safe zone`);
-    assert.ok(box.maxX <= size * 0.82, `${name}: glyph right ${box.maxX} outside safe zone`);
-    assert.ok(box.minY >= size * 0.18, `${name}: glyph top ${box.minY} outside safe zone`);
-    assert.ok(box.maxY <= size * 0.82, `${name}: glyph bottom ${box.maxY} outside safe zone`);
+    // The orange tile spans ~32%..68%: Android's ~240dp splash icon then shows
+    // it at ~20% of a phone's width, like X's launch logo.
+    let minX: number = size, maxX = -1;
+    for (let x = 0; x < size; x++) if (isOrange(pixel(img, x, size >> 1))) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+    assert.ok(minX >= size * 0.3 && maxX <= size * 0.7, `${name}: tile ${minX}..${maxX} must sit in the centre 40%`);
+    assert.ok(maxX - minX >= size * 0.32, `${name}: tile too small`);
+    assert.ok(box.minX > minX && box.maxX < maxX, `${name}: glyph must sit on the tile`);
   }
   for (const [name, size] of [["icon-192.png", 192], ["icon-512.png", 512], ["apple-touch-icon.png", 180]] as const) {
     const box = glyphBBox(await icon(name));
@@ -155,10 +167,10 @@ test("icons come from one source and installed clients refetch them", async () =
   assert.match(source, /M30 30h13v28/);
   assert.match(source, /M83 29h22v22M104 30 81 53/);
   assert.match(generator, /hacx-mark\.svg/);
-  assert.match(generator, /scale\(0\.76\)/);
+  assert.match(generator, /scale\(0\.36\)/);
   assert.match(favicon, /rx="28"/);
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /VERSION='hacx-v3'/);
+  assert.match(sw, /VERSION='hacx-v4'/);
   assert.match(sw, /\/icons\/maskable-512\.png/);
 });
 
@@ -190,17 +202,17 @@ test("install card uses ROUND4 sheet timing and captures the prompt early", asyn
   assert.match(css, /@media \(display-mode: standalone\), \(display-mode: fullscreen\), \(display-mode: minimal-ui\)/);
 });
 
-test("splash hand-off is standalone-first-load only with a 1s cap and zoom-out", async () => {
+test("splash hand-off is standalone-first-load only with a 1s cap and an X-style mask zoom reveal", async () => {
   const css = await readFile(new URL("../app/x-splash.css", import.meta.url), "utf8");
   const component = await readFile(new URL("../components/splash.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(css, /animation: hacx-splash-cap 1\.2s linear forwards/);
   assert.match(css, /83\.333%, 100% \{ opacity: 0; visibility: hidden/);
-  assert.match(css, /hacx-splash-zoom-out 280ms var\(--ease-in\) both/);
-  assert.match(css, /transform: scale\(1\.6\); opacity: 0/);
+  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in\) both/);
+  assert.match(css, /to \{ transform: scale\(40\); \}/);
   assert.match(css, /transition: opacity 150ms linear !important/);
   assert.match(component, /hacx-first-load/);
-  assert.match(component, /720 - performance\.now\(\)/);
+  assert.match(component, /600 - performance\.now\(\)/);
   assert.match(component, /1000 - performance\.now\(\)/);
   assert.match(layout, /hacx-splash-seen/);
   assert.match(layout, /classList\.add\("hacx-first-load"\)/);

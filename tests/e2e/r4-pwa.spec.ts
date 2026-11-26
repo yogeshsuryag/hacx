@@ -195,7 +195,7 @@ test('meta theme-color follows the resolved theme, manifest stays dark-first', a
   expect(manifest.background_color).toBe('#000000');
 });
 
-test('standalone splash exits with the measured 280ms zoom-out and no layout shift', async ({ page }) => {
+test('standalone splash hands off with the X-style 400ms mask zoom reveal and no layout shift', async ({ page }) => {
   await page.addInitScript(standaloneInit);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __splashSeen?: boolean }).__splashSeen)).toBe(true);
@@ -208,9 +208,9 @@ test('standalone splash exits with the measured 280ms zoom-out and no layout shi
     return undefined;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
-  expect(exit!.animationDuration).toBe('0.28s');
+  expect(exit!.animationDuration).toBe('0.4s');
   expect(exit!.animationTimingFunction).toBe('cubic-bezier(0.4, 0, 1, 1)');
-  expect(exit!.animations).toEqual(expect.arrayContaining([expect.objectContaining({ duration: 280 })]));
+  expect(exit!.animations).toEqual(expect.arrayContaining([expect.objectContaining({ duration: 400 })]));
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
   expect(await page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 1)).toBeLessThan(0.1);
 });
@@ -231,7 +231,7 @@ test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) =>
   expect(exit!.transitionDuration).toBe('0.15s');
   expect(exit!.transform).toBe('none');
   // The only animation is the opacity transition itself; no zoom/transform.
-  expect(exit!.animations.filter(animation => (animation as { duration?: unknown }).duration === 280)).toEqual([]);
+  expect(exit!.animations.filter(animation => (animation as { duration?: unknown }).duration === 400)).toEqual([]);
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
 });
 

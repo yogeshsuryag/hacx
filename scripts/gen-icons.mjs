@@ -5,9 +5,8 @@
 //   node scripts/gen-icons.mjs
 //
 // `any` icons are full-bleed orange squares: no transparent corners, and the
-// h+arrow glyph inside the centre 80%. `maskable` icons keep the same opaque
-// background but scale the glyph into the centre 60% so Android's circle and
-// squircle masks never crop the arrow.
+// h+arrow glyph inside the centre 80%. `maskable` icons are opaque black with
+// a small rounded Hacx tile in the centre, well inside every mask's safe zone.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -23,12 +22,14 @@ if (!source.includes(glyphOpen)) {
   throw new Error("hacx-mark.svg must contain <g id=\"hacx-glyph\">");
 }
 
-// Centre-safe variant: scale the glyph about the SVG centre. 0.76 puts the
-// white-pixel bounding box at roughly x/y 29%..77% of the canvas.
-const maskable = source.replace(
-  glyphOpen,
-  '<g id="hacx-glyph" transform="translate(64 64) scale(0.76) translate(-64 -64)">',
-);
+// Maskable (launcher + Android's OS splash): X-style, a small Hacx tile on
+// the black launch background. Android shows the maskable icon on the splash
+// at ~240dp, so a 36% tile reads as ~20% of a phone's width, matching the
+// in-app splash overlay (app/x-splash.css) that takes over from it.
+const tile = source
+  .replace('<rect width="128" height="128" fill="#ef622d" />', '<rect width="128" height="128" rx="28" fill="#ef622d" />')
+  .replace(/^<svg[^>]*>\n?/, "").replace(/<\/svg>\s*$/, "");
+const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#000" /><g transform="translate(64 64) scale(0.36) translate(-64 -64)">${tile}</g></svg>`;
 
 async function render(svg, size, name) {
   const png = await sharp(Buffer.from(svg)).resize(size, size, { fit: "fill" }).png().toBuffer();

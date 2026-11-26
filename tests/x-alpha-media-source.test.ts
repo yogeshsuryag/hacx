@@ -19,18 +19,22 @@ test("layout renders the Hacx-branded splash as the first body child", async () 
   // The same vector as public/favicon.svg: the "h" and the arrow strokes.
   assert.match(markup, /M30 30h13v28/);
   assert.match(markup, /M83 29h22v22M104 30 81 53/);
-  assert.match(markup, /pathLength="1"/);
+  // X-style mask reveal: an evenodd cover with a tile-shaped hole over the mark.
+  assert.match(markup, /className="hacx-splash-cover" fillRule="evenodd"/);
+  assert.match(markup, /className="hacx-splash-mark"/);
   // Never the X logo, in any form.
   assert.doesNotMatch(markup, /M18\.244 2\.25h3\.308/i);
   assert.doesNotMatch(markup, /x-logo|X logo|twitter/i);
 });
 
-test("splash CSS is standalone-only with a 1.2s hard cap and no drawing under reduced motion", async () => {
+test("splash CSS is standalone-only with a 1.2s hard cap and a transform-only 400ms zoom reveal", async () => {
   const css = await readFile(splashCssUrl, "utf8");
   assert.match(css, /#hacx-splash\s*\{[^}]*display:\s*none/);
   assert.match(css, /@media \(display-mode: standalone\)/);
   assert.match(css, /animation:\s*hacx-splash-cap 1\.2s linear forwards/);
   assert.match(css, /@keyframes hacx-splash-cap/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.match(css, /stroke-dashoffset/);
+  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in\)/);
+  assert.match(css, /width:\s*clamp\(64px, 20vw, 96px\)/, "logo is ~20% of a phone's width, like X");
+  assert.doesNotMatch(css, /stroke-dash|scale\(1\.6\)/, "no stroke draw and no fading watermark zoom-out");
 });

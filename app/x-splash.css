@@ -27,84 +27,42 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
   83.333%, 100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
-/* Light theme cross-fades the black launch background to white during exit.
-   Opacity only; it sits under the mark and never animates a layout property. */
-#hacx-splash::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #fff;
-  opacity: 0;
-  pointer-events: none;
-}
-:root[data-theme="light"] #hacx-splash.hacx-splash-hide::before {
-  opacity: 1;
-  transition: opacity 200ms linear;
-}
-
+/* The black comes from the cover path's huge outer rect (it overflows the
+   tile-sized SVG), so the hole can grow by transform alone. */
 .hacx-splash-inner {
   position: relative;
   z-index: 1;
-  width: 96px;
-  height: 96px;
-  display: grid;
-  place-items: center;
+  width: clamp(64px, 20vw, 96px);
+  aspect-ratio: 1;
   transform-origin: center;
 }
-.hacx-splash-inner svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform-origin: center;
-  animation: hacx-mark-settle .3s cubic-bezier(.34, 1.56, .64, 1) .35s both;
-}
+.hacx-splash-inner svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-/* Short stroke draw (<=400ms) so the mark is settled well inside the 1s cap. */
-.hacx-mark-h-outline,
-.hacx-mark-arrow {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: hacx-mark-draw .35s ease-out forwards;
-}
-.hacx-mark-h-fill {
-  opacity: 0;
-  animation: hacx-mark-fill .2s ease-out .35s forwards;
-}
-
-@keyframes hacx-mark-draw { to { stroke-dashoffset: 0; } }
-@keyframes hacx-mark-fill { to { opacity: 1; } }
-@keyframes hacx-mark-settle {
-  0% { transform: scale(1); }
-  55% { transform: scale(.92); }
-  100% { transform: scale(.95); }
-}
-
-/* X-style zoom-out hand-off: scale 1 -> 1.6 + fade over 280ms. */
+/* X's hand-off (x-splash.mp4): the tile becomes a window that zooms up
+   (~400ms ease-in) over the already-rendered feed. Transform/opacity only. */
+#hacx-splash.hacx-splash-hide { background: transparent; }
 #hacx-splash.hacx-splash-hide .hacx-splash-inner {
-  animation: hacx-splash-zoom-out 280ms var(--ease-in) both;
+  animation: hacx-splash-zoom 400ms var(--ease-in) both;
 }
-@keyframes hacx-splash-zoom-out {
-  from { transform: scale(1); opacity: 1; }
-  to { transform: scale(1.6); opacity: 0; }
+#hacx-splash.hacx-splash-hide .hacx-splash-mark {
+  animation: hacx-splash-mark-out 120ms linear both;
 }
+@keyframes hacx-splash-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(40); }
+}
+@keyframes hacx-splash-mark-out { to { opacity: 0; } }
 #hacx-splash.hacx-splash-done { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .hacx-splash-inner svg,
-  .hacx-mark-h-outline,
-  .hacx-mark-arrow,
-  .hacx-mark-h-fill {
-    animation: none;
-  }
-  .hacx-mark-h-fill { opacity: 1; }
   /* motion.css zeroes all transitions globally; restore a 150ms opacity-only
      fade here with a specific !important rule so reduced motion still gets a
      soft hand-off without any transform. */
-  #hacx-splash.hacx-splash-hide .hacx-splash-inner {
+  #hacx-splash.hacx-splash-hide .hacx-splash-inner,
+  #hacx-splash.hacx-splash-hide .hacx-splash-mark {
     animation: none !important;
     transform: none !important;
-    opacity: 0 !important;
-    transition: opacity 150ms linear !important;
   }
-  :root[data-theme="light"] #hacx-splash.hacx-splash-hide::before { transition: none !important; }
+  #hacx-splash.hacx-splash-hide { background: #000; opacity: 0 !important; transition: opacity 150ms linear !important; }
+  #hacx-splash.hacx-splash-hide .hacx-splash-inner { opacity: 0 !important; transition: opacity 150ms linear !important; }
 }

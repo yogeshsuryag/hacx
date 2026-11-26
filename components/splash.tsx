@@ -31,7 +31,7 @@ export function SplashHandoff() {
       observer?.disconnect();
       el.classList.add("hacx-splash-hide");
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      doneTimer = window.setTimeout(finish, reduced ? 160 : 290);
+      doneTimer = window.setTimeout(finish, reduced ? 160 : 410);
     };
     const ready = () => Boolean(document.querySelector('.screen-motion[data-active="true"] article'));
 
@@ -43,8 +43,8 @@ export function SplashHandoff() {
       observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // Begin the 280ms zoom-out by 720ms so the hand-off completes at 1s.
-    const toHide = Math.max(0, 720 - performance.now());
+    // Begin the 400ms zoom reveal by 600ms so the hand-off completes at 1s.
+    const toHide = Math.max(0, 600 - performance.now());
     hideTimer = window.setTimeout(hide, toHide);
     const toCap = Math.max(0, 1000 - performance.now());
     capTimer = window.setTimeout(finish, toCap);
