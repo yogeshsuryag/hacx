@@ -73,12 +73,12 @@ test.describe('mobile in-app browser', () => {
     await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
   });
 
-  test('the menu offers Open in browser, Copy link and Share when available', async ({ page }) => {
+  test('the pill share button offers Open in browser, Copy link and Share when available', async ({ page }) => {
     await openApp(page);
     await storyLink(page, 1988).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
-    await sheet.getByRole('button', { name: 'More options' }).click();
+    await sheet.getByRole('button', { name: 'Share or open in browser' }).click();
     await expect(sheet.getByRole('menuitem', { name: 'Open in browser' })).toBeVisible();
     await expect(sheet.getByRole('menuitem', { name: 'Copy link' })).toBeVisible();
     if (await page.evaluate(() => typeof navigator.share === 'function'))
@@ -91,7 +91,7 @@ test.describe('mobile in-app browser', () => {
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
     await page.waitForTimeout(350);
-    const bar = await sheet.locator('.web-topbar .web-title').boundingBox();
+    const bar = await sheet.locator('.web-post-text').boundingBox();
     const x = bar!.x + bar!.width / 2, y = bar!.y + bar!.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();

@@ -13,6 +13,7 @@
   position: absolute;
   inset: 0;
   background: #0009;
+  opacity: calc(1 - var(--web-drag, 0) * .7);
   animation: web-backdrop-in 280ms var(--ease-sheet) both;
 }
 .web-sheet {
@@ -30,6 +31,8 @@
 .web-sheet.is-dragging {
   animation: none;
   transition: none;
+  overflow: hidden;
+  transform-origin: 50% 0;
 }
 .web-sheet.is-flung {
   animation: none;
@@ -54,96 +57,6 @@
 @keyframes web-backdrop-out {
   from { opacity: 1; }
   to { opacity: 0; }
-}
-
-.web-topbar {
-  flex: 0 0 auto;
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: env(safe-area-inset-top) 8px 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  touch-action: none;
-}
-.web-topbar .icon-button {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--text);
-}
-@media (hover: hover) and (pointer: fine) {
-  .web-topbar .icon-button:hover { background: var(--hover); }
-}
-.web-title {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1.25;
-}
-.web-domain {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  font-size: 12px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.web-page-title {
-  max-width: 100%;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.web-menu-wrap { position: relative; flex: 0 0 40px; }
-.web-menu {
-  /* Grows from the ⋯ trigger (top right), never from nothing. */
-  transform-origin: top right;
-  animation: web-menu-in 150ms var(--ease-out);
-  position: absolute;
-  top: 44px;
-  right: 0;
-  z-index: 2;
-  min-width: 196px;
-  padding: 6px 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  box-shadow: var(--shadow, 0 6px 24px #0003);
-}
-.web-menu a,
-.web-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-}
-@media (hover: hover) and (pointer: fine) {
-  .web-menu a:hover,
-  .web-menu button:hover { background: var(--hover); }
-}
-.web-menu a:active,
-.web-menu button:active { background: var(--hover); }
-@keyframes web-menu-in {
-  from { opacity: 0; transform: scale(.95); }
 }
 
 .web-progress {
@@ -176,6 +89,7 @@
 }
 
 .web-content {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -194,7 +108,7 @@
   transition: opacity 150ms ease;
 }
 .web-content iframe.is-loaded { opacity: 1; }
-.web-loading { height: 100%; }
+.web-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #000; }
 
 .web-offer {
   display: flex;
@@ -244,29 +158,109 @@
 }
 .web-reader-note { color: var(--muted); text-align: center; }
 
-.web-bottombar {
-  flex: 0 0 auto;
-  min-height: 52px;
+/* Round 19c: X's floating chrome (x-vid-b): a dark pill near the bottom
+   (close, padlock + domain, reader, share/open) with a thin blue progress line
+   on its top edge, and the post overlay under it. Both slide off the bottom on
+   scroll down and come straight back on scroll up. */
+.web-chrome {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 12px calc(10px + env(safe-area-inset-bottom));
   display: flex;
-  align-items: center;
-  padding: 0 16px calc(env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-}
-.web-discussion {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  min-height: 44px;
-  color: var(--text);
+  touch-action: none;
+  pointer-events: none;
+  transition: transform 220ms var(--ease-out);
+}
+.web-chrome > * { pointer-events: auto; }
+.web-chrome.is-hidden { transform: translateY(calc(100% + 12px)); }
+.web-pill {
+  position: relative;
+  align-self: center;
+  width: min(100%, 420px);
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  color: #e7e9ea;
+  background: rgba(32, 35, 39, .94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.web-pill-button { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: inherit; }
+.web-pill-button.is-active { color: #1d9bf0; }
+.web-pill-button:active { background: rgba(255, 255, 255, .1); }
+.web-address {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
   font-size: 14px;
+  font-weight: 600;
 }
-.web-discussion-dot { color: var(--muted); }
-.web-discussion-label {
-  margin-left: 4px;
-  color: var(--muted);
-  font-size: 13px;
+.web-domain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-menu-wrap { position: relative; flex: 0 0 40px; }
+.web-menu {
+  transform-origin: bottom right;
+  animation: web-menu-in 150ms var(--ease-out);
+  position: fixed;
+  right: 16px;
+  bottom: calc(72px + env(safe-area-inset-bottom) + var(--web-post-h, 150px));
+  z-index: 4;
+  min-width: 196px;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px #0006;
 }
+.web-menu a, .web-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 16px; color: var(--text); font-size: 14px; text-align: left; }
+.web-menu a:active, .web-menu button:active { background: var(--hover); }
+@keyframes web-menu-in { from { opacity: 0; transform: scale(.95); } }
+/* The progress line runs along the pill's top edge. */
+.web-pill .web-progress { position: absolute; left: 18px; right: 18px; top: 0; height: 2px; background: transparent; }
+.web-pill .web-progress > span { background: #1d9bf0; }
+.web-post {
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  color: #e7e9ea;
+  background: rgba(0, 0, 0, .86);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.web-post-head { display: flex; align-items: center; gap: 10px; }
+.web-post-author { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.web-post-author strong { font-size: 15px; }
+.web-post-author span { font-size: 13px; color: #71767b; }
+.web-post-pill { min-height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid #536471; font-size: 14px; font-weight: 700; color: #e7e9ea; }
+.web-post-text { margin: 8px 0 6px; font-size: 15px; line-height: 20px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.web-post-actions { display: flex; align-items: center; gap: 28px; color: #71767b; font-size: 13px; }
+.web-discussion, .web-post-stat { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: inherit; font-size: 13px; }
+.web-post-stat.is-active { color: var(--orange); }
+.web-discussion { transition: transform 160ms var(--ease-out); }
+.web-discussion:active { transform: scale(.97); transition-duration: var(--dur-press); }
+/* Room under the floating chrome for the page end / reader text. */
+.web-content > .article-view, .web-content > .web-fallback, .web-content > .web-offer { padding-bottom: 0; }
+.web-content::after { content: ""; display: block; height: calc(200px + env(safe-area-inset-bottom)); }
+.web-content:has(> iframe)::after { content: none; }
+@media (min-width: 601px) {
+  .web-sheet { left: 50%; width: min(100%, 640px); transform-origin: top center; translate: -50% 0; }
+}
+
 /* Reduced motion (motion.css convention): no slide, no sweep, no squeeze; the
    shared 150ms rm-fade-in / 120ms rm-fade-out keep open and close legible.
    !important is needed to beat motion.css's global "animation: none". */
