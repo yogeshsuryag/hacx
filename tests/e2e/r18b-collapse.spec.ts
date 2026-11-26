@@ -12,7 +12,7 @@ async function scroll(page: Page, dy: number, n: number) {
   await page.waitForTimeout(450);
 }
 
-test('home: tabs stick at the top while the bar, nav and FAB move away; scrolling up restores them', async ({ page }) => {
+test('home: tabs stick at the top, the bar leaves, the nav squeezes to the Home circle on the left (X app); scrolling up restores them', async ({ page }) => {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto('/');
   await account;
@@ -23,7 +23,11 @@ test('home: tabs stick at the top while the bar, nav and FAB move away; scrollin
   const tabs = (await box(page, '.screen-motion[data-active="true"] .home-feed-tabs'))!;
   expect(Math.round(tabs.y)).toBe(0);
   expect((await box(page, '.mobile-topbar'))!.y).toBeLessThan(-40);
-  expect((await box(page, '.mobile-nav'))!.y).toBeGreaterThanOrEqual(915);
+  await page.waitForTimeout(300);
+  const home = (await box(page, '.mobile-nav button[aria-label="Home"]'))!;
+  expect(home.x).toBeLessThan(80);
+  expect(home.y).toBeGreaterThan(800);
+  expect(home.y + home.height).toBeLessThanOrEqual(915);
   expect((await box(page, 'button.mobile-compose'))!.y).toBeGreaterThan(820);
   await scroll(page, -60, 1);
   await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');

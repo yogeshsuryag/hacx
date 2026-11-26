@@ -168,7 +168,7 @@
     transition: opacity 100ms ease 50ms, transform 120ms var(--ease-emph) 50ms;
   }
   /* The pop plays only on a real tab switch, never on a cold load. */
-  .mobile-nav[data-nav-dir] button.active .nav-ico-fill { animation: nav-icon-pop var(--dur-pop) var(--ease-spring) 50ms backwards; }
+  .mobile-nav[data-nav-dir] button.active .nav-ico-fill { animation: nav-icon-pop var(--dur-pop) var(--ease-pop) 50ms backwards; }
   @keyframes nav-icon-pop {
     0% { transform: scale(1); }
     40% { transform: scale(1.12); }
@@ -252,7 +252,7 @@
     visibility: visible;
     pointer-events: auto;
     /* The FAB follows the nav 40ms later over 150ms. */
-    transition: translate var(--dur-fab) var(--ease-out) 40ms, scale var(--dur-release) var(--ease-spring), opacity var(--dur-fab) var(--ease-out), visibility 0s;
+    transition: translate var(--dur-fab) var(--ease-out) 40ms, scale var(--dur-release) var(--ease-pop), opacity var(--dur-fab) var(--ease-out), visibility 0s;
   }
   html[data-chrome="hidden"]:not([data-composer="open"]) button.mobile-compose:not(.fab-hidden) {
     translate: 0 70px;
@@ -294,15 +294,12 @@
 }
 
 /* Round 18b: screen-specific scroll chrome on phones (X).
-   Home: the whole nav slides off the bottom edge (no squeeze to a circle) and
-   the FAB drops toward the edge (translate above). Post: the nav squeezes to
+   Home (r21): the nav squeezes to the Home circle in its own (left) slot and
+   the FAB drops into the same row; it never leaves the screen. Post: the nav squeezes to
    one circle parked in the first slot and the reply bar drops into the same
    row beside it; both reverse as soon as the page scrolls up. */
 @media (max-width: 600px) {
   .mobile-nav { transition: translate var(--dur-release) var(--ease-out); }
-  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav { translate: 0 calc(100% + 16px + env(safe-area-inset-bottom)); }
-  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav::before { clip-path: none; }
-  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav button:not(.active) { opacity: 1; transform: none; }
   /* A post has no active tab: the circle is Home, in its own (first) slot. */
   :root[data-screen="post"][data-chrome="hidden"] .mobile-nav::before { clip-path: inset(5px calc(100% - var(--nav-slot) / 2 - 4px - 24px) 5px calc(var(--nav-slot) / 2 + 4px - 24px) round 24px); }
   :root[data-screen="post"][data-chrome="hidden"] .mobile-nav button:first-of-type { opacity: 1; transform: none; pointer-events: auto; color: #0f1419; }

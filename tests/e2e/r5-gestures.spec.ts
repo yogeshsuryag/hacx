@@ -229,7 +229,7 @@ test('edge swipe released below the threshold springs back with the 200ms transi
   }
 });
 
-test('pull-to-refresh grows the header logo with the finger, pulses it while loading, and snaps the feed back', async ({ page, browserName }) => {
+test('pull-to-refresh grows the header logo with the finger, glimmers only its arrow while loading (r21), and snaps the feed back', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
   let releaseRefresh!: () => void;
   const refreshGate = new Promise<void>(resolve => { releaseRefresh = resolve; });
@@ -245,7 +245,7 @@ test('pull-to-refresh grows the header logo with the finger, pulses it while loa
   const mark = page.locator('.mobile-topbar .hacx-mark');
   const active = page.locator('.screen-motion[data-active="true"]');
   const pulses = () => mark.evaluate(element =>
-    element.getAnimations().filter(animation => (animation as CSSAnimation).animationName === 'hacx-pull-pulse').length);
+    element.getAnimations({ subtree: true }).filter(animation => (animation as CSSAnimation).animationName === 'hacx-arrow-glimmer' && (animation.effect as KeyframeEffect | null)?.target !== element).length);
   try {
     const topbar0 = (await page.locator('.mobile-topbar').boundingBox())!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });

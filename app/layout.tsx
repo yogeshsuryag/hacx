@@ -23,6 +23,7 @@ import "./x-desktop.css";
 import "./web-sheet.css";
 import { SplashHandoff } from "@/components/splash";
 import "./x-hover.css";
+import "./r21-motion.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

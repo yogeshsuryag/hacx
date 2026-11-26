@@ -1,5 +1,6 @@
 "use client";
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
+import { installExitGhosts } from "@/lib/exit-ghost";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
@@ -351,7 +352,7 @@ export default function Hacx({
     // X's pull-to-refresh: no spinner. The top bar stays put while the tabs
     // and feed follow the finger with resistance; the header logo drops and
     // grows to ~1.6x as the pull reaches the threshold, then shrinks back and
-    // pulses while the refresh runs (CSS: .hacx-mark.is-refreshing).
+    // glimmers its arrow while the refresh runs (CSS: .hacx-mark.is-refreshing > span).
     const pullMark = () => document.querySelector<HTMLElement>(".mobile-topbar .hacx-mark");
     const resetPullVisuals = () => {
       pullMark()?.style.removeProperty("transform");
@@ -1370,6 +1371,8 @@ export default function Hacx({
     return true;
   }
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  // r21: popovers and dialogs animate out instead of vanishing.
+  useEffect(() => installExitGhosts(), []);
   const ctx: AppContext = {
     publication,
     publicationParent,

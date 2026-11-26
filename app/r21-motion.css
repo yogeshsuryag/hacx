@@ -1,0 +1,79 @@
+/* Round 21 (t151u/t152u): X-level motion pass. Loaded last so these rules
+   settle the earlier rounds' overrides. Transform/opacity only, except the
+   comment accordion (measured grid rows, the documented exception). */
+
+/* Side drawer: enter from the edge (it used to mount already open, so it
+   popped in), 280ms on the drawer curve; leave in 200ms. */
+.side-drawer { transition: transform 280ms var(--ease-drawer); will-change: transform; }
+.side-drawer-scrim { transition: opacity 280ms var(--ease-out); }
+.side-drawer-layer.is-closing .side-drawer { transition-duration: 200ms; transition-timing-function: var(--ease-out); }
+.side-drawer-layer.is-closing .side-drawer-scrim { transition-duration: 200ms; }
+@starting-style {
+  .side-drawer-layer.is-open .side-drawer { transform: translateX(-100%); }
+  .side-drawer-layer.is-open .side-drawer-scrim { opacity: 0; }
+}
+.side-drawer nav button, .drawer-bottom > button { transition: background-color 120ms ease, scale 120ms var(--ease-out); }
+.side-drawer nav button:active, .drawer-bottom > button:active { scale: .97; }
+
+/* Hacx logo: only the arrow glimmers. The letters stay still; a light band
+   sweeps across the arrow glyph while a refresh runs. */
+.hacx-mark > span, .brand > span { display: inline-block; }
+.mobile-topbar .hacx-mark.is-refreshing { animation: none; }
+.mobile-topbar .hacx-mark.is-refreshing > span {
+  background: linear-gradient(110deg, var(--orange) 30%, #ffe8d8 48%, #fff 50%, #ffe8d8 52%, var(--orange) 70%) 0 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: hacx-arrow-glimmer 1100ms linear infinite;
+}
+@keyframes hacx-arrow-glimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+
+/* Popovers scale in from their trigger and leave the same way (exit ghosts,
+   lib/exit-ghost.ts); menu sheets keep their own slide. */
+.popover:not(.menu-sheet) { transform-origin: var(--popover-origin, top right); animation: popover-in 160ms var(--ease-out) both; }
+.detail-sort .popover { --popover-origin: top left; }
+.popover.is-exiting:not(.menu-sheet) { pointer-events: none; animation: popover-out 120ms var(--ease-out) forwards; }
+@keyframes popover-out { to { opacity: 0; transform: scale(.96); } }
+
+/* Dialogs: a ghost of the closed dialog sinks and fades with its scrim. */
+
+dialog.dialog.is-exiting {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  margin: auto;
+  pointer-events: none;
+  box-shadow: var(--shadow), 0 0 0 100vmax #17222265;
+  animation: dialog-out 160ms var(--ease-out) forwards;
+}
+@keyframes dialog-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* Comment threads collapse and expand instead of teleporting. */
+.comment-subtree { transition: grid-template-rows 240ms var(--ease-in-out); }
+.comment-subtree > .comment-subtree-content { transition: opacity 180ms var(--ease-out); }
+.comment-subtree.is-collapsed > .comment-subtree-content { opacity: 0; }
+
+/* Tactile presses (scale composes with any transform already in use). */
+.x-card, .x-follow, .article-bar-button, .article-bar-handle, .web-open-browser, .reader-open, .small-primary {
+  transition: background-color 120ms ease, color 120ms ease, scale 140ms var(--ease-out);
+}
+.x-card:active { scale: .985; }
+.x-follow:active, .article-bar-button:active, .small-primary:active, .web-open-browser:active { scale: .95; }
+.x-follow.is-on { animation: follow-pop 260ms var(--ease-pop); }
+@keyframes follow-pop { 0% { scale: .92; } 100% { scale: 1; } }
+
+/* Article view: the bottom sheet rises in with the page instead of being
+   there on the first frame. */
+.x-article .article-bar { animation: article-bar-in 320ms var(--ease-drawer) backwards; }
+@keyframes article-bar-in { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-topbar .hacx-mark.is-refreshing > span { animation: hacx-arrow-fade 900ms ease infinite !important; }
+  @keyframes hacx-arrow-fade { 50% { opacity: .45; } }
+  .popover.is-exiting, dialog.dialog.is-exiting { animation: rm-fade-out 120ms ease both !important; }
+  .x-follow, .x-article .article-bar { animation: none !important; }
+}
