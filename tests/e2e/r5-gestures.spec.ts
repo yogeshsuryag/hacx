@@ -229,7 +229,7 @@ test('edge swipe released below the threshold springs back with the 200ms transi
   }
 });
 
-test('pull-to-refresh follows the finger with direct styles and stops spinning when done', async ({ page, browserName }) => {
+test('pull-to-refresh grows the header logo with the finger, pulses it while loading, and snaps the feed back', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Gestures use Chromium CDP touch events.');
   let releaseRefresh!: () => void;
   const refreshGate = new Promise<void>(resolve => { releaseRefresh = resolve; });
@@ -242,42 +242,40 @@ test('pull-to-refresh follows the finger with direct styles and stops spinning w
 
   const cdp = await page.context().newCDPSession(page);
   const main = page.locator('.main-column');
-  const indicator = page.locator('.pull-indicator');
-  const arc = page.locator('.pull-indicator-arc');
+  const mark = page.locator('.mobile-topbar .hacx-mark');
   const active = page.locator('.screen-motion[data-active="true"]');
-  const pullSpins = () => arc.evaluate(element =>
-    element.getAnimations().filter(animation => (animation as CSSAnimation).animationName === 'pull-spin').length);
+  const pulses = () => mark.evaluate(element =>
+    element.getAnimations().filter(animation => (animation as CSSAnimation).animationName === 'hacx-pull-pulse').length);
   try {
+    const topbar0 = (await page.locator('.mobile-topbar').boundingBox())!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 225 }] });
     await expect(main).toHaveClass(/pulling/);
-
     expect(await inlineStyle(page, '.main-column')).not.toContain('--pull-');
-    const pullStyle = await inlineStyle(page, '.pull-indicator');
-    const pullMatch = /translate\(-50%, ([\d.]+)px\)/.exec(pullStyle);
-    expect(pullMatch, `unexpected pull indicator style: ${pullStyle}`).not.toBeNull();
-    const arcStyle = await inlineStyle(page, '.pull-indicator-arc');
-    const rotateMatch = /rotate\(([\d.]+)deg\)/.exec(arcStyle);
-    expect(rotateMatch, `unexpected pull arc style: ${arcStyle}`).not.toBeNull();
-    // 105px of finger travel eases to ~64px (~24px past the 40px offset) and
-    // turns the arc ~255deg. Tolerate timing rather than pinning an exact value.
-    expect(Number(pullMatch![1])).toBeGreaterThan(18);
-    expect(Number(pullMatch![1])).toBeLessThan(30);
-    expect(Number(rotateMatch![1])).toBeGreaterThan(240);
-    expect(Number(rotateMatch![1])).toBeLessThan(270);
-    expect(pullStyle).not.toContain('rotate(');
-    expect(await active.evaluate(element => (element as HTMLElement).style.transform)).toMatch(/^translateY\(([\d.]+)px\)$/);
-    expect(await pullSpins(), "the arc must not spin while the finger controls it").toBe(0);
+    // Past the threshold: the logo is fully grown (1.6x) and dropped; the
+    // top bar itself does not move; the feed is pulled ~64px.
+    const markStyle = await inlineStyle(page, '.mobile-topbar .hacx-mark');
+    expect(markStyle).toMatch(/scale\(1\.60?0?\)/);
+    expect(markStyle).toMatch(/translateY\(14(\.0+)?px\)/);
+    expect((await page.locator('.mobile-topbar').boundingBox())!.y).toBe(topbar0.y);
+    const pulled = /^translateY\(([\d.]+)px\)$/.exec(await active.evaluate(element => (element as HTMLElement).style.transform));
+    expect(pulled).not.toBeNull();
+    expect(Number(pulled![1])).toBeGreaterThan(55);
+    expect(Number(pulled![1])).toBeLessThan(75);
+    expect(await pulses()).toBe(0);
+    expect(await page.locator('.pull-indicator, .pull-indicator-arc').count(), 'no spinner: the logo is the indicator').toBe(0);
 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(main).toHaveClass(/pull-refreshing/);
-    expect(await inlineStyle(page, '.pull-indicator')).toContain('translate(-50%, 12px)');
-    expect(await active.evaluate(element => (element as HTMLElement).style.transform)).toBe('translateY(52px)');
-    await expect.poll(pullSpins).toBeGreaterThan(0);
+    await expect(mark).toHaveClass(/is-refreshing/);
+    expect(await inlineStyle(page, '.mobile-topbar .hacx-mark')).not.toContain('scale(');
+    expect(await active.evaluate(element => (element as HTMLElement).style.transform)).toBe('');
+    await expect.poll(pulses).toBeGreaterThan(0);
 
     releaseRefresh();
     await expect(main).not.toHaveClass(/pull-refreshing/);
-    await expect.poll(pullSpins).toBe(0);
+    await expect(mark).not.toHaveClass(/is-refreshing/);
+    await expect.poll(pulses).toBe(0);
     await expect.poll(() => active.evaluate(element => {
       const transform = getComputedStyle(element).transform;
       return transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity;

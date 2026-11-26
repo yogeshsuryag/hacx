@@ -94,21 +94,19 @@ test("pull-to-refresh tracks downward distance only at the top and triggers at t
   assert.equal(finishPullRefresh(null), false);
 });
 
-test("pull visuals ease the arc with rising friction and turn with the finger", () => {
-  assert.deepEqual(pullVisuals(0), { eased: 0, content: 0, opacity: 0, rotate: 0 });
+test("pull visuals ease the feed with rising friction and grow the logo to the threshold", () => {
+  assert.deepEqual(pullVisuals(0), { eased: 0, content: 0, progress: 0 });
   const ready = pullVisuals(72);
   assert.ok(Math.abs(ready.eased - 50.7) < 0.1, `eased at trigger: ${ready.eased}`);
   assert.equal(ready.content, ready.eased);
-  assert.equal(ready.rotate, ready.eased * 4);
-  assert.equal(ready.opacity, 1);
+  assert.ok(Math.abs(ready.progress - 1) < 1e-9, "logo is fully grown at the release threshold");
+  assert.ok(pullVisuals(36).progress > 0.5 && pullVisuals(36).progress < 1);
+  assert.equal(pullVisuals(240).progress, 1, "logo holds its size past the threshold");
   assert.ok(pullVisuals(240).eased < 96, "content approaches but never reaches 96px");
   assert.ok(Math.abs(pullVisuals(200).content - 84) < 0.1, "pull 200px moves the feed ~84px");
   for (let distance = 1; distance <= 240; distance++) {
     assert.ok(pullVisuals(distance).eased > pullVisuals(distance - 1).eased, `not monotonic at ${distance}`);
   }
-  assert.equal(pullVisuals(0).opacity, 0);
-  assert.ok(pullVisuals(12).opacity > 0 && pullVisuals(12).opacity < 1);
-  assert.equal(pullVisuals(240).opacity, 1, "opacity reaches 1 during the pull");
 });
 
 test("pager commits on distance or a directional flick and times the hand-off", () => {

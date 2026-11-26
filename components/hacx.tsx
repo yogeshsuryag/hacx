@@ -126,8 +126,6 @@ export default function Hacx({
     lastExploreState = useRef(exploreSearchState(initialView)),
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
-    pullIndicator = useRef<HTMLDivElement>(null),
-    pullArc = useRef<HTMLSpanElement>(null),
     accountMenuRef = useRef<HTMLDivElement>(null),
     moreMenuRef = useRef<HTMLDivElement>(null),
     drawerTrigger = useRef<HTMLButtonElement>(null),
@@ -348,31 +346,20 @@ export default function Hacx({
       }
       return swipe;
     };
+    // X's pull-to-refresh: no spinner. The top bar stays put while the tabs
+    // and feed follow the finger with resistance; the header logo drops and
+    // grows to ~1.6x as the pull reaches the threshold, then shrinks back and
+    // pulses while the refresh runs (CSS: .hacx-mark.is-refreshing).
+    const pullMark = () => document.querySelector<HTMLElement>(".mobile-topbar .hacx-mark");
     const resetPullVisuals = () => {
-      const indicator = pullIndicator.current;
-      if (indicator) {
-        indicator.style.transform = "translate(-50%, -40px)";
-        indicator.style.opacity = "0";
-      }
-      const arc = pullArc.current;
-      if (arc) arc.style.transform = "";
+      pullMark()?.style.removeProperty("transform");
       const active = pullActive ?? main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
       // A horizontal Home swipe may own the active screen's transform.
       if (active?.style.transform.startsWith("translateY(")) active.style.removeProperty("transform");
     };
-    const setPullVisuals = (distance: number, opacity: number, content: number, rotate = 0) => {
-      const indicator = pullIndicator.current;
-      if (indicator) {
-        // Only the wrapper translates; rotating it here would orbit the arc
-        // around an off-centre point once the refresh spin starts.
-        indicator.style.transform = `translate(-50%, ${distance - 40}px)`;
-        indicator.style.opacity = String(opacity);
-      }
-      const arc = pullArc.current;
-      if (arc) {
-        // The refreshing hold passes no rotate; CSS owns the spin then.
-        arc.style.transform = rotate ? `rotate(${rotate}deg)` : "";
-      }
+    const setPullVisuals = (content: number, progress: number) => {
+      const mark = pullMark();
+      if (mark) mark.style.transform = `translateY(${(progress * 14).toFixed(2)}px) scale(${(1 + progress * 0.6).toFixed(3)})`;
       if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
       if (pullActive) pullActive.style.transform = `translateY(${content}px)`;
     };
@@ -657,14 +644,16 @@ export default function Hacx({
       pull = moved;
       const visuals = pullVisuals(pull.distance);
       main.current?.classList.add("pulling");
-      setPullVisuals(visuals.eased, visuals.opacity, visuals.content, visuals.rotate);
+      setPullVisuals(visuals.content, visuals.progress);
     };
     const touchEnd = () => {
       if (finishPullRefresh(pull)) {
         refreshing = true;
         clearPull();
         main.current?.classList.add("pull-refreshing");
-        setPullVisuals(52, 1, 52);
+        pullMark()?.classList.add("is-refreshing");
+        // Release: the logo settles back and pulses, the feed snaps home.
+        resetPullVisuals();
         dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
       } else {
         clearPull();
@@ -679,6 +668,7 @@ export default function Hacx({
       if ((event as CustomEvent<{ feed?: string }>).detail?.feed !== feed) return;
       refreshing = false;
       main.current?.classList.remove("pull-refreshing");
+      pullMark()?.classList.remove("is-refreshing");
       clearPull();
     };
     const refreshChrome = () => moveChrome();
@@ -1513,9 +1503,6 @@ export default function Hacx({
           </div>
         </aside>
         <main id="main" tabIndex={-1} ref={main} className="main-column">
-          <div className="pull-indicator" aria-hidden="true" ref={pullIndicator}>
-            <span className="pull-indicator-arc" ref={pullArc} />
-          </div>
           {!online && (
             <div className="offline-banner">
               <WifiOff size={15} />

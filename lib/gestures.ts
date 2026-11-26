@@ -23,8 +23,9 @@ export function pullVisuals(distance: number) {
   return {
     eased,
     content: eased,
-    opacity: Math.min(1, eased / 24),
-    rotate: eased * 4,
+    // 0..1 toward the release threshold (72px of finger travel); drives the
+    // header logo's drop and scale.
+    progress: Math.min(1, eased / (96 * (1 - Math.exp(-72 / 96)))),
   };
 }
 
