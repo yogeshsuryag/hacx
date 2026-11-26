@@ -7,12 +7,11 @@
 .x-article { position: relative; background: var(--bg); padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .article-view { position: relative; min-height: 60dvh; }
 .article-loading { min-height: 100dvh; display: grid; place-items: center; background: #000; }
-.article-cover { position: relative; aspect-ratio: 16 / 9; max-height: 56dvh; overflow: hidden; background: var(--soft); }
-.article-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.article-back { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 8px); left: 12px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(15, 20, 25, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
-.article-view:not(.has-cover) > .article-back { position: sticky; display: grid; margin: 0 0 -44px 12px; }
-.article-view:not(.has-cover) .reader-article { padding-top: 64px; }
-.x-article .reader-article { max-width: 680px; padding: 20px 16px 32px; }
+.article-toprow { height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; display: flex; align-items: center; }
+.article-back { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text); }
+.article-back:active { background: var(--hover); }
+.article-loading > .article-back, .article-view > .article-back { position: absolute; top: calc(env(safe-area-inset-top) + 6px); left: 8px; color: #fff; }
+.x-article .reader-article { max-width: 680px; padding: 4px 16px 32px; }
 .x-article .reader-article h1, .web-sheet .reader-article h1 { font-family: inherit; font-size: clamp(28px, 7.5vw, 40px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 16px; }
 .x-article .reader-content, .web-sheet .reader-content { font-family: inherit; font-size: 17px; line-height: 1.7; }
 .x-article .reader-content h2, .x-article .reader-content h3 { font-weight: 800; }

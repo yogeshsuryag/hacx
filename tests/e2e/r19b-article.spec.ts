@@ -13,16 +13,16 @@ async function openArticle(page: import('@playwright/test').Page) {
   return screen;
 }
 
-test('no top bar: cover at the very top with the back arrow overlaid, big title, author row twice, sticky engagement bar', async ({ page }) => {
+test('no cover banner: back arrow in a plain top row, then a big title, author row twice, sticky engagement bar', async ({ page }) => {
   const screen = await openArticle(page);
   await expect(page.locator('.reader-header, .mobile-topbar')).toHaveCount(0);
-  expect(await page.evaluate(() => window.scrollY), "the article opens at the top").toBe(0);
-  await expect.poll(async () => Math.round((await screen.locator('.article-cover').boundingBox())!.y)).toBe(0);
-  const cover = (await screen.locator('.article-cover').boundingBox())!;
-  expect(Math.round(cover.width)).toBe(412);
-  const back = (await screen.getByRole('button', { name: 'Back to post' }).boundingBox())!;
-  expect(back.y).toBeLessThan(cover.y + cover.height);
+  await expect(screen.locator('.article-cover, .article-view img')).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY), 'the article opens at the top').toBe(0);
+  await expect.poll(async () => Math.round((await screen.locator('.article-toprow').boundingBox())!.y)).toBe(0);
+  const back = (await screen.locator('.article-toprow').getByRole('button', { name: 'Back to post' }).boundingBox())!;
+  const title = (await screen.locator('h1').boundingBox())!;
   expect(back.x).toBeLessThan(40);
+  expect(back.y + back.height).toBeLessThanOrEqual(title.y);
   expect(parseFloat(await screen.locator('h1').evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(28);
   await expect(screen.locator('.article-byline')).toHaveCount(2);
   await expect(screen.locator('.article-byline').first()).toContainText('Ada Fixture');
@@ -34,8 +34,8 @@ test('no top bar: cover at the very top with the back arrow overlaid, big title,
   await expect(bar.getByRole('button', { name: 'Upvote' })).toContainText('128');
   await page.evaluate(() => window.scrollTo(0, 1200));
   await page.waitForTimeout(200);
-  // The cover scrolled away with the content; the bar stays at the bottom.
-  expect((await screen.locator('.article-cover').boundingBox())!.y).toBeLessThan(-100);
+  // The top row scrolls away with the content; the bar stays at the bottom.
+  expect((await screen.locator('.article-toprow').boundingBox())!.y).toBeLessThan(-100);
   const barBox = (await bar.boundingBox())!;
   expect(Math.round(barBox.y + barBox.height)).toBe(915);
 });

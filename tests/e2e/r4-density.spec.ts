@@ -96,7 +96,7 @@ test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ 
   ).toBe(true);
 });
 
-test("links are X cards: domain-only compact, compact with a 1:1 image, and a large 16:9 article card", async ({ page }) => {
+test("links are X cards: domain-only compact, compact with a 1:1 image, and a text-only article card", async ({ page }) => {
   await openApp(page);
   const first = page.locator(".story:not(.story-detail)").first();
   await expect(first).toBeVisible({ timeout: 15000 });
@@ -123,8 +123,7 @@ test("links are X cards: domain-only compact, compact with a 1:1 image, and a la
   await page.reload();
   const large = page.locator(".story:not(.story-detail) .x-card-large").first();
   await expect(large).toBeVisible({ timeout: 15000 });
-  const cover = (await large.locator(".x-card-cover").boundingBox())!;
-  expect(Math.abs(cover.width / cover.height - 16 / 9)).toBeLessThan(0.02);
+  await expect(large.locator("img")).toHaveCount(0);
   await expect(large.locator(".x-card-excerpt")).toHaveText("Two lines of excerpt");
   const style = await large.evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, marginTop: getComputedStyle(el).marginTop }));
   expect(style).toEqual({ radius: "16px", marginTop: "12px" });

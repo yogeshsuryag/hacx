@@ -19,8 +19,8 @@ function Byline({ article }: { article: Article }) {
 }
 
 /**
- * Round 19b: the native X-style Article view (x-vid-a). No top bar: a
- * full-width cover at the very top with the back arrow overlaid, a big title,
+ * Round 19b: the native X-style Article view (x-vid-a). A plain top row with
+ * the back arrow (no cover banner), a big title,
  * an author/site row, the sanitized body, and the row again at the end. The
  * Reader screen adds the sticky engagement bar; the in-app browser's reader
  * toggle renders the same view inside its sheet.
@@ -41,7 +41,6 @@ export function ArticleView({
   const [article, setArticle] = useState<Article>();
   const [error, setError] = useState("");
   const [source, setSource] = useState("");
-  const [coverFailed, setCoverFailed] = useState(false);
   const callbacks = useRef({ onSource, onError });
   callbacks.current = { onSource, onError };
   useEffect(() => {
@@ -77,12 +76,9 @@ export function ArticleView({
     {back}
     <span className="hacx-feed-spinner" aria-hidden="true" />
   </div>;
-  const cover = article.image && !coverFailed;
-  return <div className={`article-view${cover ? " has-cover" : ""}`}>
-    {cover ? <div className="article-cover">
-      <img src={article.image} alt="" decoding="async" referrerPolicy="no-referrer" onError={() => setCoverFailed(true)} />
-      {back}
-    </div> : back}
+  // No cover banner (t138u): a plain top row with the back arrow, then the title.
+  return <div className="article-view">
+    {back && <div className="article-toprow">{back}</div>}
     <article className="reader-article">
       <h1>{article.title}</h1>
       <Byline article={article} />

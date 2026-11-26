@@ -14,7 +14,7 @@ const previews = new Map<number, Preview>();
 /**
  * Round 19: X-style link cards replace the "Read" button and plain outbound
  * links. A long read (server-side extraction, >600 words of clear main
- * content) gets the large 16:9 card and opens the native Article view, on
+ * content) gets the large text-only article card and opens the native Article view, on
  * every device. Anything else gets the compact 1:1 card and opens the in-app
  * browser on phones/PWAs, or a new tab on desktop. Modified clicks and long
  * presses always keep the browser's own link behaviour.
@@ -86,12 +86,13 @@ export function SourcePreview({ item }: { item: Item }) {
   const img = (className: string) => image
     ? <span className={className}><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
     : null;
-  if (article && image) {
+  if (article) {
+    // X article card: no cover banner, just title, 2-line excerpt and site.
     return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
-      {img("x-card-cover")}
       <span className="x-card-body">
         <strong className="x-card-title">{title}</strong>
         {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
+        <span className="x-card-site">{site}</span>
       </span>
     </a>;
   }

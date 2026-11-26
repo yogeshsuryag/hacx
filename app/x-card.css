@@ -17,13 +17,13 @@
 .x-card-title { font-size: 15px; font-weight: 700; line-height: 20px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .x-card-site, .x-card-excerpt { color: var(--muted); font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
 .x-card-site { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.x-card-cover, .x-card-thumb { position: relative; overflow: hidden; }
+.x-card-thumb { position: relative; overflow: hidden; }
 .x-card img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* Large (article) card: 16:9 cover sharing the top radius, then title + 2-line excerpt. */
+/* Article card (no cover banner): title, 2-line excerpt, site. */
 .x-card-large { flex-direction: column; }
-.x-card-cover { display: block; aspect-ratio: 16 / 9; background: var(--soft); border-bottom: 1px solid var(--xc-line, #2f3336); }
-.x-card-large .x-card-body { padding: 12px; }
+.x-card-large .x-card-body { padding: 12px 14px; gap: 4px; }
+.x-card-large .x-card-title { font-size: 17px; line-height: 22px; }
 .x-card-excerpt { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* Compact card: 1:1 image left; title (2 lines) and domain right. */
