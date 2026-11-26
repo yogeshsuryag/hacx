@@ -14,7 +14,7 @@ import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, Poll } from "@/components/stories";
+import { Story, Comment, Poll, rememberedStory } from "@/components/stories";
 import { Compose } from "@/components/dialogs";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
@@ -41,11 +41,12 @@ export function Discussion({
         | undefined
     )?.scroll || 0,
   );
+  const seed = initialItem ?? rememberedStory(id);
   const [data, setData] = useState<{ item: Item; comments: Item[]; thread?: ThreadTree } | null>(
-      initialItem ? { item: initialItem, comments: [], thread: { item: initialItem, children: [] } } : null,
+      seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null,
     ),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(!initialItem),
+    [loading, setLoading] = useState(!seed),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
@@ -197,7 +198,6 @@ export function Discussion({
         <Loading label="Loading this discussion" />
       ) : (
         <div>
-          {loading && <Loading label="Refreshing this discussion" inline />}
           {item?.type === "comment" ? (
             <>
               <div className="context-note">
@@ -230,7 +230,21 @@ export function Discussion({
             </div>
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
           </div>
-          {data.comments.length ? (
+          {loading && !data.comments.length && (item?.descendants ?? 1) > 0 ? (
+            <div className="reply-skeletons" role="status" aria-label="Loading replies">
+              {[0, 1, 2, 3].map(row => (
+                <div className="reply-skeleton" key={row} aria-hidden="true">
+                  <i className="reply-sk-avatar" />
+                  <span>
+                    <i className="w-name" />
+                    <i className="w-full" />
+                    <i className={row % 2 ? "w-mid" : "w-long"} />
+                    {row !== 1 && <i className="w-short" />}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : data.comments.length ? (
             [...data.comments]
               .sort((a, b) => sort === "new" ? (b.time || 0) - (a.time || 0) : sort === "old" ? (a.time || 0) - (b.time || 0) : 0)
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)

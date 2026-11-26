@@ -50,6 +50,28 @@ html .screen-motion[data-direction="pop"][data-outgoing="true"] {
   from { transform: translateX(var(--back-from, 0px)); }
   to { transform: translateX(100%); }
 }
+/* The bottom nav and FAB ride with the feed's -30% parallax and sit under
+   the post sheet, instead of staying fixed on top of it. */
+@media (max-width: 600px) {
+  .main-column:has(.screen-motion[data-outgoing="true"]) .screen-motion[data-screen^="post:"][data-active="true"],
+  .screen-motion[data-screen^="post:"][data-active="true"] {
+    position: relative;
+    z-index: 32;
+    background: var(--bg);
+    min-height: 100dvh;
+  }
+  html:has(.screen-motion[data-screen^="post:"][data-active="true"]) .mobile-nav,
+  html:has(.screen-motion[data-screen^="post:"][data-active="true"]) button.mobile-compose:not(.fab-hidden) {
+    z-index: 1;
+    translate: -30% 0;
+    opacity: .7;
+    transition: translate var(--dur-screen-push) var(--ease-out), opacity var(--dur-screen-push) var(--ease-out);
+  }
+  html:has(.screen-motion[data-screen^="post:"][data-active="true"]) button.mobile-compose.detail-hidden:not(.fab-hidden) {
+    scale: 1;
+    visibility: visible;
+  }
+}
 
 /* 2. "Because you follow …" sits above the post in X's two columns: the
    icon right-aligned in the 40px avatar column, the text on the name/body
