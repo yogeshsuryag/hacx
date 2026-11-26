@@ -7,6 +7,8 @@ const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${
 const webItems = {
   1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 10, descendants: 3, time: 1709999999, kids: [], url: 'https://example.test/story' },
   1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 5, descendants: 1, time: 1709999998, kids: [], url: 'https://example.test/story' },
+  // Round 19: a long read (Article card + native Article view). Not in any list.
+  1987: { id: 1987, type: 'story', by: 'fixture', title: 'Long read fixture essay', score: 128, descendants: 4, time: 1709999997, kids: [], url: 'https://example.test/long-read' },
 };
 const specialItems = {
   ...webItems,
@@ -42,9 +44,23 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/e2e/state') { send(res, { publications }); return; }
   if (url.pathname === '/e2e/reset') { publications.length = 0; send(res, { ok: true }); return; }
+  if (url.pathname === '/e2e/cover.svg' || url.pathname === '/e2e/thumb.svg') {
+    const cover = url.pathname === '/e2e/cover.svg';
+    res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=3600' });
+    res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cover ? '1600 900' : '400 400'}"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#ef622d"/><stop offset="1" stop-color="#2b1a52"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${cover ? 1200 : 290}" cy="${cover ? 260 : 110}" r="${cover ? 160 : 60}" fill="#fff3"/></svg>`);
+    return;
+  }
+  if (url.pathname === '/e2e/long-read') {
+    const para = n => `<p>Paragraph ${n} of the long read fixture. Engineers who build reading tools keep rediscovering that people finish long pieces when the type is large, the measure is narrow and nothing moves while they read. This sentence exists to make the essay comfortably longer than the six hundred word threshold used to pick the large card.</p>`;
+    const body = Array.from({ length: 14 }, (_, i) => (i === 5 ? '<h2>Why the measure matters</h2>' : '') + para(i + 1)).join('');
+    const html = `<!doctype html><html><head><title>Long read fixture essay</title><meta property="og:type" content="article"><meta property="og:title" content="Long read fixture essay"><meta property="og:description" content="A stand-in essay long enough to be treated as an article: it gets the large card and opens in the native Article view."><meta property="og:image" content="/e2e/cover.svg"><meta name="author" content="Ada Fixture"></head><body><nav>Menu</nav><article><h1>Long read fixture essay</h1>${body}</article><footer>Footer</footer></body></html>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(html);
+    return;
+  }
   if (url.pathname === '/e2e/frame-ok' || url.pathname === '/e2e/frame-deny') {
     const deny = url.pathname === '/e2e/frame-deny';
-    const html = `<!doctype html><html><head><title>${deny ? 'Unframeable' : 'Frameable'} fixture page</title></head><body><article><h1>${deny ? 'Unframeable' : 'Frameable'} fixture page</h1><p>A stand-in article served by the offline Hacker News fixture for in-app browser checks. It contains enough readable text to exercise the reader fallback when framing is refused.</p></article></body></html>`;
+    const html = `<!doctype html><html><head><title>${deny ? 'Unframeable' : 'Frameable'} fixture page</title>${deny ? '' : '<meta property="og:image" content="/e2e/thumb.svg"><meta property="og:description" content="A short app page: compact card and in-app browser.">'}</head><body><article><h1>${deny ? 'Unframeable' : 'Frameable'} fixture page</h1><p>A stand-in article served by the offline Hacker News fixture for in-app browser checks. It contains enough readable text to exercise the reader fallback when framing is refused.</p></article></body></html>`;
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(deny ? { 'x-frame-options': 'DENY' } : {}) });
     res.end(html);
     return;

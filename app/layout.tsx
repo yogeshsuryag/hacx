@@ -17,6 +17,7 @@ import "./saved-search.css";
 import "./x-viewer.css";
 import "./x-skeleton.css";
 import "./x-splash.css";
+import "./x-card.css";
 import "./x-rail.css";
 import "./x-desktop.css";
 import "./web-sheet.css";

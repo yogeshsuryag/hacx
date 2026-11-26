@@ -71,7 +71,7 @@ test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ 
     return [
       pick(".story-meta"),
       pick(".story-title"),
-      pick(".story-domain"),
+      pick(".x-card"),
       pick(".story-actions"),
     ];
   });
@@ -96,47 +96,38 @@ test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ 
   ).toBe(true);
 });
 
-test("text-only links are a single muted domain line, not a bordered box", async ({ page }) => {
+test("links are X cards: domain-only compact, compact with a 1:1 image, and a large 16:9 article card", async ({ page }) => {
   await openApp(page);
   const first = page.locator(".story:not(.story-detail)").first();
   await expect(first).toBeVisible({ timeout: 15000 });
+  // No image (extraction found nothing): a compact, domain-only card.
+  const bare = first.locator(".x-card-compact.is-bare");
+  await expect(bare).toBeVisible();
+  await expect(bare).toContainText("example.test");
+  await expect(first.locator(".reader-open, .story-domain")).toHaveCount(0);
+  expect(await bare.evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe("12px");
 
-  const domain = first.locator(".story-domain");
-  await expect(domain).toBeVisible();
-  await expect(first.locator(".link-card")).toHaveCount(0);
-  await expect(first).not.toContainText("From ");
-  await expect(domain).toHaveText(/example\.test/);
-  const style = await domain.evaluate((el) => {
-    const computed = getComputedStyle(el);
-    return {
-      fontSize: computed.fontSize,
-      lineHeight: computed.lineHeight,
-      border: computed.borderTopWidth,
-      arrow: el.querySelector("svg")?.getBoundingClientRect().width ?? 0,
-    };
-  });
-  expect(style.fontSize).toBe("13px");
-  expect(style.lineHeight).toBe("16px");
-  expect(style.border).toBe("0px");
-  expect(style.arrow).toBe(12);
-
-  // With an og:image the same component becomes a real 16px-radius card.
+  let body: Record<string, string> = { kind: "link", image: ORB_IMAGE, title: "An app page", site: "example.test" };
   await page.route((url) => url.pathname === "/api/preview", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ image: ORB_IMAGE, description: "Fixture preview" }),
-    }),
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
   );
   await page.reload();
-  const card = page.locator(".story:not(.story-detail) .link-card").first();
-  await expect(card).toBeVisible({ timeout: 15000 });
-  const cardStyle = await card.evaluate((el) => {
-    const computed = getComputedStyle(el);
-    return { radius: computed.borderTopLeftRadius, marginTop: computed.marginTop };
-  });
-  expect(cardStyle.radius).toBe("16px");
-  expect(cardStyle.marginTop).toBe("12px");
+  const compact = page.locator(".story:not(.story-detail) .x-card-compact:not(.is-bare)").first();
+  await expect(compact).toBeVisible({ timeout: 15000 });
+  const thumb = (await compact.locator(".x-card-thumb").boundingBox())!;
+  expect(Math.round(thumb.width)).toBe(Math.round(thumb.height));
+  await expect(compact.locator(".x-card-title")).toHaveText("An app page");
+  await expect(compact.locator(".x-card-site")).toHaveText("example.test");
+
+  body = { kind: "article", image: ORB_IMAGE, title: "A long read", description: "Two lines of excerpt", site: "example.test" };
+  await page.reload();
+  const large = page.locator(".story:not(.story-detail) .x-card-large").first();
+  await expect(large).toBeVisible({ timeout: 15000 });
+  const cover = (await large.locator(".x-card-cover").boundingBox())!;
+  expect(Math.abs(cover.width / cover.height - 16 / 9)).toBeLessThan(0.02);
+  await expect(large.locator(".x-card-excerpt")).toHaveText("Two lines of excerpt");
+  const style = await large.evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, marginTop: getComputedStyle(el).marginTop }));
+  expect(style).toEqual({ radius: "16px", marginTop: "12px" });
 });
 
 test("action row has four X actions; repost lives in the overflow sheet", async ({ page }) => {

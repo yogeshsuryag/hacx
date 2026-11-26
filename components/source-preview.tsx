@@ -1,70 +1,49 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowUpRight, ExternalLink, Globe } from "lucide-react";
-import { type Item, domain, plain, safeUrl } from "@/lib/hn";
+import { Globe } from "lucide-react";
+import { type Item, domain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { shouldOpenInApp } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
+import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
-import { ImageViewer } from "./image-viewer";
 
-type ViewerState = {
-  src: string;
-  rect: DOMRect;
-  href: string;
-  naturalWidth: number;
-  naturalHeight: number;
-};
+type Preview = Partial<LinkPreview>;
+const previews = new Map<number, Preview>();
 
+/**
+ * Round 19: X-style link cards replace the "Read" button and plain outbound
+ * links. A long read (server-side extraction, >600 words of clear main
+ * content) gets the large 16:9 card and opens the native Article view, on
+ * every device. Anything else gets the compact 1:1 card and opens the in-app
+ * browser on phones/PWAs, or a new tab on desktop. Modified clicks and long
+ * presses always keep the browser's own link behaviour.
+ */
 export function SourcePreview({ item }: { item: Item }) {
-  const { prefs, openWeb } = useApp(),
+  const { prefs, openWeb, nav } = useApp(),
     ref = useRef<HTMLAnchorElement>(null),
-    imageRef = useRef<HTMLDivElement>(null),
-    imageButtonRef = useRef<HTMLButtonElement>(null),
-    [viewer, setViewer] = useState<ViewerState | null>(null);
-  const [meta, setMeta] = useState<{ image?: string; description?: string }>(
-    {},
-  );
-  const [imageFailed, setImageFailed] = useState(false);
+    [meta, setMeta] = useState<Preview>(() => previews.get(item.id) || {}),
+    [imageFailed, setImageFailed] = useState(false);
   const url = safeUrl(item.url),
-    site = domain(url),
-    title = plain(item.title || site);
+    site = meta.site || domain(url),
+    article = meta.kind === "article",
+    image = !prefs.compact && !imageFailed ? meta.image : undefined;
   useEffect(() => {
-    if (prefs.compact) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          observer.disconnect();
-          void read<{ image?: string; description?: string }>(
-            `/api/preview?id=${item.id}`,
-          )
-            .then(setMeta)
-            .catch(() => {});
-        }
-      },
-      { rootMargin: "200px" },
-    );
+    if (previews.has(item.id)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void read<Preview>(`/api/preview?id=${item.id}`).then(value => {
+        previews.set(item.id, value);
+        setMeta(value);
+      }).catch(() => {});
+    }, { rootMargin: "200px" });
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [item.id, prefs.compact]);
-  const openViewer = (event: ReactMouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const box = imageRef.current;
-    if (!box || !meta.image || !url) return;
-    const thumb = box.querySelector("img");
-    setViewer({
-      src: meta.image,
-      rect: box.getBoundingClientRect(),
-      href: url,
-      naturalWidth: thumb?.naturalWidth ?? 0,
-      naturalHeight: thumb?.naturalHeight ?? 0,
-    });
-  };
+  }, [item.id]);
   // A long press must reach the browser's context menu / new-tab gesture.
-  // The guard only suppresses the in-app sheet for that same press.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
-  const onLinkPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+  const onPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
     press.current.long = false;
     press.current.x = event.clientX;
     press.current.y = event.clientY;
@@ -73,105 +52,54 @@ export function SourcePreview({ item }: { item: Item }) {
     press.current.timer = window.setTimeout(() => { press.current.long = true; }, 500);
   };
   const cancelLongPress = () => window.clearTimeout(press.current.timer);
-  const onLinkPointerMove = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLAnchorElement>) => {
     if (Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 8) cancelLongPress();
   };
-  const onLinkContextMenu = () => { press.current.long = true; cancelLongPress(); };
-  const onSourceClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+  const onClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    event.stopPropagation();
     trackSignal(item, "open_link");
-    const inApp = shouldOpenInApp(event, prefs.openLinksInHacx) && !press.current.long;
+    const long = press.current.long;
     press.current.long = false;
-    if (inApp) {
+    if (long) return;
+    if (article) {
+      // The Article view works everywhere; only modified clicks stay native.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      nav({ screen: "reader", id: item.id });
+      return;
+    }
+    if (shouldOpenInApp(event, prefs.openLinksInHacx)) {
       event.preventDefault();
       openWeb(item, event.currentTarget);
     }
   };
-  const linkHandlers = {
-    onClick: onSourceClick,
-    onPointerDown: onLinkPointerDown,
-    onPointerMove: onLinkPointerMove,
+  if (!url) return null;
+  const title = meta.title || site;
+  const handlers = {
+    onClick,
+    onPointerDown,
+    onPointerMove,
     onPointerUp: cancelLongPress,
     onPointerCancel: cancelLongPress,
-    onContextMenu: onLinkContextMenu,
+    onContextMenu: () => { press.current.long = true; cancelLongPress(); },
   };
-  if (!url) return null;
-  const label = `Read ${title} on ${site} (opens a new tab)`;
-  const viewerNode = viewer ? (
-    <ImageViewer
-      src={viewer.src}
-      rect={viewer.rect}
-      href={viewer.href}
-      naturalWidth={viewer.naturalWidth}
-      naturalHeight={viewer.naturalHeight}
-      getRect={() => imageRef.current?.getBoundingClientRect() ?? null}
-      onClose={() => {
-        setViewer(null);
-        requestAnimationFrame(() =>
-          imageButtonRef.current?.focus({ preventScroll: true }),
-        );
-      }}
-    />
-  ) : null;
-
-  // Text-only links: one muted domain line, no bordered box and no duplicate
-  // "From …" caption. A real preview card exists only with an og:image.
-  if (!meta.image || imageFailed) {
-    return (
-      <>
-        <a
-          ref={ref}
-          className="story-domain"
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={label}
-          {...linkHandlers}
-        >
-          <span>{site}</span>
-          <ArrowUpRight size={12} aria-hidden="true" />
-        </a>
-        {viewerNode}
-      </>
-    );
+  const img = (className: string) => image
+    ? <span className={className}><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
+    : null;
+  if (article && image) {
+    return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
+      {img("x-card-cover")}
+      <span className="x-card-body">
+        <strong className="x-card-title">{title}</strong>
+        {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
+      </span>
+    </a>;
   }
-  return (
-    <>
-      <a
-        ref={ref}
-        className="link-card"
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={label}
-        {...linkHandlers}
-      >
-        <div className="source-image" ref={imageRef} onClick={openViewer}>
-          <img
-            src={meta.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImageFailed(true)}
-          />
-          <button
-            type="button"
-            className="source-image-button"
-            aria-label="View image"
-            ref={imageButtonRef}
-            onClick={openViewer}
-          />
-        </div>
-        <div className="source-caption">
-          {meta.description && <p>{meta.description}</p>}
-          <div className="link-footer">
-            <Globe size={13} />
-            <span>{site}</span>
-            <ExternalLink size={13} />
-          </div>
-        </div>
-      </a>
-      {viewerNode}
-    </>
-  );
+  return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}`} data-kind={article ? "article" : "link"} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
+    {img("x-card-thumb") || <span className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
+    <span className="x-card-body">
+      <strong className="x-card-title">{title}</strong>
+      {title !== site && <span className="x-card-site">{site}</span>}
+    </span>
+  </a>;
 }

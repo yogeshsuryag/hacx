@@ -68,7 +68,7 @@ export function sanitizeArticle(html: string, base: string) {
   return root.childNodes.map(render).join("");
 }
 
-function extract(html: string, base: string) {
+export function extract(html: string, base: string) {
   const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, "").trim() || "";
   const author = html.match(/<meta\b[^>]*(?:name|property)=["'](?:author|article:author)["'][^>]*content=["']([^"']+)/i)?.[1] || "";
   const content = html.match(/<(?:article|main)\b[^>]*>([\s\S]*?)<\/(?:article|main)\s*>/i)?.[1] || html;
@@ -78,7 +78,7 @@ function extract(html: string, base: string) {
   return { title, author, content: sanitizeArticle(useful.join("\n"), base) };
 }
 
-async function readBody(response: Response) {
+export async function readBody(response: Response) {
   if (!response.body) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];

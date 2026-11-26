@@ -1,0 +1,35 @@
+/* Round 19: X link cards (spec: x-articles-browser-SPEC.md). */
+.x-card {
+  display: flex;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--xc-line, #2f3336);
+  border-radius: 16px;
+  color: var(--text);
+  text-decoration: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+:root:not([data-theme="dark"]) .x-card { --xc-line: #cfd9de; }
+@media (hover: hover) and (pointer: fine) { .x-card:hover { background: var(--hover); } }
+.x-card:active { background: var(--hover); }
+.x-card-body { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.x-card-title { font-size: 15px; font-weight: 700; line-height: 20px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.x-card-site, .x-card-excerpt { color: var(--muted); font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+.x-card-site { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-card-cover, .x-card-thumb { position: relative; overflow: hidden; }
+.x-card img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Large (article) card: 16:9 cover sharing the top radius, then title + 2-line excerpt. */
+.x-card-large { flex-direction: column; }
+.x-card-cover { display: block; aspect-ratio: 16 / 9; background: var(--soft); border-bottom: 1px solid var(--xc-line, #2f3336); }
+.x-card-large .x-card-body { padding: 12px; }
+.x-card-excerpt { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Compact card: 1:1 image left; title (2 lines) and domain right. */
+.x-card-compact { align-items: stretch; min-height: 88px; border-radius: 12px; }
+.x-card-thumb { flex: 0 0 88px; width: 88px; aspect-ratio: 1; background: var(--soft); border-right: 1px solid var(--xc-line, #2f3336); }
+.x-card-glyph { display: grid; place-items: center; color: var(--muted); }
+.x-card-compact .x-card-body { flex: 1; padding: 8px 12px; }
+.x-detail .x-card-compact { min-height: 112px; }
+.x-detail .x-card-compact .x-card-thumb { flex-basis: 112px; width: 112px; }

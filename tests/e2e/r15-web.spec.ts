@@ -10,7 +10,7 @@ async function openApp(page: Page) {
 }
 
 function storyLink(page: Page, id: number) {
-  return page.locator(`.story[data-item-id="${id}"] .story-domain`).first();
+  return page.locator(`.story[data-item-id="${id}"] .x-card`).first();
 }
 
 test.beforeEach(async ({ page }) => {

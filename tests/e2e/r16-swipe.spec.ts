@@ -88,7 +88,7 @@ test('Home: a mostly vertical drag scrolls and never switches tabs', async ({ pa
 
 test('Home: a sideways drag inside the in-app browser never pages the feed underneath', async ({ page }) => {
   await openHome(page);
-  const link = page.locator('.story[data-item-id="1989"] .story-domain').first();
+  const link = page.locator('.story[data-item-id="1989"] .x-card').first();
   await link.scrollIntoViewIfNeeded();
   await link.click();
   const sheet = page.getByRole('dialog', { name: 'In-app browser' });

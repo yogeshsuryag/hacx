@@ -389,7 +389,6 @@ export function Story({
           )}
           {url && <>
             <SourcePreview item={item} />
-            {detail && <button className="reader-open" onClick={openReader}><BookOpen size={16} />Read</button>}
           </>}
           {detail && (
             <div className="detail-timestamp">
