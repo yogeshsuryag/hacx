@@ -42,11 +42,15 @@ export function shouldAbandonEdgeSwipe(swipe: Swipe) {
   return Math.max(Math.abs(dx), dy) > 10 && dy > dx;
 }
 
-export function shouldNavigateBack(swipe: Swipe, width: number) {
+/** Commit a back swipe past 30% of the width, or on a flick: >= 32px with a
+ *  release speed over 0.3px/ms (the last ~80ms, so a slow drag that ends in a
+ *  flick still counts). Without samples, the whole-gesture average is used. */
+export function shouldNavigateBack(swipe: Swipe, width: number, releaseVelocity?: number) {
   const dx = swipe.current.x - swipe.start.x;
   const dy = Math.abs(swipe.current.y - swipe.start.y);
   const elapsed = Math.max(1, swipe.current.time - swipe.start.time);
-  return dx >= 0 && dy <= dx && (dx >= width * 0.3 || (dx >= 48 && dx / elapsed >= 0.5));
+  const velocity = releaseVelocity ?? dx / elapsed;
+  return dx >= 0 && dy <= dx && (dx >= width * 0.3 || (dx >= 32 && velocity >= 0.3));
 }
 
 // Side drawer: commit the close on a deliberate drag or a quick flick.

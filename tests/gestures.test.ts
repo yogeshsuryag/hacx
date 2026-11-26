@@ -51,6 +51,10 @@ test("back requires distance or velocity and cannot be triggered by vertical tra
   assert.equal(shouldNavigateBack(swipe(50, 20, 50), 390), true);
   assert.equal(shouldNavigateBack(swipe(30, 20), 390), false);
   assert.equal(shouldNavigateBack(swipe(120, 180), 390), false);
+  // r21: the release velocity (last ~100ms) decides a flick, not the average.
+  assert.equal(shouldNavigateBack(swipe(60, 20, 2000), 390, 0.6), true);
+  assert.equal(shouldNavigateBack(swipe(60, 20, 50), 390, 0.05), false);
+  assert.equal(shouldNavigateBack(swipe(20, 10, 10), 390, 2), false);
 });
 
 test("drawer closes on a third-width drag or a quick release flick", () => {

@@ -297,6 +297,16 @@ export function WebSheet({
         </div> : null}
         {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
       </div>
+      {/* r21: a page in the iframe keeps its own touches, so a thin strip
+          along the top edge always takes the drag-to-dismiss (X's sheet). */}
+      <div
+        className="web-grab"
+        aria-hidden="true"
+        onPointerDown={onChromePointerDown}
+        onPointerMove={onChromePointerMove}
+        onPointerUp={onChromePointerUp}
+        onPointerCancel={onChromePointerUp}
+      />
       <div
         className={`web-chrome${chromeHidden ? " is-hidden" : ""}`}
         onPointerDown={onChromePointerDown}

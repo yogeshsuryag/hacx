@@ -42,14 +42,18 @@ test('Home: swipe left walks For you → Latest → Top, right walks back, both 
   const cdp = await page.context().newCDPSession(page);
   await expect(homeTab(page)).toHaveText('For you');
 
-  // First tab, swipe right: the pane resists (< 64px) and the tab stays.
+  // First tab, swipe right (r21, X app): the pane follows with resistance
+  // and, on release, the side drawer opens; the tab stays.
   await touchSwipe(page, cdp, 80, 330, 520, 520, async () => {
     const x = await currentPaneX(page);
     expect(x).toBeGreaterThan(10);
     expect(x).toBeLessThan(64);
   });
+  await expect(page.locator('.side-drawer-layer.is-open')).toBeVisible();
   await expect(homeTab(page)).toHaveText('For you');
   await expect.poll(() => currentPaneX(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.side-drawer-layer')).toHaveCount(0);
 
   for (const [label, feed] of [['Latest', 'new'], ['Top', 'top']]) {
     await touchSwipe(page, cdp, 340, 60);

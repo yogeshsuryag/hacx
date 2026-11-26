@@ -14,7 +14,8 @@ import { pagerDecision, rubberBand, swipeVelocity, type SwipeSample } from "@/li
 
 /** Duration of a tab tap page slide; the underline uses the same token. */
 export const TAB_PAGE_MS = 280;
-const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
+const EASE_OUT = "cubic-bezier(.23,1,.32,1)"; // --ease-out
+const EASE_SETTLE = "cubic-bezier(.22,1,.36,1)"; // --ease-spring: a released drag keeps its momentum
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Pane = "current" | "prev" | "next" | "outgoing";
@@ -299,7 +300,7 @@ export function TabPager<K extends string>({
       const line = indicator();
       const strip = stripRef.current;
       const duration = decision.duration;
-      const timing: KeyframeAnimationOptions = { duration, easing: EASE_OUT, fill: "forwards" };
+      const timing: KeyframeAnimationOptions = { duration, easing: EASE_SETTLE, fill: "forwards" };
       const moving: Animation[] = [];
       const x0 = neighbour ? d.dx : rubberBand(d.dx);
       const dir = d.dx < 0 ? -1 : 1;
@@ -369,7 +370,7 @@ export function TabPager<K extends string>({
   }, [stripRef]);
 
   return (
-    <div ref={pagerRef} className={`tab-pager ${className}`.trim()}>
+    <div ref={pagerRef} className={`tab-pager ${className}`.trim()} data-at-start={tabs.indexOf(current) <= 0 ? "true" : undefined}>
       {rendered.map((tab) => {
         const pane = paneOf(tab);
         const active = pane === "current";

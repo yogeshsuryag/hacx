@@ -129,14 +129,37 @@ export function Reader({ id }: { id: number }) {
   const openPost = () => nav({ screen: "post", id });
   // X's bottom sheet: a grab handle (swipe up or tap opens the post), the
   // poster's row with a Follow pill, then the engagement counts.
-  const swipe = useRef<number | null>(null);
+  // r21: the sheet tracks the finger 1:1 (with resistance), opens the post past
+  // 40px or on an upward flick, and springs back otherwise.
+  const swipe = useRef<{ y: number; t: number; dy: number; v: number; id: number } | null>(null);
+  const bar = useRef<HTMLElement | null>(null);
+  const settle = (el: HTMLElement) => {
+    el.style.transition = "transform 320ms cubic-bezier(.22,1,.36,1)";
+    el.style.transform = "";
+    window.setTimeout(() => { el.style.transition = ""; }, 340);
+  };
   return <section className="reader-screen x-article" aria-label="Article">
     <ArticleView id={id} onBack={() => goBack({ screen: "post", id })} backLabel="Back to post" />
-    <nav className="article-bar" aria-label="Article actions"
-      onPointerDown={e => { swipe.current = e.clientY; }}
-      onPointerMove={e => { if (swipe.current !== null && swipe.current - e.clientY > 40) { swipe.current = null; openPost(); } }}
-      onPointerUp={e => { if (swipe.current !== null && swipe.current - e.clientY > 40) openPost(); swipe.current = null; }}
-      onPointerCancel={() => { swipe.current = null; }}>
+    <nav className="article-bar" aria-label="Article actions" ref={bar}
+      onPointerDown={e => { swipe.current = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0, id: e.pointerId }; }}
+      onPointerMove={e => {
+        const s = swipe.current; const el = bar.current;
+        if (!s || !el || s.id !== e.pointerId) return;
+        const dy = s.y - e.clientY; const dt = Math.max(1, e.timeStamp - s.t);
+        s.v = (dy - s.dy) / dt; s.dy = dy; s.t = e.timeStamp;
+        if (Math.abs(dy) < 4) return;
+        if (!el.hasPointerCapture(e.pointerId)) { try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } }
+        el.style.transition = "none";
+        const up = dy > 0 ? dy * 0.6 : -Math.min(24, -dy * 0.25);
+        el.style.transform = `translateY(${-up}px)`;
+      }}
+      onPointerUp={e => {
+        const s = swipe.current; const el = bar.current; swipe.current = null;
+        if (!s || !el) return;
+        if (s.dy > 40 || (s.dy > 12 && s.v > 0.3)) openPost();
+        else if (Math.abs(s.dy) >= 4) settle(el);
+      }}
+      onPointerCancel={() => { swipe.current = null; if (bar.current) settle(bar.current); }}>
       <button className="article-bar-handle" aria-label="Open post" onClick={openPost}><span /></button>
       <div className="article-bar-author">
         <Avatar name={by || "hn"} size={48} />

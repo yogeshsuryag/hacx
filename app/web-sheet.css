@@ -275,3 +275,9 @@
   .web-open-browser:active,
   .web-discussion:active { transform: none; }
 }
+
+/* In-app browser: drag strip along the top edge (over the iframe). */
+.web-grab { display: none; }
+@media (max-width: 600px) {
+  .web-grab { display: block; position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: calc(18px + env(safe-area-inset-top)); touch-action: none; }
+}

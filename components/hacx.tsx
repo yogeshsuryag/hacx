@@ -202,6 +202,8 @@ export default function Hacx({
       to: PaneTarget | null;
     };
     type GestureSwipe = Swipe & {
+      /** A back swipe on a pushed screen: starts anywhere, not just the edge (t151u). */
+      back?: boolean;
       active?: HTMLElement | null;
       previous?: HTMLElement | null;
       pages?: HTMLElement | null;
@@ -374,6 +376,9 @@ export default function Hacx({
     const excludedEdgeTarget = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return true;
       if (target.closest("input,textarea,select,[contenteditable=true],pre,code")) return true;
+      // A tab pager past its first tab pages back first (X profile tabs); only
+      // from its first tab does a right swipe become a back swipe.
+      if (target.closest('.tab-pager:not([data-at-start="true"])')) return true;
       for (let element: Element | null = target; element && element !== main.current; element = element.parentElement) {
         const style = getComputedStyle(element);
         if (/(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth) return true;
@@ -388,14 +393,18 @@ export default function Hacx({
       // sheets, dialogs (composer) and the media viewer never page the screen
       // underneath.
       if (drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer, .web-sheet-layer, .menu-sheet, .menu-sheet-backdrop, dialog, .x-viewer")) || event.pointerType !== "touch" || finePointer.matches) return;
-      if ((event.clientX <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
+      // t151u: back swipes start anywhere on a pushed screen (X). A 20px edge
+      // zone sits inside Android's system back-gesture area, so on a real
+      // phone the OS took the swipe and Hacx never saw it.
+      const pushed = view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks";
+      if ((pushed && !excludedEdgeTarget(event.target)) || (view.screen === "home" && event.clientX > 20 && !excludedEdgeTarget(event.target))) {
         // A release can cut the outgoing animation short; do not let a stale
         // start offset survive into the next drag.
         for (const screen of main.current?.querySelectorAll<HTMLElement>(".screen-motion") ?? []) {
           clearBackFrom(screen);
           screen.style.removeProperty("transition-duration");
         }
-        swipe = { start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp }, samples: [{ x: event.clientX, t: event.timeStamp }] };
+        swipe = { back: pushed, start: { x: event.clientX, y: event.clientY, time: event.timeStamp }, current: { x: event.clientX, y: event.clientY, time: event.timeStamp }, samples: [{ x: event.clientX, t: event.timeStamp }] };
       }
     };
     const move = (event: PointerEvent) => {
@@ -405,7 +414,7 @@ export default function Hacx({
         swipe.samples.push({ x: event.clientX, t: event.timeStamp });
         if (swipe.samples.length > 16) swipe.samples.shift();
       }
-      if (swipe.start.x <= 20 && view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks") {
+      if (swipe.back) {
         if (shouldAbandonEdgeSwipe(swipe)) {
           clearSwipe();
           return;
@@ -496,7 +505,7 @@ export default function Hacx({
       swipe.samples?.push({ x: event.clientX, t: event.timeStamp });
       const startX = swipe.start.x;
       try {
-        if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && startX <= 20 && shouldNavigateBack(swipe, innerWidth)) {
+        if (view.screen !== "home" && view.screen !== "explore" && view.screen !== "notifications" && view.screen !== "bookmarks" && swipe.back && shouldNavigateBack(swipe, innerWidth, swipeVelocity(swipe.samples ?? [], event.timeStamp))) {
           const progress = edgeSwipeProgress(swipe, innerWidth, reduced.matches);
           const screens = swipeScreens();
           const active = screens?.active;
@@ -535,6 +544,15 @@ export default function Hacx({
           // no mounted neighbour; the slide/spring paths do.
           const hasTarget = !!targetTab && (reduced.matches || !!pager?.neighbour);
           const decision = pagerDecision(dx, width, velocity, hasTarget);
+          // X: past the first tab, a right swipe opens the side drawer instead
+          // of rubber-banding into nothing.
+          if (!targetTab && pager?.current === 0 && dx > 0 && (dx > width * 0.25 || velocity > 0.3)) {
+            pager.currentPane?.style.removeProperty("transform");
+            clearPagerVisuals(pages ?? null);
+            clearHomeIndicator(screen);
+            setDrawerOpen(true);
+            return;
+          }
           // The neighbour pane mounts shortly after Home opens. Before then
           // there is nothing to slide, so a committed drag switches tabs through
           // the tap path, which slides the new pane in over the retained current
@@ -622,7 +640,7 @@ export default function Hacx({
       }
     };
     const clickAfterEdgeSwipe = (event: PointerEvent) => {
-      if (swipe && swipe.start.x <= 20 && swipe.current.x - swipe.start.x > 10 && Math.abs(swipe.current.y - swipe.start.y) <= swipe.current.x - swipe.start.x) main.current?.classList.add("suppress-edge-click");
+      if (swipe?.back && swipe.current.x - swipe.start.x > 10 && Math.abs(swipe.current.y - swipe.start.y) <= swipe.current.x - swipe.start.x) main.current?.classList.add("suppress-edge-click");
     };
     const touchStart = (event: TouchEvent) => {
       if (refreshing || drawerOpenRef.current || (event.target instanceof Element && event.target.closest(".side-drawer-layer")) || view.screen !== "home" || event.touches.length !== 1) return;
