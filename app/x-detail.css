@@ -4,7 +4,8 @@
 .x-detail .page-header { position: sticky; top: 0; z-index: 5; height: 54px; padding-top: env(safe-area-inset-top); box-sizing: content-box; background: color-mix(in srgb, var(--xd-bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--xd-line); }
 /* The scroll chrome hides ordinary page headers, but this one is the post
    title bar: keep it sticky under the safe-area padding while replies scroll. */
-.app-shell.chrome-hidden .x-detail .page-header { transform: none; }
+.x-detail .page-header { transition: transform var(--dur-release) var(--ease-out); }
+@media (max-width: 600px) { .app-shell.chrome-hidden .x-detail .page-header { transform: translateY(-100%); } }
 .x-detail .page-header h1 { font-size: 17px; font-weight: 700; }
 .x-detail .page-header > .icon-button:last-child { display:none; }
 .x-detail .story-detail { padding: var(--s3) var(--s4) var(--s1); border-bottom: 0; }
@@ -33,6 +34,13 @@
 .x-detail .reply-prompt > .avatar { flex:none; width:32px; height:32px; border-radius:50%; }
 .x-detail .reply-prompt-icons { display:inline-flex; align-items:center; gap:10px; color:var(--xd-muted); }
 .x-detail .reply-prompt.is-hidden { transform:translateY(80px); opacity:0; pointer-events:none; }
+/* Phones (X): the reply bar never hides; on scroll down it drops into the nav
+   row, to the right of the collapsed nav circle, and comes back up with it. */
+@media (max-width: 600px) {
+  .x-detail .reply-prompt, .x-detail .reply-prompt.is-hidden { opacity:1; pointer-events:auto; transform:none; margin-left:calc((100% - min(360px,100%)) / 2); transition:transform var(--dur-release) var(--ease-out), margin-left var(--dur-release) var(--ease-out), width var(--dur-release) var(--ease-out); }
+  :root[data-chrome="hidden"] .x-detail .reply-prompt { transform:translateY(calc(69px)); margin-left:72px; width:calc(100% - 72px); }
+  :root[data-chrome="hidden"] .x-detail .reply-prompt:active { transform:translateY(69px) scale(.97); }
+}
 .x-detail .reply-prompt:active:not(.is-hidden) { transform:scale(.97); }
 .x-detail .detail-reply-dock { position:fixed; z-index:20; bottom:calc(49px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); left:max(0px, calc((100vw - 600px)/2)); width:min(600px,100vw); padding:0 16px; }
 @media (max-width: 600px) { .x-detail .detail-reply-dock { bottom:calc(88px + env(safe-area-inset-bottom) + var(--composer-keyboard-inset, 0px)); } }

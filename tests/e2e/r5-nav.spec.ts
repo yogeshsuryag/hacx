@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function openApp(page: Page) {
+async function openApp(page: Page, url = '/') {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto(url);
   await account;
 }
 
@@ -60,8 +60,8 @@ test('dark mode active fill lands with the indicator, not before it', async ({ p
   expect(settled).toEqual({ label: 'Notifications', opacity: 1 });
 });
 
-test('the collapsed pill surface clips to the active circle', async ({ page }) => {
-  await openApp(page);
+test('the collapsed pill surface clips to the active circle (Explore; Home slides off)', async ({ page }) => {
+  await openApp(page, '/?view=explore');
   await stepScroll(page, 100);
   await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome', 'hidden');
   const clip = await page.evaluate(() =>

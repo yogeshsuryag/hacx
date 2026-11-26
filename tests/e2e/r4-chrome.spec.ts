@@ -67,11 +67,12 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
 });
 
-test('nav collapses to the active icon on scroll down and header state matches', async ({ page }) => {
-  await openApp(page);
+// Round 18b: Home's nav slides off (tests/e2e/r18b-collapse.spec.ts); the
+// squeeze-to-the-active-circle collapse stays on the other tab screens.
+test('nav collapses to the active icon on scroll down and header state matches (Explore)', async ({ page }) => {
+  await openApp(page, '/?view=explore');
   const shell = page.locator('.app-shell');
   const nav = page.locator('.mobile-nav');
-  const fab = page.locator('.mobile-compose');
   await expect(shell).toHaveAttribute('data-chrome', 'expanded');
   const chromeBox = await nav.boundingBox();
 
@@ -103,14 +104,12 @@ test('nav collapses to the active icon on scroll down and header state matches',
     if (icon.active) expect(icon.opacity).toBe(1);
     else expect(icon.opacity).toBe(0);
   }
-  const fabY = await fab.evaluate(el => parseFloat(getComputedStyle(el).translate.split(' ')[1] || '0'));
-  expect(fabY).toBeGreaterThan(60);
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.mobile-nav')!, '::before').clipPath)).toContain('5px');
 
   // A tap on the collapsed circle expands it without navigating.
   await nav.locator('button.active').click();
   await expect(shell).toHaveAttribute('data-chrome', 'expanded');
-  await expect(page).toHaveURL(/\/(?:\?feed=[a-z]+)?$/);
+  await expect(page).toHaveURL(/view=explore/);
 
   await stepScroll(page, 100);
   await expect(shell).toHaveAttribute('data-chrome', 'hidden');
@@ -135,11 +134,11 @@ test('collapsed nav passes taps through outside the active circle', async ({ pag
   expect(hit).toBe(false);
 });
 
-test('collapse, expand and FAB use the measured ROUND4 durations and easing', async ({ page }) => {
-  await openApp(page);
+test('collapse, expand and FAB use the measured ROUND4 durations and easing (Explore)', async ({ page }) => {
+  await openApp(page, '/?view=explore');
   const sample = async (delta: number) => page.evaluate(async (d) => {
     const nav = document.querySelector('.mobile-nav')!;
-    const fab = document.querySelector('.mobile-compose')!;
+    const fab = document.querySelector('.mobile-compose');
     window.scrollBy(0, d);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -152,20 +151,24 @@ test('collapse, expand and FAB use the measured ROUND4 durations and easing', as
         delay: Number(t?.delay || 0),
       };
     });
-    return { nav: timings(nav), fab: timings(fab) };
+    return { nav: timings(nav), fab: fab ? timings(fab) : [] };
   }, delta);
 
+  // Nav squeeze on Explore (Home's nav slides off instead, round 18b).
   const down = await sample(300);
   const navCollapse = down.nav.find(a => a.property === 'clip-path');
   expect(navCollapse).toMatchObject({ duration: 120, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
-  const fabDown = down.fab.find(a => a.property === 'translate');
-  expect(fabDown).toMatchObject({ duration: 150, delay: 40 });
-
   await page.waitForTimeout(280);
   const up = await sample(-300);
   const navExpand = up.nav.find(a => a.property === 'clip-path');
   expect(navExpand).toMatchObject({ duration: 100, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
-  const fabUp = up.fab.find(a => a.property === 'translate');
+
+  // The FAB lives on Home.
+  await openApp(page);
+  const fabDown = (await sample(300)).fab.find(a => a.property === 'translate');
+  expect(fabDown).toMatchObject({ duration: 150, delay: 40 });
+  await page.waitForTimeout(280);
+  const fabUp = (await sample(-300)).fab.find(a => a.property === 'translate');
   expect(fabUp).toMatchObject({ duration: 150, delay: 40 });
 });
 

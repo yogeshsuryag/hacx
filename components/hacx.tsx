@@ -817,6 +817,11 @@ export default function Hacx({
   // ends in a setView. Show the full chrome again (the topbar remounts on the
   // tab screens) and rebaseline the tracker before the restore scroll fires, so
   // returning to a retained position does not immediately collapse the header.
+  // Screen-specific chrome (X): Home's nav slides off on scroll, a post's nav
+  // collapses beside the reply bar. CSS keys off :root[data-screen].
+  useLayoutEffect(() => {
+    document.documentElement.dataset.screen = view.screen;
+  }, [view.screen]);
   useLayoutEffect(() => {
     applyChrome(false);
     previousY.current = window.scrollY;

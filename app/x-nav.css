@@ -292,3 +292,18 @@
   .nav-ico-outline, .nav-ico-fill, button.mobile-compose,
   button.mobile-compose.fab-hidden { animation: none !important; }
 }
+
+/* Round 18b: screen-specific scroll chrome on phones (X).
+   Home: the whole nav slides off the bottom edge (no squeeze to a circle) and
+   the FAB drops toward the edge (translate above). Post: the nav squeezes to
+   one circle parked in the first slot and the reply bar drops into the same
+   row beside it; both reverse as soon as the page scrolls up. */
+@media (max-width: 600px) {
+  .mobile-nav { transition: translate var(--dur-release) var(--ease-out); }
+  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav { translate: 0 calc(100% + 16px + env(safe-area-inset-bottom)); }
+  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav::before { clip-path: none; }
+  :root[data-screen="home"][data-chrome="hidden"] .mobile-nav button:not(.active) { opacity: 1; transform: none; }
+  /* A post has no active tab: the circle is Home, in its own (first) slot. */
+  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav::before { clip-path: inset(5px calc(100% - var(--nav-slot) / 2 - 4px - 24px) 5px calc(var(--nav-slot) / 2 + 4px - 24px) round 24px); }
+  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav button:first-of-type { opacity: 1; transform: none; pointer-events: auto; color: #0f1419; }
+}

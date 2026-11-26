@@ -948,12 +948,11 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
     await scrollDown(600);
     await expect(shell).toHaveClass(/chrome-hidden/);
     await expect(topbar).toHaveClass(/chrome-hidden/);
-    // The hidden strip slides fully above the viewport (bottom <= 0), not just
-    // behind the top bar.
+    // X (round 18b): the top bar slides off and the strip sticks to the top.
     await expect.poll(async () => {
       const box = await active.locator('.home-feed-tabs').boundingBox();
-      return !!box && box.y + box.height <= 0;
-    }, 'tab strip slides fully off-screen when chrome is hidden').toBe(true);
+      return !!box && Math.abs(box.y) <= 1;
+    }, 'tab strip sticks to the top edge when chrome is hidden').toBe(true);
     // Scrolling back up a little restores the whole header under the top bar.
     await page.evaluate(() => window.scrollBy(0, -200));
     await expect(shell).not.toHaveClass(/chrome-hidden/);
@@ -1146,20 +1145,16 @@ test('Home feed tabs are inset and the active underline follows selection at 390
   await expect.poll(underlineMatches).toBe(true);
 });
 
-test('collapsed Home chrome hides the whole tab strip and restores it on scroll up', async ({ page }) => {
+test('collapsed Home chrome keeps the tab strip stuck to the top and restores it on scroll up', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   const strip = page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last();
   await expect(strip).toBeVisible();
   await stepScroll(page, 200);
   await expect(page.locator('.app-shell')).toHaveClass(/chrome-hidden/);
-  await expect.poll(async () => {
-    const box = await strip.boundingBox();
-    return box!.y + box!.height;
-  }).toBeLessThanOrEqual(0);
-  await expect(strip).toHaveCSS('opacity', '0');
-  await expect(strip).toHaveCSS('pointer-events', 'none');
-  // The active underline stays inside the hidden strip.
+  // X: the top bar slides off and the tabs take its place at the top edge.
+  await expect.poll(async () => Math.round((await strip.boundingBox())!.y)).toBe(0);
+  await expect(strip).toHaveCSS('opacity', '1');
   await expect(strip.locator('.tab-indicator')).toHaveCount(1);
   await stepScroll(page, -200);
   await expect(page.locator('.app-shell')).not.toHaveClass(/chrome-hidden/);
@@ -1171,7 +1166,7 @@ test('collapsed Home chrome hides the whole tab strip and restores it on scroll 
   }, 'tab strip returns directly under the top bar on scroll up').toBe(true);
 });
 
-test('post detail header stays pinned after scrolling replies at 390px', async ({ page }) => {
+test('post detail header slides away on scroll down and returns on scroll up at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   await expect(page.getByText(/^Fixture story \d+$/).first()).toBeVisible({ timeout: 15000 });
@@ -1185,8 +1180,10 @@ test('post detail header stays pinned after scrolling replies at 390px', async (
   await detail.evaluate(el => { (el as HTMLElement).style.minHeight = '3000px'; });
   await stepScroll(page, 200);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(1500);
-  await expect.poll(async () => (await header.boundingBox())!.y).toBeGreaterThanOrEqual(-1);
-  await expect.poll(async () => (await header.boundingBox())!.y).toBeLessThanOrEqual(1);
+  // X (round 18b): the translucent header slides off with the chrome.
+  await expect.poll(async () => { const b = (await header.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(1);
+  await stepScroll(page, -60, 2);
+  await expect.poll(async () => Math.round((await header.boundingBox())!.y)).toBe(0);
   await header.getByRole('button', { name: 'Go back' }).click();
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toHaveCount(0);
   await expect(page.locator('.screen-motion[data-active="true"] .home-feed-tabs').last()).toBeVisible();
