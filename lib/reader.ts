@@ -73,7 +73,11 @@ export function extract(html: string, base: string) {
   const author = html.match(/<meta\b[^>]*(?:name|property)=["'](?:author|article:author)["'][^>]*content=["']([^"']+)/i)?.[1] || "";
   const content = html.match(/<(?:article|main)\b[^>]*>([\s\S]*?)<\/(?:article|main)\s*>/i)?.[1] || html;
   const blocks = [...content.matchAll(/<(?:p|h[1-4]|blockquote|pre|figure)\b[^>]*>[\s\S]*?<\/(?:p|h[1-4]|blockquote|pre|figure)\s*>/gi)].map(m => m[0]);
-  const useful = blocks.filter(block => block.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().length > 25);
+  // Subheads are short by nature: keep h2-h4 with any real text (X bolds them).
+  const useful = blocks.filter(block => {
+    const text = block.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    return /^<h[2-4]\b/i.test(block) ? text.length > 2 : text.length > 25;
+  });
   if (!useful.length) return { title, author, content: "" };
   return { title, author, content: sanitizeArticle(useful.join("\n"), base) };
 }

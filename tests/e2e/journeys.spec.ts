@@ -610,18 +610,26 @@ test('reader renders fixture article content and Back restores the post screen',
   await page.route('**/api/reader?id=*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ title: 'Fixture article', author: 'Fixture author', url: 'https://example.test/story', content: '<p>Readable fixture article content.</p>' }),
+    body: JSON.stringify({ title: 'Fixture article', author: 'Fixture author', url: 'https://example.test/story', site: 'example.test', content: '<p>Readable fixture article content.</p>' }),
+  }));
+  // Round 19: a long read's large card opens the Article view (no Read button).
+  await page.route('**/api/preview?id=*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ kind: 'article', url: 'https://example.test/story', site: 'example.test', title: 'Fixture article', image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' }),
   }));
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
   await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
-  await expect(page.getByRole('button', { name: 'Read', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Read', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Reader' })).toBeVisible();
+  const card = page.locator('.story-detail .x-card-large');
+  await expect(card).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read', exact: true })).toHaveCount(0);
+  await card.click();
+  await expect(page.getByRole('region', { name: 'Article' })).toBeVisible();
   await expect(page.getByText('Readable fixture article content.')).toBeVisible();
   await expect(page.locator('.reader-content')).not.toContainText('fixtureXss');
   await page.getByRole('button', { name: 'Back to post' }).click();
-  await expect(page.getByRole('button', { name: 'Read', exact: true })).toBeVisible();
+  await expect(page.locator('.story-detail .x-card-large')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
 });
 
