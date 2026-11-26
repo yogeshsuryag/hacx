@@ -2,7 +2,17 @@ import { notificationResponse } from "@/lib/notification-api";
 import { continueThread, getItem, getItems, getThread, upstream } from "@/lib/hn";
 import { canonicalSearchResults } from "@/lib/search-results";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { EDGE_FEED, EDGE_ITEM, withEdgeCache } from "@/lib/edge-cache";
+// t150u: public HN reads (no cookies involved) are shared at the edge, keyed by
+// the full URL. Notifications are per-session and refresh=1 must hit upstream.
 export async function GET(req: Request) {
+  const p = new URL(req.url).searchParams;
+  const action = p.get("action") || "feed";
+  const shared = action !== "notifications" && p.get("refresh") !== "1";
+  return withEdgeCache(req, shared ? req.url : undefined, () => read(req));
+}
+
+async function read(req: Request) {
   try {
     const limited = await enforceRateLimit(req, "read");
     if (limited) return limited;
@@ -137,7 +147,7 @@ export async function GET(req: Request) {
       headers: {
         "Cache-Control": fresh
           ? "no-store"
-          : "public, max-age=30, stale-while-revalidate=60",
+          : ["feed", "search", "following"].includes(action) ? EDGE_FEED : EDGE_ITEM,
       },
     });
   } catch (e) {

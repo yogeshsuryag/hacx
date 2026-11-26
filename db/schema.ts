@@ -89,3 +89,10 @@ export const pushOutbox = sqliteTable("push_outbox", {
   attempts: integer("attempts").notNull().default(0),
   status: text("status").notNull().default("pending"),
 }, table => [primaryKey({ columns: [table.device, table.reply] }), index("push_outbox_due_idx").on(table.status, table.due)]);
+// t150u: L2 cache for link previews, Article view content and frame checks.
+export const linkCache = sqliteTable("link_cache", {
+  id: integer("id").notNull(),
+  kind: text("kind").notNull(),
+  value: text("value").notNull(),
+  expires: integer("expires").notNull(),
+}, table => [primaryKey({ columns: [table.id, table.kind] }), index("link_cache_expires_idx").on(table.expires)]);

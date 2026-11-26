@@ -2,6 +2,7 @@ import { attributes } from "./hn-forms.ts";
 import { plain } from "./hn.ts";
 import { devFixtureURL, devFixtureValidator } from "./frame.ts";
 import { extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
+import type { PersistentCache } from "./persistent-cache.ts";
 
 /**
  * Round 19: one server-side look at a story URL drives both its X-style card
@@ -20,7 +21,8 @@ export type LinkPreview = {
   words?: number;
 };
 export type ArticleData = { title: string; author: string; content: string; url: string; site: string; image?: string; excerpt?: string };
-export type LinkResult = { preview: LinkPreview; article?: ArticleData };
+/** `transient`: the fetch failed; cache briefly in memory only, never in D1 or at the edge. */
+export type LinkResult = { preview: LinkPreview; article?: ArticleData; transient?: boolean };
 
 /** A long read has clear main content of at least this many words. */
 export const ARTICLE_MIN_WORDS = 600;
@@ -88,7 +90,13 @@ const inFlight = new Map<number, Promise<LinkResult>>();
 // Dev-only stand-ins: the offline fixture serves loopback pages for these ids.
 const devPages: Record<number, string> = { 1987: "/e2e/long-read", 1988: "/e2e/frame-ok", 1989: "/e2e/frame-deny" };
 
-export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch): Promise<LinkResult> {
+const LINK_TTL_MS = 6 * 60 * 60 * 1000;
+const TRANSIENT_TTL_MS = 10 * 60 * 1000;
+
+/** Test hook: forget the in-memory L1. */
+export function clearLinkCache() { cache.clear(); inFlight.clear(); }
+
+export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache): Promise<LinkResult> {
   const hit = cache.get(id);
   if (hit && hit.expires > Date.now()) return hit.value;
   const pending = inFlight.get(id);
@@ -97,6 +105,13 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
     const devPage = import.meta.env?.DEV === true ? devPages[id] : undefined;
     const fixture = devPage ? devFixtureURL(source, devPage) : undefined;
     const fixtureOrigin = fixture ? new URL(fixture).origin : undefined;
+    const remember = (value: LinkResult, ttl: number) => {
+      if (cache.size >= 500) cache.clear();
+      cache.set(id, { value, expires: Date.now() + ttl });
+      return value;
+    };
+    const persisted = await store?.get<LinkResult>(id, "link");
+    if (persisted?.preview) return remember(persisted, LINK_TTL_MS);
     let result: LinkResult;
     try {
       const { response, url } = await fetchValidatedResponse(fixture || source, {
@@ -104,6 +119,11 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
         timeoutMs: 5000,
         validate: fixture ? devFixtureValidator(fixture) : safeReaderURL,
       });
+      // An upstream outage is not the page: keep it out of D1 and the edge.
+      if (response.status >= 500 || response.status === 429) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error("Upstream unavailable.");
+      }
       const html = response.ok && /^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")
         ? await readBody(response)
         : (await response.body?.cancel().catch(() => {}), "");
@@ -111,11 +131,11 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       result = readLink(html, fixture ? source : url.href, href => publicImage(href) || (!!fixtureOrigin && new URL(href).origin === fixtureOrigin), url.href);
     } catch {
       // Extraction failure: a compact, domain-only card and the browser.
-      result = { preview: { kind: "link", url: source, site: site(source) } };
+      result = { preview: { kind: "link", url: source, site: site(source) }, transient: true };
+      return remember(result, TRANSIENT_TTL_MS);
     }
-    if (cache.size >= 500) cache.clear();
-    cache.set(id, { value: result, expires: Date.now() + 6 * 60 * 60 * 1000 });
-    return result;
+    await store?.put(id, "link", result, LINK_TTL_MS);
+    return remember(result, LINK_TTL_MS);
   })().finally(() => inFlight.delete(id));
   inFlight.set(id, run);
   return run;
