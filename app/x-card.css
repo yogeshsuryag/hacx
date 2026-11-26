@@ -22,7 +22,10 @@
 
 /* Article card (no cover banner): title, 2-line excerpt, site. */
 .x-card-large { flex-direction: column; }
-.x-card-large .x-card-body { padding: 12px 14px; gap: 4px; }
+.x-card-large .x-card-body { padding: 12px; gap: 4px; }
+/* Post detail (x-article2): 3-line white excerpt at 16/21, no site line. */
+.story-detail .x-card-large .x-card-excerpt { color: var(--text); font-size: 16px; line-height: 21px; -webkit-line-clamp: 3; }
+.story-detail .x-card-large .x-card-site { display: none; }
 .x-card-large .x-card-title { font-size: 17px; line-height: 22px; }
 .x-card-excerpt { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 

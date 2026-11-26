@@ -3,30 +3,50 @@
 .reader-header strong{flex:1;font-size:16px}.reader-header .icon-button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}.reader-header .icon-button:hover{background:var(--hover)}
 .reader-article{max-width:720px;margin:0 auto;padding:36px 28px 100px}.reader-article h1{font-size:clamp(27px,5vw,42px);line-height:1.16;letter-spacing:-.04em;margin:0 0 14px}.reader-byline{color:var(--muted);margin-bottom:30px}.reader-content{font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.75;overflow-wrap:anywhere}.reader-content p,.reader-content h2,.reader-content h3,.reader-content blockquote,.reader-content pre,.reader-content figure{margin:0 0 1.35em}.reader-content h2,.reader-content h3{font-family:system-ui,sans-serif;line-height:1.3}.reader-content a{color:var(--orange);text-decoration:underline;text-underline-offset:3px}.reader-content img{display:block;max-width:100%;height:auto;margin:1.5em auto;border-radius:8px}.reader-content blockquote{border-left:3px solid var(--line);padding-left:18px;color:var(--muted)}.reader-content pre{overflow:auto;padding:16px;background:var(--soft);border-radius:8px;font-size:15px}.reader-source,.reader-error a{display:inline-flex;align-items:center;gap:8px;margin-top:28px;color:var(--muted);min-height:44px}.reader-error{padding:40px 24px;text-align:center}.reader-error p{margin-bottom:10px}.reader-loading{height:5px;background:linear-gradient(90deg,var(--line),var(--orange),var(--line));background-size:200% 100%;animation:reader-load 1.2s linear infinite}@keyframes reader-load{to{background-position:-200% 0}}.reader-open{display:block;min-height:44px;padding:4px 12px;color:var(--orange);font-weight:650}.reader-open:hover{background:var(--orange-soft);border-radius:22px}@media(max-width:600px){.reader-article{padding:28px 22px calc(90px + env(safe-area-inset-bottom))}.reader-content{font-size:18px}}@media(prefers-reduced-motion:reduce){.reader-loading{animation:none}}
 
-/* Round 19b: X Article view (x-vid-a). Black page, no top bar. */
-.x-article { position: relative; background: var(--bg); padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+/* Round 19b/19e: X Article view, matched to x-article2 (412dp frames). Black page,
+   no top bar, no cover (t138u). */
+.x-article { position: relative; background: var(--bg); padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 .article-view { position: relative; min-height: 60dvh; }
 .article-loading { min-height: 100dvh; display: grid; place-items: center; background: #000; }
-.article-toprow { height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; display: flex; align-items: center; }
-.article-back { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text); }
+.article-loading .hacx-feed-spinner { width: 26px; height: 26px; border: 2.5px solid transparent; border-top-color: #1d9bf0; border-right-color: #1d9bf0; }
+/* The back arrow floats in a round dark button over a top fade and stays put. */
+.article-toprow { height: calc(60px + env(safe-area-inset-top)); }
+.article-toprow::before { content: ""; position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: linear-gradient(var(--bg) 30%, transparent); pointer-events: none; }
+.article-toprow > .article-back { position: fixed; z-index: 31; top: calc(env(safe-area-inset-top) + 10px); left: 10px; }
+.article-back { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(0, 0, 0, .72); }
+:root:not([data-theme="dark"]) .article-back { color: #0f1419; background: rgba(255, 255, 255, .85); }
 .article-back:active { background: var(--hover); }
-.article-loading > .article-back, .article-view > .article-back { position: absolute; top: calc(env(safe-area-inset-top) + 6px); left: 8px; color: #fff; }
-.x-article .reader-article { max-width: 680px; padding: 4px 16px 32px; }
-.x-article .reader-article h1, .web-sheet .reader-article h1 { font-family: inherit; font-size: clamp(28px, 7.5vw, 40px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 16px; }
-.x-article .reader-content, .web-sheet .reader-content { font-family: inherit; font-size: 17px; line-height: 1.7; }
-.x-article .reader-content h2, .x-article .reader-content h3 { font-weight: 800; }
-.article-byline { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; }
+.article-loading > .article-back, .article-view > .article-back { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 10px; color: #fff; }
+.x-article .reader-article { max-width: 680px; padding: 0 16px 32px; }
+.x-article .reader-article h1, .web-sheet .reader-article h1 { font-family: inherit; font-size: 26px; font-weight: 800; line-height: 30px; letter-spacing: -.01em; margin: 0 0 22px; overflow-wrap: anywhere; }
+.x-article .reader-content, .web-sheet .reader-content { font-family: inherit; font-size: 16px; line-height: 26.5px; }
+.x-article .reader-content :is(p, h2, h3, h4, blockquote, pre, figure, ul, ol), .web-sheet .reader-content :is(p, h2, h3, h4, blockquote, pre, figure, ul, ol) { margin: 0 0 27px; }
+.x-article .reader-content h2, .x-article .reader-content h3 { font-weight: 800; font-size: 20px; line-height: 26px; }
+.article-byline { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; }
 .reader-content + .article-byline { margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
-.article-byline-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.article-byline-text strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.article-byline-text span { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.article-visit { flex: none; min-height: 32px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 999px; font-size: 14px; font-weight: 700; color: #0f1419; background: #eff3f4; }
-:root:not([data-theme="dark"]) .article-visit { color: #fff; background: #0f1419; }
-.article-bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; align-items: center; height: calc(52px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.article-bar-button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.article-byline-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 20px; }
+.article-byline-text strong { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.article-byline-text span { font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* X Follow pill. */
+.x-follow { flex: none; height: 32px; padding: 0 14px 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 15px; font-weight: 700; color: #0f1419; background: #eff3f4; }
+.x-follow.is-on { padding: 0 14px; color: var(--text); background: transparent; border: 1px solid var(--xc-line, #536471); }
+:root:not([data-theme="dark"]) .x-follow:not(.is-on) { color: #fff; background: #0f1419; }
+/* X bottom sheet: handle, poster row with Follow, engagement counts. */
+.article-bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; padding: 0 0 calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--xc-line, #2f3336); border-radius: 16px 16px 0 0; background: var(--bg); touch-action: none; }
+:root:not([data-theme="dark"]) .article-bar { --xc-line: #cfd9de; }
+.article-bar-handle { height: 24px; display: grid; place-items: start center; padding-top: 8px; }
+.article-bar-handle span { width: 30px; height: 4px; border-radius: 2px; background: #3e4144; }
+.article-bar-author { display: flex; align-items: center; gap: 12px; padding: 8px 6px 0 8px; }
+.article-bar-author .article-byline-text strong { font-size: 16px; }
+.article-bar-more { width: 28px; height: 36px; display: grid; place-items: center; color: var(--muted); }
+.article-bar-actions { display: flex; justify-content: space-between; align-items: center; padding: 10px 6px 0; }
+.article-bar-button { min-width: 44px; min-height: 40px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 14px; }
 .article-bar-button.is-active { color: var(--orange); }
 @media (min-width: 601px) {
   .article-bar { position: sticky; left: auto; right: auto; }
+  .article-toprow { position: sticky; top: 0; z-index: 30; height: 56px; display: flex; align-items: center; padding-left: 10px; }
+  .article-toprow::before { display: none; }
+  .article-toprow > .article-back { position: static; }
 }
 /* The Article view owns the whole screen on phones: no app nav or FAB over it. */
 @media (max-width: 600px) {

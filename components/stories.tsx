@@ -393,7 +393,7 @@ export function Story({
           {detail && (
             <div className="detail-timestamp">
               <DetailTime time={item.time} />
-              {typeof item.score === "number" && <> · {item.score} points</>}
+              {typeof item.score === "number" && <> · <b>{item.score.toLocaleString()}</b> points</>}
             </div>
           )}
           <div className="story-actions">

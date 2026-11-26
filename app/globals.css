@@ -1239,10 +1239,14 @@ kbd {
   height: 42px !important;
 }
 .detail-timestamp {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
-  margin: 20px 0 12px;
-  line-height: 1.6;
+  margin: 16px 0 12px;
+  line-height: 20px;
+}
+.detail-timestamp b {
+  color: var(--text);
+  font-weight: 700;
 }
 .detail-timestamp a:hover {
   text-decoration: underline;
