@@ -105,7 +105,7 @@ test('back slides the top page right in 200ms with the measured back curve', asy
   const back = anims.find(a => a.name === 'screen-back-out-from');
   expect(back, `missing screen-back-out-from in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
   expect(back!.duration).toBe(200);
-  expect(back!.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+  expect(back!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   expect(back!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(100%)']);
   // The revealed page stays at rest — no scale or slide on the incoming screen.
   expect(await page.locator('.screen-motion[data-active="true"]').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
@@ -146,7 +146,7 @@ test('outgoing push screen is out of flow and does not shift scroll or layout', 
   await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
 });
 
-test('overflow sheet opens in 210ms --ease-emph and closes in 180ms --ease-in', async ({ page }) => {
+test('overflow sheet opens in 210ms --ease-emph and closes in 180ms --ease-out', async ({ page }) => {
   await openApp(page);
   await startRecording(page);
   await page.getByRole('button', { name: 'Post options' }).first().click();
@@ -169,7 +169,7 @@ test('overflow sheet opens in 210ms --ease-emph and closes in 180ms --ease-in', 
   const out = closing.find(a => a.name === 'menu-sheet-out');
   expect(out, `missing menu-sheet-out in ${JSON.stringify(closing.map(a => a.name))}`).toBeTruthy();
   expect(out!.duration).toBe(180);
-  expect(out!.easing).toBe('cubic-bezier(0.4, 0, 1, 1)');
+  expect(out!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
 });
 
 test('upvote plays the 280ms pop, six-dot burst and 200ms count roll', async ({ page }) => {
@@ -252,13 +252,13 @@ test('press contracts to .95 in 90ms and releases in 160ms ease-out', async ({ p
   await openApp(page);
   const button = page.getByRole('button', { name: 'Post options' }).first();
   expect(await button.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0.16s');
-  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   const box = await button.boundingBox();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.down();
   await expect.poll(() => button.evaluate(el => getComputedStyle(el).transform)).toMatch(/^matrix\(0\.95,/);
   expect(await button.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0.09s');
-  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+  expect(await button.evaluate(el => getComputedStyle(el).transitionTimingFunction)).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   await page.mouse.up();
 });
 

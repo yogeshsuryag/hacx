@@ -48,10 +48,10 @@
 }
 /* Reverse into the FAB before the caller unmounts the composer. */
 html[data-composer="closing"] .dialog.composer-dialog {
-  animation: x-compose-sheet-out 160ms var(--ease-in) forwards;
+  animation: x-compose-sheet-out 160ms var(--ease-out) forwards;
 }
 html[data-composer="closing"] .dialog.composer-dialog::backdrop {
-  animation: sheet-backdrop-out 160ms var(--ease-in) forwards;
+  animation: sheet-backdrop-out 160ms var(--ease-out) forwards;
 }
 .dialog.composer-dialog .dialog-inner { padding: 0; }
 .dialog.composer-dialog .dialog-close { display: none; }
@@ -230,7 +230,7 @@ html[data-composer="open"] .mobile-compose {
   scale: .5;
   opacity: 0;
   pointer-events: none;
-  transition: scale 80ms var(--ease-in), opacity 80ms linear;
+  transition: scale 80ms var(--ease-out), opacity 80ms linear;
 }
 
 @keyframes x-compose-in {

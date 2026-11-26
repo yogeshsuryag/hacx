@@ -5,7 +5,7 @@
   z-index: 130;
 }
 /* Motion uses the shared sheet tokens (app/motion.css): enter 280ms on the
-   iOS-style --ease-sheet curve, leave in --dur-sheet-out on --ease-in like
+   iOS-style --ease-sheet curve, leave in --dur-sheet-out on --ease-out like
    every other Hacx sheet (ROUND4). A drag release under the threshold springs
    back on a transition so it retargets mid-flight; a drag dismiss continues
    from the finger's position (.is-flung, driven from web-sheet.tsx). */
@@ -26,7 +26,7 @@
   transition: transform 220ms var(--ease-sheet);
 }
 .web-sheet.is-closing {
-  animation: web-sheet-out var(--dur-sheet-out) var(--ease-in) both;
+  animation: web-sheet-out var(--dur-sheet-out) var(--ease-out) both;
 }
 .web-sheet.is-dragging {
   animation: none;
@@ -40,7 +40,7 @@
   transition: transform var(--web-fling-ms, 180ms) var(--ease-out);
 }
 .web-sheet-backdrop.is-closing {
-  animation: web-backdrop-out var(--dur-sheet-out) var(--ease-in) both;
+  animation: web-backdrop-out var(--dur-sheet-out) var(--ease-out) both;
 }
 @keyframes web-sheet-in {
   from { transform: translateY(100%); }

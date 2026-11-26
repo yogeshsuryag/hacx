@@ -125,7 +125,7 @@ export function HomeFeed({
     const outgoingPane = el.querySelector<HTMLElement>('.home-feed-pane[data-pane="outgoing"]');
     const options: KeyframeAnimationOptions = {
       duration: reduced ? 120 : TAB_PAGE_MS,
-      easing: "cubic-bezier(.2,.8,.2,1)",
+      easing: "cubic-bezier(.23,1,.32,1)",
     };
     if (incoming && (reduced || !committed)) {
       const dir = tabs.indexOf(feed as FeedName) > tabs.indexOf(oldFeed as FeedName) ? 1 : -1;

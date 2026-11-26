@@ -47,7 +47,7 @@ select {
   animation: install-card-in var(--dur-sheet-in) var(--ease-emph) both;
 }
 .install-card.is-exiting {
-  animation: install-card-out var(--dur-sheet-out) var(--ease-in) both;
+  animation: install-card-out var(--dur-sheet-out) var(--ease-out) both;
 }
 @keyframes install-card-in {
   from { transform: translateY(16px); opacity: 0; }

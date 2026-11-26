@@ -39,10 +39,10 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
 .hacx-splash-inner svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* X's hand-off (x-splash.mp4): the tile becomes a window that zooms up
-   (~400ms ease-in) over the already-rendered feed. Transform/opacity only. */
+   (~400ms --ease-in-out) over the already-rendered feed. Transform/opacity only. */
 #hacx-splash.hacx-splash-hide { background: transparent; }
 #hacx-splash.hacx-splash-hide .hacx-splash-inner {
-  animation: hacx-splash-zoom 400ms var(--ease-in) both;
+  animation: hacx-splash-zoom 400ms var(--ease-in-out) both;
 }
 #hacx-splash.hacx-splash-hide .hacx-splash-mark {
   animation: hacx-splash-mark-out 120ms linear both;

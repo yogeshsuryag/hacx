@@ -209,7 +209,7 @@ test('standalone splash hands off with the X-style 400ms mask zoom reveal and no
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
   expect(exit!.animationDuration).toBe('0.4s');
-  expect(exit!.animationTimingFunction).toBe('cubic-bezier(0.4, 0, 1, 1)');
+  expect(exit!.animationTimingFunction).toBe('cubic-bezier(0.77, 0, 0.175, 1)');
   expect(exit!.animations).toEqual(expect.arrayContaining([expect.objectContaining({ duration: 400 })]));
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
   expect(await page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 1)).toBeLessThan(0.1);

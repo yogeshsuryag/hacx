@@ -67,7 +67,7 @@ export function collapseOut(el: HTMLElement | null, done: () => void): void {
   el.style.overflow = "hidden";
   const animation = el.animate(frames, {
     duration: reduce ? 150 : COLLAPSE_MS,
-    easing: "cubic-bezier(.2,.8,.2,1)", // --ease-out
+    easing: "cubic-bezier(.23,1,.32,1)", // --ease-out
     fill: "forwards",
   });
   animation.onfinish = finish;

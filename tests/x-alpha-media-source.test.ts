@@ -34,7 +34,7 @@ test("splash CSS is standalone-only with a 1.2s hard cap and a transform-only 40
   assert.match(css, /animation:\s*hacx-splash-cap 1\.2s linear forwards/);
   assert.match(css, /@keyframes hacx-splash-cap/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in\)/);
+  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in-out\)/);
   assert.match(css, /width:\s*clamp\(64px, 20vw, 96px\)/, "logo is ~20% of a phone's width, like X");
   assert.doesNotMatch(css, /stroke-dash|scale\(1\.6\)/, "no stroke draw and no fading watermark zoom-out");
 });

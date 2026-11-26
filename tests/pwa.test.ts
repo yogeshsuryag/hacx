@@ -198,7 +198,7 @@ test("install card uses ROUND4 sheet timing and captures the prompt early", asyn
   assert.match(component, /14 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(component, /Faster, full screen, works offline/);
   assert.match(css, /animation: install-card-in var\(--dur-sheet-in\) var\(--ease-emph\) both/);
-  assert.match(css, /animation: install-card-out var\(--dur-sheet-out\) var\(--ease-in\) both/);
+  assert.match(css, /animation: install-card-out var\(--dur-sheet-out\) var\(--ease-out\) both/);
   assert.match(css, /@media \(display-mode: standalone\), \(display-mode: fullscreen\), \(display-mode: minimal-ui\)/);
 });
 
@@ -208,7 +208,7 @@ test("splash hand-off is standalone-first-load only with a 1s cap and an X-style
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(css, /animation: hacx-splash-cap 1\.2s linear forwards/);
   assert.match(css, /83\.333%, 100% \{ opacity: 0; visibility: hidden/);
-  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in\) both/);
+  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in-out\) both/);
   assert.match(css, /to \{ transform: scale\(40\); \}/);
   assert.match(css, /transition: opacity 150ms linear !important/);
   assert.match(component, /hacx-first-load/);
