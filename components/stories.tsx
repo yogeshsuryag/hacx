@@ -5,7 +5,6 @@ import { SourcePreview } from "./source-preview";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
-  Sparkles,
   Bookmark,
   BookOpen,
   MoreHorizontal,
@@ -221,7 +220,6 @@ function CountRoll({ value }: { value: number }) {
 export function Story({
   item: original,
   detail = false,
-  reason,
   trackDwell = false,
 }: {
   item: Item;
@@ -287,10 +285,6 @@ export function Story({
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
     <article ref={cardRef} data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
-      {reason && <div className="story-reason">
-        <span className="story-reason-icon" aria-hidden="true"><Sparkles size={14} strokeWidth={2.25} /></span>
-        <span className="story-reason-text">{reason}</span>
-      </div>}
       <div className="story-layout">
         {detail ? avatar : (
           <div className="story-side">
