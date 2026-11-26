@@ -4,7 +4,7 @@
  * short exit animation (app/r21-motion.css `.is-exiting`), then removed. The
  * live tree is untouched, so state and focus behave exactly as before.
  */
-export const EXIT_SELECTOR = ".popover:not(.menu-sheet), dialog.dialog:not(.composer-dialog)";
+export const EXIT_SELECTOR = ".popover:not(.menu-sheet), dialog.dialog:not(.composer-dialog), .home-new-posts";
 const EXIT_CAP_MS = 400;
 
 export function exitGhost(node: Element, parent: Node, before: Node | null) {

@@ -1,0 +1,143 @@
+/* Round 22 (t156u): Pixel 7 fixes. Loaded last. */
+
+/* 1. Opening a post slides it in from the right over the page (X app), on
+   the strong ease-out curve; the page underneath drifts left and dims a
+   touch. Back (button or browser) reverses it: the post slides off right and
+   the revealed page drifts in from the left, matching the swipe-back
+   parallax (a finished swipe keeps its own settle, data-swipe-settle). */
+:root { --dur-screen-push: 260ms; }
+.screen-motion[data-direction="push"][data-active="true"] {
+  animation: screen-push-in var(--dur-screen-push) var(--ease-out);
+}
+.screen-motion[data-outgoing="true"] {
+  animation: screen-underlay var(--dur-screen-push) var(--ease-out) both;
+}
+html .screen-motion[data-direction="pop"][data-outgoing="true"] {
+  animation: screen-back-out-from var(--dur-back) var(--ease-out) both;
+}
+.screen-motion[data-direction="pop"][data-active="true"]:not([data-swipe-settle]) {
+  animation: screen-pop-in var(--dur-back) var(--ease-out);
+}
+/* While a push runs the incoming page is an opaque sheet above the old one
+   (an absolute outgoing screen would otherwise paint on top), at least a
+   screen tall so nothing shows through below short or loading content. */
+.main-column:has(.screen-motion[data-outgoing="true"]) .screen-motion[data-direction="push"][data-active="true"] {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  background: var(--bg);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, .18);
+}
+.main-column:has(.screen-motion[data-outgoing="true"]) .screen-motion[data-direction="pop"][data-outgoing="true"] {
+  z-index: 2;
+  background: var(--bg);
+  box-shadow: -10px 0 24px rgba(0, 0, 0, .18);
+}
+@keyframes screen-push-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes screen-underlay {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-30%); opacity: .7; }
+}
+@keyframes screen-pop-in {
+  from { transform: translateX(-30%); opacity: .7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+/* Continue a swipe-back from --back-from; a button back starts at 0. */
+@keyframes screen-back-out-from {
+  from { transform: translateX(var(--back-from, 0px)); }
+  to { transform: translateX(100%); }
+}
+
+/* 2. "Because you follow …" sits above the post in X's two columns: the
+   icon right-aligned in the 40px avatar column, the text on the name/body
+   edge, vertically centred, 4px above the post row. */
+.story > .story-reason {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: var(--s3, 12px);
+  align-items: center;
+  margin: 0 0 4px;
+  min-height: 16px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.story > .story-reason .story-reason-icon { display: flex; justify-content: flex-end; color: var(--muted); }
+.story > .story-reason .story-reason-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 4. "New stories" pill: Hacx orange with white text, icon and avatar rings. */
+.home-new-posts {
+  background: #ff6600;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(255, 102, 0, .32), 0 1px 3px rgba(0, 0, 0, .2);
+}
+.home-new-posts svg { color: #fff; }
+.home-new-posts-avatars .avatar { border-color: #ff6600; }
+.home-new-posts:active { scale: .96; }
+.home-new-posts { transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out), scale 120ms var(--ease-out); }
+.home-new-posts.is-exiting { pointer-events: none; animation: home-new-posts-out 160ms var(--ease-out) forwards; }
+@keyframes home-new-posts-out {
+  to { opacity: 0; transform: translate(-50%, calc(var(--home-new-posts-y) - 8px)) scale(.96); }
+}
+
+/* 5. Bottom nav: the active highlight is a capsule concentric with the
+   island (X app): 5px inset all round (= the island's padding at the ends),
+   full radius, so its end caps follow the island's. Collapsed, it clips to
+   the same 48px circle as the island surface. */
+@media (max-width: 600px) {
+  .nav-indicator-fill {
+    width: calc(var(--nav-slot) - 2px);
+    height: calc(100% - 10px);
+    border-radius: 999px;
+    clip-path: inset(0 0 0 0 round 999px);
+    transition: clip-path var(--dur-chrome-in) var(--ease-emph);
+  }
+  :root[data-chrome="hidden"] .nav-indicator-fill {
+    clip-path: inset(0 calc((100% - 48px) / 2) round 24px);
+    transition: clip-path var(--dur-chrome) var(--ease-emph);
+  }
+  .mobile-nav button.active::before { width: calc(100% - 2px); height: calc(100% - 10px); border-radius: 999px; }
+  @keyframes nav-indicator-stretch {
+    0% { transform: scaleX(1); }
+    35% { transform: scaleX(1.18); }
+    100% { transform: scaleX(1); }
+  }
+}
+
+/* 3. Replies: the feed's columns (40px avatar, 12px gap, 15/20 type), a name
+   row on the avatar's top edge, actions whose first icon sits on the text
+   edge, and a 2px thread line from 4px under the parent avatar to 4px above
+   its last reply's avatar (--thread-end, measured in Comment). */
+.x-detail .comment-head { height: 20px; min-height: 20px; overflow: visible; padding-left: 52px; gap: 4px; align-items: baseline; flex-wrap: nowrap; min-width: 0; }
+.x-detail .comment-head > .author,
+.x-detail .comment-head > span { margin-top: 0; font-size: 15px; line-height: 20px; }
+.x-detail .comment-head > .author { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x-detail .comment-head > span { flex: none; white-space: nowrap; }
+/* The ⋯ button is taller than the name row; let it overhang the row
+   instead of pushing the reply text below the avatar. */
+.x-detail .comment-head > .comment-menu { align-self: center; margin-block: -12px; }
+.x-detail .comment-head > .avatar { z-index: 2; border-radius: 50%; background: var(--xd-bg, var(--bg)); }
+.x-detail .comment-subtree { padding-left: 52px; }
+.x-detail .comment-subtree-content > .rich,
+.x-detail .comment-subtree-content > p { margin: 0; }
+.x-detail .comment-actions { justify-content: space-between; max-width: 340px; margin: 0 0 0 -13px; height: 40px; }
+.x-detail .comment-actions button { flex: 0 0 44px; width: 44px; height: 40px; }
+.x-detail .comment-children { margin-left: -52px; }
+.x-detail .comment-children > .comment { z-index: auto; background: transparent; }
+.x-detail .comment-subtree:has(> .comment-subtree-content > .comment-children > .comment)::before {
+  top: 24px;
+  bottom: auto;
+  height: max(0px, calc(var(--thread-end, 24px) - 24px));
+  z-index: 1;
+}
+.x-detail .comment-subtree.is-collapsed::before { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-motion[data-direction="pop"][data-active="true"] { animation: rm-fade-in 150ms ease both !important; }
+  .main-column:has(.screen-motion[data-outgoing="true"]) .screen-motion[data-active="true"] { box-shadow: none; }
+  .home-new-posts.is-exiting { animation: rm-fade-out 120ms ease both !important; }
+}

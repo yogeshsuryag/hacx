@@ -15,7 +15,7 @@ export function screenDirection(
    be held for at least its animation duration so the outgoing absolute screen
    is not removed (and dropped back into flow) before its keyframes finish. */
 export const SCREEN_DURATION_MS: Record<ScreenDirection, number> = {
-  push: 200,
+  push: 260,
   pop: 200,
   neutral: 50,
 };

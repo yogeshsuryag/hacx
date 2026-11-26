@@ -52,7 +52,7 @@ test('opening a post pushes, marks the previous screen outgoing, and Back pops',
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sawOutgoing?: boolean }).__sawOutgoing)).toBe(true);
   await page.evaluate(() => (window as unknown as { __stopOutgoingWatch?: () => void }).__stopOutgoingWatch?.());
   // ROUND4 replaced the 300ms right-slide with the 200ms fade-through-zoom.
-  expect(await active.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.2s');
+  expect(await active.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.26s');
   await expect(page.locator('.screen-motion[data-outgoing="true"]')).toHaveCount(0, { timeout: 3000 });
 
   await active.getByRole('button', { name: 'Go back' }).click();

@@ -69,7 +69,7 @@ test.afterEach(() => {
   expect(externalHnRequests, `Unexpected external Hacker News requests: ${externalHnRequests.join(', ')}`).toEqual([]);
 });
 
-test('push is a 200ms --ease-emph fade-through-zoom, not a horizontal slide', async ({ page }) => {
+test('push slides the post in from the right in 260ms --ease-out over a parallaxed page (r22, X app)', async ({ page }) => {
   await openApp(page);
   await startRecording(page);
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
@@ -80,18 +80,17 @@ test('push is a 200ms --ease-emph fade-through-zoom, not a horizontal slide', as
   const underlay = anims.find(a => a.name === 'screen-underlay');
   expect(push, `missing screen-push-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
   expect(underlay, `missing screen-underlay in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(push!.duration).toBe(200);
-  expect(underlay!.duration).toBe(200);
-  expect(push!.easing).toBe('cubic-bezier(0.05, 0.7, 0.1, 1)');
-  expect(underlay!.easing).toBe('cubic-bezier(0.05, 0.7, 0.1, 1)');
-  expect(push!.keyframes.map(k => k.transform)).toEqual(['scale(1.08)', 'scale(1)']);
-  expect(push!.keyframes.map(k => k.opacity)).toEqual(['0', '1']);
-  expect(underlay!.keyframes.map(k => k.transform)).toEqual(['scale(1)', 'scale(0.96)']);
-  expect(underlay!.keyframes.map(k => k.opacity)).toEqual(['1', '0']);
+  expect(push!.duration).toBe(260);
+  expect(underlay!.duration).toBe(260);
+  expect(push!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  expect(underlay!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  expect(push!.keyframes.map(k => k.transform)).toEqual(['translateX(100%)', 'translateX(0px)']);
+  expect(underlay!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(-30%)']);
+  expect(underlay!.keyframes.map(k => k.opacity)).toEqual(['1', '0.7']);
   await expect(page.locator('.screen-motion[data-active="true"]')).toHaveAttribute('data-direction', 'push');
 });
 
-test('back slides the top page right in 200ms with the measured back curve', async ({ page }) => {
+test('back slides the top page right in 200ms while the revealed page drifts in from the left (r22)', async ({ page }) => {
   await openApp(page);
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
   await expect(page).toHaveURL(/post=1000/);
@@ -103,12 +102,14 @@ test('back slides the top page right in 200ms with the measured back curve', asy
 
   const anims = await recorded(page);
   const back = anims.find(a => a.name === 'screen-back-out-from');
+  const reveal = anims.find(a => a.name === 'screen-pop-in');
   expect(back, `missing screen-back-out-from in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
+  expect(reveal, `missing screen-pop-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
+  expect(reveal!.duration).toBe(200);
+  expect(reveal!.keyframes[0].transform).toBe('translateX(-30%)');
   expect(back!.duration).toBe(200);
   expect(back!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   expect(back!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(100%)']);
-  // The revealed page stays at rest — no scale or slide on the incoming screen.
-  expect(await page.locator('.screen-motion[data-active="true"]').evaluate(el => getComputedStyle(el).animationName)).toBe('none');
 });
 
 test('outgoing push screen is out of flow and does not shift scroll or layout', async ({ page }) => {

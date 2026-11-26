@@ -13,11 +13,11 @@ test("screen navigation pushes new screens and pops to retained screens", () => 
   assert.equal(screenDirection("home", "home", ["home"]), "neutral");
 });
 
-test("ROUND4 screen durations are 200ms for push and back, 50ms for the tab cut", () => {
-  assert.equal(SCREEN_DURATION_MS.push, 200);
+test("screen durations are 260ms push (r22) and 200ms back, 50ms for the tab cut", () => {
+  assert.equal(SCREEN_DURATION_MS.push, 260);
   assert.equal(SCREEN_DURATION_MS.pop, 200);
   assert.equal(SCREEN_DURATION_MS.neutral, 50);
-  assert.equal(outgoingHoldMs("push"), 220);
+  assert.equal(outgoingHoldMs("push"), 280);
   assert.equal(outgoingHoldMs("pop"), 220);
   assert.equal(outgoingHoldMs("neutral"), 70);
 });

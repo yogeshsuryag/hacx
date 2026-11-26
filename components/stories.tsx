@@ -5,6 +5,7 @@ import { SourcePreview } from "./source-preview";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
+  Sparkles,
   Bookmark,
   BookOpen,
   MoreHorizontal,
@@ -276,6 +277,10 @@ export function Story({
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
     <article ref={cardRef} data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
+      {reason && <div className="story-reason">
+        <span className="story-reason-icon" aria-hidden="true"><Sparkles size={14} strokeWidth={2.25} /></span>
+        <span className="story-reason-text">{reason}</span>
+      </div>}
       <div className="story-layout">
         {detail ? avatar : (
           <div className="story-side">
@@ -376,7 +381,6 @@ export function Story({
               )}
             </div>
           </div>
-          {reason && <div className="story-reason">{reason}</div>}
           <button
             className="story-title"
             onClick={open}
@@ -522,6 +526,26 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     [more, setMore] = useState(false);
   const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
+  // r22: the thread line ends 4px above the last direct reply's avatar.
+  // Offsets (not rects) so a running screen transform never skews the read.
+  const subtreeRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const subtree = subtreeRef.current;
+    if (!subtree || !children.length) return;
+    const measure = () => {
+      const avatar = subtree.querySelector<HTMLElement>(":scope > .comment-subtree-content > .comment-children > .comment:last-child > .comment-head > .avatar");
+      let y = 0;
+      let node: HTMLElement | null = avatar;
+      while (node && node !== subtree) { y += node.offsetTop; node = node.offsetParent as HTMLElement | null; }
+      if (avatar && node === subtree) subtree.style.setProperty("--thread-end", `${Math.max(0, y - 4)}px`);
+      else subtree.style.removeProperty("--thread-end");
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(subtree);
+    return () => observer.disconnect();
+  }, [children.length]);
   const lastPublication = useRef(publication);
   const loaded = useRef({ children, requested });
   loaded.current = { children, requested };
@@ -596,7 +620,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {collapsed ? `+ ${item.kids?.length || ""}` : "−"}
         </button>
       </div>
-      <div className={`comment-subtree${collapsed ? " is-collapsed" : ""}`} inert={collapsed}>
+      <div ref={subtreeRef} className={`comment-subtree${collapsed ? " is-collapsed" : ""}`} inert={collapsed}>
         <div className="comment-subtree-content">
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">

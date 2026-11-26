@@ -532,6 +532,11 @@ export default function Hacx({
           // clearSwipe() must not strip the revealed screen's parallax offset;
           // settleRevealedScreen hands it to the CSS transition instead.
           if (swipe) swipe.previous = null;
+          // The finger already parked the revealed screen; it must not also
+          // play the button-back parallax (r22 .screen-motion pop rule).
+          // ScreenCache clears the mark on the next navigation, so removing it
+          // never restarts the animation on a screen at rest.
+          if (previous) previous.dataset.swipeSettle = "true";
           const back = main.current?.querySelector<HTMLButtonElement>("button[data-back]");
           if (back) back.click();
           else history.back();

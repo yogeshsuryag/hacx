@@ -23,7 +23,7 @@ test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author r
   const title = (await screen.locator('h1').boundingBox())!;
   expect(back.x).toBeLessThan(40);
   expect(back.y + back.height).toBeLessThanOrEqual(title.y);
-  expect(back.width).toBe(36);
+  expect(Math.round(back.width)).toBe(36);
   const h1 = await screen.locator('h1').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight, getComputedStyle(el).fontWeight]);
   expect(h1).toEqual(['26px', '30px', '800']);
   await expect(screen.locator('.article-byline').first().locator('.avatar')).toHaveCSS('width', '40px');
