@@ -2,7 +2,7 @@ name: Deploy
 
 on:
   push:
-    branches: [x-alpha]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
