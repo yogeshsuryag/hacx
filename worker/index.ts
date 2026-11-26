@@ -3,11 +3,12 @@ import { database } from "../lib/account";
 import { dispatchPushReplies, runScheduledDispatch } from "../lib/push-dispatch";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import { configureHnFixture } from "../lib/hn";
+import { withSecurityHeaders } from "../lib/security-headers";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string; HACX_HN_FIXTURE_URL?: string };
 const worker = {
-  fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  async fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     configureHnFixture(env.HACX_HN_FIXTURE_URL, import.meta.env.DEV);
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
@@ -28,7 +29,8 @@ const worker = {
         },
       };
     }
-    return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    return withSecurityHeaders(response, import.meta.env.DEV);
   },
   async scheduled(_event: ScheduledEvent, env: AppEnv) {
     try {
