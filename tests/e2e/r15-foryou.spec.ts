@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('followed topic re-ranks For you and shows the reason label', async ({ page }) => {
+test('followed topic re-ranks For you (no reason label since t163u)', async ({ page }) => {
   await openApp(page);
   const card = page.locator('.topic-picker-card');
   await expect(card).toBeVisible();
@@ -50,7 +50,7 @@ test('followed topic re-ranks For you and shows the reason label', async ({ page
   await expect(card).toHaveCount(0);
 
   const cssArticle = activeStories(page).filter({ hasText: cssStory }).first();
-  await expect(cssArticle.locator('.story-reason')).toHaveText('Because you follow Design');
+  await expect(cssArticle.locator('.story-reason')).toHaveCount(0);
   await expect.poll(async () => {
     const titles = await storyTitles(page);
     return titles.findIndex(title => title.includes(cssStory));

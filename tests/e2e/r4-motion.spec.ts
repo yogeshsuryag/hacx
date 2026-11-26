@@ -69,28 +69,24 @@ test.afterEach(() => {
   expect(externalHnRequests, `Unexpected external Hacker News requests: ${externalHnRequests.join(', ')}`).toEqual([]);
 });
 
-test('push slides the post in from the right in 260ms --ease-out over a parallaxed page (r22, X app)', async ({ page }) => {
+test('opening a post rises it 8vh and fades it in over the page at rest in 260ms --ease-out (r23, X app)', async ({ page }) => {
   await openApp(page);
   await startRecording(page);
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
   await expect(page).toHaveURL(/post=1000/);
 
   const anims = await recorded(page);
-  const push = anims.find(a => a.name === 'screen-push-in');
-  const underlay = anims.find(a => a.name === 'screen-underlay');
-  expect(push, `missing screen-push-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(underlay, `missing screen-underlay in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(push!.duration).toBe(260);
-  expect(underlay!.duration).toBe(260);
-  expect(push!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
-  expect(underlay!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
-  expect(push!.keyframes.map(k => k.transform)).toEqual(['translateX(100%)', 'translateX(0px)']);
-  expect(underlay!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(-30%)']);
-  expect(underlay!.keyframes.map(k => k.opacity)).toEqual(['1', '0.7']);
+  const open = anims.find(a => a.name === 'post-open-in');
+  expect(open, `missing post-open-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
+  expect(anims.find(a => a.name === 'screen-underlay'), 'the page underneath does not move').toBeFalsy();
+  expect(open!.duration).toBe(260);
+  expect(open!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  expect(open!.keyframes.map(k => k.opacity)).toEqual(['0', '1']);
+  expect(open!.keyframes[0].transform).toMatch(/^translate3d\(0px, 8vh, 0px\)$|^translate3d\(0px, [\d.]+px, 0px\)$/);
   await expect(page.locator('.screen-motion[data-active="true"]')).toHaveAttribute('data-direction', 'push');
 });
 
-test('back slides the top page right in 200ms while the revealed page drifts in from the left (r22)', async ({ page }) => {
+test('back sinks the post and fades it out in 200ms while the revealed page stays at rest (r23)', async ({ page }) => {
   await openApp(page);
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
   await expect(page).toHaveURL(/post=1000/);
@@ -101,15 +97,12 @@ test('back slides the top page right in 200ms while the revealed page drifts in 
   await expect(page.locator('.screen-motion[data-active="true"]').getByRole('tablist', { name: 'Home feed' })).toBeVisible();
 
   const anims = await recorded(page);
-  const back = anims.find(a => a.name === 'screen-back-out-from');
-  const reveal = anims.find(a => a.name === 'screen-pop-in');
-  expect(back, `missing screen-back-out-from in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(reveal, `missing screen-pop-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(reveal!.duration).toBe(200);
-  expect(reveal!.keyframes[0].transform).toBe('translateX(-30%)');
-  expect(back!.duration).toBe(200);
-  expect(back!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
-  expect(back!.keyframes.map(k => k.transform)).toEqual(['translateX(0px)', 'translateX(100%)']);
+  const close = anims.find(a => a.name === 'post-close-out');
+  expect(close, `missing post-close-out in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
+  expect(anims.find(a => a.name === 'screen-pop-in'), 'the revealed page does not drift').toBeFalsy();
+  expect(close!.duration).toBe(200);
+  expect(close!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
+  expect(close!.keyframes.map(k => k.opacity)).toEqual(['1', '0']);
 });
 
 test('outgoing push screen is out of flow and does not shift scroll or layout', async ({ page }) => {

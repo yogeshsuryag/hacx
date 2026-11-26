@@ -40,12 +40,15 @@ export function HomeFeed({
   initialItems = [],
   initialFeed = "foryou",
   active,
+  underlay = false,
 }: {
   feed: string;
   setFeed: (feed: string) => void;
   initialItems?: Item[];
   initialFeed?: string;
   active: boolean;
+  /** Home sits beneath a post (opening, open, or closing it): keep the page visible. */
+  underlay?: boolean;
 }) {
   const { nav } = useApp();
   // The persisted list is the permanent strip. A ?feed= deep link adds a
@@ -204,8 +207,11 @@ export function HomeFeed({
           : tab === tabs[index + 1] ? "next"
           : null;
         const inactive = !active || pane !== "current";
+        // r23: the current pane stays rendered while Home is the underlay of
+        // a post (open/back, swipe-back); hiding it would leave an empty page
+        // beneath the moving post.
         return (
-          <Activity key={tab} mode={active && pane ? "visible" : "hidden"}>
+          <Activity key={tab} mode={pane && (active || (underlay && pane === "current")) ? "visible" : "hidden"}>
             <div
               className="home-feed-pane"
               data-feed={tab}

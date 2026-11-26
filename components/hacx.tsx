@@ -172,9 +172,11 @@ export default function Hacx({
   // The mobile topbar is unmounted on detail screens and remounted on Back as a
   // fresh element, so both chrome pieces are toggled by selector. The bottom nav
   // and FAB are fixed chrome and never hide: only the header translates away.
-  const applyChrome = useCallback((hidden: boolean) => {
+  const applyChrome = useCallback((hidden: boolean, keepTopbar = false) => {
     chromeHidden.current = hidden;
-    for (const selector of [".app-shell", ".mobile-topbar"]) {
+    // r23: a topbar about to unmount under an opening post keeps its look; it
+    // is held beneath the post as it was (lib/exit-ghost.ts).
+    for (const selector of keepTopbar ? [".app-shell"] : [".app-shell", ".mobile-topbar:not(.topbar-ghost)"]) {
       document.querySelector(selector)?.classList.toggle("chrome-hidden", hidden);
     }
     // One source of truth, mirrored onto the shell (header) and the root (the
@@ -520,6 +522,9 @@ export default function Hacx({
             // snapping to translateX(0) first; the remaining distance takes
             // proportionally less time. The revealed screen uses the same value.
             active.style.setProperty("--back-from", `${progress}px`);
+            // r23: a finger-driven Back keeps its horizontal settle; only a
+            // button/browser Back plays the post close fade.
+            active.dataset.swipeBack = "true";
             active.style.animationDuration = `${settleMs}ms`;
             active.style.removeProperty("transform");
             const clearWhenDone = (animation: AnimationEvent) => {
@@ -758,7 +763,7 @@ export default function Hacx({
     // A fresh in-app navigation makes any outstanding optimistic-back pops
     // stale; their popstates must no longer be swallowed.
     ignoredPops.current.clear();
-    applyChrome(false);
+    applyChrome(false, v.screen === "post");
     previousY.current = window.scrollY;
     if (v.screen === "home") {
       const selected = v.feed || lastHomeFeed.current;
@@ -1535,7 +1540,7 @@ export default function Hacx({
             </div>
           )}
           <ScreenCache key={user?.id || "guest"} view={view}>
-            {(screen, active) =>
+            {(screen, active, underlay) =>
               screen.screen === "home" ? (
                 <HomeFeed
                   feed={feed}
@@ -1543,6 +1548,7 @@ export default function Hacx({
                   initialItems={initialItems}
                   initialFeed={initialFeed}
                   active={active}
+                  underlay={underlay}
                 />
               ) : screen.screen === "post" ? (
                 <Discussion

@@ -22,21 +22,20 @@ const rect = (page: Page, selector: string) => page.locator(selector).first().ev
   const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
 });
 
-test('opening a post slides it in from the right while the feed stays where the reader left it', async ({ page }) => {
+// r23 replaced the post slide with X's rise-and-fade (tests/e2e/r23-post-open.spec.ts).
+test('opening a post keeps the feed exactly where the reader left it', async ({ page }) => {
   await openHome(page);
   await page.mouse.wheel(0, 1200);
   await page.waitForTimeout(600);
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(400);
   await page.evaluate(() => {
-    const w = window as unknown as { __frames: [number, number, number | null][] };
-    w.__frames = [];
+    const w = window as unknown as { __tops: number[] };
+    w.__tops = [];
     const t0 = performance.now();
     const tick = () => {
-      const active = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
       const out = document.querySelector<HTMLElement>('.screen-motion[data-outgoing="true"]');
-      const t = active ? getComputedStyle(active).transform : 'none';
-      w.__frames.push([performance.now() - t0, t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41, out ? out.getBoundingClientRect().top : null]);
+      if (out) w.__tops.push(Math.round(out.getBoundingClientRect().top));
       if (performance.now() - t0 < 700) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -44,51 +43,20 @@ test('opening a post slides it in from the right while the feed stays where the 
   await page.locator('.home-feed-pane[data-pane="current"] .story-title').nth(5).click();
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'post');
   await page.waitForTimeout(700);
-  const frames = await page.evaluate(() => (window as unknown as { __frames: [number, number, number | null][] }).__frames);
-  const moving = frames.filter(f => f[1] > 1);
-  expect(moving.length, 'several frames in flight').toBeGreaterThan(3);
-  expect(Math.max(...moving.map(f => f[1])), 'starts off the right edge').toBeGreaterThan(250);
-  for (let i = 1; i < moving.length; i++) expect(moving[i][1]).toBeLessThanOrEqual(moving[i - 1][1] + 0.5);
-  const outgoing = frames.filter(f => f[2] !== null).map(f => Math.round(f[2]!));
-  expect(outgoing.length).toBeGreaterThan(2);
-  expect(new Set(outgoing).size, 'the feed underneath never jumps').toBe(1);
-  expect(outgoing[0]).toBe(-Math.round(before));
+  const tops = await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops);
+  expect(tops.length).toBeGreaterThan(2);
+  expect(new Set(tops).size, 'the feed underneath never jumps').toBe(1);
+  expect(tops[0]).toBe(-Math.round(before));
   await expect.poll(() => page.locator('.screen-motion[data-active="true"]').evaluate(el => getComputedStyle(el).transform)).toBe('none');
 });
 
-test('back plays the reverse: the post slides off right, the feed drifts in from the left', async ({ page }) => {
-  await openHome(page);
-  await page.locator('.home-feed-pane[data-pane="current"] .story-title').first().click();
-  await expect(page.locator('html')).toHaveAttribute('data-screen', 'post');
-  await page.waitForTimeout(500);
-  await page.evaluate(() => {
-    const w = window as unknown as { __names: string[] };
-    w.__names = [];
-    document.addEventListener('animationstart', e => w.__names.push(e.animationName), true);
-  });
-  await page.locator('.screen-motion[data-active="true"] button[data-back]').first().click();
-  await expect(page.locator('html')).toHaveAttribute('data-screen', 'home');
-  await page.waitForTimeout(400);
-  const names = await page.evaluate(() => (window as unknown as { __names: string[] }).__names);
-  expect(names).toEqual(expect.arrayContaining(['screen-back-out-from', 'screen-pop-in']));
-});
-
-test('"Because you follow …": icon right-aligned in the avatar column, text on the name edge', async ({ page }) => {
+test('posts carry no "Because you follow …" suggestion tags (t163u)', async ({ page }) => {
   await openHome(page);
   const chip = page.getByRole('button', { name: 'AI & ML' });
   if (await chip.count()) { await chip.first().click(); await page.getByRole('button', { name: 'Done' }).click().catch(() => {}); }
   await page.reload();
-  const reason = page.locator('.home-feed-pane[data-pane="current"] .story-reason').first();
-  await expect(reason).toBeVisible({ timeout: 15000 });
-  const m = await reason.evaluate(el => {
-    const a = el.closest('article')!;
-    const r = (s: string) => a.querySelector(s)!.getBoundingClientRect();
-    return { icon: r('.story-reason-icon svg'), text: r('.story-reason-text'), avatar: r('.story-side .avatar'), author: r('.story-meta .author') };
-  });
-  expect(Math.round(m.icon.right)).toBe(Math.round(m.avatar.right));
-  expect(Math.round(m.text.left)).toBe(Math.round(m.author.left));
-  expect(Math.abs((m.icon.top + m.icon.bottom) / 2 - (m.text.top + m.text.bottom) / 2)).toBeLessThanOrEqual(1);
-  expect(Math.round(m.avatar.top - m.text.bottom)).toBe(4);
+  await expect(page.locator('.home-feed-pane[data-pane="current"] .story-title').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.story-reason')).toHaveCount(0);
 });
 
 test('the "New stories" pill is Hacx orange with white text', async ({ page }) => {

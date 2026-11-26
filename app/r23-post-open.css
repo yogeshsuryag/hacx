@@ -1,0 +1,107 @@
+/* Round 23 (t165u/t166u): opening a post, matched frame by frame to the X
+   Android app. Loaded last.
+
+   Open: the post rises 8vh into place while fading in over the page, which
+   stays exactly where it was (no slide, no parallax). The nav island stays
+   put, the FAB fades out, the tab topbar is held beneath the post
+   (lib/exit-ghost.ts) until it is covered.
+   Back (button or browser): the reverse, the post sinks 8vh and fades out over
+   the page at rest. A finger-driven Back keeps its horizontal settle
+   (data-swipe-back, gestures.css). */
+:root {
+  --dur-post-open: 260ms; /* = SCREEN_DURATION_MS.push, lib/motion.ts */
+  --post-rise: 8vh;
+}
+
+.screen-motion[data-screen^="post:"][data-direction="push"][data-active="true"] {
+  animation: post-open-in var(--dur-post-open) var(--ease-out);
+}
+/* While it opens the post is one viewport-tall sheet at the window top: its
+   fixed reply dock and sticky header ride with it (the animated transform is
+   their containing block) instead of waiting at the foot of the thread. */
+.main-column:has(.screen-motion[data-outgoing="true"]) .screen-motion[data-screen^="post:"][data-direction="push"][data-active="true"] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+  box-shadow: none;
+}
+/* The page underneath does not move, and its own fixed pieces (a previous
+   post's reply dock, the New stories pill) stay beneath the incoming post. */
+.main-column:has(.screen-motion[data-screen^="post:"][data-direction="push"][data-active="true"]) .screen-motion[data-outgoing="true"] {
+  animation: none;
+  z-index: 0;
+}
+
+/* Back: the post sinks and fades over the revealed page, which stays at rest. */
+html .main-column .screen-motion[data-screen^="post:"][data-direction="pop"][data-outgoing="true"]:not([data-swipe-back]) {
+  animation: post-close-out var(--dur-back) var(--ease-out) both;
+  box-shadow: none;
+}
+.screen-motion[data-direction="pop"][data-active="true"][data-from^="post:"] {
+  animation: none;
+}
+
+/* The tab topbar sits beneath a post that is opening or closing, like the
+   rest of the page it belongs to. */
+html:has(.screen-motion[data-screen^="post:"][data-direction="pop"][data-outgoing="true"]) .mobile-topbar,
+.mobile-topbar.topbar-ghost {
+  z-index: 0;
+}
+.mobile-topbar.topbar-ghost {
+  pointer-events: none;
+  transition: none;
+  animation: topbar-ghost-hold var(--dur-post-open) linear both;
+}
+
+@keyframes post-open-in {
+  from { opacity: 0; transform: translate3d(0, var(--post-rise), 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes post-close-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, var(--post-rise), 0); }
+}
+@keyframes topbar-ghost-hold { from { opacity: 1; } to { opacity: 1; } }
+
+/* Reply placeholders (components/discussion.tsx ReplySkeletons). */
+.reply-skeleton {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.reply-sk-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 2px; }
+.reply-sk-meta { display: flex; gap: 8px; }
+.reply-sk-avatar,
+.reply-sk-name,
+.reply-sk-handle,
+.reply-sk-line {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: var(--soft);
+}
+.reply-sk-avatar { width: 40px; height: 40px; border-radius: 50%; }
+.reply-sk-name,
+.reply-sk-handle,
+.reply-sk-line { height: 14px; border-radius: 4px; }
+.reply-sk-name { width: 96px; }
+.reply-sk-handle { width: 72px; }
+.reply-sk-avatar::after,
+.reply-sk-name::after,
+.reply-sk-handle::after,
+.reply-sk-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--x-sk-shimmer), transparent);
+  transform: translateX(-100%);
+  animation: x-skeleton-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-motion[data-screen^="post:"][data-direction="push"][data-active="true"] { animation: rm-fade-in 150ms ease both !important; }
+  html .main-column .screen-motion[data-screen^="post:"][data-direction="pop"][data-outgoing="true"]:not([data-swipe-back]) { animation: none !important; }
+  .reply-sk-avatar::after, .reply-sk-name::after, .reply-sk-handle::after, .reply-sk-line::after { animation: none !important; }
+}

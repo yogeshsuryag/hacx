@@ -14,7 +14,7 @@ import { FeedResponse, read, displayedItem } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, Poll } from "@/components/stories";
+import { Story, Comment, Poll, rememberedStory } from "@/components/stories";
 import { Compose } from "@/components/dialogs";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
@@ -41,11 +41,14 @@ export function Discussion({
         | undefined
     )?.scroll || 0,
   );
+  // r23: the tapped post renders at once from the feed it was opened from,
+  // so the screen arrives complete; only its replies wait on the network.
+  const [seed] = useState(() => initialItem ?? rememberedStory(id));
   const [data, setData] = useState<{ item: Item; comments: Item[]; thread?: ThreadTree } | null>(
-      initialItem ? { item: initialItem, comments: [], thread: { item: initialItem, children: [] } } : null,
+      seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null,
     ),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(!initialItem),
+    [loading, setLoading] = useState(true),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
@@ -120,6 +123,9 @@ export function Discussion({
   useEffect(() => {
     if (!data || !active) return;
     const frame = requestAnimationFrame(() => {
+      // Resume a saved read position only once the thread is in: a seeded
+      // post is a single screen tall until its replies arrive.
+      if (loading) return;
       if (resume.current > 0) window.scrollTo({ top: resume.current });
       resume.current = 0;
     });
@@ -134,7 +140,7 @@ export function Discussion({
       clearTimeout(timer);
       removeEventListener("scroll", onScroll);
     };
-  }, [data, markRead, active]);
+  }, [data, markRead, active, loading]);
   // Only the active detail screen watches scroll direction. One passive
   // listener, rAF-batched, toggles a class; CSS does the transform/opacity.
   useEffect(() => {
@@ -197,7 +203,6 @@ export function Discussion({
         <Loading label="Loading this discussion" />
       ) : (
         <div>
-          {loading && <Loading label="Refreshing this discussion" inline />}
           {item?.type === "comment" ? (
             <>
               <div className="context-note">
@@ -230,7 +235,9 @@ export function Discussion({
             </div>
             <strong>{item?.descendants ?? data.comments.length} replies</strong>
           </div>
-          {data.comments.length ? (
+          {loading && !data.comments.length && (item?.descendants ?? 1) > 0 ? (
+            <ReplySkeletons />
+          ) : data.comments.length ? (
             [...data.comments]
               .sort((a, b) => sort === "new" ? (b.time || 0) - (a.time || 0) : sort === "old" ? (a.time || 0) - (b.time || 0) : 0)
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
@@ -294,6 +301,25 @@ export function Discussion({
             <span className="reply-prompt-text">Post your reply</span>
             <span className="reply-prompt-icons" aria-hidden="true"><ImageIcon size={19} /><Smile size={19} /></span>
           </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// r23: X's reply placeholders while a thread loads: a 40px avatar disc, a
+// name + handle pair, then one to three text bars, divided like real replies.
+const REPLY_SKELETON_ROWS = [[100, 50], [100, 75, 50], [50], [100, 50], [100, 50], [100, 75]];
+function ReplySkeletons() {
+  return (
+    <div className="reply-skeletons" role="status" aria-label="Loading replies">
+      {REPLY_SKELETON_ROWS.map((lines, row) => (
+        <div className="reply-skeleton" key={row} aria-hidden="true">
+          <i className="reply-sk-avatar" />
+          <span className="reply-sk-body">
+            <span className="reply-sk-meta"><i className="reply-sk-name" /><i className="reply-sk-handle" /></span>
+            {lines.map((width, line) => <i key={line} className="reply-sk-line" style={{ width: `${width}%` }} />)}
+          </span>
         </div>
       ))}
     </div>

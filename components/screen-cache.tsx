@@ -9,7 +9,7 @@ export function ScreenCache({
   children,
 }: {
   view: View;
-  children: (view: View, active: boolean) => ReactNode;
+  children: (view: View, active: boolean, underlay: boolean) => ReactNode;
 }) {
   const [screens, setScreens] = useState<View[]>([view]);
   const [outgoing, setOutgoing] = useState<string | null>(null);
@@ -22,11 +22,15 @@ export function ScreenCache({
   // keep it where the reader was looking (its scroll offset) while it
   // slides, instead of jumping to its top for the length of the transition.
   const outgoingTop = useRef(0);
+  // r23: the screen the active one was reached from (CSS keys the post
+  // open/close motion off it for as long as the screen stays active).
+  const [fromKey, setFromKey] = useState<string | null>(null);
   const key = screenKey(view);
   if (previousKey.current !== key) {
     outgoingTop.current = typeof window === "undefined" ? 0 : window.scrollY;
     direction.current = screenDirection(previousKey.current, key, screens.map(screenKey));
     setOutgoing(previousKey.current);
+    setFromKey(previousKey.current);
     previousKey.current = key;
   }
   // The outgoing screen sits at the column top while the window scroll moves
@@ -36,10 +40,28 @@ export function ScreenCache({
     if (!outgoing) return;
     const node = document.querySelector<HTMLElement>(`.screen-motion[data-outgoing="true"][data-screen="${CSS.escape(outgoing)}"]`);
     if (!node) return;
-    const place = () => { node.style.top = `${window.scrollY - outgoingTop.current}px`; };
+    // r23: a post leaving on Back becomes a viewport-sized box at the window
+    // top, scrolled internally to where the reader was. Its fixed reply dock
+    // and sticky header then stay put while the box itself animates (a
+    // transformed ancestor is their containing block), instead of jumping to
+    // the bottom of the whole thread for the length of the transition.
+    const frame = outgoing.startsWith("post:") && direction.current === "pop";
+    if (frame) {
+      node.style.height = `${window.innerHeight}px`;
+      node.style.overflow = "hidden";
+    }
+    const place = () => { node.style.top = `${frame ? window.scrollY : window.scrollY - outgoingTop.current}px`; };
     place();
+    if (frame) node.scrollTop = outgoingTop.current;
     addEventListener("scroll", place, { passive: true });
-    return () => { removeEventListener("scroll", place); node.style.removeProperty("top"); };
+    return () => {
+      removeEventListener("scroll", place);
+      node.style.removeProperty("top");
+      // A finger Back marks its screen (hacx.tsx); clear it once that screen
+      // has left so a later button Back on it plays the close fade.
+      delete node.dataset.swipeBack;
+      if (frame) { node.style.removeProperty("height"); node.style.removeProperty("overflow"); node.scrollTop = 0; }
+    };
   }, [outgoing]);
   // A finished swipe-back marks the revealed screen data-swipe-settle so it
   // skips the button-back parallax. Drop the mark once another screen is
@@ -73,9 +95,12 @@ export function ScreenCache({
     // by its animation already, and will-change would make it a containing
     // block for the fixed reply pill during the transition.
     const animating = Boolean(outgoing) && outgoing === key;
+    // r23: a screen showing beneath a post that is opening, open (swipe-back
+    // reveals it), or closing.
+    const underlay = !active && (outgoing === key || previous) && (screenKey(view).startsWith("post:") || Boolean(outgoing?.startsWith("post:")));
     return (
-      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} data-animating={animating} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
-        {children(screen, active)}
+      <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} data-from={active ? fromKey ?? undefined : undefined} data-animating={animating} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
+        {children(screen, active, underlay)}
       </div>
     );
   });

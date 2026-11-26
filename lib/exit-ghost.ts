@@ -6,6 +6,8 @@
  */
 export const EXIT_SELECTOR = ".popover:not(.menu-sheet), dialog.dialog:not(.composer-dialog), .home-new-posts";
 const EXIT_CAP_MS = 400;
+const TOPBAR_SELECTOR = ".mobile-topbar";
+const OPENING_POST = '.screen-motion[data-active="true"][data-direction="push"][data-screen^="post:"]';
 
 export function exitGhost(node: Element, parent: Node, before: Node | null) {
   const ghost = node.cloneNode(true) as HTMLElement;
@@ -35,7 +37,15 @@ export function installExitGhosts(root: Node = document.body) {
     for (const record of records) {
       if (!record.target.isConnected) continue;
       for (const node of record.removedNodes) {
-        if (!(node instanceof Element) || (node as HTMLElement).dataset?.ghost || !node.matches(EXIT_SELECTOR)) continue;
+        if (!(node instanceof Element) || (node as HTMLElement).dataset?.ghost) continue;
+        // r23: opening a post fades it in over the page as X does; the tab
+        // topbar unmounts at once, so a static copy stays beneath the
+        // incoming post until it is covered.
+        if (node.matches(TOPBAR_SELECTOR)) {
+          if (document.querySelector(OPENING_POST) && !matchMedia("(prefers-reduced-motion: reduce)").matches) exitGhost(node, record.target, record.nextSibling).classList.add("topbar-ghost");
+          continue;
+        }
+        if (!node.matches(EXIT_SELECTOR)) continue;
         exitGhost(node, record.target, record.nextSibling);
       }
     }

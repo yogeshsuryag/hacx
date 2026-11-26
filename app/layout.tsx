@@ -25,6 +25,7 @@ import { SplashHandoff } from "@/components/splash";
 import "./x-hover.css";
 import "./r21-motion.css";
 import "./r22-ui.css";
+import "./r23-post-open.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
