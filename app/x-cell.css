@@ -28,21 +28,39 @@
   height: 40px !important;
 }
 .story:not(.story-detail) .story-meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  height: 20px;
   min-height: 20px;
   gap: var(--s1);
+  padding-right: var(--s6);
   font-size: 15px;
   line-height: 20px;
   color: var(--muted);
 }
 .story:not(.story-detail) .author {
+  min-width: 0;
+  flex: 0 1 auto;
   max-width: min(52vw, 220px);
   font-size: 15px;
   line-height: 20px;
   font-weight: 700;
   color: var(--text);
 }
+.story:not(.story-detail) .story-meta > span,
+.story:not(.story-detail) .story-meta > time {
+  flex: none;
+  line-height: 20px;
+  white-space: nowrap;
+}
 .story:not(.story-detail) .story-menu {
-  margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0 auto;
+  position: absolute;
+  top: 50%;
+  right: calc(-1 * var(--s2));
+  margin: 0;
+  transform: translateY(-50%);
 }
 .story:not(.story-detail) .story-menu .icon-button {
   width: 32px;
@@ -52,7 +70,8 @@
   color: var(--muted);
 }
 .story:not(.story-detail) .story-title {
-  padding: var(--s1) 0 0;
+  margin: 0;
+  padding: var(--s3) 0 0;
   color: var(--text);
   font-size: 15px;
   font-weight: 500;
@@ -64,16 +83,20 @@
 }
 .story:not(.story-detail) .rich.story-excerpt,
 .story:not(.story-detail) .story-main > .rich {
+  margin: var(--s3) 0 0;
   color: var(--text);
   font-size: 15px;
   line-height: 20px;
+}
+.story:not(.story-detail) .story-main > .rich p {
+  margin: 0;
 }
 /* Text-only links get one muted domain line, never a bordered link-card box. */
 .story-domain {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  margin-top: var(--s1);
+  margin: var(--s3) 0 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 16px;
@@ -88,6 +111,12 @@
   text-decoration: underline;
 }
 /* A real preview card exists only when there is an og:image. */
+.story:not(.story-detail) .x-card,
+.story:not(.story-detail) .link-card {
+  margin-top: var(--s3);
+  margin-left: 0;
+  margin-right: 0;
+}
 .story:not(.story-detail) .link-card {
   border-radius: 16px;
   border-color: var(--line);
@@ -115,7 +144,7 @@
   align-items: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0;
+  padding: 0 var(--s2);
   gap: var(--s1);
   border-radius: 999px;
   font-size: 13px;

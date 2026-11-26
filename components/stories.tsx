@@ -34,6 +34,11 @@ import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
 import { viewURL } from "@/lib/client";
 
+const seenStories = new Map<number, Item>();
+export function rememberedStory(id: number) {
+  return seenStories.get(id);
+}
+
 export function MenuPopover({ close, closing, children, role = "menu", label, className, modal }: {
   close: () => void;
   closing?: boolean;
@@ -273,6 +278,11 @@ export function Story({
       }
       trackSignal(item, "share");
     } catch {}
+  }
+  if (!detail) {
+    seenStories.delete(item.id);
+    seenStories.set(item.id, original);
+    if (seenStories.size > 80) seenStories.delete(seenStories.keys().next().value!);
   }
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
