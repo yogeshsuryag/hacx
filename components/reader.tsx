@@ -181,17 +181,29 @@ export function ArticleBar({
   </nav>;
 }
 
-export function Reader({ id }: { id: number }) {
+export function Reader({ id }: { id?: number }) {
   const { goBack, nav } = useApp();
   const [item, setItem] = useState<Item>();
+  const valid = !!id && Number.isSafeInteger(id) && id > 0;
   useEffect(() => {
+    if (!valid) return;
     prefetchDiscussion(id);
     let active = true;
     void read<{ item?: Item }>(`/api/hn?action=item&id=${id}`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
     return () => { active = false; };
-  }, [id]);
+  }, [id, valid]);
+  if (!valid) {
+    return <section className="reader-screen x-article" aria-label="Article">
+      <div className="article-view">
+        <div className="article-toprow">
+          <button className="article-back" data-back aria-label="Back" onClick={() => goBack({ screen: "home" })}><ArrowLeft size={20} /></button>
+        </div>
+        <div className="reader-error" role="alert"><p>This article could not be found.</p></div>
+      </div>
+    </section>;
+  }
   return <section className="reader-screen x-article" aria-label="Article">
     <ArticleView id={id} onBack={() => goBack({ screen: "post", id })} backLabel="Back to post" />
-    <ArticleBar id={id} item={item} onOpenPost={() => nav({ screen: "post", id })} sourceUrl={item?.url} />
+    <ArticleBar id={id} item={item} onOpenPost={() => nav({ screen: "post", id }, { replace: true })} sourceUrl={item?.url} />
   </section>;
 }

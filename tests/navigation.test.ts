@@ -100,3 +100,14 @@ test("a cached shell reads the current feed preference without trusting other co
   assert.equal(rememberedHomeFeed("hacx_home_feed=invalid; other=top"), undefined);
   assert.equal(viewURL({ screen: "home" }), "/");
 });
+
+test("Article URLs keep the story id across a round trip and a bare popstate", () => {
+  const url = viewURL({ screen: "reader", id: 1987 });
+  assert.equal(url, "/?view=reader&article=1987");
+  assert.deepEqual(viewFromURL(url.slice(1)), { screen: "reader", id: 1987 });
+  assert.deepEqual(viewFromURL("?article=1987"), { screen: "reader", id: 1987 });
+  assert.deepEqual(viewFromURL("?view=reader&post=1987"), { screen: "reader", id: 1987 });
+  assert.deepEqual(viewFromURL("?view=reader"), { screen: "reader" });
+  assert.equal(viewURL({ screen: "post", id: 1987 }), "/?post=1987");
+  assert.deepEqual(viewFromURL("?post=1987"), { screen: "post", id: 1987 });
+});

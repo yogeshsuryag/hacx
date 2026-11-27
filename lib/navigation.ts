@@ -26,6 +26,13 @@ export function homeFeed(value: unknown): FeedName | undefined {
 
 export function viewFromURL(search = location.search): View {
   const p = new URLSearchParams(search);
+  // Article is its own screen. It must win over `post=` so a reader URL never
+  // collapses to a discussion, and the story id must survive a popstate.
+  const article = Number(p.get("article") || (p.get("view") === "reader" ? p.get("post") : ""));
+  if ((p.has("article") || p.get("view") === "reader") && Number.isSafeInteger(article) && article > 0) {
+    return { screen: "reader", id: article };
+  }
+  if (p.get("view") === "reader") return { screen: "reader" };
   const id = Number(p.get("post"));
   if (p.has("post") && Number.isSafeInteger(id) && id > 0) return { screen: "post", id };
   if (p.has("user")) return { screen: "profile", name: p.get("user")! };
@@ -66,6 +73,10 @@ export function viewFromSearchParams(params: Record<string, string | string[] | 
 export function viewURL(view: View) {
   const p = new URLSearchParams();
   if (view.screen === "post") p.set("post", String(view.id));
+  else if (view.screen === "reader") {
+    p.set("view", "reader");
+    if (view.id) p.set("article", String(view.id));
+  }
   else if (view.screen === "profile" && view.name) p.set("user", view.name);
   else if (view.screen !== "home") p.set("view", view.screen);
   else if (view.feed) p.set("feed", view.feed);

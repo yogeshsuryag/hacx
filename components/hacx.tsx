@@ -926,6 +926,11 @@ export default function Hacx({
       if (webSheetRef.current || webSheetClosing.current) {
         webSheetClosing.current = false;
         if (webSheetRef.current) setWebSheet(null);
+        // Resync the history entry to the destination (usually Home) without
+        // touching the underlying view or its scroll position.
+        const state = stateForPop(event.state);
+        if (state !== event.state) history.replaceState(state, "", location.href);
+        currentEntry.current = hacxEntry(state);
         return;
       }
       // An in-app back already applied this destination synchronously. Consume
@@ -990,8 +995,17 @@ export default function Hacx({
   const openWeb = useCallback((item: Item, opener?: HTMLElement | null) => {
     if (!safeUrl(item.url)) return;
     webSheetClosing.current = false;
-    const state = { ...(history.state && typeof history.state === "object" ? history.state : {}), hacxWebSheet: item.id };
+    // Register the overlay as a real history entry so a later replace (swipe
+    // up to the post) keeps Home as the back target, and Android back still
+    // closes only the sheet when the post is not opened.
+    const index = (currentEntry.current?.index || 0) + 1;
+    const state = { ...stampEntry(history.state, index), hacxWebSheet: item.id };
     history.pushState(state, "", location.href);
+    const nextEntry = hacxEntry(state);
+    if (nextEntry && currentEntry.current) {
+      backTargets.current[nextEntry.key] = { view: currentView.current, entry: currentEntry.current };
+    }
+    currentEntry.current = nextEntry;
     setWebSheet({ id: item.id, item, opener });
   }, []);
   const closeWeb = useCallback(() => {
@@ -1001,9 +1015,11 @@ export default function Hacx({
     setWebSheet(null);
   }, []);
   const openWebPost = useCallback((id: number) => {
-    closeWeb();
-    nav({ screen: "post", id });
-  }, [closeWeb, nav]);
+    // Replace the sheet's history entry with the post (do not pop then push)
+    // so Android / in-app back goes straight to Home, not to a blank sheet.
+    setWebSheet(null);
+    nav({ screen: "post", id }, { replace: true });
+  }, [nav]);
   useEffect(() => {
     if (!ready) return;
     saveLocal("hacx-preferences", prefs);

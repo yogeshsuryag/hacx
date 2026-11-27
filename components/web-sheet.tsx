@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { api, prefetchDiscussion, read } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
-import { ArticleBar } from "@/components/reader";
+import { ArticleBar, ArticleView } from "@/components/reader";
 
 export type WebSheetState = { id: number; item: Item; opener?: HTMLElement | null };
 type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; error?: string };
@@ -170,7 +170,10 @@ export function WebSheet({
   const onChromePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => endDrag(event.pointerId);
 
   const iframe = frame?.frameable && frame.finalUrl && !(timedOut && !loaded);
-  const blocked = !!frame && (!frame.frameable || (timedOut && !loaded));
+  // Most real sites send X-Frame-Options or frame-ancestors and cannot be
+  // iframed. Show the article in the sheet (no reading-mode toggle) so the
+  // browser view is never just an empty "can't be shown here" wall.
+  const showArticle = !!frame && !iframe;
 
   return createPortal(<div className="web-sheet-layer">
     <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={() => requestClose()} />
@@ -191,10 +194,12 @@ export function WebSheet({
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
-        /> : blocked ? <div className="web-offer">
-          <p>{timedOut && !loaded ? "This page is taking too long to load." : "This page can’t be shown here."}</p>
-          <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>
-        </div> : null}
+        /> : showArticle ? <>
+          <ArticleView id={state.id} />
+          <div className="web-fallback">
+            <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>
+          </div>
+        </> : null}
         {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
       </div>
       {/* r21: a page in the iframe keeps its own touches, so a thin strip

@@ -40,10 +40,11 @@ test('Article chrome: round back button, X-style bottom bar, no reader toggle or
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });
 
-test('an unframeable page shows Open in browser, not a reader fallback', async ({ page }) => {
+test('an unframeable page renders the article in the sheet, with Open in browser and no reader toggle', async ({ page }) => {
   const sheet = await openSheet(page, 1989);
-  await expect(sheet.locator('iframe, .article-view')).toHaveCount(0);
+  await expect(sheet.locator('iframe')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
+  await expect(sheet.locator('.article-view .reader-article h1')).toBeVisible({ timeout: 15000 });
   await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
   await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
 });
