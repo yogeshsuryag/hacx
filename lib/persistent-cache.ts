@@ -1,11 +1,11 @@
 /**
  * L2 behind the edge cache: a D1 table of extraction results keyed by post id
- * and kind ("link" for cards + Article view, "frame" for the in-app browser
+ * and kind ("link-v2" for cards + Article view, "frame" for the in-app browser
  * check). D1's free tier allows 100k writes a day, so rows are written only on
  * a fresh, successful extraction (never for transient failures), oversize
  * values are skipped, and expired rows are swept rarely.
  */
-export type CacheKind = "link" | "frame";
+export type CacheKind = "link" | "link-v2" | "frame";
 export type PersistentCache = {
   get<T>(id: number, kind: CacheKind): Promise<T | undefined>;
   put(id: number, kind: CacheKind, value: unknown, ttlMs?: number): Promise<void>;

@@ -103,8 +103,8 @@ test('in-app browser: dragging the top edge down dismisses it', async ({ page })
 test('in-app browser: a short drag on the chrome springs back', async ({ page }) => {
   await openWebSheet(page);
   const cdp = await page.context().newCDPSession(page);
-  const pill = (await page.locator('.web-pill').boundingBox())!;
-  await drag(page, cdp, [206, pill.y + 24], [206, pill.y + 60], { steps: 12 });
+  const grab = (await page.locator('.web-grab').boundingBox())!;
+  await drag(page, cdp, [206, grab.y + 8], [206, grab.y + 50], { steps: 12 });
   await page.waitForTimeout(500);
   await expect(page.locator('.web-sheet')).toHaveCount(1);
 });

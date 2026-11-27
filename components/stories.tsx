@@ -25,7 +25,7 @@ import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
-import { HacxPost, api, read, displayedItem } from "@/lib/client";
+import { HacxPost, api, prefetchDiscussion, read, displayedItem } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
@@ -248,6 +248,7 @@ export function Story({
   const url = safeUrl(item.url);
   const prefetch = () => {
     void read(`/api/hn?action=item&id=${item.id}`).catch(() => {});
+    prefetchDiscussion(item.id);
   };
   const avatar = (
     <Avatar

@@ -127,7 +127,7 @@ export async function fetchValidatedResponse(
   let url = validate(input);
   if (!url) throw new Error("This source cannot be opened in Reader.");
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "Hacx/1.0 (reader)" } });
+    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" } });
     if (response.status >= 300 && response.status < 400) {
       if (hop === MAX_REDIRECTS) throw new Error("Too many redirects.");
       const location: string | null = response.headers.get("location");

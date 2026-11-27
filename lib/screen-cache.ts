@@ -44,10 +44,10 @@ export function setCommentCollapsed(postId: number, commentId: number, collapsed
 
 export function captureScroll(root: HTMLElement | null): ScrollPosition {
   const rows = root?.querySelectorAll<HTMLElement>(
-    "[data-screen]:not([hidden]) [data-item-id]",
+    "[data-screen][data-active='true'] [data-item-id]",
   );
   const header = Array.from(
-    root?.querySelectorAll<HTMLElement>("[data-screen]:not([hidden]) .page-header") || [],
+    root?.querySelectorAll<HTMLElement>("[data-screen][data-active='true'] .page-header") || [],
   ).find((element) => element.getClientRects().length > 0);
   const inset = header?.getBoundingClientRect().bottom || 0;
   const row = Array.from(rows || []).find((element) => {
@@ -65,10 +65,14 @@ export function restoreScroll(root: HTMLElement | null, position?: ScrollPositio
   window.scrollTo({ top: position?.top || 0 });
   if (!position?.item) return;
   const rows = root?.querySelectorAll<HTMLElement>(
-    "[data-screen]:not([hidden]) [data-item-id]",
+    "[data-screen][data-active='true'] [data-item-id]",
   );
   const row = Array.from(rows || []).find(
     (element) => element.dataset.itemId === position.item && element.getClientRects().length > 0,
   );
-  if (row) window.scrollBy(0, row.getBoundingClientRect().top - (position.offset || 0));
+  if (!row) return;
+  // If layout is still settling (a hidden Home becoming active), the row's
+  // rect can be wildly off; keep the saved window offset instead of jumping.
+  const delta = row.getBoundingClientRect().top - (position.offset || 0);
+  if (Math.abs(delta) < 120) window.scrollBy(0, delta);
 }

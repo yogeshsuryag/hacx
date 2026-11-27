@@ -7,7 +7,8 @@ const item = id => ({ id, type: 'story', by: 'fixture', title: `Fixture story ${
 const webItems = {
   1988: { id: 1988, type: 'story', by: 'fixture', title: 'Frameable fixture article', score: 10, descendants: 3, time: 1709999999, kids: [], url: 'https://example.test/story' },
   1989: { id: 1989, type: 'story', by: 'fixture', title: 'Unframeable fixture article', score: 5, descendants: 1, time: 1709999998, kids: [], url: 'https://example.test/story' },
-  // Round 19: a long read (Article card + native Article view). Not in any list.
+  // Round 19: a long read (Article card + native Article view). Also in Top so
+  // tests can open it from Home.
   1987: { id: 1987, type: 'story', by: 'fixture', title: 'Long read fixture essay', score: 128, descendants: 4, time: 1709999997, kids: [], url: 'https://example.test/long-read' },
 };
 const specialItems = {
@@ -17,10 +18,10 @@ const specialItems = {
 };
 const ids = Array.from({ length: 48 }, (_, i) => 1000 - i);
 const trendingIds = Array.from({ length: 24 }, (_, i) => 900 - i);
-// The extra stories sit at the end of Top's first page (positions 21-24), so
-// For you's page-0 pool sees them; Best/Trending and the first 20 Top stories
+// The extra stories sit at the end of Top's first page (positions 20-24), so
+// For you's page-0 pool sees them; Best/Trending and the first 19 Top stories
 // are unchanged.
-const topIds = [...ids.slice(0, 20), 1988, 1989, 1991, 1990, ...ids.slice(20)];
+const topIds = [...ids.slice(0, 19), 1987, 1988, 1989, 1991, 1990, ...ids.slice(19)];
 const publications = [];
 const reply = { id: 202, type: 'comment', by: 'other-user', text: 'A fixture reply to your HN conversation', time: Math.floor(Date.now() / 1000), parent: 101, kids: [] };
 const send = (res, data, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };

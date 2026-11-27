@@ -11,7 +11,7 @@ import { linkStore } from "@/lib/cache-bindings";
 export async function GET(req: Request) {
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id < 1) return Response.json({ error: "Invalid post." }, { status: 400 });
-  return withEdgeCache(req, cacheKey(req, ["id"]), async () => {
+  return withEdgeCache(req, `${cacheKey(req, ["id"])}&v=2`, async () => {
     const limited = await enforceRateLimit(req, "read");
     if (limited) return limited;
     try {

@@ -1,25 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import {
-  ArrowBigUp,
-  BookOpen,
-  Bookmark,
-  ExternalLink,
-  FileText,
-  Globe,
-  Link2,
-  Lock,
-  MessageCircle,
-  Share,
-  Share2,
-  X,
-} from "lucide-react";
-import { api, read } from "@/lib/client";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { api, prefetchDiscussion, read } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
-import { useApp } from "@/components/app-context";
-import { ArticleView } from "@/components/reader";
-import { Avatar } from "@/components/common";
+import { ArticleBar } from "@/components/reader";
 
 export type WebSheetState = { id: number; item: Item; opener?: HTMLElement | null };
 type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; error?: string };
@@ -35,34 +20,21 @@ export function WebSheet({
   close: () => void;
   openPost: (id: number) => void;
 }) {
-  const { notice, saved, bookmark } = useApp();
   const [frame, setFrame] = useState<FrameInfo>();
   const [item, setItem] = useState<Item>(state.item);
   const [loaded, setLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const [useReader, setUseReader] = useState(false);
-  const [readerError, setReaderError] = useState("");
-  const [menu, setMenu] = useState(false);
   const [closing, setClosing] = useState(false);
   // Set when a drag dismisses the sheet: the exit continues from the finger.
   const [flingMs, setFlingMs] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const closingRef = useRef(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-  // X: the pill and post overlay slide off on scroll down, back on scroll up.
-  const [chromeHidden, setChromeHidden] = useState(false);
 
   const source = safeUrl(item.url) || "";
-  const site = domain(source);
   const target = frame?.finalUrl || frame?.url || source;
-  const secure = /^https:/i.test(target);
-  const title = plain(item.title || site);
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const readerMode = !!frame && (!frame.frameable || useReader);
-  const progress = frame ? (frame.frameable && !readerMode ? (loaded ? "done" : "loading") : "done") : "loading";
+  const title = plain(item.title || domain(source));
 
   // Exit timings mirror app/web-sheet.css: --dur-sheet-out (180ms) for a tap
   // or Escape, the fling's remaining distance for a drag, the 120ms
@@ -84,20 +56,19 @@ export function WebSheet({
     document.documentElement.classList.add("web-sheet-open");
     closeRef.current?.focus({ preventScroll: true });
     const opener = state.opener;
+    prefetchDiscussion(state.id);
     return () => {
       document.body.style.overflow = previous;
       document.documentElement.classList.remove("web-sheet-open");
       opener?.focus?.({ preventScroll: true });
     };
-  }, [state.opener]);
+  }, [state.opener, state.id]);
 
   useEffect(() => {
     let active = true;
     setFrame(undefined);
     setLoaded(false);
     setTimedOut(false);
-    setUseReader(false);
-    setReaderError("");
     void api<FrameInfo>(`/api/frame?id=${state.id}`)
       .then(value => { if (active) setFrame(value); })
       .catch(reason => { if (active) setFrame({ error: reason instanceof Error ? reason.message : "This page could not be checked." }); });
@@ -108,27 +79,16 @@ export function WebSheet({
   }, [state.id]);
 
   useEffect(() => {
-    if (!frame?.frameable || !frame.finalUrl || loaded || useReader) return;
+    if (!frame?.frameable || !frame.finalUrl || loaded) return;
     const timer = window.setTimeout(() => setTimedOut(true), 10000);
     return () => window.clearTimeout(timer);
-  }, [frame, loaded, useReader]);
-
-  useEffect(() => {
-    if (!menu) return;
-    const dismiss = (event: PointerEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return;
-      setMenu(false);
-    };
-    document.addEventListener("pointerdown", dismiss, true);
-    return () => document.removeEventListener("pointerdown", dismiss, true);
-  }, [menu]);
+  }, [frame, loaded]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        if (menu) setMenu(false);
-        else requestClose();
+        requestClose();
         return;
       }
       if (event.key !== "Tab") return;
@@ -143,13 +103,12 @@ export function WebSheet({
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [menu, requestClose]);
+  }, [requestClose]);
 
-  // Drag down anywhere the page lets us see the finger (the floating chrome,
-  // or the reader text once it is scrolled to the top; a cross-origin iframe
-  // keeps its own touches): the sheet follows, scales down slightly, rounds its
-  // top corners and the backdrop fades; release past the threshold flings it
-  // off the bottom from where the finger let go.
+  // Drag down from the top edge strip (a cross-origin iframe keeps its own
+  // touches): the sheet follows, scales down slightly, rounds its top corners
+  // and the backdrop fades; release past the threshold flings it off the bottom
+  // from where the finger let go.
   const dragTo = (dy: number) => {
     const sheet = sheetRef.current;
     if (!sheet) return;
@@ -201,7 +160,7 @@ export function WebSheet({
   };
   const onChromePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !window.matchMedia("(max-width: 600px)").matches) return;
-    if ((event.target as Element).closest("button, a, [role=menu]")) return;
+    if ((event.target as Element).closest("button, a, [role=menu], .article-bar")) return;
     startDrag(event.pointerId, event.clientY, event.timeStamp);
   };
   const onChromePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -210,58 +169,8 @@ export function WebSheet({
   };
   const onChromePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => endDrag(event.pointerId);
 
-  // Reader text: native scroll, until it is at the top and the finger pulls
-  // down; then the same drag takes over (non-passive so the page does not
-  // rubber-band underneath).
-  useEffect(() => {
-    const content = contentRef.current;
-    if (!content) return;
-    let startY = 0, owned = false, lastTop = content.scrollTop;
-    const start = (event: TouchEvent) => { startY = event.touches[0].clientY; owned = false; };
-    const move = (event: TouchEvent) => {
-      const y = event.touches[0].clientY;
-      if (!owned && content.scrollTop <= 0 && y - startY > 6) { owned = true; startDrag(-1, startY, event.timeStamp); }
-      if (owned) { event.preventDefault(); moveDrag(-1, y, event.timeStamp); }
-    };
-    const end = () => { if (owned) endDrag(-1); owned = false; };
-    const scroll = () => {
-      const top = content.scrollTop;
-      if (top <= 8) setChromeHidden(false);
-      else if (top > lastTop + 6) setChromeHidden(true);
-      else if (top < lastTop - 6) setChromeHidden(false);
-      lastTop = top;
-    };
-    content.addEventListener("touchstart", start, { passive: true });
-    content.addEventListener("touchmove", move, { passive: false });
-    content.addEventListener("touchend", end, { passive: true });
-    content.addEventListener("touchcancel", end, { passive: true });
-    content.addEventListener("scroll", scroll, { passive: true });
-    return () => {
-      content.removeEventListener("touchstart", start);
-      content.removeEventListener("touchmove", move);
-      content.removeEventListener("touchend", end);
-      content.removeEventListener("touchcancel", end);
-      content.removeEventListener("scroll", scroll);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const copyLink = async () => {
-    setMenu(false);
-    try { await navigator.clipboard.writeText(target); notice("Link copied"); }
-    catch { notice("Could not copy the link"); }
-  };
-  const share = async () => {
-    setMenu(false);
-    try { await navigator.share?.({ title, url: target }); }
-    catch { /* A dismissed share sheet is not an error. */ }
-  };
-  const showReader = () => { setUseReader(true); setTimedOut(false); };
-  const toggleReader = () => { if (readerMode && frame?.frameable) setUseReader(false); else showReader(); setChromeHidden(false); };
-  const isSaved = saved.some(entry => entry.kind === "bookmark" && entry.target === String(item.id));
-
-  const iframe = frame?.frameable && frame.finalUrl && !readerMode && !(timedOut && !loaded);
-  const offer = timedOut && !loaded && !readerMode;
+  const iframe = frame?.frameable && frame.finalUrl && !(timedOut && !loaded);
+  const blocked = !!frame && (!frame.frameable || (timedOut && !loaded));
 
   return createPortal(<div className="web-sheet-layer">
     <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={() => requestClose()} />
@@ -273,8 +182,7 @@ export function WebSheet({
       aria-modal="true"
       aria-label="In-app browser"
     >
-      {/* No top bar (X): the page runs under the status bar. */}
-      <div className="web-content" ref={contentRef}>
+      <div className="web-content">
         {iframe ? <iframe
           key={frame.finalUrl}
           title={title}
@@ -283,17 +191,9 @@ export function WebSheet({
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
-        /> : readerMode ? <>
-          <ArticleView id={state.id} onError={setReaderError} />
-          {!frame?.frameable && <div className="web-fallback">
-            <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>
-            {readerError && <p className="web-reader-note">{readerError}</p>}
-          </div>}
-        </> : offer ? <div className="web-offer">
-          <BookOpen size={26} />
-          <p>This page is taking too long to load.</p>
-          <button className="web-open-browser" onClick={showReader}>Read in Hacx</button>
-          <a className="web-text-link" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={14} /></a>
+        /> : blocked ? <div className="web-offer">
+          <p>{timedOut && !loaded ? "This page is taking too long to load." : "This page can’t be shown here."}</p>
+          <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>
         </div> : null}
         {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
       </div>
@@ -307,41 +207,10 @@ export function WebSheet({
         onPointerUp={onChromePointerUp}
         onPointerCancel={onChromePointerUp}
       />
-      <div
-        className={`web-chrome${chromeHidden ? " is-hidden" : ""}`}
-        onPointerDown={onChromePointerDown}
-        onPointerMove={onChromePointerMove}
-        onPointerUp={onChromePointerUp}
-        onPointerCancel={onChromePointerUp}
-      >
-        <div className="web-pill">
-          <div className="web-progress" data-progress={progress} aria-hidden="true"><span /></div>
-          <button ref={closeRef} className="web-pill-button" aria-label="Close browser" onClick={() => requestClose()}><X size={20} /></button>
-          <span className="web-address">{secure ? <Lock size={13} aria-label="Secure" /> : <Globe size={13} aria-hidden="true" />}<span className="web-domain">{site || "Hacx"}</span></span>
-          <button className={`web-pill-button${readerMode ? " is-active" : ""}`} aria-label="Reader view" aria-pressed={readerMode} onClick={toggleReader}><FileText size={19} /></button>
-          <div className="web-menu-wrap" ref={menuRef}>
-            <button className="web-pill-button" aria-label="Share or open in browser" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(value => !value)}><Share size={19} /></button>
-            {menu && <div className="web-menu" role="menu" aria-label="Browser options">
-              <a role="menuitem" href={target} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}><ExternalLink size={16} />Open in browser</a>
-              <button role="menuitem" onClick={() => void copyLink()}><Link2 size={16} />Copy link</button>
-              {canShare && <button role="menuitem" onClick={() => void share()}><Share2 size={16} />Share</button>}
-            </div>}
-          </div>
-        </div>
-        <div className="web-post">
-          <div className="web-post-head">
-            <Avatar name={item.by || "hn"} size={36} />
-            <span className="web-post-author"><strong>{item.by || "Hacker News"}</strong><span>@{item.by || "hn"}</span></span>
-            <button className="web-post-pill" onClick={() => openPost(state.id)}>Discuss</button>
-          </div>
-          <p className="web-post-text">{title}</p>
-          <div className="web-post-actions">
-            <button className="web-discussion" aria-label="HN discussion" onClick={() => openPost(state.id)}><MessageCircle size={17} /><span>{item.descendants ?? item.kids?.length ?? 0}</span></button>
-            <span className="web-post-stat"><ArrowBigUp size={18} /><span>{item.score ?? 0}</span></span>
-            <button className={`web-post-stat${isSaved ? " is-active" : ""}`} aria-label={isSaved ? "Remove bookmark" : "Bookmark"} aria-pressed={isSaved} onClick={() => bookmark(item)}><Bookmark size={17} /></button>
-          </div>
-        </div>
+      <div className="article-toprow">
+        <button ref={closeRef} className="article-back" data-back aria-label="Close browser" onClick={() => requestClose()}><ArrowLeft size={20} /></button>
       </div>
+      <ArticleBar id={state.id} item={item} onOpenPost={() => openPost(state.id)} sourceUrl={target} />
     </section>
   </div>, document.body);
 }

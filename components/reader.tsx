@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowBigUp, ArrowLeft, Bookmark, ExternalLink, MessageCircle, MoreVertical, Share, UserPlus } from "lucide-react";
-import { api, read } from "@/lib/client";
+import { api, prefetchDiscussion, read } from "@/lib/client";
 import type { Item } from "@/lib/hn";
 import type { ArticleData } from "@/lib/link-preview";
 import { useApp } from "@/components/app-context";
@@ -34,8 +34,8 @@ export function FollowPill({ name }: { name: string }) {
  * Round 19b: the native X-style Article view (x-vid-a). A plain top row with
  * the back arrow (no cover banner), a big title,
  * an author/site row, the sanitized body, and the row again at the end. The
- * Reader screen adds the sticky engagement bar; the in-app browser's reader
- * toggle renders the same view inside its sheet.
+ * Reader screen adds the sticky engagement bar; the in-app browser reuses
+ * the same bottom bar so both surfaces stay unified.
  */
 export function ArticleView({
   id,
@@ -107,30 +107,37 @@ function BarButton({ label, onClick, children, active }: { label: string; onClic
   return <button className={`article-bar-button${active ? " is-active" : ""}`} aria-label={label} aria-pressed={active} onClick={onClick}>{children}</button>;
 }
 
-export function Reader({ id }: { id: number }) {
-  const { goBack, nav, saved, bookmark, vote, votes, notice } = useApp();
-  const [item, setItem] = useState<Item>();
-  useEffect(() => {
-    let active = true;
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
-    return () => { active = false; };
-  }, [id]);
+/**
+ * X-style bottom sheet shared by the native Article view and the in-app
+ * browser: a grab handle (swipe up or tap opens the post), the poster's row
+ * with a Follow pill, then the engagement counts. r21: the sheet tracks the
+ * finger 1:1 (with resistance), opens the post past 40px or on an upward
+ * flick, and springs back otherwise.
+ */
+export function ArticleBar({
+  id,
+  item,
+  onOpenPost,
+  sourceUrl,
+}: {
+  id: number;
+  item?: Item;
+  onOpenPost: () => void;
+  sourceUrl?: string;
+}) {
+  const { saved, bookmark, vote, votes, notice } = useApp();
   const isSaved = saved.some(s => s.kind === "bookmark" && s.target === String(id));
   const liked = !!votes[id]?.liked;
   const score = votes[id]?.score ?? item?.score ?? 0;
   const share = async () => {
-    const url = item?.url || `https://news.ycombinator.com/item?id=${id}`;
+    const url = sourceUrl || item?.url || `https://news.ycombinator.com/item?id=${id}`;
     try {
       if (navigator.share) await navigator.share({ title: item?.title, url });
       else { await navigator.clipboard.writeText(url); notice("Link copied"); }
     } catch { /* A dismissed share sheet is not an error. */ }
   };
   const by = item?.by || "";
-  const openPost = () => nav({ screen: "post", id });
-  // X's bottom sheet: a grab handle (swipe up or tap opens the post), the
-  // poster's row with a Follow pill, then the engagement counts.
-  // r21: the sheet tracks the finger 1:1 (with resistance), opens the post past
-  // 40px or on an upward flick, and springs back otherwise.
+  const original = sourceUrl || item?.url || `https://news.ycombinator.com/item?id=${id}`;
   const swipe = useRef<{ y: number; t: number; dy: number; v: number; id: number } | null>(null);
   const bar = useRef<HTMLElement | null>(null);
   const settle = (el: HTMLElement) => {
@@ -138,41 +145,53 @@ export function Reader({ id }: { id: number }) {
     el.style.transform = "";
     window.setTimeout(() => { el.style.transition = ""; }, 340);
   };
+  return <nav className="article-bar" aria-label="Article actions" ref={bar}
+    onPointerDown={e => { swipe.current = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0, id: e.pointerId }; }}
+    onPointerMove={e => {
+      const s = swipe.current; const el = bar.current;
+      if (!s || !el || s.id !== e.pointerId) return;
+      const dy = s.y - e.clientY; const dt = Math.max(1, e.timeStamp - s.t);
+      s.v = (dy - s.dy) / dt; s.dy = dy; s.t = e.timeStamp;
+      if (Math.abs(dy) < 4) return;
+      if (!el.hasPointerCapture(e.pointerId)) { try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } }
+      el.style.transition = "none";
+      const up = dy > 0 ? dy * 0.6 : -Math.min(24, -dy * 0.25);
+      el.style.transform = `translateY(${-up}px)`;
+    }}
+    onPointerUp={e => {
+      const s = swipe.current; const el = bar.current; swipe.current = null;
+      if (!s || !el) return;
+      if (s.dy > 40 || (s.dy > 12 && s.v > 0.3)) onOpenPost();
+      else if (Math.abs(s.dy) >= 4) settle(el);
+    }}
+    onPointerCancel={() => { swipe.current = null; if (bar.current) settle(bar.current); }}>
+    <button className="article-bar-handle" aria-label="Open post" onClick={onOpenPost}><span /></button>
+    <div className="article-bar-author">
+      <Avatar name={by || "hn"} size={48} />
+      <span className="article-byline-text"><strong>{by}</strong><span>{by && `@${by}`}</span></span>
+      {by && <FollowPill name={by} />}
+      <a className="article-bar-more" href={original} target="_blank" rel="noopener noreferrer" aria-label="Open original"><MoreVertical size={18} /></a>
+    </div>
+    <div className="article-bar-actions">
+    <BarButton label="Replies" onClick={onOpenPost}><MessageCircle size={19} /><span>{item?.descendants ?? 0}</span></BarButton>
+    <BarButton label={liked ? "Remove upvote" : "Upvote"} active={liked} onClick={() => { if (item) void vote(item, liked); }}><ArrowBigUp size={20} /><span>{score}</span></BarButton>
+    <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={19} /></BarButton>
+    <BarButton label="Share" onClick={() => void share()}><Share size={19} /></BarButton>
+    </div>
+  </nav>;
+}
+
+export function Reader({ id }: { id: number }) {
+  const { goBack, nav } = useApp();
+  const [item, setItem] = useState<Item>();
+  useEffect(() => {
+    prefetchDiscussion(id);
+    let active = true;
+    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
+    return () => { active = false; };
+  }, [id]);
   return <section className="reader-screen x-article" aria-label="Article">
     <ArticleView id={id} onBack={() => goBack({ screen: "post", id })} backLabel="Back to post" />
-    <nav className="article-bar" aria-label="Article actions" ref={bar}
-      onPointerDown={e => { swipe.current = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0, id: e.pointerId }; }}
-      onPointerMove={e => {
-        const s = swipe.current; const el = bar.current;
-        if (!s || !el || s.id !== e.pointerId) return;
-        const dy = s.y - e.clientY; const dt = Math.max(1, e.timeStamp - s.t);
-        s.v = (dy - s.dy) / dt; s.dy = dy; s.t = e.timeStamp;
-        if (Math.abs(dy) < 4) return;
-        if (!el.hasPointerCapture(e.pointerId)) { try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } }
-        el.style.transition = "none";
-        const up = dy > 0 ? dy * 0.6 : -Math.min(24, -dy * 0.25);
-        el.style.transform = `translateY(${-up}px)`;
-      }}
-      onPointerUp={e => {
-        const s = swipe.current; const el = bar.current; swipe.current = null;
-        if (!s || !el) return;
-        if (s.dy > 40 || (s.dy > 12 && s.v > 0.3)) openPost();
-        else if (Math.abs(s.dy) >= 4) settle(el);
-      }}
-      onPointerCancel={() => { swipe.current = null; if (bar.current) settle(bar.current); }}>
-      <button className="article-bar-handle" aria-label="Open post" onClick={openPost}><span /></button>
-      <div className="article-bar-author">
-        <Avatar name={by || "hn"} size={48} />
-        <span className="article-byline-text"><strong>{by}</strong><span>{by && `@${by}`}</span></span>
-        {by && <FollowPill name={by} />}
-        <a className="article-bar-more" href={item?.url || `https://news.ycombinator.com/item?id=${id}`} target="_blank" rel="noopener noreferrer" aria-label="Open original"><MoreVertical size={18} /></a>
-      </div>
-      <div className="article-bar-actions">
-      <BarButton label="Replies" onClick={openPost}><MessageCircle size={19} /><span>{item?.descendants ?? 0}</span></BarButton>
-      <BarButton label={liked ? "Remove upvote" : "Upvote"} active={liked} onClick={() => { if (item) void vote(item, liked); }}><ArrowBigUp size={20} /><span>{score}</span></BarButton>
-      <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={19} /></BarButton>
-      <BarButton label="Share" onClick={() => void share()}><Share size={19} /></BarButton>
-      </div>
-    </nav>
+    <ArticleBar id={id} item={item} onOpenPost={() => nav({ screen: "post", id })} sourceUrl={item?.url} />
   </section>;
 }

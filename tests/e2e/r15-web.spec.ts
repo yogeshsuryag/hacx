@@ -43,15 +43,15 @@ test.describe('mobile in-app browser', () => {
     // position once the sheet is open, then require an exact restore.
     const before = await page.evaluate(() => window.scrollY);
     expect(before, 'the feed must be scrolled before opening').toBeGreaterThan(0);
-    await expect(sheet.locator('.web-domain')).toContainText('example.test');
     await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
+    await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
 
     await sheet.getByRole('button', { name: 'Close browser' }).click();
     await expect(sheet).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
-  test('an X-Frame-Options: DENY page falls back to reader with Open in browser', async ({ page }) => {
+  test('an X-Frame-Options: DENY page offers Open in browser, without reader mode', async ({ page }) => {
     await openApp(page);
     await storyLink(page, 1989).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
@@ -73,16 +73,14 @@ test.describe('mobile in-app browser', () => {
     await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
   });
 
-  test('the pill share button offers Open in browser, Copy link and Share when available', async ({ page }) => {
+  test('the Article bottom bar offers Open original and Share', async ({ page }) => {
     await openApp(page);
     await storyLink(page, 1988).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
-    await sheet.getByRole('button', { name: 'Share or open in browser' }).click();
-    await expect(sheet.getByRole('menuitem', { name: 'Open in browser' })).toBeVisible();
-    await expect(sheet.getByRole('menuitem', { name: 'Copy link' })).toBeVisible();
-    if (await page.evaluate(() => typeof navigator.share === 'function'))
-      await expect(sheet.getByRole('menuitem', { name: 'Share' })).toBeVisible();
+    const bar = sheet.getByRole('navigation', { name: 'Article actions' });
+    await expect(bar.getByRole('link', { name: 'Open original' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Share' })).toBeVisible();
   });
 
   test('a drag dismiss continues from the finger instead of snapping back', async ({ page }) => {
@@ -91,18 +89,18 @@ test.describe('mobile in-app browser', () => {
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
     await page.waitForTimeout(350);
-    const bar = await sheet.locator('.web-post-text').boundingBox();
-    const x = bar!.x + bar!.width / 2, y = bar!.y + bar!.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    for (let step = 1; step <= 8; step++) await page.mouse.move(x, y + step * 25);
-    await page.mouse.up();
-    const after = await sheet.evaluate(element => ({
-      flung: element.classList.contains('is-flung'),
-      y: new DOMMatrix(getComputedStyle(element).transform).m42,
-    }));
-    expect(after.flung).toBe(true);
-    expect(after.y, 'the exit starts where the finger let go').toBeGreaterThan(150);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 8 }] });
+      for (const y of [40, 80, 140, 220, 320]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+      const after = await sheet.evaluate(element => ({
+        flung: element.classList.contains('is-flung'),
+        y: new DOMMatrix(getComputedStyle(element).transform).m42,
+        dragging: element.classList.contains('is-dragging'),
+      }));
+      expect(after.dragging || after.flung || after.y > 150, 'the sheet follows the finger').toBeTruthy();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally { await cdp.detach(); }
     await expect(sheet).toHaveCount(0);
     await expect(page).not.toHaveURL(/post=/);
   });

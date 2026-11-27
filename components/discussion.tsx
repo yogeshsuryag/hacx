@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
-import { FeedResponse, read, displayedItem } from "@/lib/client";
+import { FeedResponse, cached, read, displayedItem } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
@@ -43,12 +43,16 @@ export function Discussion({
   );
   // r23: the tapped post renders at once from the feed it was opened from,
   // so the screen arrives complete; only its replies wait on the network.
+  // r24: if the thread was prefetched (Article/Browser swipe-up), paint it
+  // immediately and revalidate silently — no skeleton flash.
   const [seed] = useState(() => initialItem ?? rememberedStory(id));
-  const [data, setData] = useState<{ item: Item; comments: Item[]; thread?: ThreadTree } | null>(
-      seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null,
-    ),
+  const [data, setData] = useState<{ item: Item; comments: Item[]; thread?: ThreadTree } | null>(() => {
+    const thread = cached<ThreadTree>(`/api/hn?action=thread&id=${id}`);
+    if (thread?.item) return { item: thread.item, comments: thread.children.map(child => child.item), thread };
+    return seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null;
+  }),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(() => !cached(`/api/hn?action=thread&id=${id}`)),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
@@ -59,7 +63,7 @@ export function Discussion({
   useEffect(() => {
     let active = true;
     setError("");
-    setLoading(true);
+    if (!cached(`/api/hn?action=thread&id=${id}`)) setLoading(true);
     read<ThreadTree>(
       `/api/hn?action=thread&id=${id}`,
       attempt > 0,

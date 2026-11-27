@@ -281,3 +281,28 @@
 @media (max-width: 600px) {
   .web-grab { display: block; position: absolute; z-index: 3; top: 0; left: 0; right: 0; height: calc(18px + env(safe-area-inset-top)); touch-action: none; }
 }
+
+/* Round 24: the in-app browser uses the same Article chrome (round back
+   button + X-style bottom bar). Those controls are position:fixed in the
+   Article view; inside the sheet they must be absolute so they travel with
+   a drag-to-dismiss. */
+.web-sheet .article-toprow {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 31;
+}
+.web-sheet .article-toprow::before { position: absolute; }
+.web-sheet .article-toprow > .article-back {
+  position: absolute;
+  pointer-events: auto;
+}
+.web-sheet .article-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+/* The iframe is full-height behind the floating back button and bar. */
+.web-offer { padding-bottom: calc(24px + 148px + env(safe-area-inset-bottom)); }

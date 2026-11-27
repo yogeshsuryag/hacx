@@ -109,6 +109,18 @@ export async function api<T>(
   return data;
 }
 
+/** A cached GET already in memory, including a stale one, for instant paints. */
+export function cached<T>(url: string): T | undefined {
+  const hit = memory.get(url);
+  return hit ? hit.data as T : undefined;
+}
+
+/** Warm the discussion thread so swipe-up / open-post can render without a loading flash. */
+export function prefetchDiscussion(id: number) {
+  if (!Number.isSafeInteger(id) || id < 1) return;
+  void read(`/api/hn?action=thread&id=${id}`).catch(() => {});
+}
+
 export async function read<T>(url: string, force = false): Promise<T> {
   const revision = invalidated.get(url);
   force ||= revision !== undefined;

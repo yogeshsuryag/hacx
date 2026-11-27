@@ -97,7 +97,8 @@ export function ScreenCache({
     const animating = Boolean(outgoing) && outgoing === key;
     // r23: a screen showing beneath a post that is opening, open (swipe-back
     // reveals it), or closing.
-    const underlay = !active && (outgoing === key || previous) && (screenKey(view).startsWith("post:") || Boolean(outgoing?.startsWith("post:")));
+    const detail = (key: string | null | undefined) => !!key && (key.startsWith("post:") || key.startsWith("reader:"));
+    const underlay = !active && (outgoing === key || previous) && (detail(screenKey(view)) || detail(outgoing));
     return (
       <div key={key} data-screen={key} data-direction={direction.current} data-active={active} data-outgoing={outgoing === key} data-previous={previous} data-from={active ? fromKey ?? undefined : undefined} data-animating={animating} aria-hidden={!active} inert={!active} hidden={!active && outgoing !== key && !previous} className="screen-motion">
         {children(screen, active, underlay)}

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Round 19c: X's in-app browser (x-vid-b) for every non-article link.
+// Round 24: the in-app browser uses the same Article chrome (round back
+// button + X-style bottom bar) and no longer has a reading-mode toggle.
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 async function openSheet(page: Page, id: number) {
@@ -12,64 +13,49 @@ async function openSheet(page: Page, id: number) {
   await expect(sheet).toBeVisible();
   return sheet;
 }
-const longArticle = { title: 'A long page', author: '', url: 'https://example.test/story', site: 'example.test', content: Array.from({ length: 40 }, (_, i) => `<p>Reader paragraph ${i} with enough words to scroll the sheet a good way down.</p>`).join('') };
 
-test('no top bar; a floating pill (close, padlock domain, reader, share) with a blue progress line, and the post overlay', async ({ page }) => {
+test('Article chrome: round back button, X-style bottom bar, no reader toggle or old pill', async ({ page }) => {
   const sheet = await openSheet(page, 1988);
-  await expect(sheet.locator('.web-topbar')).toHaveCount(0);
+  await expect(sheet.locator('.web-topbar, .web-pill, .web-post')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
   await expect.poll(async () => Math.round((await sheet.locator('.web-content').boundingBox())!.y)).toBe(0);
-  const pill = sheet.locator('.web-pill');
-  await expect(pill.getByRole('button', { name: 'Close browser' })).toBeVisible();
-  await expect(pill.locator('.web-address')).toContainText('example.test');
-  await expect(pill.getByRole('button', { name: 'Reader view' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(pill.getByRole('button', { name: 'Share or open in browser' })).toBeVisible();
-  expect(await pill.locator('.web-progress > span').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(29, 155, 240)');
-  const pillBox = (await pill.boundingBox())!, post = sheet.locator('.web-post'), postBox = (await post.boundingBox())!;
-  expect(pillBox.y + pillBox.height).toBeLessThanOrEqual(postBox.y);
-  expect(postBox.y + postBox.height).toBeGreaterThan(880);
-  await expect(post).toContainText('fixture');
-  await expect(post).toContainText('Frameable fixture article');
-  await expect(post.getByRole('button', { name: 'HN discussion' })).toContainText('3');
-  await post.getByRole('button', { name: 'Discuss', exact: true }).click();
+  const back = sheet.getByRole('button', { name: 'Close browser' });
+  await expect(back).toBeVisible();
+  const backBox = (await back.boundingBox())!;
+  expect(backBox.x).toBeLessThan(40);
+  expect(Math.round(backBox.width)).toBe(36);
+  expect(Math.round(backBox.height)).toBe(36);
+  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Open post' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: /^Follow / })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Replies' })).toContainText('3');
+  await expect(bar.getByRole('link', { name: 'Open original' })).toBeVisible();
+  const barBox = (await bar.boundingBox())!;
+  expect(Math.round(barBox.y + barBox.height)).toBe(915);
+  await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
+  await page.screenshot({ path: '/workspace/hacx-r24/shots/browser-chrome.png', animations: 'disabled' });
+  await bar.getByRole('button', { name: 'Open post' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });
 
-test('the reader toggle swaps in the Article view and back to the page', async ({ page }) => {
-  await page.route(url => url.pathname === '/api/reader', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(longArticle) }));
-  const sheet = await openSheet(page, 1988);
-  await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
-  const toggle = sheet.getByRole('button', { name: 'Reader view' });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(sheet.locator('iframe')).toHaveCount(0);
-  await expect(sheet.locator('.article-view h1')).toHaveText('A long page');
-  await toggle.click();
-  await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
-});
-
-test('scrolling down slides the pill and post overlay off the bottom; scrolling up brings them straight back', async ({ page }) => {
-  await page.route(url => url.pathname === '/api/reader', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(longArticle) }));
+test('an unframeable page shows Open in browser, not a reader fallback', async ({ page }) => {
   const sheet = await openSheet(page, 1989);
-  await expect(sheet.locator('.article-view h1')).toHaveText('A long page');
-  const chrome = sheet.locator('.web-chrome');
-  const scroll = (dy: number) => sheet.locator('.web-content').evaluate((el, d) => el.scrollBy(0, d), dy);
-  for (let i = 0; i < 4; i++) { await scroll(120); await page.waitForTimeout(40); }
-  await expect(chrome).toHaveClass(/is-hidden/);
-  await expect.poll(async () => (await sheet.locator('.web-pill').boundingBox())!.y).toBeGreaterThan(915);
-  await scroll(-60);
-  await expect(chrome).not.toHaveClass(/is-hidden/);
+  await expect(sheet.locator('iframe, .article-view')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
+  await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
+  await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
 });
 
 test('drag down dismisses: the sheet scales down with rounded corners, the backdrop fades, release slides it off', async ({ page }) => {
-  await page.route(url => url.pathname === '/api/reader', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(longArticle) }));
   const sheet = await openSheet(page, 1989);
-  await expect(sheet.locator('.article-view h1')).toHaveText('A long page');
+  await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
   await page.waitForTimeout(350);
   const cdp = await page.context().newCDPSession(page);
   try {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 300 }] });
-    for (const y of [330, 380, 440, 500]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 8 }] });
+    for (const y of [40, 80, 140, 220, 320]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
     const mid = await sheet.evaluate(el => {
       const m = new DOMMatrix(getComputedStyle(el).transform);
       return { scale: m.a, y: m.f, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius), drag: Number(getComputedStyle(el.parentElement!).getPropertyValue('--web-drag')) };

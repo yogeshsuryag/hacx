@@ -59,6 +59,49 @@ function meta(html: string) {
 
 const publicImage = (href: string) => href.startsWith("https://") && !!safeReaderURL(href);
 
+const COVER_KEYS = ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src", "twitter:image:url"];
+
+function linkHref(html: string, rels: string[]) {
+  const want = new Set(rels);
+  let fallback: string | undefined;
+  let bestSize = 0;
+  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+    const a = attributes(tag), rel = (a.rel || "").toLowerCase(), href = a.href;
+    if (!href || !want.has(rel)) continue;
+    if (rel === "image_src") return href;
+    const sizes = Math.max(0, ...((a.sizes || "").match(/\d+/g) || []).map(Number));
+    if (rel.startsWith("apple-touch-icon")) return href;
+    if (sizes >= 128 && sizes > bestSize) { bestSize = sizes; fallback = href; }
+    else if (!fallback && /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(href)) fallback = href;
+  }
+  return fallback;
+}
+
+/** Resolve a cover URL against the page, upgrading http:// and // to https. */
+export function resolveCover(raw: string, base: string, allowImage: (href: string) => boolean = publicImage): string | undefined {
+  try {
+    const resolved = new URL(raw, base);
+    const candidates = [resolved.href];
+    if (resolved.protocol === "http:") {
+      const upgraded = new URL(resolved.href);
+      upgraded.protocol = "https:";
+      candidates.unshift(upgraded.href);
+    }
+    for (const href of candidates) if (allowImage(href)) return href;
+  } catch { /* bad image URL */ }
+}
+
+function coverImage(html: string, m: Record<string, string>, base: string, allowImage: (href: string) => boolean) {
+  for (const key of COVER_KEYS) {
+    if (m[key]) {
+      const href = resolveCover(m[key], base, allowImage);
+      if (href) return href;
+    }
+  }
+  const linked = linkHref(html, ["image_src", "apple-touch-icon", "apple-touch-icon-precomposed", "icon", "shortcut icon"]);
+  return linked ? resolveCover(linked, base, allowImage) : undefined;
+}
+
 /** Parses an already-fetched page. `allowImage` decides which cover URLs pass. */
 export function readLink(html: string, url: string, allowImage: (href: string) => boolean = publicImage, base = url): LinkResult {
   const m = meta(html);
@@ -67,14 +110,7 @@ export function readLink(html: string, url: string, allowImage: (href: string) =
   const words = extracted.content ? wordCount(extracted.content) : 0;
   const blocks = (extracted.content.match(/<(p|h[1-4]|blockquote|pre|figure)>/g) || []).length;
   const kind = classifyLink({ url, words, blocks, ogType: m["og:type"] });
-  let image: string | undefined;
-  const rawImage = m["og:image"] || m["og:image:url"] || m["twitter:image"];
-  if (rawImage) {
-    try {
-      const resolved = new URL(rawImage, base).href;
-      if (allowImage(resolved)) image = resolved;
-    } catch { /* bad image URL: domain-only card */ }
-  }
+  const image = coverImage(html, m, base, allowImage);
   const title = plain(m["og:title"] || m["twitter:title"] || extracted.title).slice(0, 300) || undefined;
   const description = plain(m["og:description"] || m.description || m["twitter:description"] || "").slice(0, 300) || undefined;
   const preview: LinkPreview = { kind, url, site: host, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), ...(words ? { words } : {}) };
@@ -110,7 +146,7 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       cache.set(id, { value, expires: Date.now() + ttl });
       return value;
     };
-    const persisted = await store?.get<LinkResult>(id, "link");
+    const persisted = await store?.get<LinkResult>(id, "link-v2");
     if (persisted?.preview) return remember(persisted, LINK_TTL_MS);
     let result: LinkResult;
     try {
@@ -134,7 +170,7 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       result = { preview: { kind: "link", url: source, site: site(source) }, transient: true };
       return remember(result, TRANSIENT_TTL_MS);
     }
-    await store?.put(id, "link", result, LINK_TTL_MS);
+    await store?.put(id, "link-v2", result, LINK_TTL_MS);
     return remember(result, LINK_TTL_MS);
   })().finally(() => inFlight.delete(id));
   inFlight.set(id, run);
