@@ -24,12 +24,15 @@ export function Discussion({
   initialItem,
   active = true,
   embedded = false,
+  showDock = false,
 }: {
   id: number;
   initialItem?: Item;
   active?: boolean;
   /** Rendered inside a post sheet: no page header or fixed reply dock. */
   embedded?: boolean;
+  /** Show the "Post your reply" dock even when embedded (expanded sheet). */
+  showDock?: boolean;
 }) {
   const { nav, goBack, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
@@ -299,7 +302,7 @@ export function Discussion({
           )}
         </div>
       )}
-      {data && !item?.deleted && !embedded && (inlineReply ? (
+      {data && !item?.deleted && (!embedded || showDock) && (inlineReply ? (
         <div className="detail-reply-inline" ref={inlineHostRef}><Compose config={{ item }} close={() => setInlineReply(false)} inline /></div>
       ) : (
         <div className="detail-reply-dock">

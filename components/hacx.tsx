@@ -1016,12 +1016,6 @@ export default function Hacx({
     history.back();
     setWebSheet(null);
   }, []);
-  const openWebPost = useCallback((id: number) => {
-    // Replace the sheet's history entry with the post (do not pop then push)
-    // so Android / in-app back goes straight to Home, not to a blank sheet.
-    setWebSheet(null);
-    nav({ screen: "post", id }, { replace: true, motion: "none" });
-  }, [nav]);
   useEffect(() => {
     if (!ready) return;
     saveLocal("hacx-preferences", prefs);
@@ -1680,7 +1674,7 @@ export default function Hacx({
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />
       )}{" "}
-      {webSheet && <WebSheet state={webSheet} close={closeWeb} openPost={openWebPost} />}
+      {webSheet && <WebSheet state={webSheet} close={closeWeb} />}
       {installHelp && (
         <Dialog close={() => setInstallHelp(false)} label="Install Hacx">
           <div className="install-help">

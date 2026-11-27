@@ -1,3 +1,48 @@
+/* Round 28: in-place post sheet over a live article/browser, with scrim + top bar. */
+.post-sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  pointer-events: none;
+}
+.x-article { position: relative; min-height: 100dvh; }
+.x-article > .post-sheet-layer { position: absolute; }
+.post-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #000;
+  pointer-events: none;
+}
+.post-sheet-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: calc(52px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 8px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #e7e9ea;
+  pointer-events: none;
+}
+.post-sheet-topbar strong {
+  font-size: 18px;
+  font-weight: 700;
+}
+.post-sheet-back {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #e7e9ea;
+  background: none;
+  border: 0;
+  pointer-events: none;
+}
+.post-sheet-topbar.is-on .post-sheet-back { pointer-events: auto; }
 /* Round 27: full-height post sheet (peek / collapse / slide up to Post)
    and the floating browser island bar. */
 .post-sheet {
@@ -13,7 +58,6 @@
   will-change: transform;
   background: transparent;
 }
-.x-article > .post-sheet { position: fixed; }
 .post-sheet > * { pointer-events: auto; }
 .post-sheet > .article-bar,
 .web-sheet .post-sheet > .article-bar,
@@ -58,9 +102,26 @@
   background: #000;
   color: #e7e9ea;
 }
-.post-sheet[data-y="0"] .post-sheet-thread,
-.post-sheet.is-open .post-sheet-thread { overflow: auto; }
-.post-sheet .x-detail.is-embedded { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; padding-bottom: 24px; }
+.post-sheet[data-peek="open"] .post-sheet-thread { overflow: auto; }
+.post-sheet .x-detail.is-embedded { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; padding-bottom: 88px; }
+.post-sheet .detail-reply-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  width: 100%;
+  padding: 0 16px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, #000 18px);
+}
+.post-sheet:not([data-peek="open"]) .detail-reply-dock { display: none; }
+.post-sheet > .article-bar,
+.post-sheet {
+  transition: border-radius 200ms var(--ease-out, cubic-bezier(.23, 1, .32, 1));
+}
+.post-sheet[data-locked="true"] > .article-bar {
+  border-radius: 0;
+}
 
 /* Browser island: close, domain+menu, reload — sits just above the peek. */
 .browser-island {
@@ -75,10 +136,15 @@
   gap: 10px;
   padding: 0 16px;
   pointer-events: none;
+  opacity: calc(1 - var(--post-progress, 0));
   transition: transform 220ms var(--ease-out), opacity 180ms var(--ease-out);
 }
 .browser-island > *,
 .browser-island .browser-island-center { pointer-events: auto; }
+.browser-island:not(.is-hidden) { pointer-events: none; }
+.web-sheet { --post-progress: 0; }
+.post-sheet-layer { pointer-events: none; }
+.post-sheet-layer > .post-sheet { pointer-events: none; }
 .browser-island.is-hidden {
   transform: translate3d(0, calc(100% + 16px), 0);
   opacity: 0;

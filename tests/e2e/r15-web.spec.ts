@@ -56,7 +56,7 @@ test.describe('mobile in-app browser', () => {
     await storyLink(page, 1989).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator('iframe')).toHaveCount(0);
+    await expect(sheet.locator('iframe')).toHaveAttribute('src', /\/api\/proxy\?url=/, { timeout: 15000 });
     await sheet.locator('.browser-island-pill').click();
     await expect(sheet.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
   });

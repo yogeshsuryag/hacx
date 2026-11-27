@@ -37,16 +37,15 @@ test('Article chrome: round back button, X-style bottom bar, no reader toggle or
   await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
   await page.screenshot({ path: '/workspace/hacx-r24/shots/browser-chrome.png', animations: 'disabled' });
   await bar.getByRole('button', { name: 'Open post' }).click();
-  await expect(page).toHaveURL(/post=1988/, { timeout: 8000 });
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
+  await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
+  await expect(sheet.locator('.post-sheet .story-detail, .post-sheet .story-title').first()).toBeVisible();
+  await expect(sheet).toBeVisible();
 });
 
 test('an unframeable page renders the article in the sheet, with Open in browser and no reader toggle', async ({ page }) => {
   const sheet = await openSheet(page, 1989);
-  await expect(sheet.locator('iframe')).toHaveCount(0);
+  await expect(sheet.locator('iframe')).toHaveAttribute('src', /\/api\/proxy\?url=/, { timeout: 15000 });
   await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
-  await expect(sheet.locator('.article-view .reader-article h1')).toBeVisible({ timeout: 15000 });
   await sheet.locator('.browser-island-pill').click();
   await expect(sheet.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
   await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();

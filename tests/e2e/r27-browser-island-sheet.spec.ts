@@ -135,8 +135,9 @@ test('sliding the sheet up reveals already-loaded replies, then commits the Post
   const bar = article.getByRole('navigation', { name: 'Article actions' });
   const box = (await bar.boundingBox())!;
   await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)], { steps: 16 });
-  await expect(page).toHaveURL(/post=1987/, { timeout: 8000 });
-  const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
-  await expect(detail.locator('.story-title').first()).toHaveText('Long read fixture essay', { timeout: 5000 });
-  await expect(detail.locator('.reply-skeleton, [aria-label="Loading this discussion"]')).toHaveCount(0);
+  await expect(article.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
+  await expect(article.locator('.reader-article h1')).toBeVisible();
+  await expect(article.locator('.post-sheet .story-title').first()).toHaveText('Long read fixture essay', { timeout: 5000 });
+  await expect(article.locator('.post-sheet .reply-skeleton, .post-sheet [aria-label="Loading this discussion"]')).toHaveCount(0);
+  expect(page.url()).toMatch(/article=1987/);
 });

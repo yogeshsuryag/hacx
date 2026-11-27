@@ -14,7 +14,7 @@ export function contentSecurityPolicy(dev = false) {
     `img-src 'self' data: blob: https:${http}`,
     "font-src 'self' data:",
     `connect-src 'self'${dev ? " ws: wss:" : ""}`,
-    `frame-src https:${http}`,
+    `frame-src 'self' https:${http}`,
     "media-src 'self' data: blob:",
     "worker-src 'self'",
     "manifest-src 'self'",
@@ -39,9 +39,22 @@ export function securityHeaders(dev = false): Record<string, string> {
   };
 }
 
-/** Add the headers, copying the response first if its headers are immutable. */
-export function withSecurityHeaders(response: Response, dev = false): Response {
-  const headers = securityHeaders(dev);
+/**
+ * Proxied documents must be frameable by Hacx itself, and must not inherit
+ * the app's lock-down CSP (that would block the site's own scripts, images,
+ * and fonts). Only framing and nosniff are forced here.
+ */
+export function proxySecurityHeaders(): Record<string, string> {
+  return {
+    "Content-Security-Policy": "frame-ancestors 'self'",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": PERMISSIONS_POLICY,
+  };
+}
+
+function applyHeaders(response: Response, headers: Record<string, string>): Response {
   try {
     for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
     return response;
@@ -50,4 +63,10 @@ export function withSecurityHeaders(response: Response, dev = false): Response {
     for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
     return copy;
   }
+}
+
+/** Add the headers, copying the response first if its headers are immutable. */
+export function withSecurityHeaders(response: Response, dev = false, request?: Request): Response {
+  const proxy = request ? new URL(request.url).pathname === "/api/proxy" : false;
+  return applyHeaders(response, proxy ? proxySecurityHeaders() : securityHeaders(dev));
 }

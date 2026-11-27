@@ -12,14 +12,15 @@ type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?
 
 type Drag = { id: number; y: number; dy: number; moved: boolean; samples: { y: number; t: number }[] };
 
+const DIRECT_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox";
+const PROXY_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox";
+
 export function WebSheet({
   state,
   close,
-  openPost,
 }: {
   state: WebSheetState;
   close: () => void;
-  openPost: (id: number) => void;
 }) {
   const [frame, setFrame] = useState<FrameInfo>();
   const [item, setItem] = useState<Item>(state.item);
@@ -27,6 +28,8 @@ export function WebSheet({
   const [reloadKey, setReloadKey] = useState(0);
   const [islandHidden, setIslandHidden] = useState(false);
   const [peek, setPeek] = useState<PostPeek>("expanded");
+  const [progress, setProgress] = useState(0);
+  const [proxyFailed, setProxyFailed] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hideTimer = useRef<number | null>(null);
   const [timedOut, setTimedOut] = useState(false);
@@ -88,6 +91,7 @@ export function WebSheet({
     setFrame(undefined);
     setLoaded(false);
     setTimedOut(false);
+    setProxyFailed(false);
     void api<FrameInfo>(`/api/frame?id=${state.id}`)
       .then(value => { if (active) setFrame(value); })
       .catch(reason => { if (active) setFrame({ error: reason instanceof Error ? reason.message : "This page could not be checked." }); });
@@ -98,7 +102,7 @@ export function WebSheet({
   }, [state.id]);
 
   useEffect(() => {
-    if (!frame?.frameable || !frame.finalUrl || loaded) return;
+    if ((!frame?.frameable && !target) || loaded) return;
     const timer = window.setTimeout(() => setTimedOut(true), 10000);
     return () => window.clearTimeout(timer);
   }, [frame, loaded]);
@@ -188,10 +192,10 @@ export function WebSheet({
   };
   const onChromePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => endDrag(event.pointerId);
 
-  const iframe = frame?.frameable && frame.finalUrl && !(timedOut && !loaded);
-  // Most real sites send X-Frame-Options or frame-ancestors and cannot be
-  // iframed. Show the article in the sheet (no reading-mode toggle) so the
-  // browser view is never just an empty "can't be shown here" wall.
+  const direct = !!(frame?.frameable && frame.finalUrl && !(timedOut && !loaded));
+  const proxySrc = target ? `/api/proxy?url=${encodeURIComponent(target)}` : "";
+  const useProxy = !!frame && !direct && !proxyFailed && !!target && !(timedOut && !loaded);
+  const iframe = direct || useProxy;
   const showArticle = !!frame && !iframe;
 
   return createPortal(<div className="web-sheet-layer">
@@ -207,13 +211,14 @@ export function WebSheet({
       <div className="web-content" onScroll={() => { if (peek === "collapsed") setIslandHidden(true); }}>
         {iframe ? <iframe
           ref={iframeRef}
-          key={`${frame.finalUrl}:${reloadKey}`}
+          key={`${direct ? frame!.finalUrl : proxySrc}:${reloadKey}`}
           title={title}
-          src={frame.finalUrl}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+          src={direct ? frame!.finalUrl : proxySrc}
+          sandbox={direct ? DIRECT_SANDBOX : PROXY_SANDBOX}
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
+          onError={() => { if (!direct) setProxyFailed(true); }}
         /> : showArticle ? <ArticleView key={reloadKey} id={state.id} /> : null}
         {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
         {islandHidden && <button type="button" className="web-touch-catcher" aria-label="Show browser controls" onPointerDown={event => { event.preventDefault(); revealIsland(); }} />}
@@ -233,7 +238,7 @@ export function WebSheet({
         domain={site}
         url={target}
         collapsed={peek === "collapsed"}
-        hidden={islandHidden}
+        hidden={islandHidden || progress > 0.85}
         onClose={() => requestClose()}
         onReload={() => { setLoaded(false); setReloadKey(n => n + 1); revealIsland(); }}
       />
@@ -241,11 +246,13 @@ export function WebSheet({
         id={state.id}
         item={item}
         sourceUrl={target}
-        onOpenPost={() => openPost(state.id)}
-        onMetrics={({ peek: next, peekHeight }) => {
+        onBack={() => requestClose()}
+        onMetrics={({ peek: next, peekHeight, progress: nextProgress }) => {
           setPeek(next);
-          scheduleHideIsland(next === "collapsed");
+          setProgress(nextProgress);
+          scheduleHideIsland(next === "collapsed" && nextProgress < 0.1);
           sheetRef.current?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
+          sheetRef.current?.style.setProperty("--post-progress", String(nextProgress));
         }}
       />
     </section>

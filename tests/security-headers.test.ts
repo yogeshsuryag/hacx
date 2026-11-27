@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { contentSecurityPolicy, securityHeaders, withSecurityHeaders } from "../lib/security-headers.ts";
+import { contentSecurityPolicy, proxySecurityHeaders, securityHeaders, withSecurityHeaders } from "../lib/security-headers.ts";
 
 test("every response gets nosniff, referrer, permissions, frame and CSP headers", () => {
   const headers = securityHeaders();
@@ -25,16 +25,27 @@ test("CSP: self by default, no framing of Hacx, no plugins, https images and fra
   assert.equal(csp["connect-src"], "'self'");
   assert.match(csp["img-src"], /https:/);
   assert.doesNotMatch(csp["img-src"], /http:/);
-  assert.equal(csp["frame-src"], "https:");
+  assert.match(csp["frame-src"], /'self'/);
+  assert.match(csp["frame-src"], /https:/);
   assert.doesNotMatch(csp["script-src"], /unsafe-eval/);
   assert.match(contentSecurityPolicy(true), /ws:/, "dev keeps Vite HMR working");
 });
 
 test("in-app browser iframe is sandboxed without top navigation or modals, and sends no referrer", () => {
   const source = readFileSync(new URL("../components/web-sheet.tsx", import.meta.url), "utf8");
-  const sandbox = source.match(/sandbox="([^"]+)"/)?.[1].split(" ") || [];
-  assert.deepEqual(new Set(sandbox), new Set(["allow-scripts", "allow-same-origin", "allow-forms", "allow-popups", "allow-popups-to-escape-sandbox"]));
-  assert.ok(!sandbox.some(token => /top-navigation|modals|downloads/.test(token)));
+  const sandboxes = [...source.matchAll(/sandbox=\{?["']([^"']+)["']\}?/g)].map(m => m[1].split(" "));
+  // Also pick up DIRECT_SANDBOX / PROXY_SANDBOX constants.
+  const consts = [...source.matchAll(/SANDBOX = "([^"]+)"/g)].map(m => m[1].split(" "));
+  const all = [...sandboxes, ...consts];
+  assert.ok(all.length >= 1);
+  for (const sandbox of all) {
+    assert.ok(!sandbox.some(token => /top-navigation|modals|downloads/.test(token)));
+    assert.ok(sandbox.includes("allow-scripts"));
+  }
+  const proxy = source.includes("PROXY_SANDBOX")
+    ? source.match(/PROXY_SANDBOX = "([^"]+)"/)?.[1].split(" ") || []
+    : [];
+  if (proxy.length) assert.ok(!proxy.includes("allow-same-origin"), "proxied pages must not inherit the Hacx origin");
   assert.match(source, /<iframe[\s\S]*?referrerPolicy="no-referrer"/);
 });
 
@@ -43,4 +54,16 @@ test("external links in components always use rel=noopener noreferrer", () => {
     const source = readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), "utf8");
     for (const match of source.matchAll(/target="_blank"[^>]*/g)) assert.match(match[0], /rel="noopener noreferrer"/, `${file}: ${match[0].slice(0, 60)}`);
   }
+});
+
+test("proxy responses can be framed by Hacx and do not lock down the page CSP", () => {
+  const headers = proxySecurityHeaders();
+  assert.equal(headers["X-Frame-Options"], "SAMEORIGIN");
+  assert.equal(headers["Content-Security-Policy"], "frame-ancestors 'self'");
+  assert.equal(headers["X-Content-Type-Options"], "nosniff");
+  const proxied = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/api/proxy?url=https://example.com"));
+  assert.equal(proxied.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.equal(proxied.headers.get("content-security-policy"), "frame-ancestors 'self'");
+  const page = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/"));
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
 });

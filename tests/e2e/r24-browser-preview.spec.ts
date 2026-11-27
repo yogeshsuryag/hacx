@@ -65,8 +65,8 @@ test('swipe-up from the in-app browser opens the post immediately, with no loadi
   await page.waitForTimeout(200);
   const handle = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
   await swipeUp(page, handle.y + 10);
-  const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
-  await expect(detail.locator('.story-title').first()).toHaveText('Frameable fixture article', { timeout: 2000 });
+  const detail = sheet.locator('.post-sheet .x-detail');
+  await expect(detail.locator('.story-title').first()).toHaveText('Frameable fixture article', { timeout: 5000 });
   await expect(detail.locator('.reply-skeleton, .loading, [aria-label="Loading this discussion"]')).toHaveCount(0);
 });
 

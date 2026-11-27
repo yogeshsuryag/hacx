@@ -97,7 +97,7 @@ export function ArticleView({
 }
 
 export function Reader({ id }: { id?: number }) {
-  const { goBack, nav } = useApp();
+  const { goBack } = useApp();
   const [item, setItem] = useState<Item>();
   const valid = !!id && Number.isSafeInteger(id) && id > 0;
   useEffect(() => {
@@ -119,6 +119,6 @@ export function Reader({ id }: { id?: number }) {
   }
   return <section className="reader-screen x-article" aria-label="Article">
     <ArticleView id={id} onBack={() => goBack({ screen: "post", id })} backLabel="Back to post" />
-    <PostSheet id={id} item={item} sourceUrl={item?.url} onOpenPost={() => nav({ screen: "post", id }, { replace: true, motion: "none" })} />
+    <PostSheet id={id} item={item} sourceUrl={item?.url} onBack={() => goBack({ screen: "home" })} />
   </section>;
 }

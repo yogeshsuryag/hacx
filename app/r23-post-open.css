@@ -105,3 +105,6 @@ html:has(.screen-motion[data-screen^="post:"][data-direction="pop"][data-outgoin
   html .main-column .screen-motion[data-screen^="post:"][data-direction="pop"][data-outgoing="true"]:not([data-swipe-back]) { animation: none !important; }
   .reply-sk-avatar::after, .reply-sk-name::after, .reply-sk-handle::after, .reply-sk-line::after { animation: none !important; }
 }
+
+/* Keep a Post's fixed reply dock from painting over Article/Browser. */
+.screen-motion:not([data-active="true"]) .detail-reply-dock { display: none; }

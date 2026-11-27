@@ -30,7 +30,7 @@ const worker = {
       };
     }
     const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
-    return withSecurityHeaders(response, import.meta.env.DEV);
+    return withSecurityHeaders(response, import.meta.env.DEV, request);
   },
   async scheduled(_event: ScheduledEvent, env: AppEnv) {
     try {
