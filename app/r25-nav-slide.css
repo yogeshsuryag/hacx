@@ -1,0 +1,59 @@
+/* Round 25: switching top-level tabs from the bottom navigation island
+   slides like TabPager — incoming from the side of the destination, outgoing
+   the other way, 280ms --ease-out, clipped to the timeline column. Push/pop
+   (posts, articles, swipe-back) keep their own motion. */
+.main-column:has(.screen-motion[data-direction^="nav-"][data-outgoing="true"]) {
+  position: relative;
+  overflow: clip;
+}
+.main-column:has(.screen-motion[data-direction^="nav-"][data-outgoing="true"])
+  > .screen-motion[data-direction^="nav-"][data-active="true"],
+.main-column:has(.screen-motion[data-direction^="nav-"][data-outgoing="true"])
+  > .screen-motion[data-direction^="nav-"][data-outgoing="true"] {
+  min-height: 100dvh;
+  background: var(--bg);
+}
+html .screen-motion[data-direction="nav-next"][data-active="true"] {
+  animation: nav-slide-in-next var(--dur-indicator, 280ms) var(--ease-out);
+}
+html .screen-motion[data-direction="nav-next"][data-outgoing="true"] {
+  animation: nav-slide-out-next var(--dur-indicator, 280ms) var(--ease-out) both;
+  visibility: visible;
+  box-shadow: none;
+}
+html .screen-motion[data-direction="nav-prev"][data-active="true"] {
+  animation: nav-slide-in-prev var(--dur-indicator, 280ms) var(--ease-out);
+}
+html .screen-motion[data-direction="nav-prev"][data-outgoing="true"] {
+  animation: nav-slide-out-prev var(--dur-indicator, 280ms) var(--ease-out) both;
+  visibility: visible;
+  box-shadow: none;
+}
+@keyframes nav-slide-in-next {
+  from { transform: translate3d(100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes nav-slide-out-next {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-100%, 0, 0); }
+}
+@keyframes nav-slide-in-prev {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes nav-slide-out-prev {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .screen-motion[data-direction="nav-next"][data-active="true"],
+  html .screen-motion[data-direction="nav-prev"][data-active="true"] {
+    animation: rm-fade-in 150ms ease both !important;
+  }
+  html .screen-motion[data-direction="nav-next"][data-outgoing="true"],
+  html .screen-motion[data-direction="nav-prev"][data-outgoing="true"] {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}

@@ -779,7 +779,11 @@ export default function Hacx({
       lastExploreState.current = state;
     }
     if (currentEntry.current) {
-      positions.current[currentEntry.current.key] = captureScroll(main.current);
+      const pos = captureScroll(main.current);
+      // Entry key is used by pop/back; view URL is used when the same tab is
+      // opened again from the navigation island (a new history entry).
+      positions.current[currentEntry.current.key] = pos;
+      if (currentView.current) positions.current[viewURL(currentView.current)] = pos;
       writeNavigationSnapshot(sessionStorage, positions.current);
     }
     const index = (currentEntry.current?.index || 0) + (options?.replace ? 0 : 1);

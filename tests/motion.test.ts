@@ -7,19 +7,29 @@ test("screen navigation pushes new screens and pops to retained screens", () => 
   assert.equal(screenDirection("post:1", "home", ["home", "post:1"]), "pop");
   assert.equal(screenDirection("post:1", "post:2", ["home", "post:1"]), "push");
   assert.equal(screenDirection("post:2", "post:1", ["home", "post:1", "post:2"]), "pop");
-  assert.equal(screenDirection("home", "explore", ["home"]), "neutral");
+  assert.equal(screenDirection("home", "explore", ["home"]), "nav-next");
+  assert.equal(screenDirection("explore", "home", ["home", "explore"]), "nav-prev");
+  assert.equal(screenDirection("home", "profile:alice", ["home"]), "nav-next");
+  assert.equal(screenDirection("profile:alice", "home", ["home", "profile:alice"]), "nav-prev");
+  assert.equal(screenDirection("explore", "bookmarks", ["home", "explore"]), "nav-next");
+  assert.equal(screenDirection("notifications", "explore", ["explore", "notifications"]), "nav-prev");
   assert.equal(screenDirection("profile:alice", "post:1", ["profile:alice"]), "push");
   assert.equal(screenDirection("post:1", "profile:alice", ["profile:alice", "post:1"]), "pop");
+  assert.equal(screenDirection("home", "settings", ["home"]), "neutral");
   assert.equal(screenDirection("home", "home", ["home"]), "neutral");
 });
 
-test("screen durations are 260ms push (r22) and 200ms back, 50ms for the tab cut", () => {
+test("screen durations are 260ms push (r22), 200ms back, 50ms same-screen, 280ms nav island slide", () => {
   assert.equal(SCREEN_DURATION_MS.push, 260);
   assert.equal(SCREEN_DURATION_MS.pop, 200);
   assert.equal(SCREEN_DURATION_MS.neutral, 50);
+  assert.equal(SCREEN_DURATION_MS["nav-next"], 280);
+  assert.equal(SCREEN_DURATION_MS["nav-prev"], 280);
   assert.equal(outgoingHoldMs("push"), 280);
   assert.equal(outgoingHoldMs("pop"), 220);
   assert.equal(outgoingHoldMs("neutral"), 70);
+  assert.equal(outgoingHoldMs("nav-next"), 300);
+  assert.equal(outgoingHoldMs("nav-prev"), 300);
 });
 
 test("composer container-transform origin is the FAB centre in surface coordinates", () => {

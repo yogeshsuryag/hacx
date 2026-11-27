@@ -1,4 +1,12 @@
-export type ScreenDirection = "push" | "pop" | "neutral";
+export type ScreenDirection = "push" | "pop" | "neutral" | "nav-next" | "nav-prev";
+
+/** Bottom navigation island, left to right: Home, Search, Notifications, Bookmarks, Profile. */
+export const NAV_ISLAND = ["home", "explore", "notifications", "bookmarks", "profile"] as const;
+
+export function navIslandIndex(key: string): number {
+  const tab = key.startsWith("profile:") ? "profile" : key;
+  return (NAV_ISLAND as readonly string[]).indexOf(tab);
+}
 
 export function screenDirection(
   previous: string,
@@ -6,18 +14,24 @@ export function screenDirection(
   retained: string[],
 ): ScreenDirection {
   if (next === previous) return "neutral";
+  const from = navIslandIndex(previous);
+  const to = navIslandIndex(next);
+  if (from !== -1 && to !== -1 && from !== to) return to > from ? "nav-next" : "nav-prev";
   const isDetail = (key: string) => key.startsWith("post:") || key.startsWith("reader:") || key.startsWith("profile:");
   if (!isDetail(previous) && !isDetail(next)) return "neutral";
   return retained.includes(next) ? "pop" : "push";
 }
 
-/* Mirrors the ROUND4 :root tokens in app/motion.css. A screen transition must
-   be held for at least its animation duration so the outgoing absolute screen
-   is not removed (and dropped back into flow) before its keyframes finish. */
+/* Mirrors the ROUND4 :root tokens in app/motion.css (and TabPager's 280ms
+   island slide). A screen transition must be held for at least its animation
+   duration so the outgoing absolute screen is not removed (and dropped back
+   into flow) before its keyframes finish. */
 export const SCREEN_DURATION_MS: Record<ScreenDirection, number> = {
   push: 260,
   pop: 200,
   neutral: 50,
+  "nav-next": 280,
+  "nav-prev": 280,
 };
 
 export function outgoingHoldMs(direction: ScreenDirection): number {

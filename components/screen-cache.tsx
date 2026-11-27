@@ -16,8 +16,8 @@ export function ScreenCache({
   const previousKey = useRef(screenKey(view));
   // Start with no direction: the initial render (and every remount, e.g. when
   // the signed-in identity arrives) must not animate. A real key change below
-  // is the only thing that sets push/pop/neutral.
-  const direction = useRef<"push" | "pop" | "neutral" | "none">("none");
+  // is the only thing that sets a direction.
+  const direction = useRef<ScreenDirection | "none">("none");
   // r22: the outgoing screen is taken out of flow at the top of the column;
   // keep it where the reader was looking (its scroll offset) while it
   // slides, instead of jumping to its top for the length of the transition.
