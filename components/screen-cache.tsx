@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import type { View } from "@/lib/client";
 import { retainScreens, screenKey } from "@/lib/screen-cache";
 import { screenDirection, outgoingHoldMs, type ScreenDirection } from "@/lib/motion";
+import { peekForcedScreenDirection, clearForcedScreenDirection } from "@/lib/screen-motion";
 
 export function ScreenCache({
   view,
@@ -28,7 +29,7 @@ export function ScreenCache({
   const key = screenKey(view);
   if (previousKey.current !== key) {
     outgoingTop.current = typeof window === "undefined" ? 0 : window.scrollY;
-    direction.current = screenDirection(previousKey.current, key, screens.map(screenKey));
+    direction.current = peekForcedScreenDirection() ?? screenDirection(previousKey.current, key, screens.map(screenKey));
     setOutgoing(previousKey.current);
     setFromKey(previousKey.current);
     previousKey.current = key;
@@ -71,6 +72,7 @@ export function ScreenCache({
       if (node.dataset.screen !== key) delete node.dataset.swipeSettle;
     });
   }, [key]);
+  useEffect(() => { clearForcedScreenDirection(); }, [key]);
   useEffect(() => {
     if (!outgoing) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

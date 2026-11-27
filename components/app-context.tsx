@@ -14,7 +14,7 @@ export type AppContext = {
   prefs: Preferences;
   /** Persists and syncs a preference patch (same helper Settings uses). */
   update: (p: Partial<Preferences>) => void;
-  nav: (v: View, options?: { focus?: boolean; replace?: boolean }) => void;
+  nav: (v: View, options?: { focus?: boolean; replace?: boolean; motion?: "none" }) => void;
   goBack: (fallback?: View) => void;
   /** Opens a story's article in the in-app browser sheet. */
   openWeb: (item: Item, opener?: HTMLElement | null) => void;

@@ -25,7 +25,10 @@ async function swipeUp(page: Page, handleY: number) {
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 206, y: handleY }] });
-    for (const dy of [20, 60, 100, 140]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 206, y: handleY - dy }] });
+    for (const dy of [20, 60, 100, 160, 220, 280]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 206, y: handleY - dy }] });
+      await page.waitForTimeout(16);
+    }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally { await cdp.detach(); }
 }
@@ -54,10 +57,10 @@ test('Home -> Article -> Post, then history.back(), returns to Home with the fee
   await page.waitForTimeout(200);
   const handle = (await article.getByRole('button', { name: 'Open post' }).boundingBox())!;
   await swipeUp(page, handle.y + 10);
-  const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
-  await expect(detail.locator('.story-title').first()).toHaveText('Long read fixture essay', { timeout: 2000 });
-  expect(page.url()).toMatch(/post=1987/);
+  await expect(page).toHaveURL(/post=1987/, { timeout: 8000 });
   expect(page.url()).not.toMatch(/view=reader/);
+  const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
+  await expect(detail.locator('.story-title').first()).toHaveText('Long read fixture essay', { timeout: 5000 });
 
   await page.goBack();
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home', { timeout: 5000 });
@@ -84,10 +87,10 @@ test('Home -> Browser -> Post, then history.back(), returns to Home', async ({ p
   await page.waitForTimeout(200);
   const handle = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
   await swipeUp(page, handle.y + 10);
+  await expect(page).toHaveURL(/post=1988/, { timeout: 8000 });
   await expect(sheet).toHaveCount(0);
   const detail = page.locator('.screen-motion[data-active="true"] .x-detail');
-  await expect(detail.locator('.story-title').first()).toHaveText('Frameable fixture article', { timeout: 2000 });
-  expect(page.url()).toMatch(/post=1988/);
+  await expect(detail.locator('.story-title').first()).toHaveText('Frameable fixture article', { timeout: 5000 });
 
   await page.goBack();
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home', { timeout: 5000 });
@@ -126,6 +129,7 @@ test('in-app browser: frameable pages load in an iframe under CSP, unframeable p
   await expect(denied.locator('iframe')).toHaveCount(0);
   await expect(denied.locator('.article-view .reader-article h1')).toBeVisible({ timeout: 15000 });
   await expect(denied.getByText(/this page can.t be shown here/i)).toHaveCount(0);
-  await expect(denied.getByRole('link', { name: /Open in browser/i })).toBeVisible();
+  await denied.locator('.browser-island-pill').click();
+  await expect(denied.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
   await expect(denied.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
 });

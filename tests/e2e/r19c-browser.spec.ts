@@ -19,12 +19,13 @@ test('Article chrome: round back button, X-style bottom bar, no reader toggle or
   await expect(sheet.locator('.web-topbar, .web-pill, .web-post')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
   await expect.poll(async () => Math.round((await sheet.locator('.web-content').boundingBox())!.y)).toBe(0);
-  const back = sheet.getByRole('button', { name: 'Close browser' });
-  await expect(back).toBeVisible();
-  const backBox = (await back.boundingBox())!;
-  expect(backBox.x).toBeLessThan(40);
-  expect(Math.round(backBox.width)).toBe(36);
-  expect(Math.round(backBox.height)).toBe(36);
+  await expect(sheet.locator('.article-toprow')).toHaveCount(0);
+  const close = sheet.getByRole('button', { name: 'Close browser' });
+  await expect(close).toBeVisible();
+  const closeBox = (await close.boundingBox())!;
+  expect(Math.round(closeBox.width)).toBe(42);
+  expect(Math.round(closeBox.height)).toBe(42);
+  await expect(sheet.locator('.browser-island')).toBeVisible();
   const bar = sheet.getByRole('navigation', { name: 'Article actions' });
   await expect(bar).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Open post' })).toBeVisible();
@@ -36,6 +37,7 @@ test('Article chrome: round back button, X-style bottom bar, no reader toggle or
   await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
   await page.screenshot({ path: '/workspace/hacx-r24/shots/browser-chrome.png', animations: 'disabled' });
   await bar.getByRole('button', { name: 'Open post' }).click();
+  await expect(page).toHaveURL(/post=1988/, { timeout: 8000 });
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });
@@ -45,13 +47,14 @@ test('an unframeable page renders the article in the sheet, with Open in browser
   await expect(sheet.locator('iframe')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
   await expect(sheet.locator('.article-view .reader-article h1')).toBeVisible({ timeout: 15000 });
-  await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
+  await sheet.locator('.browser-island-pill').click();
+  await expect(sheet.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
   await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
 });
 
 test('drag down dismisses: the sheet scales down with rounded corners, the backdrop fades, release slides it off', async ({ page }) => {
   const sheet = await openSheet(page, 1989);
-  await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
+  await expect(sheet.locator('.browser-island')).toBeVisible();
   await page.waitForTimeout(350);
   const cdp = await page.context().newCDPSession(page);
   try {

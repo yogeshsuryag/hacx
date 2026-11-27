@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ExternalLink } from "lucide-react";
 import { api, prefetchDiscussion, read } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
-import { ArticleBar, ArticleView } from "@/components/reader";
+import { ArticleView } from "@/components/reader";
+import { BrowserIsland } from "@/components/browser-island";
+import { PostSheet, type PostPeek } from "@/components/post-sheet";
 
 export type WebSheetState = { id: number; item: Item; opener?: HTMLElement | null };
 type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; error?: string };
@@ -23,6 +24,11 @@ export function WebSheet({
   const [frame, setFrame] = useState<FrameInfo>();
   const [item, setItem] = useState<Item>(state.item);
   const [loaded, setLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [islandHidden, setIslandHidden] = useState(false);
+  const [peek, setPeek] = useState<PostPeek>("expanded");
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const hideTimer = useRef<number | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const [closing, setClosing] = useState(false);
   // Set when a drag dismisses the sheet: the exit continues from the finger.
@@ -35,6 +41,7 @@ export function WebSheet({
   const source = safeUrl(item.url) || "";
   const target = frame?.finalUrl || frame?.url || source;
   const title = plain(item.title || domain(source));
+  const site = domain(target || source);
 
   // Exit timings mirror app/web-sheet.css: --dur-sheet-out (180ms) for a tap
   // or Escape, the fling's remaining distance for a drag, the 120ms
@@ -46,6 +53,18 @@ export function WebSheet({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(close, reduced ? 120 : flingMs ?? 180);
   }, [close]);
+
+  const revealIsland = useCallback(() => {
+    if (hideTimer.current) window.clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    setIslandHidden(false);
+  }, []);
+  const scheduleHideIsland = useCallback((collapsed: boolean) => {
+    if (hideTimer.current) window.clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    if (!collapsed) { setIslandHidden(false); return; }
+    hideTimer.current = window.setTimeout(() => setIslandHidden(true), 2500);
+  }, []);
 
   // The sheet is an overlay: lock the background scroller and restore it on
   // unmount without touching window.scrollY, so the feed returns to the exact
@@ -160,7 +179,7 @@ export function WebSheet({
   };
   const onChromePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !window.matchMedia("(max-width: 600px)").matches) return;
-    if ((event.target as Element).closest("button, a, [role=menu], .article-bar")) return;
+    if ((event.target as Element).closest("button, a, [role=menu], .article-bar, .browser-island, .post-sheet")) return;
     startDrag(event.pointerId, event.clientY, event.timeStamp);
   };
   const onChromePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -185,22 +204,19 @@ export function WebSheet({
       aria-modal="true"
       aria-label="In-app browser"
     >
-      <div className="web-content">
+      <div className="web-content" onScroll={() => { if (peek === "collapsed") setIslandHidden(true); }}>
         {iframe ? <iframe
-          key={frame.finalUrl}
+          ref={iframeRef}
+          key={`${frame.finalUrl}:${reloadKey}`}
           title={title}
           src={frame.finalUrl}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
-        /> : showArticle ? <>
-          <ArticleView id={state.id} />
-          <div className="web-fallback">
-            <a className="web-open-browser" href={target} target="_blank" rel="noopener noreferrer">Open in browser <ExternalLink size={16} /></a>
-          </div>
-        </> : null}
+        /> : showArticle ? <ArticleView key={reloadKey} id={state.id} /> : null}
         {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
+        {islandHidden && <button type="button" className="web-touch-catcher" aria-label="Show browser controls" onPointerDown={event => { event.preventDefault(); revealIsland(); }} />}
       </div>
       {/* r21: a page in the iframe keeps its own touches, so a thin strip
           along the top edge always takes the drag-to-dismiss (X's sheet). */}
@@ -212,10 +228,26 @@ export function WebSheet({
         onPointerUp={onChromePointerUp}
         onPointerCancel={onChromePointerUp}
       />
-      <div className="article-toprow">
-        <button ref={closeRef} className="article-back" data-back aria-label="Close browser" onClick={() => requestClose()}><ArrowLeft size={20} /></button>
-      </div>
-      <ArticleBar id={state.id} item={item} onOpenPost={() => openPost(state.id)} sourceUrl={target} />
+      <BrowserIsland
+        closeRef={closeRef}
+        domain={site}
+        url={target}
+        collapsed={peek === "collapsed"}
+        hidden={islandHidden}
+        onClose={() => requestClose()}
+        onReload={() => { setLoaded(false); setReloadKey(n => n + 1); revealIsland(); }}
+      />
+      <PostSheet
+        id={state.id}
+        item={item}
+        sourceUrl={target}
+        onOpenPost={() => openPost(state.id)}
+        onMetrics={({ peek: next, peekHeight }) => {
+          setPeek(next);
+          scheduleHideIsland(next === "collapsed");
+          sheetRef.current?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
+        }}
+      />
     </section>
   </div>, document.body);
 }

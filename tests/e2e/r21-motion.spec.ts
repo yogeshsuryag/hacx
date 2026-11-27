@@ -113,13 +113,15 @@ test('article sheet tracks the finger upward and opens the post', async ({ page 
   await page.goto('/?post=1987');
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
   const bar = page.locator('.screen-motion[data-active="true"] .article-bar');
+  const sheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(bar).toBeVisible();
   await page.waitForTimeout(400);
   const box = (await bar.boundingBox())!;
+  const atRest = await sheet.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
   const cdp = await page.context().newCDPSession(page);
   await drag(page, cdp, [206, box.y + 12], [206, box.y - 18], { steps: 6, release: false });
-  const lifted = await bar.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
-  expect(lifted).toBeLessThan(-8);
+  const lifted = await sheet.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
+  expect(lifted).toBeLessThan(atRest - 8);
   await drag(page, cdp, [206, box.y - 18], [206, box.y - 80], { steps: 4 });
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });

@@ -23,10 +23,13 @@ export function Discussion({
   id,
   initialItem,
   active = true,
+  embedded = false,
 }: {
   id: number;
   initialItem?: Item;
   active?: boolean;
+  /** Rendered inside a post sheet: no page header or fixed reply dock. */
+  embedded?: boolean;
 }) {
   const { nav, goBack, compose, user, markRead, loadVotes, saved, publication, publicationParent, itemUpdates } = useApp();
   const lastPublication = useRef(publication);
@@ -189,8 +192,8 @@ export function Discussion({
   };
   useEffect(() => { expandTracked.current = null; }, [id]);
   return (
-    <div className="x-detail" onClick={trackExpand}>
-      <header className="page-header">
+    <div className={`x-detail${embedded ? " is-embedded" : ""}`} onClick={trackExpand}>
+      {!embedded && <header className="page-header">
         <button
           className="icon-button"
           data-back
@@ -200,7 +203,7 @@ export function Discussion({
           <ArrowLeft size={21} />
         </button>
         <h1>Post</h1>
-      </header>
+      </header>}
       {error && !data ? (
         <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={() => setAttempt((x) => x + 1)} />
       ) : !data ? (
@@ -296,7 +299,7 @@ export function Discussion({
           )}
         </div>
       )}
-      {data && !item?.deleted && (inlineReply ? (
+      {data && !item?.deleted && !embedded && (inlineReply ? (
         <div className="detail-reply-inline" ref={inlineHostRef}><Compose config={{ item }} close={() => setInlineReply(false)} inline /></div>
       ) : (
         <div className="detail-reply-dock">

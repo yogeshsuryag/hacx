@@ -4,6 +4,7 @@ import { installExitGhosts } from "@/lib/exit-ghost";
 import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
+import { forceNextScreenDirection } from "@/lib/screen-motion";
 import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -759,10 +760,11 @@ export default function Hacx({
     addEventListener("click", captureClick, true);
     return () => removeEventListener("click", captureClick, true);
   }, []);
-  const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean }) => {
+  const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean; motion?: "none" }) => {
     // A fresh in-app navigation makes any outstanding optimistic-back pops
     // stale; their popstates must no longer be swallowed.
     ignoredPops.current.clear();
+    if (options?.motion === "none") forceNextScreenDirection("none");
     applyChrome(false, v.screen === "post");
     previousY.current = window.scrollY;
     if (v.screen === "home") {
@@ -1018,7 +1020,7 @@ export default function Hacx({
     // Replace the sheet's history entry with the post (do not pop then push)
     // so Android / in-app back goes straight to Home, not to a blank sheet.
     setWebSheet(null);
-    nav({ screen: "post", id }, { replace: true });
+    nav({ screen: "post", id }, { replace: true, motion: "none" });
   }, [nav]);
   useEffect(() => {
     if (!ready) return;

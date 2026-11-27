@@ -57,7 +57,8 @@ test.describe('mobile in-app browser', () => {
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('iframe')).toHaveCount(0);
-    await expect(sheet.getByRole('link', { name: /Open in browser/i })).toBeVisible();
+    await sheet.locator('.browser-island-pill').click();
+    await expect(sheet.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
   });
 
   test('Back closes the sheet and stays on Home', async ({ page }) => {
