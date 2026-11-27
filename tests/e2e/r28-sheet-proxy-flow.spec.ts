@@ -41,8 +41,7 @@ test('dragging the post sheet up and down dims the live page with no route swap'
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('iframe')).toBeVisible();
   const url = page.url();
-  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-  const box = (await bar.boundingBox())!;
+  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
   const postSheet = sheet.locator('.post-sheet');
   const scrim = sheet.locator('.post-sheet-scrim');
   const topbar = sheet.locator('.post-sheet-topbar');
@@ -54,18 +53,18 @@ test('dragging the post sheet up and down dims the live page with no route swap'
   await expect(sheet.locator('iframe')).toBeVisible();
   await expect.poll(async () => Number(await scrim.evaluate(el => getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
   await expect.poll(async () => Number(await topbar.evaluate(el => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
-  const radius = await postSheet.locator('.article-bar').evaluate(el => getComputedStyle(el).borderTopLeftRadius);
+  const radius = await postSheet.evaluate(el => getComputedStyle(el).borderTopLeftRadius);
   expect(parseFloat(radius)).toBe(20);
   await expect(sheet.getByRole('button', { name: 'Post your reply' })).toBeVisible();
 
   const thread = sheet.locator('.post-sheet-thread');
   await thread.evaluate(el => { el.scrollTop = 80; el.dispatchEvent(new Event('scroll')); });
   await expect(postSheet).toHaveAttribute('data-locked', 'true');
-  await expect.poll(async () => parseFloat(await postSheet.locator('.article-bar').evaluate(el => getComputedStyle(el).borderTopLeftRadius))).toBe(0);
+  await expect.poll(async () => parseFloat(await postSheet.evaluate(el => getComputedStyle(el).borderTopLeftRadius))).toBe(0);
 
   await thread.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
-  const handle = (await bar.boundingBox())!;
-  await drag(page, [206, handle.y + 10], [206, Math.min(900, handle.y + 420)], { steps: 16 });
+  const openBox = (await postSheet.boundingBox())!;
+  await drag(page, [206, openBox.y + 24], [206, Math.min(900, openBox.y + 420)], { steps: 16 });
   await expect(postSheet).toHaveAttribute('data-peek', /expanded|collapsed/);
   await expect.poll(async () => Number(await scrim.evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(0.15);
   expect(page.url()).toBe(url);

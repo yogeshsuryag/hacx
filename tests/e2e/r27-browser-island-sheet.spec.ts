@@ -56,11 +56,12 @@ test('browser view has no top gradient and shows the island bar above the post s
   expect(Math.round(closeBox.width)).toBe(42);
   expect(Math.round(closeBox.height)).toBe(42);
   expect(Math.round(reloadBox.width)).toBe(42);
-  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-  const barBox = (await bar.boundingBox())!;
+  const peek = sheet.locator('.post-sheet');
+  const peekBox = (await peek.boundingBox())!;
   const islandBox = (await island.boundingBox())!;
-  expect(islandBox.y + islandBox.height).toBeLessThanOrEqual(barBox.y + 2);
-  expect(Math.round(barBox.y + barBox.height)).toBe(915);
+  expect(islandBox.y + islandBox.height).toBeLessThanOrEqual(peekBox.y + 2);
+  expect(peekBox.y).toBeGreaterThan(400);
+  expect(peekBox.y).toBeLessThan(915);
 });
 
 test('the domain pill opens Open in browser and Copy link', async ({ page }) => {
@@ -75,13 +76,12 @@ test('the domain pill opens Open in browser and Copy link', async ({ page }) => 
 test('sliding the post sheet down collapses it on the browser and the article', async ({ page }) => {
   await openHome(page);
   const sheet = await openBrowser(page, 1988);
-  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-  await expect(bar.locator('.article-bar-author')).toBeVisible();
-  const box = (await bar.boundingBox())!;
-  await drag(page, [206, box.y + 16], [206, box.y + 180]);
+  await expect(sheet.locator('.post-sheet .story-detail .author, .post-sheet .story-meta').first()).toBeVisible();
+  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, box.y + 8], [206, box.y + 180]);
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'collapsed');
-  await expect(bar.locator('.article-bar-author')).toBeHidden();
-  await expect(bar.getByRole('button', { name: 'Replies' })).toBeVisible();
+  await expect(sheet.locator('.post-sheet .story-detail .author, .post-sheet .story-meta').first()).toBeHidden();
+  await expect(sheet.locator('.post-sheet .story-detail .story-actions').first()).toBeVisible();
   await sheet.getByRole('button', { name: 'Close browser' }).click();
   await expect(sheet).toHaveCount(0);
 
@@ -93,20 +93,18 @@ test('sliding the post sheet down collapses it on the browser and the article', 
   const article = page.locator('.screen-motion[data-active="true"] .x-article');
   await expect(article.locator('.reader-article h1')).toBeVisible({ timeout: 15000 });
   await expect(article.locator('.article-toprow')).toBeVisible();
-  const articleBar = article.getByRole('navigation', { name: 'Article actions' });
-  await expect(articleBar.locator('.article-bar-author')).toBeVisible();
-  const aBox = (await articleBar.boundingBox())!;
-  await drag(page, [206, aBox.y + 16], [206, aBox.y + 180]);
+  await expect(article.locator('.post-sheet .story-detail .author, .post-sheet .story-meta').first()).toBeVisible();
+  const aBox = (await article.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, aBox.y + 8], [206, aBox.y + 180]);
   await expect(article.locator('.post-sheet')).toHaveAttribute('data-peek', 'collapsed');
-  await expect(articleBar.locator('.article-bar-author')).toBeHidden();
+  await expect(article.locator('.post-sheet .story-detail .author, .post-sheet .story-meta').first()).toBeHidden();
 });
 
 test('in a fullscreen browser view, touching the page brings the island back', async ({ page }) => {
   await openHome(page);
   const sheet = await openBrowser(page, 1988);
-  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-  const box = (await bar.boundingBox())!;
-  await drag(page, [206, box.y + 16], [206, box.y + 180]);
+  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, box.y + 8], [206, box.y + 180]);
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'collapsed');
   await expect(sheet.locator('.browser-island')).toBeVisible();
   await page.waitForTimeout(2700);
@@ -132,9 +130,8 @@ test('sliding the sheet up reveals already-loaded replies, then commits the Post
   await expect(thread.getByText(/replies/i).first()).toBeAttached();
   await expect(thread.locator('.reply-skeleton, [aria-label="Loading this discussion"]')).toHaveCount(0);
 
-  const bar = article.getByRole('navigation', { name: 'Article actions' });
-  const box = (await bar.boundingBox())!;
-  await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)], { steps: 16 });
+  const box = (await article.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, box.y + 8], [206, Math.max(40, box.y - 280)], { steps: 16 });
   await expect(article.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
   await expect(article.locator('.reader-article h1')).toBeVisible();
   await expect(article.locator('.post-sheet .story-title').first()).toHaveText('Long read fixture essay', { timeout: 5000 });

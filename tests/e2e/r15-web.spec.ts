@@ -44,7 +44,7 @@ test.describe('mobile in-app browser', () => {
     const before = await page.evaluate(() => window.scrollY);
     expect(before, 'the feed must be scrolled before opening').toBeGreaterThan(0);
     await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
-    await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
+    await expect(sheet.locator('.post-sheet .story-detail')).toBeVisible();
 
     await sheet.getByRole('button', { name: 'Close browser' }).click();
     await expect(sheet).toHaveCount(0);
@@ -79,9 +79,8 @@ test.describe('mobile in-app browser', () => {
     await storyLink(page, 1988).click();
     const sheet = page.getByRole('dialog', { name: 'In-app browser' });
     await expect(sheet).toBeVisible();
-    const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-    await expect(bar.getByRole('link', { name: 'Open original' })).toBeVisible();
-    await expect(bar.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(sheet.locator('.post-sheet .story-detail .x-card, .post-sheet .story-detail a[href]').first()).toBeVisible();
+    await expect(sheet.locator('.post-sheet .story-detail').getByRole('button', { name: 'Share post' })).toBeVisible();
   });
 
   test('a drag dismiss continues from the finger instead of snapping back', async ({ page }) => {

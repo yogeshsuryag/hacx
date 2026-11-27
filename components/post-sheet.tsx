@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft } from "lucide-react";
-import { ArticleBar } from "@/components/article-bar";
 import { Discussion } from "@/components/discussion";
 import type { Item } from "@/lib/hn";
 
@@ -16,7 +15,7 @@ type Metrics = { y: number; peek: PostPeek; peekHeight: number; progress: number
 export function PostSheet({
   id,
   item,
-  sourceUrl,
+  sourceUrl: _sourceUrl,
   onBack,
   onMetrics,
 }: {
@@ -27,12 +26,12 @@ export function PostSheet({
   onMetrics?: (metrics: Metrics) => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
-  const peekRef = useRef<HTMLElement | null>(null);
   const topbarRef = useRef<HTMLDivElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; startY: number; origin: number; lastY: number; lastT: number; v: number; moved: boolean } | null>(null);
   const yRef = useRef(0);
-  const peekHeights = useRef({ collapsed: 72, expanded: 200 });
+  const peekHeights = useRef({ collapsed: 72, expanded: 220 });
   const lockedRef = useRef(false);
   const peekNow = useRef<PostPeek>("expanded");
   const [peek, setPeek] = useState<PostPeek>("expanded");
@@ -56,8 +55,12 @@ export function PostSheet({
 
   const emit = (y: number, next: PostPeek, isLocked: boolean) => {
     const value = progressOf(y);
+    const peekHeight = Math.max(0, viewport() - y);
     setProgress(value);
-    onMetrics?.({ y, peek: next, peekHeight: Math.max(0, viewport() - y), progress: value, locked: isLocked });
+    const layer = sheet.current?.parentElement;
+    layer?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
+    (layer?.closest(".web-sheet") as HTMLElement | null)?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
+    onMetrics?.({ y, peek: next, peekHeight, progress: value, locked: isLocked });
   };
 
   const classify = (y: number): PostPeek => {
@@ -84,23 +87,20 @@ export function PostSheet({
   };
 
   const measure = useCallback(() => {
-    const bar = peekRef.current;
-    if (!bar) return;
-    const extras = Array.from(bar.querySelectorAll<HTMLElement>(".article-bar-author, .article-bar-title"));
-    let extra = 0;
-    for (const el of extras) {
-      const prev = el.style.display;
-      if (getComputedStyle(el).display === "none") el.style.display = "flex";
-      const style = getComputedStyle(el);
-      extra += el.offsetHeight + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
-      el.style.display = prev;
-    }
-    const current = bar.getBoundingClientRect().height;
-    const collapsedNow = bar.closest(".post-sheet")?.getAttribute("data-peek") === "collapsed";
-    const expanded = collapsedNow ? current + extra : current;
-    const collapsed = collapsedNow ? current : Math.max(56, current - extra);
-    peekHeights.current.expanded = Math.max(collapsed + 40, expanded);
+    const handleH = handleRef.current?.offsetHeight || 24;
+    const actions = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-actions");
+    const title = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-title");
+    const meta = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-meta");
+    const safe = 10;
+    const collapsed = Math.max(56, handleH + (actions?.offsetHeight || 44) + safe);
     peekHeights.current.collapsed = collapsed;
+    // Docked peek is a clip of the real post: handle + author + title + a sliver
+    // of the card. Don't size it to the full story (that would cover the site
+    // and the browser island).
+    if (peekNow.current !== "collapsed") {
+      const top = handleH + (meta?.offsetHeight || 40) + (title?.offsetHeight || 48) + 56;
+      peekHeights.current.expanded = Math.min(Math.max(collapsed + 80, top), Math.round(viewport() * 0.32));
+    }
   }, []);
 
   useLayoutEffect(() => {
@@ -110,7 +110,7 @@ export function PostSheet({
     const offs = offsets();
     const target = peekState === "collapsed" ? offs.collapsed : offs.expanded;
     apply(target, false, peekState, false);
-  }, [id, item?.title, item?.by, measure]);
+  }, [id, item?.title, item?.by, item?.descendants, measure]);
 
   const setLockedState = (value: boolean) => {
     lockedRef.current = value;
@@ -136,8 +136,13 @@ export function PostSheet({
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
-    if ((event.target as Element).closest("button, a, [role=menu], [role=menuitem]") && !(event.target as Element).closest(".article-bar-handle, .post-sheet-topbar")) return;
-    if (lockedRef.current && threadRef.current && threadRef.current.scrollTop > 4) return;
+    const target = event.target as Element;
+    // Only the sheet itself (handle / peek / open thread at the top) may start a drag.
+    if (!sheet.current?.contains(target)) return;
+    if (peekNow.current === "open") {
+      if (target.closest("button, a, [role=menu], [role=menuitem]") && !target.closest(".article-bar-handle")) return;
+      if ((threadRef.current?.scrollTop || 0) > 4) return;
+    }
     drag.current = { id: event.pointerId, startY: event.clientY, origin: yRef.current, lastY: event.clientY, lastT: event.timeStamp, v: 0, moved: false };
   };
 
@@ -217,13 +222,6 @@ export function PostSheet({
     }
   };
 
-  const onThreadPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (peekNow.current !== "open") return;
-    const thread = threadRef.current;
-    if (!thread || thread.scrollTop > 4) return;
-    onPointerDown(event);
-  };
-
   return (
     <div className="post-sheet-layer" style={{ "--post-progress": progress } as CSSProperties}>
       <div className="post-sheet-scrim" style={{ opacity: progress * SCRIM_MAX }} aria-hidden="true" />
@@ -243,22 +241,18 @@ export function PostSheet({
         data-peek={peek}
         data-locked={locked || undefined}
         style={{ transform: `translate3d(0, 100%, 0)` } as CSSProperties}
+        onPointerDown={onPointerDown}
       >
-        <ArticleBar
-          id={id}
-          item={item}
-          sourceUrl={sourceUrl}
-          collapsed={peek === "collapsed"}
-          barRef={peekRef}
-          onOpenPost={() => settleTo("open")}
-          onPointerDown={onPointerDown}
-        />
-        <div
-          ref={threadRef}
-          className="post-sheet-thread"
-          onScroll={onThreadScroll}
-          onPointerDown={onThreadPointerDown}
+        <button
+          ref={handleRef}
+          type="button"
+          className="article-bar-handle"
+          aria-label="Open post"
+          onClick={() => settleTo("open")}
         >
+          <span />
+        </button>
+        <div ref={threadRef} className="post-sheet-thread" onScroll={onThreadScroll}>
           <Discussion id={id} initialItem={item} active={false} embedded showDock={peek === "open"} />
         </div>
       </div>

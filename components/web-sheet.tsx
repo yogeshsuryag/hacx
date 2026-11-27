@@ -29,6 +29,7 @@ export function WebSheet({
   const [islandHidden, setIslandHidden] = useState(false);
   const [peek, setPeek] = useState<PostPeek>("expanded");
   const [progress, setProgress] = useState(0);
+  const [peekHeight, setPeekHeight] = useState(220);
   const [proxyFailed, setProxyFailed] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hideTimer = useRef<number | null>(null);
@@ -203,7 +204,7 @@ export function WebSheet({
     <section
       ref={sheetRef}
       className={`web-sheet${flingMs !== null ? " is-flung" : closing ? " is-closing" : ""}`}
-      style={flingMs !== null ? ({ "--web-fling-ms": `${flingMs}ms` } as CSSProperties) : undefined}
+      style={{ "--post-sheet-peek": `${peekHeight}px`, "--post-progress": String(progress), ...(flingMs !== null ? { "--web-fling-ms": `${flingMs}ms` } : {}) } as CSSProperties}
       role="dialog"
       aria-modal="true"
       aria-label="In-app browser"
@@ -247,12 +248,11 @@ export function WebSheet({
         item={item}
         sourceUrl={target}
         onBack={() => requestClose()}
-        onMetrics={({ peek: next, peekHeight, progress: nextProgress }) => {
+        onMetrics={({ peek: next, peekHeight: nextHeight, progress: nextProgress }) => {
           setPeek(next);
           setProgress(nextProgress);
+          setPeekHeight(nextHeight);
           scheduleHideIsland(next === "collapsed" && nextProgress < 0.1);
-          sheetRef.current?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
-          sheetRef.current?.style.setProperty("--post-progress", String(nextProgress));
         }}
       />
     </section>

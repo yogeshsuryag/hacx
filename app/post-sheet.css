@@ -6,7 +6,14 @@
   pointer-events: none;
 }
 .x-article { position: relative; min-height: 100dvh; }
-.x-article > .post-sheet-layer { position: absolute; }
+.x-article > .post-sheet-layer { position: fixed; inset: 0; z-index: 35; }
+/* The Article back arrow is z-index 31; keep it clickable while docked
+   (the layer is pointer-events: none) and hide it once the Post top bar is on. */
+html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow > .article-back,
+html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
+  visibility: hidden;
+  pointer-events: none;
+}
 .post-sheet-scrim {
   position: absolute;
   inset: 0;
@@ -54,29 +61,29 @@
   z-index: 40;
   display: flex;
   flex-direction: column;
-  pointer-events: none;
+  pointer-events: auto;
   will-change: transform;
-  background: transparent;
-}
-.post-sheet > * { pointer-events: auto; }
-.post-sheet > .article-bar,
-.web-sheet .post-sheet > .article-bar,
-.x-article .post-sheet > .article-bar {
-  position: relative;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  flex: 0 0 auto;
-  width: 100%;
   background: #000;
   color: #e7e9ea;
-  border: 0;
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
-  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  overflow: hidden;
   touch-action: none;
 }
-.post-sheet .article-bar-handle span { background: #5c5c5c; }
+.post-sheet > * { pointer-events: auto; }
+.post-sheet > .article-bar-handle {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 24px;
+  display: grid;
+  place-items: start center;
+  padding-top: 8px;
+  background: #000;
+  border: 0;
+  color: inherit;
+}
+.post-sheet > .article-bar-handle span { background: #5c5c5c; }
+.post-sheet[data-peek="open"] > .article-bar-handle { display: none; }
 .post-sheet .article-byline-text strong { color: #e7e9ea; }
 .post-sheet .article-byline-text span { color: #71767b; }
 .post-sheet .article-bar-more { color: #71767b; }
@@ -93,16 +100,28 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.post-sheet[data-peek="collapsed"] .article-bar-author,
-.post-sheet[data-peek="collapsed"] .article-bar-title { display: none; }
+.post-sheet[data-peek="collapsed"] .story-detail .avatar,
+.post-sheet[data-peek="collapsed"] .story-meta,
+.post-sheet[data-peek="collapsed"] .story-title,
+.post-sheet[data-peek="collapsed"] .x-card,
+.post-sheet[data-peek="collapsed"] .story-excerpt,
+.post-sheet[data-peek="collapsed"] .detail-timestamp,
+.post-sheet[data-peek="collapsed"] .story-main > p,
+.post-sheet[data-peek="collapsed"] .section-label,
+.post-sheet[data-peek="collapsed"] .comment,
+.post-sheet[data-peek="collapsed"] .poll,
+.post-sheet[data-peek="collapsed"] .empty,
+.post-sheet[data-peek="collapsed"] .context-note { display: none; }
 .post-sheet-thread {
   flex: 1;
   min-height: 0;
   overflow: hidden;
   background: #000;
   color: #e7e9ea;
+  touch-action: none;
 }
-.post-sheet[data-peek="open"] .post-sheet-thread { overflow: auto; }
+.post-sheet[data-peek="open"] .post-sheet-thread { overflow: auto; touch-action: pan-y; }
+.post-sheet[data-peek="open"] { touch-action: auto; }
 .post-sheet .x-detail.is-embedded { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; padding-bottom: 88px; }
 .post-sheet .detail-reply-dock {
   position: absolute;
@@ -115,13 +134,10 @@
   background: linear-gradient(180deg, transparent, #000 18px);
 }
 .post-sheet:not([data-peek="open"]) .detail-reply-dock { display: none; }
-.post-sheet > .article-bar,
 .post-sheet {
   transition: border-radius 200ms var(--ease-out, cubic-bezier(.23, 1, .32, 1));
 }
-.post-sheet[data-locked="true"] > .article-bar {
-  border-radius: 0;
-}
+.post-sheet[data-locked="true"] { border-radius: 0; }
 
 /* Browser island: close, domain+menu, reload — sits just above the peek. */
 .browser-island {
@@ -239,4 +255,30 @@
   .post-sheet,
   .browser-island,
   .browser-island-menu { transition: none; animation: none; }
+}
+
+/* When the sheet is the full Post, restore the nav island (Article's hide rule is more specific). */
+@media (max-width: 600px) {
+  html:has(.screen-motion[data-active="true"] .x-article .post-sheet[data-peek="open"]) .mobile-nav,
+  html:has(.post-sheet[data-peek="open"]) .mobile-nav {
+    visibility: visible;
+    z-index: 140;
+    pointer-events: auto;
+  }
+}
+.post-sheet[data-peek="open"] .detail-reply-dock {
+  bottom: 0;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+@media (min-width: 601px) {
+  .post-sheet[data-peek="open"] .detail-reply-dock {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+/* Keep feed/post avatars visible in the sheet at the usual 40px size. */
+.post-sheet .story-detail .avatar,
+.post-sheet .comment-head > .avatar {
+  display: inline-flex;
+  width: 40px !important;
+  height: 40px !important;
 }

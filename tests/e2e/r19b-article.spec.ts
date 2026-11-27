@@ -33,25 +33,21 @@ test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author r
   await expect(screen.locator('.reader-content h2')).toHaveText('Why the measure matters');
   expect(await screen.locator('.reader-content').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(['16px', '26.5px']);
   await expect(page.locator('.mobile-nav')).toBeHidden();
-  const bar = screen.getByRole('navigation', { name: 'Article actions' });
-  await expect(bar.getByRole('button', { name: 'Replies' })).toContainText('4');
-  await expect(bar.getByRole('button', { name: 'Upvote' })).toContainText('128');
-  // The bottom sheet: grab handle, the poster with a white Follow pill, then counts.
-  await expect(bar.getByRole('button', { name: 'Open post' })).toBeVisible();
-  await expect(bar.locator('.article-bar-author .avatar')).toHaveCSS('width', '48px');
-  const followPill = bar.getByRole('button', { name: /^Follow / });
-  await expect(followPill).toHaveText('Follow');
-  await expect(followPill).toHaveCSS('height', '32px');
-  await followPill.click();
-  await expect(bar.getByRole('button', { name: /^Unfollow / })).toHaveText('Following');
+  const peek = screen.locator('.post-sheet');
+  await expect(peek.getByRole('button', { name: 'Open post' })).toBeVisible();
+  await expect(peek.locator('.story-detail .avatar').first()).toHaveCSS('width', '40px');
+  await expect(peek.locator('.story-title').first()).toHaveText('Long read fixture essay');
+  await expect(peek.locator('.story-detail').getByRole('button', { name: /replies/i })).toContainText('4');
+  await expect(peek.locator('.story-detail').getByRole('button', { name: 'Upvote' })).toContainText('128');
   await expect(screen.locator('.article-visit')).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 1200));
   await page.waitForTimeout(200);
   // The title scrolls under the top fade; the round back arrow and the bar stay put.
   expect((await screen.locator('h1').boundingBox())!.y).toBeLessThan(-100);
   expect(Math.round((await screen.getByRole('button', { name: 'Back to post' }).boundingBox())!.y)).toBe(10);
-  const barBox = (await bar.boundingBox())!;
-  expect(Math.round(barBox.y + barBox.height)).toBe(915);
+  const peekBox = (await peek.boundingBox())!;
+  expect(peekBox.y).toBeGreaterThan(400);
+  expect(peekBox.y).toBeLessThan(915);
 });
 
 test('a left-edge swipe closes the article back to the post', async ({ page }) => {
@@ -112,6 +108,6 @@ test.describe('desktop', () => {
     const screen = await openArticle(page);
     const box = (await screen.boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(700);
-    await expect(screen.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
+    await expect(screen.locator('.post-sheet .story-detail')).toBeVisible();
   });
 });

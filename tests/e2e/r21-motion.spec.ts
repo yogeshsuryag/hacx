@@ -112,11 +112,11 @@ test('in-app browser: a short drag on the chrome springs back', async ({ page })
 test('article sheet tracks the finger upward and opens the post', async ({ page }) => {
   await page.goto('/?post=1987');
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
-  const bar = page.locator('.screen-motion[data-active="true"] .article-bar');
   const sheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
-  await expect(bar).toBeVisible();
+  const handle = page.locator('.screen-motion[data-active="true"] .post-sheet [aria-label="Open post"]');
+  await expect(handle).toBeVisible();
   await page.waitForTimeout(400);
-  const box = (await bar.boundingBox())!;
+  const box = (await handle.boundingBox())!;
   const atRest = await sheet.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
   const cdp = await page.context().newCDPSession(page);
   await drag(page, cdp, [206, box.y + 12], [206, box.y - 18], { steps: 6, release: false });

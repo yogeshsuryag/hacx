@@ -10,7 +10,7 @@
 .x-detail .page-header > .icon-button:last-child { display:none; }
 .x-detail .story-detail { padding: var(--s3) var(--s4) var(--s1); border-bottom: 0; }
 .x-detail .story-detail .story-layout { gap: 10px; }
-.x-detail .story-detail .story-layout > .avatar { width:40px!important;height:40px!important;flex:none; }
+.x-detail .story-detail .story-layout > .avatar { display:inline-flex!important;width:40px!important;height:40px!important;flex:none; }
 .x-detail .story-detail .story-meta { min-height:40px; gap:6px; font-size:15px; color:var(--xd-muted); }
 .x-detail .story-detail .story-meta .author { color:var(--xd-text); font-size:15px; font-weight:700; }
 .x-detail .story-detail .story-menu { margin-left:auto; }

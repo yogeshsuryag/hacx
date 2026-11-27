@@ -26,17 +26,16 @@ test('Article chrome: round back button, X-style bottom bar, no reader toggle or
   expect(Math.round(closeBox.width)).toBe(42);
   expect(Math.round(closeBox.height)).toBe(42);
   await expect(sheet.locator('.browser-island')).toBeVisible();
-  const bar = sheet.getByRole('navigation', { name: 'Article actions' });
-  await expect(bar).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Open post' })).toBeVisible();
-  await expect(bar.getByRole('button', { name: /^Follow / })).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Replies' })).toContainText('3');
-  await expect(bar.getByRole('link', { name: 'Open original' })).toBeVisible();
-  const barBox = (await bar.boundingBox())!;
-  expect(Math.round(barBox.y + barBox.height)).toBe(915);
+  const handle = sheet.getByRole('button', { name: 'Open post' });
+  await expect(handle).toBeVisible();
+  await expect(sheet.locator('.post-sheet .story-detail')).toBeVisible();
+  await expect(sheet.locator('.post-sheet .story-detail .story-actions').first()).toBeVisible();
+  const peekBox = (await sheet.locator('.post-sheet').boundingBox())!;
+  expect(peekBox.y).toBeGreaterThan(400);
+  expect(peekBox.y).toBeLessThan(915);
   await expect(sheet.locator('iframe')).toHaveAttribute('src', /frame-ok/);
   await page.screenshot({ path: '/workspace/hacx-r24/shots/browser-chrome.png', animations: 'disabled' });
-  await bar.getByRole('button', { name: 'Open post' }).click();
+  await sheet.getByRole('button', { name: 'Open post' }).click();
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
   await expect(sheet.locator('.post-sheet .story-detail, .post-sheet .story-title').first()).toBeVisible();
   await expect(sheet).toBeVisible();
@@ -48,7 +47,7 @@ test('an unframeable page renders the article in the sheet, with Open in browser
   await expect(sheet.getByRole('button', { name: 'Reader view' })).toHaveCount(0);
   await sheet.locator('.browser-island-pill').click();
   await expect(sheet.getByRole('menuitem', { name: /Open in browser/i })).toBeVisible();
-  await expect(sheet.getByRole('navigation', { name: 'Article actions' })).toBeVisible();
+  await expect(sheet.locator('.post-sheet .story-detail')).toBeVisible();
 });
 
 test('drag down dismisses: the sheet scales down with rounded corners, the backdrop fades, release slides it off', async ({ page }) => {
