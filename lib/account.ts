@@ -121,26 +121,8 @@ export async function readBody(
     throw new Error("Invalid request.");
   return data;
 }
-export async function hnFetch(
-  path: string,
-  hnCookie?: string,
-  body?: URLSearchParams,
-) {
-  const url = new URL(path, "https://news.ycombinator.com/");
-  if (url.origin !== "https://news.ycombinator.com")
-    throw new Error("Invalid HN destination.");
-  return fetch(url, {
-    method: body ? "POST" : "GET",
-    headers: {
-      ...(hnCookie ? { cookie: hnCookie } : {}),
-      ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
-      "User-Agent": "Hacx/1.0 (user-directed Hacker News client)",
-    },
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(20000),
-  });
-}
+export { hnSessionCookie, hnFetch, loginWithHackerNews } from "./hn-login";
+
 export function apiError(e: unknown, status = 400) {
   return Response.json(
     { error: e instanceof Error ? e.message : "Please try again." },

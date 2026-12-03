@@ -6,6 +6,7 @@ import {
   encryptCookie,
   hash,
   hnFetch,
+  loginWithHackerNews,
   readBody,
   requireOrigin,
   session,
@@ -82,26 +83,10 @@ export async function POST(req: Request) {
         )
         .bind(key, Date.now() + 900000, Date.now(), Date.now())
         .run();
-      const r = await hnFetch(
-        "/login",
-        undefined,
-        new URLSearchParams({ acct: b.username, pw: b.password, goto: "news" }),
+      const { username, hnCookie } = await loginWithHackerNews(
+        b.username,
+        b.password,
       );
-      const hnCookie = r.headers
-        .get("set-cookie")
-        ?.match(/(?:^|,\s*)(user=[^;\s,]+)/)?.[1];
-      if (!hnCookie) {
-        if (r.status === 403 || r.status === 429)
-          throw new Error(
-            "Hacker News is temporarily refusing sign-ins from this server. Your password has not been stored.",
-          );
-        throw new Error(
-          "Hacker News did not accept this login. Check your username and password.",
-        );
-      }
-      const username = decodeURIComponent(hnCookie.slice(5)).split("&")[0];
-      if (!/^[\w-]{1,32}$/.test(username))
-        throw new Error("Unexpected Hacker News session.");
       const token = Array.from(
         crypto.getRandomValues(new Uint8Array(32)),
         (x) => x.toString(16).padStart(2, "0"),
