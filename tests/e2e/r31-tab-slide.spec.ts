@@ -1,0 +1,79 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Round 31: the nav island floats over an open Post sheet (Browser and
+// Article). A tab tap there must close the sheet and still play the island slide.
+test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+
+const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
+
+test.beforeEach(async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Tab slide samples are Chromium-only.');
+  await page.route('**/*', async route => {
+    if (blockedHnHosts.has(new URL(route.request().url()).hostname)) { await route.abort('blockedbyclient'); return; }
+    await route.continue();
+  });
+});
+
+async function drag(page: Page, from: [number, number], to: [number, number], steps = 16) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] });
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from[0], y: from[1] + (to[1] - from[1]) * i / steps }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally { await cdp.detach(); }
+}
+
+async function tapTabAndSample(page: Page, label: string) {
+  return page.evaluate(async label => {
+    document.documentElement.dataset.chrome = 'expanded';
+    [...document.querySelectorAll<HTMLButtonElement>('.mobile-nav button')].find(el => el.getAttribute('aria-label') === label)?.click();
+    await new Promise(r => requestAnimationFrame(r));
+    await new Promise(r => requestAnimationFrame(r));
+    const incoming = document.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
+    const outgoing = document.querySelector<HTMLElement>('.screen-motion[data-outgoing="true"]');
+    return {
+      screen: incoming?.dataset.screen,
+      incoming: incoming?.getAnimations().map(a => (a as CSSAnimation).animationName).join(','),
+      outgoing: outgoing?.getAnimations().map(a => (a as CSSAnimation).animationName).join(','),
+      sheetOpen: !!document.querySelector('[aria-label="In-app browser"]'),
+    };
+  }, label);
+}
+
+async function openHome(page: Page) {
+  await page.goto('/');
+  await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(300);
+}
+
+test('a tab tap from the Browser Post sheet closes it and slides the tab in', async ({ page }) => {
+  await openHome(page);
+  const card = page.locator('.story[data-item-id="1988"] .x-card').first();
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  const sheet = page.getByRole('dialog', { name: 'In-app browser' });
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)]);
+  await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
+  const sample = await tapTabAndSample(page, 'Search');
+  expect(sample).toEqual({ screen: 'explore', incoming: 'nav-slide-in-next', outgoing: 'nav-slide-out-next', sheetOpen: false });
+  await page.goBack();
+  await expect(page.locator('html')).toHaveAttribute('data-screen', 'home');
+  await expect(sheet).toHaveCount(0);
+});
+
+test('a tab tap from the Article Post sheet slides like a tab switch', async ({ page }) => {
+  await page.goto('/?view=reader&article=1988');
+  const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
+  await expect(postSheet).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  const box = (await postSheet.boundingBox())!;
+  await drag(page, [206, box.y + 20], [206, 60]);
+  await expect(postSheet).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
+  const sample = await tapTabAndSample(page, 'Search');
+  expect(sample).toEqual({ screen: 'explore', incoming: 'nav-slide-in-next', outgoing: 'nav-slide-out-next', sheetOpen: false });
+});

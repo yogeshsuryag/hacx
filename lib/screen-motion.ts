@@ -1,7 +1,8 @@
 /** One-shot override for the next ScreenCache transition (e.g. a sheet that already animated). */
-let forced: "none" | null = null;
+type Forced = "none" | "nav-next" | "nav-prev";
+let forced: Forced | null = null;
 
-export function forceNextScreenDirection(direction: "none" | null) {
+export function forceNextScreenDirection(direction: Forced | null) {
   forced = direction;
 }
 

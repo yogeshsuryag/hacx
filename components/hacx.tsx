@@ -5,6 +5,7 @@ import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
+import { navIslandIndex } from "@/lib/motion";
 import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -1439,6 +1440,22 @@ export default function Hacx({
       return;
     }
     const destination = id === "profile" ? profileDestination(user) : { screen: id };
+    // The island floats over an open Post sheet (Browser or Article). A tab tap
+    // there must leave the sheet and still slide like a normal tab switch.
+    const tabIndex = links.findIndex(link => link.id === id);
+    if (webSheetRef.current) {
+      if (view.screen === id && id !== "profile") { closeWeb(); return; }
+      webSheetClosing.current = false;
+      setWebSheet(null);
+      if (navIslandIndex(view.screen) === -1) forceNextScreenDirection(tabIndex >= activeIndex ? "nav-next" : "nav-prev");
+      nav(destination, { replace: true });
+      return;
+    }
+    if (view.screen === "reader" && document.querySelector('.screen-motion[data-active="true"] .post-sheet[data-peek="open"]')) {
+      forceNextScreenDirection(tabIndex >= activeIndex ? "nav-next" : "nav-prev");
+      nav(destination);
+      return;
+    }
     // Tapping Profile while viewing someone else must go to your own profile,
     // not merely scroll the other person's profile to the top.
     const onOwnProfile = id === "profile" && view.screen === "profile" &&
@@ -1448,7 +1465,7 @@ export default function Hacx({
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
     } else nav(destination);
-  }, [expandChrome, feed, nav, user, view.name, view.screen]);
+  }, [activeIndex, closeWeb, expandChrome, feed, nav, user, view.name, view.screen]);
   const navDrag = useNavDrag({ ids: links.map(({ id }) => id), activeIndex, onSelect: selectTab });
   const previousNavIndex = useRef(activeIndex);
   const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
