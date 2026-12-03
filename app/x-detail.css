@@ -9,8 +9,17 @@
 .x-detail .page-header h1 { font-size: 17px; font-weight: 700; }
 .x-detail .page-header > .icon-button:last-child { display:none; }
 .x-detail .story-detail { padding: var(--s3) var(--s4) var(--s1); border-bottom: 0; }
-.x-detail .story-detail .story-layout { gap: 10px; }
-.x-detail .story-detail .story-layout > .avatar { display:inline-flex!important;width:40px!important;height:40px!important;flex:none; }
+.x-detail .story-detail .story-layout {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: start;
+}
+.x-detail .story-detail .story-layout > .avatar { display:inline-flex!important;width:40px!important;height:40px!important;flex:none; grid-column: 1; grid-row: 1; }
+/* Avatar + name on one row; title, card, meta line and actions span the full width, flush with the avatar. */
+.x-detail .story-detail .story-main { display: contents; }
+.x-detail .story-detail .story-meta { grid-column: 2; grid-row: 1; }
+.x-detail .story-detail .story-main > :not(.story-meta) { grid-column: 1 / -1; min-width: 0; }
 .x-detail .story-detail .story-meta { min-height:40px; gap:6px; font-size:15px; color:var(--xd-muted); }
 .x-detail .story-detail .story-meta .author { color:var(--xd-text); font-size:15px; font-weight:700; }
 .x-detail .story-detail .story-menu { margin-left:auto; }

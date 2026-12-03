@@ -117,3 +117,42 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
     await expect(page.locator('.mobile-nav').getByRole('button', { name: label, exact: true })).toHaveCSS('opacity', '1');
   }
 });
+
+
+test('the focused post’s body spans the full width under the avatar row', async ({ page }) => {
+  await page.goto('/?post=1988');
+  const detail = page.locator('.screen-motion[data-active="true"] .story-detail');
+  await expect(detail.locator('.x-card').first()).toBeVisible({ timeout: 15000 });
+  const box = async (sel: string) => (await detail.locator(sel).first().boundingBox())!;
+  const avatar = await box('.story-layout > .avatar');
+  const author = await box('.story-meta .author');
+  expect(author.x).toBeGreaterThan(avatar.x + avatar.width - 2);
+  for (const sel of ['.story-title', '.x-card', '.detail-timestamp']) {
+    const b = await box(sel);
+    expect(Math.abs(b.x - avatar.x), sel).toBeLessThanOrEqual(2);
+    expect(b.width, sel).toBeGreaterThan(avatar.width + 200);
+  }
+  const actions = await box('.story-actions');
+  const title = await box('.story-title');
+  expect(actions.x).toBeLessThanOrEqual(avatar.x + 1);
+  expect(actions.width).toBeGreaterThanOrEqual(title.width);
+
+  await page.goto('/');
+  await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
+  const feed = page.locator('.home-feed-pane[data-pane="current"] article.story:not(.story-detail)').first();
+  const feedAvatar = (await feed.locator('.story-side > .avatar').boundingBox())!;
+  const feedTitle = (await feed.locator('.story-title').boundingBox())!;
+  expect(feedTitle.x).toBeGreaterThan(feedAvatar.x + feedAvatar.width - 2);
+});
+
+test('the Post sheet keeps light text on its dark surface in light theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => document.documentElement.dataset.theme = 'light');
+  await page.goto('/?view=reader&article=1988');
+  const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
+  await expect(postSheet).toBeVisible({ timeout: 15000 });
+  await expect(postSheet).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  const color = await postSheet.locator('.story-detail .story-meta .author').evaluate(el => getComputedStyle(el).color);
+  const rgb = color.match(/\d+/g)!.slice(0, 3).map(Number);
+  expect(rgb[0] + rgb[1] + rgb[2]).toBeGreaterThan(400);
+});

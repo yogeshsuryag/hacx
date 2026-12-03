@@ -65,6 +65,15 @@ html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
   will-change: transform;
   background: #000;
   color: #e7e9ea;
+  /* The sheet stays dark in every theme, so inherited light --text/--xd-text cannot wash out. */
+  --bg: #000;
+  --text: #e7e9ea;
+  --muted: #71767b;
+  --line: #2f3336;
+  --xd-bg: #000;
+  --xd-text: #e7e9ea;
+  --xd-muted: #71767b;
+  --xd-line: #2f3336;
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -8px 28px rgba(0, 0, 0, .28);
   overflow: hidden;
