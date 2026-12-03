@@ -71,6 +71,7 @@ import { createVoteOrdering } from "@/lib/vote-operation";
 import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector } from "@/lib/shortcuts";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
+import { StartScreen, START_SEEN_KEY } from "@/components/start-screen";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
 
@@ -114,6 +115,7 @@ export default function Hacx({
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
     [installHelp, setInstallHelp] = useState(false),
+    [startOpen, setStartOpen] = useState(false),
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
@@ -886,6 +888,7 @@ export default function Hacx({
       setUser(previous);
       setSaved(stored(`hacx-library-${previous.id}`, []));
     } else setSaved(stored("hacx-library-guest", []));
+    if (!previous && initial.screen === "home" && !stored(START_SEEN_KEY, false)) setStartOpen(true);
     setOnline(navigator.onLine);
     setReady(true);
     const epoch = sessionEpoch.current;
@@ -1663,6 +1666,14 @@ export default function Hacx({
         <Plus size={27} />
       </button>
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
+      {startOpen && !user && (
+        <StartScreen
+          installable={!matchMedia("(display-mode: standalone)").matches && !(navigator as Navigator & { standalone?: boolean }).standalone}
+          onInstall={() => void install()}
+          onSignIn={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); setLogin(true); }}
+          onContinue={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); }}
+        />
+      )}
       {login && (
         <Login
           close={() => setLogin(false)}

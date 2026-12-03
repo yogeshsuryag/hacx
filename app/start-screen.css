@@ -1,0 +1,21 @@
+/* Round 31: X-style logged-out start screen. */
+.start-screen {
+  position: fixed; inset: 0; z-index: 400;
+  display: flex; flex-direction: column; align-items: center;
+  background: #000; color: #e7e9ea; overflow-y: auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  animation: rm-fade-in 200ms ease both;
+}
+.start-body { flex: 1; width: 100%; max-width: 420px; padding: 0 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.start-mark { width: min(62vw, 280px); height: auto; margin: 24px 0 36px; }
+.start-screen h1 { margin: 0 0 28px; font-size: 22px; line-height: 28px; font-weight: 800; color: #fff; text-align: center; }
+.start-screen :where(button) { font: inherit; cursor: pointer; }
+.start-primary, .start-secondary { width: 100%; height: 56px; border-radius: 999px; font-size: 17px; font-weight: 700; }
+.start-primary { border: 0; background: #fff; color: #0f1419; box-shadow: 0 0 28px rgba(255, 255, 255, .35); }
+.start-primary:active, .start-secondary:active { transform: scale(.98); }
+.start-have { margin: 52px 0 14px; font-size: 15px; font-weight: 700; color: #fff; }
+.start-secondary { border: 1px solid #333639; background: transparent; color: #fff; }
+.start-guest { margin-top: 18px; border: 0; background: none; color: #71767b; font-size: 14px; }
+.start-footer { width: 100%; max-width: 420px; padding: 32px 24px 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; font-size: 13px; color: #71767b; }
+.start-footer > * { color: inherit; text-decoration: none; border: 0; background: none; padding: 0; font-size: 13px; }
+.start-footer > *:not(:last-child)::after { content: "·"; margin: 0 6px; }

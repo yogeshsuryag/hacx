@@ -5,7 +5,11 @@ const appPort = process.env.HACX_E2E_APP_PORT || '5173';
 
 export default defineConfig({
   testDir: './tests/e2e', timeout: 45_000, fullyParallel: false, retries: 0,
-  use: { baseURL: `http://127.0.0.1:${appPort}`, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://127.0.0.1:${appPort}`, trace: 'retain-on-failure',
+    // The logged-out start screen is covered by r31-start-screen.spec.ts; other journeys start past it.
+    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${appPort}`, localStorage: [{ name: 'hacx-start-seen', value: 'true' }] }] },
+  },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     ...(process.env.HACX_E2E_WEBKIT === '1' ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] } }] : []),
