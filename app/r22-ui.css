@@ -71,12 +71,12 @@ html .screen-motion[data-direction="pop"][data-outgoing="true"] {
 
 /* 4. "New stories" pill: Hacx orange with white text, icon and avatar rings. */
 .home-new-posts {
-  background: #ff6600;
+  background: var(--orange);
   color: #fff;
-  box-shadow: 0 4px 14px rgba(255, 102, 0, .32), 0 1px 3px rgba(0, 0, 0, .2);
+  box-shadow: 0 4px 14px #ef622d52, 0 1px 3px rgba(0, 0, 0, .2);
 }
 .home-new-posts svg { color: #fff; }
-.home-new-posts-avatars .avatar { border-color: #ff6600; }
+.home-new-posts-avatars .avatar { border-color: var(--orange); }
 .home-new-posts:active { scale: .96; }
 .home-new-posts { transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out), scale 120ms var(--ease-out); }
 .home-new-posts.is-exiting { pointer-events: none; animation: home-new-posts-out 160ms var(--ease-out) forwards; }

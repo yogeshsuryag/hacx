@@ -75,7 +75,7 @@ test('the "New stories" pill is Hacx orange with white text', async ({ page }) =
   await page.clock.runFor(121000);
   const pill = page.locator('.home-new-posts');
   await expect(pill).toBeVisible();
-  await expect(pill).toHaveCSS('background-color', 'rgb(255, 102, 0)');
+  await expect(pill).toHaveCSS('background-color', 'rgb(239, 98, 45)');
   await expect(pill).toHaveCSS('color', 'rgb(255, 255, 255)');
 });
 
