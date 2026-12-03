@@ -282,3 +282,14 @@ html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
   width: 40px !important;
   height: 40px !important;
 }
+
+/* r31: the docked sheet is only the author row and the stats row. The stats
+   row rides up under the author while the body fades out below the fold; on
+   open both ease back into the full Post layout (transform/opacity only). */
+.post-sheet .story-detail .story-actions { transition: transform 280ms var(--ease-out); }
+.post-sheet .story-detail :is(.story-title, .x-card, .story-excerpt, .detail-timestamp, .story-main > p, .poll, .context-note) { transition: opacity 220ms var(--ease-out); }
+.post-sheet[data-peek="expanded"] .story-detail .story-actions { transform: translate3d(0, calc(-1 * var(--dock-shift, 0px)), 0); }
+.post-sheet[data-peek="expanded"] .story-detail :is(.story-title, .x-card, .story-excerpt, .detail-timestamp, .story-main > p, .poll, .context-note) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .post-sheet .story-detail :is(.story-actions, .story-title, .x-card, .story-excerpt, .detail-timestamp, .story-main > p, .poll, .context-note) { transition: none; }
+}

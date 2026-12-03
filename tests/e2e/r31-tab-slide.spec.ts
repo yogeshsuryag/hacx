@@ -77,3 +77,19 @@ test('a tab tap from the Article Post sheet slides like a tab switch', async ({ 
   const sample = await tapTabAndSample(page, 'Search');
   expect(sample).toEqual({ screen: 'explore', incoming: 'nav-slide-in-next', outgoing: 'nav-slide-out-next', sheetOpen: false });
 });
+
+test('the docked Post sheet shows only the author row and the stats row', async ({ page }) => {
+  await page.goto('/?view=reader&article=1988');
+  const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
+  await expect(postSheet).toHaveAttribute('data-peek', 'expanded', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  const vh = page.viewportSize()!.height;
+  const actions = postSheet.locator('.story-detail .story-actions');
+  const box = (await actions.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(vh + 1);
+  await expect(postSheet.locator('.story-detail .story-meta .author')).toBeInViewport();
+  expect(Number(await postSheet.locator('.story-detail .x-card').first().evaluate(el => getComputedStyle(el).opacity))).toBe(0);
+  await postSheet.getByRole('button', { name: 'Open post' }).click();
+  await expect(postSheet).toHaveAttribute('data-peek', 'open');
+  await expect.poll(async () => Number(await postSheet.locator('.story-detail .x-card').first().evaluate(el => getComputedStyle(el).opacity))).toBe(1);
+});

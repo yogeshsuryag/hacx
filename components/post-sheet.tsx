@@ -89,7 +89,6 @@ export function PostSheet({
   const measure = useCallback(() => {
     const handleH = handleRef.current?.offsetHeight || 24;
     const actions = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-actions");
-    const title = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-title");
     const meta = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-meta");
     const safe = 10;
     const collapsed = Math.max(56, handleH + (actions?.offsetHeight || 44) + safe);
@@ -97,9 +96,12 @@ export function PostSheet({
     // Docked peek is a clip of the real post: handle + author + title + a sliver
     // of the card. Don't size it to the full story (that would cover the site
     // and the browser island).
+    // r31: docked shows only the avatar + name row and the stats row; the
+    // body (title, card, timestamp) grows in as the sheet opens.
+    if (actions && meta) sheet.current?.style.setProperty("--dock-shift", `${Math.max(0, actions.offsetTop - meta.offsetTop - meta.offsetHeight)}px`);
     if (peekNow.current !== "collapsed") {
-      const top = handleH + (meta?.offsetHeight || 40) + (title?.offsetHeight || 48) + 56;
-      peekHeights.current.expanded = Math.min(Math.max(collapsed + 80, top), Math.round(viewport() * 0.32));
+      const top = handleH + 12 + Math.max(40, meta?.offsetHeight || 40) + (actions?.offsetHeight || 44) + 8;
+      peekHeights.current.expanded = Math.min(Math.max(collapsed + 40, top), Math.round(viewport() * 0.32));
     }
   }, []);
 
@@ -111,6 +113,26 @@ export function PostSheet({
     const target = peekState === "collapsed" ? offs.collapsed : offs.expanded;
     apply(target, false, peekState, false);
   }, [id, item?.title, item?.by, item?.descendants, measure]);
+  // r31: the thread renders its post after its own fetch; re-measure the dock
+  // once the author and stats rows exist (sizes only, no layout writes).
+  useEffect(() => {
+    const root = threadRef.current?.firstElementChild;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    let last = "";
+    const observer = new ResizeObserver(() => {
+      const actions = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-actions");
+      const key = actions ? `${actions.offsetTop}:${actions.offsetHeight}` : "";
+      if (key === last) return;
+      last = key;
+      measure();
+      if (peekNow.current === "open" || drag.current) return;
+      const peekState = (sheet.current?.dataset.peek as PostPeek) || "expanded";
+      const offs = offsets();
+      apply(peekState === "collapsed" ? offs.collapsed : offs.expanded, false, peekState, false);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [id, measure]);
 
   const setLockedState = (value: boolean) => {
     lockedRef.current = value;
