@@ -267,9 +267,14 @@ html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
   }
 }
 .post-sheet[data-peek="open"] .detail-reply-dock {
-  bottom: 0;
+  /* The open sheet sits below the top bar, so its box runs past the viewport by that offset. */
+  bottom: var(--post-sheet-y, 0px);
+  /* Same as the Post screen's dock: just the pill, the thread shows around it. */
+  background: none;
+  pointer-events: none;
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
+.post-sheet[data-peek="open"] .detail-reply-dock > * { pointer-events: auto; }
 @media (min-width: 601px) {
   .post-sheet[data-peek="open"] .detail-reply-dock {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));

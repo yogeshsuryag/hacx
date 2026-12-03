@@ -93,3 +93,27 @@ test('the docked Post sheet shows only the author row and the stats row', async 
   await expect(postSheet).toHaveAttribute('data-peek', 'open');
   await expect.poll(async () => Number(await postSheet.locator('.story-detail .x-card').first().evaluate(el => getComputedStyle(el).opacity))).toBe(1);
 });
+
+test('after swiping the Browser Post sheet up, the reply pill and nav island sit like the Post screen', async ({ page }) => {
+  await openHome(page);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(400);
+  const card = page.locator('.story[data-item-id="1988"] .x-card').first();
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  const sheet = page.getByRole('dialog', { name: 'In-app browser' });
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)]);
+  await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
+  await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
+  const vh = page.viewportSize()!.height;
+  const pill = (await sheet.getByRole('button', { name: 'Post your reply' }).boundingBox())!;
+  const nav = (await page.locator('.mobile-nav').boundingBox())!;
+  expect(pill.y + pill.height).toBeLessThanOrEqual(nav.y + 2);
+  expect(pill.y + pill.height).toBeGreaterThan(nav.y - 40);
+  expect(nav.y + nav.height).toBeLessThanOrEqual(vh);
+  for (const label of ['Home', 'Search', 'Notifications', 'Bookmarks', 'Profile']) {
+    await expect(page.locator('.mobile-nav').getByRole('button', { name: label, exact: true })).toHaveCSS('opacity', '1');
+  }
+});

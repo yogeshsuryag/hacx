@@ -192,6 +192,11 @@ export default function Hacx({
     previousY.current = window.scrollY;
     applyChrome(false);
   }, [applyChrome]);
+  // r31: an opened Post sheet is a Post at rest, so its islands show in full.
+  useEffect(() => {
+    addEventListener("hacx-expand-chrome", expandChrome);
+    return () => removeEventListener("hacx-expand-chrome", expandChrome);
+  }, [expandChrome]);
   useEffect(() => {
     // The gesture visuals are written directly on the moved screens. Custom
     // properties on .main-column would inherit into the whole retained feed and

@@ -78,6 +78,7 @@ export function PostSheet({
     yRef.current = y;
     node.style.transition = animate && !reduced() ? `transform ${SETTLE_MS}ms ${EASE}` : "none";
     node.style.transform = `translate3d(0, ${y}px, 0)`;
+    node.style.setProperty("--post-sheet-y", `${Math.max(0, y)}px`);
     const peekState = nextPeek ?? classify(y);
     peekNow.current = peekState;
     node.dataset.peek = peekState;
@@ -113,6 +114,9 @@ export function PostSheet({
     const target = peekState === "collapsed" ? offs.collapsed : offs.expanded;
     apply(target, false, peekState, false);
   }, [id, item?.title, item?.by, item?.descendants, measure]);
+  useEffect(() => {
+    if (peek === "open" && document.documentElement.dataset.chrome === "hidden") dispatchEvent(new Event("hacx-expand-chrome"));
+  }, [peek]);
   // r31: the thread renders its post after its own fetch; re-measure the dock
   // once the author and stats rows exist (sizes only, no layout writes).
   useEffect(() => {
