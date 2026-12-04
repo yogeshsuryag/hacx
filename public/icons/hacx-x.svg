@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 531" fill="none" role="img" aria-label="hacx">
   <g transform="translate(0 531) scale(1 -1)">
     <path id="slash" d="M46 0H192L576 531H431Z" fill="#ef622d" />
-    <path id="backslash" d="M54 531H199L438 0H583Z" fill="#ef622d" />
+    <path id="backslash" d="M54 531H199L583 0H438Z" fill="#ef622d" />
   </g>
 </svg>

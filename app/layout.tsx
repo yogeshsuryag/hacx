@@ -71,7 +71,8 @@ export default function RootLayout({
               <g className="hacx-splash-mark">
                 <rect width="128" height="128" rx="28" fill="#ef622d" />
                 <g transform="translate(4.028 13.372) scale(0.190689) translate(0 531) scale(1 -1)">
-                  <path d="M431 531 315 357 199 531H54L240 271L46 0H192L315 184L438 0H583L392 270L576 531Z" fill="#fff" />
+                  <path d="M46 0H192L576 531H431Z" fill="#fff" />
+                  <path d="M54 531H199L583 0H438Z" fill="#fff" />
                 </g>
               </g>
             </svg>

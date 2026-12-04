@@ -144,8 +144,8 @@ test('the Geist x strokes of the logo draw while refreshing', async ({ page }) =
   const mark = page.locator('.mobile-topbar .hacx-mark');
   await mark.evaluate(el => el.classList.add('is-refreshing'));
   expect(await mark.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
-  expect(await mark.locator('.slash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-slash');
-  expect(await mark.locator('.backslash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-backslash');
+  expect(await mark.locator('.hacx-clip-slash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-slash');
+  expect(await mark.locator('.hacx-clip-backslash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-backslash');
 });
 
 test('comment threads collapse with a transition', async ({ page }) => {

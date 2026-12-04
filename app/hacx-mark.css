@@ -1,13 +1,12 @@
-/* Geist 600 wordmark + two-stroke x loader (the exact glyph, split into / and \). */
+/* Geist 600 wordmark + two uncut parallelogram strokes. Fill is a clip
+   rect that grows from the bottom of each stroke's box. */
 .hacx-wordmark, .hacx-x-icon { display: inline-block; vertical-align: middle; overflow: visible; }
-.hacx-wordmark .hacx-x, .hacx-x-icon .hacx-x { transform-box: fill-box; }
-.hacx-wordmark .slash, .hacx-wordmark .backslash,
-.hacx-x-icon .slash, .hacx-x-icon .backslash {
+.hacx-clip-slash, .hacx-clip-backslash {
   transform-box: fill-box;
   transform-origin: center bottom;
-  transform: scaleY(var(--slash, 1));
 }
-.hacx-wordmark .backslash, .hacx-x-icon .backslash { transform: scaleY(var(--backslash, 1)); }
+.hacx-clip-slash { transform: scaleY(var(--slash, 1)); }
+.hacx-clip-backslash { transform: scaleY(var(--backslash, 1)); }
 
 /* Pull-to-refresh: the x tracks --slash / --backslash set from JS. */
 .app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark .slash,
@@ -21,18 +20,18 @@
 }
 .mobile-topbar .hacx-mark .slash,
 .mobile-topbar .hacx-mark .backslash { fill: var(--orange, #ef622d); }
-.mobile-topbar .hacx-mark:not(.is-refreshing) .slash,
-.mobile-topbar .hacx-mark:not(.is-refreshing) .backslash {
+.mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-slash,
+.mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-backslash {
   transition: transform 180ms cubic-bezier(.16, 1, .3, 1);
 }
 
 /* Refresh loop: 80ms clear, 350ms / ease-out, 100ms hold, 350ms \, 100ms hold. */
 .mobile-topbar .hacx-mark.is-refreshing { animation: none; }
-.mobile-topbar .hacx-mark.is-refreshing .slash {
+.mobile-topbar .hacx-mark.is-refreshing .hacx-clip-slash {
   animation: hacx-x-slash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
   transition: none;
 }
-.mobile-topbar .hacx-mark.is-refreshing .backslash {
+.mobile-topbar .hacx-mark.is-refreshing .hacx-clip-backslash {
   animation: hacx-x-backslash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
   transition: none;
 }
@@ -46,8 +45,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-topbar .hacx-mark.is-refreshing .slash,
-  .mobile-topbar .hacx-mark.is-refreshing .backslash {
+  .mobile-topbar .hacx-mark.is-refreshing .hacx-clip-slash,
+  .mobile-topbar .hacx-mark.is-refreshing .hacx-clip-backslash {
     animation: none;
     transform: scaleY(1);
   }
@@ -55,8 +54,8 @@
     animation: hacx-x-fade 900ms ease-in-out infinite;
   }
   @keyframes hacx-x-fade { 50% { opacity: .45; } }
-  .mobile-topbar .hacx-mark:not(.is-refreshing) .slash,
-  .mobile-topbar .hacx-mark:not(.is-refreshing) .backslash { transition: none; }
+  .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-slash,
+  .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-backslash { transition: none; }
 }
 
 /* In-app wordmarks (sign-in, about, marketing, sidebar). */
