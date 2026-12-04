@@ -123,7 +123,7 @@ export function Login({
           </button>
         </form>
         <p className="privacy-note">
-          Your credentials go to Hacker News. Hacx does not store your password.
+          Your credentials go to Hacker News. hacx does not store your password.
         </p>
         <div className="login-links">
           <a
