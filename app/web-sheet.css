@@ -306,3 +306,15 @@
 }
 /* The iframe is full-height behind the floating back button and bar. */
 .web-offer { padding-bottom: calc(24px + 148px + env(safe-area-inset-bottom)); }
+
+/* Full in-app browser matches Article: hide the app nav and FAB. They return
+   when the Post sheet is swiped open (post-sheet.css restores the island). */
+@media (max-width: 600px) {
+  html.web-sheet-open .mobile-nav,
+  html.web-sheet-open .mobile-compose { visibility: hidden; }
+  html.web-sheet-open:has(.web-sheet .post-sheet[data-peek="open"]) .mobile-nav {
+    visibility: visible;
+    z-index: 140;
+    pointer-events: auto;
+  }
+}

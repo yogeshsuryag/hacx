@@ -112,6 +112,7 @@ test('closing the in-app browser returns to Home with no loading and the same sc
   await card.click();
   const sheet = page.getByRole('dialog', { name: 'In-app browser' });
   await expect(sheet).toBeVisible();
+  await expect(page.locator('.mobile-nav')).toHaveCSS('visibility', 'hidden');
   await sheet.getByRole('button', { name: 'Close browser' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home');
