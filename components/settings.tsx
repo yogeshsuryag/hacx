@@ -1,5 +1,6 @@
 "use client";
 import {
+  ArrowLeft,
   Bookmark,
   ArrowUpRight,
   Check,
@@ -29,7 +30,7 @@ export function PreferencesScreen({
   install: () => void;
   active?: boolean;
 }) {
-  const { prefs, user, nav, saved, login, notice } = useApp();
+  const { prefs, user, nav, goBack, saved, login, notice } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -50,8 +51,10 @@ export function PreferencesScreen({
   return (
     <>
       <header className="page-header">
+        <button className="icon-button" type="button" data-back aria-label="Go back" onClick={() => goBack({ screen: "home" })}>
+          <ArrowLeft size={20} />
+        </button>
         <h1>Settings</h1>
-        <Settings size={19} />
       </header>
       <section className="settings-section">
         <div className="setting-title">
@@ -175,9 +178,13 @@ export function PreferencesScreen({
 }
 
 export function About() {
+  const { goBack } = useApp();
   return (
     <>
       <header className="page-header">
+        <button className="icon-button" type="button" data-back aria-label="Go back" onClick={() => goBack({ screen: "home" })}>
+          <ArrowLeft size={20} />
+        </button>
         <h1>About hacx</h1>
       </header>
       <div className="about">

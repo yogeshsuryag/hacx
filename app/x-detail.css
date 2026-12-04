@@ -1,5 +1,5 @@
 /* X-style post detail and conversation cells. */
-.x-detail { --xd-bg: #fff; --xd-text: #0f1419; --xd-muted: #536471; --xd-line: #eff3f4; color: var(--xd-text); padding-bottom: calc(76px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
+.x-detail { --xd-bg: #fff; --xd-text: #0f1419; --xd-muted: #536471; --xd-line: #eff3f4; color: var(--xd-text); padding-bottom: calc(132px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
 html[data-theme="dark"] .x-detail { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .x-detail { --xd-bg: #000; --xd-text: #e7e9ea; --xd-muted: #71767b; --xd-line: #2f3336; }

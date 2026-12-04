@@ -119,7 +119,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
       </nav>
       <div className="drawer-bottom">
         <button className="drawer-theme" aria-label={`Switch to ${theme ? "light" : "dark"} theme`} onClick={() => update({ theme: theme ? "light" : "dark" })}>{theme ? <Sun /> : <Moon />}</button>
-        {user ? <button onClick={() => { close(); logout(); }}><LogOut />Sign out</button> : <button onClick={() => { close(); login(); }}><LogIn />Sign in</button>}
+        {user ? <button onClick={() => { close(); logout(); }}><LogOut />Sign out</button> : null}
       </div>
     </aside>
   </div>;

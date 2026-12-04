@@ -1809,6 +1809,10 @@ kbd {
 .about {
   padding: 40px 30px;
 }
+@media (max-width: 600px) {
+  .about { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .settings-section:last-of-type { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+}
 .about > .brand {
   padding: 0;
   margin-bottom: 40px;

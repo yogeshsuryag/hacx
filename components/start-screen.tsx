@@ -19,7 +19,7 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
         </div>
         <footer className="start-footer">
           <a href="/about">About</a>
-          <button type="button" onClick={onInstall}>Get App</button>
+          <button type="button" onClick={onInstall}>Get the app</button>
           <a href="/faq">FAQ</a>
           <a href="/guidelines">Community guidelines</a>
           <a href="https://www.ycombinator.com/legal/#tou" target="_blank" rel="noreferrer">Terms</a>

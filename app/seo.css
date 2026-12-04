@@ -28,3 +28,21 @@ html[data-seo="app"] .seo-landing { display: none; }
 .marketing-fine { color: #71767b; font-size: 14px; margin-top: 40px; }
 .marketing-foot { color: #71767b; font-size: 13px; padding-bottom: max(24px, env(safe-area-inset-bottom)); border-top: 1px solid #2f3336; }
 .marketing-foot a { color: inherit; }
+
+.marketing-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 52px;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--orange, #ef622d);
+  color: #fff !important;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none !important;
+  margin: 8px 0 0;
+}
+.marketing-main > p:has(.marketing-cta) { margin-top: 24px; }
