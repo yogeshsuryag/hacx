@@ -31,8 +31,8 @@
 
 /* Compact card: 1:1 image left; title (2 lines) and domain right. */
 .x-card-compact { align-items: stretch; min-height: 64px; border-radius: 12px; }
-.x-card-thumb { flex: 0 0 64px; width: 64px; aspect-ratio: 1; background: var(--soft); border-right: 1px solid var(--xc-line, #2f3336); }
+.x-card-thumb { flex: 0 0 64px; width: 64px; height: 64px; aspect-ratio: 1; background: var(--soft); border-right: 1px solid var(--xc-line, #2f3336); }
 .x-card-glyph { display: grid; place-items: center; color: var(--muted); }
 .x-card-compact .x-card-body { flex: 1; padding: 8px 12px; }
 .x-detail .x-card-compact { min-height: 80px; }
-.x-detail .x-card-compact .x-card-thumb { flex-basis: 80px; width: 80px; }
+.x-detail .x-card-compact .x-card-thumb { flex-basis: 80px; width: 80px; height: 80px; }
