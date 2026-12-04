@@ -9,11 +9,11 @@ export function contentSecurityPolicy(dev = false) {
   const http = dev ? " http:" : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https:${http}`,
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com${dev ? " ws: wss:" : ""}`,
     `frame-src 'self' https:${http}`,
     "media-src 'self' data: blob:",
     "worker-src 'self'",
@@ -65,8 +65,18 @@ function applyHeaders(response: Response, headers: Record<string, string>): Resp
   }
 }
 
+/** Hashed build assets can be cached forever. HTML and the service worker stay uncached. */
+export const IMMUTABLE_ASSET = "public, max-age=31536000, immutable";
+
+export function isFingerprintedAsset(pathname: string) {
+  return pathname.startsWith("/_next/static/");
+}
+
 /** Add the headers, copying the response first if its headers are immutable. */
 export function withSecurityHeaders(response: Response, dev = false, request?: Request): Response {
-  const proxy = request ? new URL(request.url).pathname === "/api/proxy" : false;
-  return applyHeaders(response, proxy ? proxySecurityHeaders() : securityHeaders(dev));
+  const pathname = request ? new URL(request.url).pathname : "";
+  const proxy = pathname === "/api/proxy";
+  const headers = proxy ? proxySecurityHeaders() : { ...securityHeaders(dev) };
+  if (!proxy && isFingerprintedAsset(pathname)) headers["Cache-Control"] = IMMUTABLE_ASSET;
+  return applyHeaders(response, headers);
 }

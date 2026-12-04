@@ -53,6 +53,12 @@ test("canonical redirect never loops and leaves hacx.tech and local origins alon
   assert.equal(sitemap.headers.get("location"), "https://hacx.tech/sitemap.xml?x=1");
   const manifest = canonicalRedirect(new Request("https://hacx.midjourney450.workers.dev/manifest.webmanifest"), true);
   assert.equal(manifest?.headers.get("location"), "https://hacx.tech/manifest.webmanifest");
+  const www = canonicalRedirect(new Request("https://www.hacx.tech/about?x=1"), true);
+  assert.ok(www);
+  assert.equal(www.status, 301);
+  assert.equal(www.headers.get("location"), "https://hacx.tech/about?x=1");
+  assert.equal(canonicalRedirect(new Request("https://www.hacx.tech/"), false), null);
+  assert.equal(canonicalRedirect(new Request("https://hacx.tech/"), true), null);
 });
 
 test("llms.txt uses HacX and does not include an affiliation disclaimer", async () => {

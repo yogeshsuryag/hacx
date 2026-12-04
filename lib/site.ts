@@ -86,10 +86,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-/** 301 workers.dev → hacx.tech. Keep enabled=false until hacx.tech nameservers are active. */
+/** 301 workers.dev and www.hacx.tech → https://hacx.tech. hacx.tech itself never redirects. */
 export function canonicalRedirect(request: Request, enabled: boolean): Response | null {
   if (!enabled) return null;
   const url = new URL(request.url);
-  if (!url.hostname.endsWith(".workers.dev")) return null;
+  const www = url.hostname === "www.hacx.tech";
+  if (!www && !url.hostname.endsWith(".workers.dev")) return null;
   return Response.redirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301);
 }

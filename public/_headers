@@ -10,3 +10,6 @@
   Cache-Control: public, max-age=300
 /llms.txt
   Cache-Control: public, max-age=300
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

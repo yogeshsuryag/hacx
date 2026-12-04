@@ -1,5 +1,16 @@
-/* Crawler landing copy is in the first HTML. Hide it before first paint for app users. */
-html[data-seo="app"] .seo-landing { display: none; }
+/* Crawler landing copy is in the first HTML. Clip it for app users (not display:none). */
+html[data-seo="app"] .seo-landing {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 #feed { scroll-margin-top: 0; }
 
 .marketing {

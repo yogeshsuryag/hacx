@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { contentSecurityPolicy, proxySecurityHeaders, securityHeaders, withSecurityHeaders } from "../lib/security-headers.ts";
+import { contentSecurityPolicy, isFingerprintedAsset, proxySecurityHeaders, securityHeaders, withSecurityHeaders } from "../lib/security-headers.ts";
 
 test("every response gets nosniff, referrer, permissions, frame and CSP headers", () => {
   const headers = securityHeaders();
@@ -22,7 +22,8 @@ test("CSP: self by default, no framing of Hacx, no plugins, https images and fra
   assert.equal(csp["frame-ancestors"], "'none'");
   assert.equal(csp["object-src"], "'none'");
   assert.equal(csp["base-uri"], "'self'");
-  assert.equal(csp["connect-src"], "'self'");
+  assert.equal(csp["connect-src"], "'self' https://cloudflareinsights.com");
+  assert.match(csp["script-src"], /https:\/\/static\.cloudflareinsights\.com/);
   assert.match(csp["img-src"], /https:/);
   assert.doesNotMatch(csp["img-src"], /http:/);
   assert.match(csp["frame-src"], /'self'/);
@@ -66,4 +67,16 @@ test("proxy responses can be framed by Hacx and do not lock down the page CSP", 
   assert.equal(proxied.headers.get("content-security-policy"), "frame-ancestors 'self'");
   const page = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/"));
   assert.equal(page.headers.get("x-frame-options"), "DENY");
+});
+
+test("hashed /_next/static assets get a one-year immutable cache; HTML and the SW stay uncached", () => {
+  assert.equal(isFingerprintedAsset("/_next/static/chunks/index-BXcfsBXD.js"), true);
+  assert.equal(isFingerprintedAsset("/sw.js"), false);
+  assert.equal(isFingerprintedAsset("/"), false);
+  const asset = withSecurityHeaders(new Response("ok"), false, new Request("https://hacx.tech/_next/static/chunks/app.js"));
+  assert.equal(asset.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  for (const path of ["/", "/sw.js", "/about"]) {
+    const r = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.tech" + path));
+    assert.equal(r.headers.get("cache-control"), null);
+  }
 });

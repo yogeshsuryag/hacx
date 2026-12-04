@@ -49,7 +49,14 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ page, r
 test('the prerendered landing copy is hidden from app users and does not replace the feed', async ({ page }) => {
   await page.goto('/');
   const landing = page.locator('.seo-landing');
-  await expect(landing).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-seo', 'app');
+  const box = await landing.evaluate(el => {
+    const s = getComputedStyle(el);
+    const b = el.getBoundingClientRect();
+    return { display: s.display, width: b.width, height: b.height };
+  });
+  expect(box.display).not.toBe('none');
+  expect(box.width).toBeLessThanOrEqual(1);
+  expect(box.height).toBeLessThanOrEqual(1);
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story, [role="dialog"][aria-label="Welcome to Hacx"]').first()).toBeVisible({ timeout: 15000 });
 });
