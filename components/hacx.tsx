@@ -1723,7 +1723,7 @@ export default function Hacx({
       )}{" "}
       {webSheet && <WebSheet state={webSheet} close={closeWeb} />}
       {installHelp && (
-        <Dialog close={() => setInstallHelp(false)} label="Install Hacx">
+        <Dialog close={() => setInstallHelp(false)} label="Install hacx">
           <div className="install-help">
             <div className="brand">
               <HacxWordmark cap={28} />

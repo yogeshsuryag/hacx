@@ -294,10 +294,10 @@ test('Explore uses topic tabs, a filter sheet and Top/Latest search tabs', async
   await openApp(page);
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveAttribute('placeholder', 'Search');
+  await expect(page.getByRole('searchbox', { name: 'Search Hacker News' })).toHaveAttribute('placeholder', 'Search hacx');
   await expect(page.getByRole('button', { name: 'Search filters' })).toBeVisible();
   await expect(page.locator('.explore-screen')).not.toContainText('Filters');
-  await expect(page.locator('.explore-trend-context').first()).toHaveText('Trending on Hacker News');
+  await expect(page.locator('.explore-section-title').first()).toHaveText('Trending on Hacker News');
   await expect(page.locator('.explore-trend-meta').first()).toContainText('points ·');
   const topics = page.getByRole('tablist', { name: 'Explore topics' });
   await expect(topics.getByRole('tab').first()).toHaveText('For you');
@@ -352,7 +352,8 @@ test('Explore trend rows are X-style, tabs differ, and the tab survives open-pos
   const rows = page.locator('.explore-results .explore-trend-row');
   await expect(rows.first()).toBeVisible({ timeout: 15000 });
   await expect(rows.first().locator('.story')).toHaveCount(0);
-  await expect(rows.first().locator('.explore-trend-context')).toHaveText('Trending on Hacker News');
+  await expect(page.locator('.explore-section-title').first()).toHaveText('Trending on Hacker News');
+  await expect(rows.first().locator('.explore-trend-context')).toHaveCount(0);
   await expect(rows.first().locator('.explore-trend-title')).toBeVisible();
   await expect(rows.first().locator('.explore-trend-meta')).toContainText('points ·');
   await expect(rows.first().getByRole('button', { name: 'Trend options' })).toBeVisible();

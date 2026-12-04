@@ -60,7 +60,7 @@ export function BrowserIsland({
           aria-expanded={menu}
           onClick={() => setMenu(open => !open)}
         >
-          <span className="browser-island-domain">{domain || "Hacx"}</span>
+          <span className="browser-island-domain">{domain || "hacx"}</span>
           <MoreVertical size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>
         {menu && (

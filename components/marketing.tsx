@@ -25,7 +25,7 @@ export function MarketingPage({ title, children }: { title: string; children: Re
         <a href="/install">Install</a>
         <a href="/privacy">Privacy</a>
         <a href="/guidelines">Community guidelines</a>
-        <span>© {new Date().getFullYear()} HacX</span>
+        <span>© {new Date().getFullYear()} hacx</span>
       </footer>
     </div>
   );

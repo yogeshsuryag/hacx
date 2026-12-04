@@ -167,10 +167,10 @@ export function Install({ onCompose, hasDraft, username }: { onCompose: () => vo
   return (
     <aside className="pwa-prompts" aria-live="polite">
       {eligible && (
-        <section className={`install-card${closing ? " is-exiting" : ""}`} aria-label="Install Hacx">
+        <section className={`install-card${closing ? " is-exiting" : ""}`} aria-label="Install hacx">
           <HacxIcon />
           <div className="install-card-copy">
-            <strong>Install Hacx</strong>
+            <strong>Install hacx</strong>
             <span>Faster, full screen, works offline</span>
           </div>
           <button className="install-card-action" onClick={() => void installNow()}>
@@ -182,10 +182,10 @@ export function Install({ onCompose, hasDraft, username }: { onCompose: () => vo
         </section>
       )}
       {showIos && (
-        <section className="install-card ios-hint" aria-label="Install Hacx on iPhone">
+        <section className="install-card ios-hint" aria-label="Install hacx on iPhone">
           <HacxIcon />
           <div className="install-card-copy">
-            <strong>Install Hacx</strong>
+            <strong>Install hacx</strong>
             <span>Add to Home Screen from Share</span>
           </div>
           <button

@@ -134,9 +134,9 @@ test('synthetic install prompt shows the calm card and Install calls prompt()', 
   await page.goto('/');
   await appReady(page);
   await dispatchPrompt(page);
-  const card = page.getByRole('region', { name: 'Install Hacx' });
+  const card = page.getByRole('region', { name: 'Install hacx' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('Install Hacx');
+  await expect(card).toContainText('Install hacx');
   await expect(card).toContainText('Faster, full screen, works offline');
   const motion = await card.evaluate(el => {
     const style = getComputedStyle(el);
@@ -155,7 +155,7 @@ test('dismissing the install card persists across a reload', async ({ page }) =>
   await page.goto('/');
   await appReady(page);
   await dispatchPrompt(page);
-  const card = page.getByRole('region', { name: 'Install Hacx' });
+  const card = page.getByRole('region', { name: 'Install hacx' });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Dismiss install prompt' }).click();
   await expect.poll(() => page.evaluate(() => Boolean(localStorage.getItem('hacx-install-dismissed-at')))).toBe(true);
@@ -163,7 +163,7 @@ test('dismissing the install card persists across a reload', async ({ page }) =>
   await page.reload();
   await appReady(page);
   await dispatchPrompt(page);
-  await expect(page.getByRole('region', { name: 'Install Hacx' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Install hacx' })).toHaveCount(0);
 });
 
 test('standalone mode hides the install card even with a live prompt event', async ({ page }) => {
@@ -178,7 +178,7 @@ test('standalone mode hides the install card even with a live prompt event', asy
   await page.goto('/');
   await appReady(page);
   await dispatchPrompt(page);
-  await expect(page.getByRole('region', { name: 'Install Hacx' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Install hacx' })).toHaveCount(0);
 });
 
 test('meta theme-color follows the resolved theme, manifest stays dark-first', async ({ page }) => {

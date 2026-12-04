@@ -28,9 +28,9 @@ function unsupportedMessage() {
         window.matchMedia?.("(display-mode: standalone)").matches) ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (ios && !standalone)
-      return "On iPhone or iPad, choose Share → Add to Home Screen, then reopen Hacx.";
+      return "On iPhone or iPad, choose Share → Add to Home Screen, then reopen hacx.";
   }
-  return "Push notifications aren’t supported in this browser. Try an up-to-date browser or install Hacx.";
+  return "Push notifications aren’t supported in this browser. Try an up-to-date browser or install hacx.";
 }
 
 function errorText(error: unknown, fallback: string) {
@@ -158,7 +158,7 @@ export function DeviceAlerts({
     retryFocus.current = null;
     if (section.getClientRects().length && document.activeElement === document.body) {
       const target = section.querySelector<HTMLButtonElement>('[aria-label="Push notifications"]:not(:disabled)') ||
-        section.querySelector<HTMLButtonElement>('[aria-label="Reply alerts while Hacx is open"]:not(:disabled)');
+        section.querySelector<HTMLButtonElement>('[aria-label="Reply alerts while hacx is open"]:not(:disabled)');
       target?.focus({ preventScroll: true });
     }
   }, [device, readingOwner, owner, readError, actionError]);
@@ -442,7 +442,7 @@ export function DeviceAlerts({
     (actionError?.owner === owner ? actionError : null) ??
     (readError?.owner === owner ? readError : null) ??
     (pushOn && foregroundPermission !== "granted"
-      ? { owner, message: "Notifications are blocked. Allow Hacx notifications in your browser’s site settings." }
+      ? { owner, message: "Notifications are blocked. Allow hacx notifications in your browser’s site settings." }
       : null) ??
     (snapshot?.issue === "delivery_rejected"
       ? {
@@ -471,7 +471,7 @@ export function DeviceAlerts({
         <Toggle
           checked={foregroundOn}
           onChange={changeForeground}
-          title="Reply alerts while Hacx is open"
+          title="Reply alerts while hacx is open"
           busy={busy}
         />
       )}
