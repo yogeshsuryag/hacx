@@ -1,0 +1,32 @@
+# HacX
+
+> HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.
+
+HacX is a free web app at https://hacx.tech. It is made for people who read Hacker News and for people on tech Twitter who want a quieter, familiar feed of high-signal tech stories. It is not a social network: you do not post updates or follow accounts on HacX.
+
+## Also not
+
+- Not the 1997 Doom total conversion named Hacx
+- Not HacxGPT
+
+The official Hacker News site remains https://news.ycombinator.com/
+
+## Features
+
+- X-style home feed and post views, with For You, Latest and Top
+- Threaded replies
+- Bookmarks, saved on your device and synced when you sign in
+- Notifications
+- Read the article inside the app, with the discussion one swipe away
+- Sign in with your Hacker News account to vote and reply
+- Install from the browser as a progressive web app (PWA); no app store
+- Dark theme, no ads
+
+## Pages
+
+- [Home](https://hacx.tech/)
+- [About](https://hacx.tech/about)
+- [FAQ](https://hacx.tech/faq)
+- [Install](https://hacx.tech/install)
+- [Privacy](https://hacx.tech/privacy)
+- [Community guidelines](https://hacx.tech/guidelines)

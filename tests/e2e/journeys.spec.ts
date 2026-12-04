@@ -60,7 +60,7 @@ test('install and social metadata are in the document head', async ({ page }) =>
   expect(headEnd, 'response must contain </head>').toBeGreaterThan(-1);
   const head = html.slice(0, headEnd);
   expect(head).toContain('<link rel="manifest"');
-  expect(head).toContain('<title>Hacx</title>');
+  expect(head).toContain('<title>HacX: A Better Tech Twitter (Hacker News in an X-style feed)</title>');
   expect(head).toContain('name="description"');
   expect(html.match(/<link rel="manifest"/g) ?? []).toHaveLength(1);
 
@@ -99,7 +99,7 @@ test('post share tags are in the head', async ({ page }) => {
   const homeHtml = await page.request.get('/').then(response => response.text());
   const homeHead = homeHtml.slice(0, homeHtml.indexOf('</head>'));
   expect((homeHead.match(/property="og:title"/g) ?? []).length, 'home has exactly one og:title').toBe(1);
-  expect(metaContent(homeHead, 'property', 'og:title')).toBe('Hacx');
+  expect(metaContent(homeHead, 'property', 'og:title')).toBe('HacX: A Better Tech Twitter (Hacker News in an X-style feed)');
 });
 
 test('tab navigation, deep links, search URL, responsive and reduced motion', async ({ page }) => {

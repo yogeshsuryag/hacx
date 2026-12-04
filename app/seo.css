@@ -1,0 +1,30 @@
+/* Crawler landing copy is in the first HTML. Hide it before first paint for app users. */
+html[data-seo="app"] .seo-landing { display: none; }
+#feed { scroll-margin-top: 0; }
+
+.marketing {
+  min-height: 100dvh;
+  background: #000;
+  color: #e7e9ea;
+  font-family: inherit;
+}
+.marketing a { color: var(--orange, #ef622d); }
+.marketing-top, .marketing-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px;
+  padding: 16px 24px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.marketing-top { padding-top: max(16px, env(safe-area-inset-top)); }
+.marketing-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; text-decoration: none; letter-spacing: -.03em; }
+.marketing-brand img { border-radius: 8px; }
+.marketing-top nav { display: flex; gap: 16px; margin-left: auto; }
+.marketing-top nav a { color: #e7e9ea; text-decoration: none; font-weight: 600; }
+.marketing-main { max-width: 760px; margin: 0 auto; padding: 12px 24px 64px; }
+.marketing-main h1 { font-size: 32px; line-height: 1.2; letter-spacing: -.03em; color: #fff; margin: 12px 0 20px; }
+.marketing-main h2 { font-size: 20px; color: #fff; margin: 28px 0 10px; }
+.marketing-main p, .marketing-main li { font-size: 16px; line-height: 1.55; margin: 0 0 12px; }
+.marketing-main ul { padding-left: 1.2em; margin: 0 0 16px; }
+.marketing-fine { color: #71767b; font-size: 14px; margin-top: 40px; }
+.marketing-foot { color: #71767b; font-size: 13px; padding-bottom: max(24px, env(safe-area-inset-bottom)); border-top: 1px solid #2f3336; }
+.marketing-foot a { color: inherit; }

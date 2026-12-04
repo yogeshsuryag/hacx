@@ -41,7 +41,7 @@ test("layout owns only constant social tags; per-page tags moved to the page", a
   for (const tag of [
     '<meta property="og:site_name" content="Hacx" />',
     '<meta property="og:type" content="website" />',
-    '<meta name="twitter:card" content="summary" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
   ]) {
     assert.ok(head.includes(tag), `missing from <head>: ${tag}`);
   }
@@ -78,6 +78,8 @@ test("page.tsx renders share tags directly and has no metadata export", async ()
   const source = await readFile(pageUrl, "utf8");
   assert.doesNotMatch(source, /generateMetadata/, "generateMetadata streams tags into a hidden body div");
   assert.doesNotMatch(source, /export const metadata/, "a metadata export streams tags into a hidden body div");
+  assert.match(source, /<SiteHead /, "Home must render share tags via SiteHead (hoisted into <head>)");
+  const head = await readFile(new URL("../components/site-head.tsx", import.meta.url), "utf8");
   for (const fragment of [
     "<title>",
     'name="description"',
@@ -86,7 +88,8 @@ test("page.tsx renders share tags directly and has no metadata export", async ()
     'property="og:image"',
     'name="twitter:title"',
     'name="twitter:image"',
+    "rel=\"canonical\"",
   ]) {
-    assert.ok(source.includes(fragment), `missing share tag from page.tsx: ${fragment}`);
+    assert.ok(head.includes(fragment) || head.includes(fragment.replace('"', "'")), `missing share tag from SiteHead: ${fragment}`);
   }
 });

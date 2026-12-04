@@ -42,11 +42,12 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
         {installable && <button type="button" className="start-guest" onClick={onContinue}>Continue without account</button>}
       </div>
       <footer className="start-footer">
-        <a href="https://news.ycombinator.com/newsguidelines.html" target="_blank" rel="noreferrer">About</a>
+        <a href="/about">About</a>
         <button type="button" onClick={onInstall}>Get App</button>
-        <a href="https://news.ycombinator.com/newsfaq.html" target="_blank" rel="noreferrer">Help</a>
+        <a href="/faq">FAQ</a>
+        <a href="/guidelines">Community guidelines</a>
         <a href="https://www.ycombinator.com/legal/#tou" target="_blank" rel="noreferrer">Terms</a>
-        <a href="https://www.ycombinator.com/legal/#privacy" target="_blank" rel="noreferrer">Privacy</a>
+        <a href="/privacy">Privacy</a>
         <a href="https://github.com/HackerNews/API" target="_blank" rel="noreferrer">API</a>
         <span>© {new Date().getFullYear()} Hacx</span>
       </footer>

@@ -1,24 +1,21 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { homeFeed, viewFromSearchParams } from "@/lib/navigation";
 import Hacx from "@/components/hacx";
 import { ClockProvider } from "@/components/time";
 import { getItem, getItems, upstream, plain } from "@/lib/hn";
-async function requestOrigin() {
-  if (process.env.HACX_ORIGIN) return new URL(process.env.HACX_ORIGIN).origin;
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") || requestHeaders.get("host") || "localhost:3000";
-  const protocol = requestHeaders.get("x-forwarded-proto") || "https";
-  return new URL(`${protocol}://${host.split(",")[0].trim()}`).origin;
-}
+import { JsonLd, SiteHead } from "@/components/site-head";
+import { SeoLanding } from "@/components/seo-landing";
+import { softwareJsonLd } from "@/lib/json-ld";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE, canonicalUrl } from "@/lib/site";
+
 async function shareMeta(
   p: Record<string, string | string[] | undefined>,
-  origin: string,
   item?: Awaited<ReturnType<typeof getItem>> | null,
 ) {
   const id = Number(p.post),
     isPost = Number.isSafeInteger(id) && id > 0;
-  let title = "Hacx",
-    description = "Hacker News";
+  let title = SITE_TITLE,
+    description = SITE_DESCRIPTION;
   if (isPost) {
     try {
       const post = item !== undefined ? item : await getItem(id);
@@ -33,10 +30,11 @@ async function shareMeta(
   return {
     title,
     description,
-    url: isPost ? `${origin}/?post=${id}` : origin,
-    image: `${origin}/icons/icon-512.png`,
+    url: isPost ? canonicalUrl(`/?post=${id}`) : canonicalUrl("/"),
+    image: isPost ? `${SITE_ORIGIN}/icons/icon-512.png` : OG_IMAGE,
   };
 }
+
 export default async function Home({
   searchParams,
 }: {
@@ -58,18 +56,13 @@ export default async function Home({
           .catch(() => []);
   const initialItem =
     initialView.screen === "post" ? await getItem(initialView.id!).catch(() => null) : null;
-  const meta = await shareMeta(p, await requestOrigin(), initialItem);
+  const meta = await shareMeta(p, initialItem);
+  const home = initialView.screen === "home";
   return (
     <>
-      <title>{meta.title}</title>
-      <meta name="description" content={meta.description} />
-      <meta property="og:title" content={meta.title} />
-      <meta property="og:description" content={meta.description} />
-      <meta property="og:url" content={meta.url} />
-      <meta property="og:image" content={meta.image} />
-      <meta name="twitter:title" content={meta.title} />
-      <meta name="twitter:description" content={meta.description} />
-      <meta name="twitter:image" content={meta.image} />
+      <SiteHead title={meta.title} description={meta.description} url={meta.url} image={meta.image} />
+      {home && <JsonLd data={softwareJsonLd()} />}
+      {home && <SeoLanding />}
       <ClockProvider initialNow={Date.now()}>
         <Hacx
           initialView={initialView}

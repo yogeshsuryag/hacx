@@ -1,0 +1,35 @@
+import { OG_IMAGE, SITE_ORIGIN } from "@/lib/site";
+
+export function SiteHead({
+  title,
+  description,
+  url,
+  image = OG_IMAGE,
+}: {
+  title: string;
+  description: string;
+  url: string;
+  image?: string;
+}) {
+  return (
+    <>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+      <link rel="canonical" href={url} />
+      <link rel="alternate" type="text/plain" href={`${SITE_ORIGIN}/llms.txt`} title="LLM information" />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={url} />
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta name="twitter:title" content={title} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={image} />
+    </>
+  );
+}
+
+export function JsonLd({ data }: { data: unknown }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
+}

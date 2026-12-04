@@ -4,12 +4,16 @@ import { dispatchPushReplies, runScheduledDispatch } from "../lib/push-dispatch"
 import { runWithConnectorBinding } from "../lib/connector-context";
 import { configureHnFixture } from "../lib/hn";
 import { withSecurityHeaders } from "../lib/security-headers";
+import { canonicalRedirect } from "../lib/site";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
-type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string; HACX_HN_FIXTURE_URL?: string };
+type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string; HACX_HN_FIXTURE_URL?: string; HACX_CANONICAL_REDIRECT?: string };
 const worker = {
   async fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     configureHnFixture(env.HACX_HN_FIXTURE_URL, import.meta.env.DEV);
+    // Off until hacx.tech nameservers are active. Set HACX_CANONICAL_REDIRECT=1 to 301 workers.dev → https://hacx.tech.
+    const redirected = canonicalRedirect(request, env.HACX_CANONICAL_REDIRECT === "1");
+    if (redirected) return redirected;
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.

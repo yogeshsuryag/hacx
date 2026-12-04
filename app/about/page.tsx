@@ -1,0 +1,51 @@
+import { JsonLd, SiteHead } from "@/components/site-head";
+import { MarketingPage } from "@/components/marketing";
+import { softwareJsonLd } from "@/lib/json-ld";
+import { ENTITY, FEATURES, SITE_DESCRIPTION, pageMeta } from "@/lib/site";
+
+const meta = pageMeta("/about", "What is HacX? A Better Tech Twitter", SITE_DESCRIPTION);
+
+export default function AboutPage() {
+  return (
+    <>
+      <SiteHead {...meta} />
+      <JsonLd data={softwareJsonLd({ aboutPage: true })} />
+      <MarketingPage title="What is HacX?">
+        <p>{ENTITY}</p>
+        <h2>Who is HacX for?</h2>
+        <p>
+          People who read Hacker News, especially on a phone, and people on tech Twitter who are tired of the noise and want a quieter way to follow high-signal tech stories and the discussion around them. If you like the feel of X but want the stories and comments of Hacker News, HacX is for you.
+        </p>
+        <h2>What does “a better tech Twitter” mean?</h2>
+        <p>
+          It means a better way to follow tech news, not a new social network. The stories and discussion come from Hacker News, where the community votes on what rises. HacX presents them in a feed that feels like X, so there is nothing new to learn. You read, bookmark and reply to Hacker News. You do not build an audience, and there is no ad feed.
+        </p>
+        <h2>What can you do in HacX?</h2>
+        <ul>{FEATURES.map(item => <li key={item}>{item}</li>)}</ul>
+        <h2>How does HacX relate to Hacker News?</h2>
+        <p>
+          Stories and comments come from Hacker News. Voting and replies use your own Hacker News account. The official site stays at <a href="https://news.ycombinator.com/">news.ycombinator.com</a>, and its guidelines apply to what you post there.
+        </p>
+        <h2>What HacX is not</h2>
+        <ul>
+          <li>Not a social network: it is not a place to post updates or build a following.</li>
+          <li>Not the 1997 Doom total conversion called Hacx, and not HacxGPT.</li>
+        </ul>
+        <h2>How do I install it?</h2>
+        <p>
+          HacX is a web app. Open hacx.tech in Safari on iPhone or Chrome on Android and add it to your home screen. There is no app-store listing. Step by step: <a href="/install">install guide</a>.
+        </p>
+        <p>
+          <a href="/faq">FAQ</a>
+          {" · "}
+          <a href="/install">Install</a>
+          {" · "}
+          <a href="/privacy">Privacy</a>
+          {" · "}
+          <a href="/">Open the feed</a>
+        </p>
+        <p className="marketing-fine">Not affiliated with Y Combinator or X.</p>
+      </MarketingPage>
+    </>
+  );
+}

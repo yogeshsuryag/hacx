@@ -29,6 +29,7 @@ import "./r23-post-open.css";
 import "./r25-nav-slide.css";
 import "./post-sheet.css";
 import "./start-screen.css";
+import "./seo.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -53,10 +54,10 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta property="og:site_name" content="Hacx" />
         <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=JSON.parse(localStorage.getItem("hacx-preferences")||"{}");var t=p.theme==="light"||p.theme==="dark"?p.theme:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}})();(function(){try{var mq=function(q){return matchMedia(q).matches};var standalone=mq("(display-mode: standalone)")||mq("(display-mode: fullscreen)")||mq("(display-mode: minimal-ui)")||navigator.standalone;if(!standalone)return;document.documentElement.dataset.standalone="true";if(!sessionStorage.getItem("hacx-splash-seen")){sessionStorage.setItem("hacx-splash-seen","1");document.documentElement.classList.add("hacx-first-load")}}catch(e){}})()` }} />
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{document.documentElement.dataset.seo="app"}catch(e){}try{var p=JSON.parse(localStorage.getItem("hacx-preferences")||"{}");var t=p.theme==="light"||p.theme==="dark"?p.theme:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}})();(function(){try{var mq=function(q){return matchMedia(q).matches};var standalone=mq("(display-mode: standalone)")||mq("(display-mode: fullscreen)")||mq("(display-mode: minimal-ui)")||navigator.standalone;if(!standalone)return;document.documentElement.dataset.standalone="true";if(!sessionStorage.getItem("hacx-splash-seen")){sessionStorage.setItem("hacx-splash-seen","1");document.documentElement.classList.add("hacx-first-load")}}catch(e){}})()` }} />
       </head>
       <body>
         <div id="hacx-splash" aria-hidden="true">

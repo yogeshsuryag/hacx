@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { canonicalRedirect, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from "../lib/site.ts";
+
+const root = new URL("..", import.meta.url);
+
+test("robots.txt allows crawlers and lists the sitemap", async () => {
+  const robots = await readFile(new URL("public/robots.txt", root), "utf8");
+  for (const bot of ["*", "Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot"]) {
+    assert.match(robots, new RegExp(`User-agent: ${bot.replace("*", "\\*")}\nAllow: /`));
+  }
+  assert.match(robots, /Sitemap: https:\/\/hacx\.tech\/sitemap\.xml/);
+  assert.doesNotMatch(robots, /Disallow: \//);
+});
+
+test("sitemap lists only hacx.tech canonical pages", async () => {
+  const xml = await readFile(new URL("public/sitemap.xml", root), "utf8");
+  for (const path of ["/", "/about", "/faq", "/install", "/privacy", "/guidelines"]) {
+    assert.match(xml, new RegExp(`<loc>https://hacx\\.tech${path === "/" ? "/" : path}</loc>`));
+  }
+  assert.doesNotMatch(xml, /workers\.dev/);
+  assert.doesNotMatch(xml, /view=/);
+});
+
+test("homepage SEO strings use the HacX brand line and a positive description", () => {
+  assert.equal(SITE_TITLE, "HacX: A Better Tech Twitter (Hacker News in an X-style feed)");
+  assert.equal(
+    SITE_DESCRIPTION,
+    "HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed. Free, no ads, installs as an app.",
+  );
+  assert.equal(SITE_ORIGIN, "https://hacx.tech");
+  assert.doesNotMatch(SITE_TITLE + SITE_DESCRIPTION, /unofficial|affiliated/i);
+});
+
+test("canonical redirect is off unless explicitly enabled", () => {
+  const request = new Request("https://hacx.midjourney450.workers.dev/about");
+  assert.equal(canonicalRedirect(request, false), null);
+  const response = canonicalRedirect(request, true);
+  assert.ok(response);
+  assert.equal(response.status, 301);
+  assert.equal(response.headers.get("location"), "https://hacx.tech/about");
+});
+
+test("llms.txt uses HacX and does not include an affiliation disclaimer", async () => {
+  const text = await readFile(new URL("public/llms.txt", root), "utf8");
+  assert.match(text, /^# HacX/m);
+  assert.match(text, /^> HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed\.$/m);
+  assert.doesNotMatch(text, /unofficial|affiliated with/i);
+});
+
+test("public marketing copy has no unofficial wording", async () => {
+  const files = [
+    "lib/site.ts",
+    "lib/json-ld.ts",
+    "components/seo-landing.tsx",
+    "app/about/page.tsx",
+    "app/faq/page.tsx",
+    "app/install/page.tsx",
+    "app/privacy/page.tsx",
+    "app/guidelines/page.tsx",
+    "public/llms.txt",
+    "public/robots.txt",
+    "public/manifest.webmanifest",
+  ];
+  for (const file of files) {
+    const text = await readFile(new URL(file, root), "utf8");
+    assert.doesNotMatch(text, /unofficial/i, file);
+    if (file !== "app/about/page.tsx") {
+      assert.doesNotMatch(text, /affiliated with/i, file);
+    }
+  }
+  const about = await readFile(new URL("app/about/page.tsx", root), "utf8");
+  assert.match(about, /<p className="marketing-fine">Not affiliated with Y Combinator or X\.<\/p>/);
+  assert.equal([...about.matchAll(/affiliated with/gi)].length, 1);
+});

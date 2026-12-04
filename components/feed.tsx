@@ -745,13 +745,8 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
       </section>
       <footer className="rail-footer">
         <button onClick={() => nav({ screen: "about" })}>About</button>
-        <a
-          href="https://news.ycombinator.com/newsguidelines.html"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Community guidelines
-        </a>
+        <a href="/guidelines">Community guidelines</a>
+        <a href="/faq">FAQ</a>
         <button onClick={() => nav({ screen: "settings" })}>Preferences</button>
         <span>© {new Date().getFullYear()} Hacx</span>
       </footer>
