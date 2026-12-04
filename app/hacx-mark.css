@@ -8,9 +8,11 @@
 .hacx-clip-slash { transform: scaleY(var(--slash, 1)); }
 .hacx-clip-backslash { transform: scaleY(var(--backslash, 1)); }
 
-/* Pull-to-refresh: the x tracks --slash / --backslash set from JS. */
-.app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark .slash,
-.app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark .backslash {
+/* Pull-to-refresh: while the finger is down the x stays fully grey; orange
+   fill starts only once .is-refreshing is on. */
+html:has(.main-column.pulling) .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-slash,
+html:has(.main-column.pulling) .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-backslash {
+  transform: scaleY(0);
   transition: none;
 }
 .mobile-topbar .hacx-mark {
@@ -30,14 +32,14 @@
   transition: transform 180ms cubic-bezier(.16, 1, .3, 1);
 }
 
-/* Refresh loop: 80ms clear, 350ms \ ease-out, 100ms hold, 350ms /, 100ms hold. */
+/* Refresh loop: 40ms clear, 175ms \ ease-out, 50ms hold, 175ms /, 50ms hold. */
 .mobile-topbar .hacx-mark.is-refreshing { animation: none; }
 .mobile-topbar .hacx-mark.is-refreshing .hacx-clip-slash {
-  animation: hacx-x-slash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
+  animation: hacx-x-slash 490ms cubic-bezier(.16, 1, .3, 1) infinite;
   transition: none;
 }
 .mobile-topbar .hacx-mark.is-refreshing .hacx-clip-backslash {
-  animation: hacx-x-backslash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
+  animation: hacx-x-backslash 490ms cubic-bezier(.16, 1, .3, 1) infinite;
   transition: none;
 }
 @keyframes hacx-x-backslash {

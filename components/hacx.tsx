@@ -363,8 +363,8 @@ export default function Hacx({
       return swipe;
     };
     // Pull-to-refresh: the top bar stays put while the tabs and feed follow
-    // the finger with resistance. The wordmark's Geist x paints `\` then `/`
-    // in orange as progress goes 0–1, then loops while the refresh runs.
+    // the finger with resistance. The wordmark's Geist x stays grey while
+    // pulling, then loops `\` then `/` in orange while the refresh runs.
     const pullMark = () => document.querySelector<HTMLElement>(".mobile-topbar .hacx-mark");
     const resetPullVisuals = () => {
       const mark = pullMark();
@@ -379,8 +379,6 @@ export default function Hacx({
       const mark = pullMark();
       if (mark) {
         mark.style.transform = `translateY(${(progress * 8).toFixed(2)}px)`;
-        mark.style.setProperty("--backslash", Math.min(1, progress / 0.5).toFixed(3));
-        mark.style.setProperty("--slash", Math.max(0, Math.min(1, (progress - 0.5) / 0.5)).toFixed(3));
       }
       if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
       if (pullActive) pullActive.style.transform = `translateY(${content}px)`;
