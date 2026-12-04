@@ -2471,7 +2471,8 @@ kbd {
     top: auto;
   }
   .mobile-nav .more-menu { display: none; }
-  .mobile-nav button.active {
+  .mobile-nav button.active,
+  .mobile-nav button.is-parked {
     color: var(--text);
   }
   .mobile-compose {

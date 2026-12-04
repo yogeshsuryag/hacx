@@ -1656,17 +1656,17 @@ export default function Hacx({
         </span>
         {links.map(({ id, label, icon: Icon }, index) => {
           const current = view.screen === id;
-          // Screens with no island tab (post, settings, about, reader) still
-          // park the indicator on Home (activeIndex 0). Keep the pill and the
-          // filled icon in sync with that slot.
-          const active = index === activeIndex;
+          // Post/settings/about/reader park the pill on Home (activeIndex 0).
+          // Use is-parked for the filled Home look so .active — and nav-icon-pop —
+          // only attach on a real tab.
+          const parked = index === activeIndex && !current;
           return (
             <button
               key={id}
               style={{ "--nav-me": index } as CSSProperties}
               aria-label={id === "explore" ? "Search" : label}
               aria-current={current ? "page" : undefined}
-              className={active ? "active" : ""}
+              className={current ? "active" : parked ? "is-parked" : ""}
               onClick={() => selectTab(id)}
               onFocus={() => {
                 if (document.documentElement.dataset.chrome === "hidden") expandChrome();

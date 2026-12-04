@@ -94,7 +94,8 @@
   }
   /* Collapsed: only the visible circle takes taps; the rest passes through. */
   :root[data-chrome="hidden"] .mobile-nav { pointer-events: none; }
-  :root[data-chrome="hidden"] .mobile-nav button.active { pointer-events: auto; }
+  :root[data-chrome="hidden"] .mobile-nav button.active,
+  :root[data-chrome="hidden"] .mobile-nav button.is-parked { pointer-events: auto; }
   /* One shared indicator slides between slots; its inner circle stretches in
      the direction of travel. Both are transform-only animations. */
   .nav-indicator {
@@ -150,6 +151,9 @@
     transition: transform var(--dur-chrome-in) var(--ease-emph), opacity var(--dur-chrome-in) var(--ease-out), color 100ms ease 50ms;
   }
   :root[data-theme="dark"] .mobile-nav button.active { color: #fff; }
+  /* Parked Home keeps the filled highlight without the tab-switch pop. */
+  .mobile-nav button.is-parked { color: #0f1419; }
+  :root[data-theme="dark"] .mobile-nav button.is-parked { color: #fff; }
   /* Both icon variants are always mounted: the switch is a crossfade. */
   .nav-ico-outline,
   .nav-ico-fill {
@@ -162,11 +166,16 @@
   .nav-ico-outline { opacity: 1; transform: scale(1); }
   .nav-ico-fill { opacity: 0; transform: scale(.88); }
   .nav-ico-outline svg, .nav-ico-fill svg { width: 26px; height: 26px; }
-  .mobile-nav button.active .nav-ico-outline { opacity: 0; transform: scale(.88); }
+  .mobile-nav button.active .nav-ico-outline,
+  .mobile-nav button.is-parked .nav-ico-outline { opacity: 0; transform: scale(.88); }
   .mobile-nav button.active .nav-ico-fill {
     opacity: 1;
     transform: scale(1);
     transition: opacity 100ms ease 50ms, transform 120ms var(--ease-emph) 50ms;
+  }
+  .mobile-nav button.is-parked .nav-ico-fill {
+    opacity: 1;
+    transform: scale(1);
   }
   /* The pop plays only on a real tab switch, never on a cold load. */
   .mobile-nav[data-nav-dir] button.active .nav-ico-fill { animation: nav-icon-pop var(--dur-pop) var(--ease-pop) 50ms backwards; }
@@ -196,13 +205,21 @@
     transition: opacity 80ms ease, transform 100ms var(--ease-emph);
   }
   .mobile-nav.nav-dragging button.active:not([data-preview]),
-  .mobile-nav.nav-settling button.active:not([data-preview]) { color: #536471; }
+  .mobile-nav.nav-settling button.active:not([data-preview]),
+  .mobile-nav.nav-dragging button.is-parked:not([data-preview]),
+  .mobile-nav.nav-settling button.is-parked:not([data-preview]) { color: #536471; }
   :root[data-theme="dark"] .mobile-nav.nav-dragging button.active:not([data-preview]),
-  :root[data-theme="dark"] .mobile-nav.nav-settling button.active:not([data-preview]) { color: #8b8b8b; }
+  :root[data-theme="dark"] .mobile-nav.nav-settling button.active:not([data-preview]),
+  :root[data-theme="dark"] .mobile-nav.nav-dragging button.is-parked:not([data-preview]),
+  :root[data-theme="dark"] .mobile-nav.nav-settling button.is-parked:not([data-preview]) { color: #8b8b8b; }
   .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-outline,
-  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-outline { opacity: 1; transform: scale(1); }
+  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-outline,
+  .mobile-nav.nav-dragging button.is-parked:not([data-preview]) .nav-ico-outline,
+  .mobile-nav.nav-settling button.is-parked:not([data-preview]) .nav-ico-outline { opacity: 1; transform: scale(1); }
   .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-fill,
-  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-fill {
+  .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-fill,
+  .mobile-nav.nav-dragging button.is-parked:not([data-preview]) .nav-ico-fill,
+  .mobile-nav.nav-settling button.is-parked:not([data-preview]) .nav-ico-fill {
     opacity: 0;
     transform: scale(.88);
     transition: opacity 80ms ease, transform 100ms var(--ease-emph);
@@ -221,7 +238,7 @@
   :root[data-theme="dark"] .mobile-nav button.active::before { background: #1f1f1f; }
   /* Non-active icons slide INTO the active slot, shrink and fade (90ms) while
      the surface clips around them — a squeeze, not a cut. */
-  :root[data-chrome="hidden"] .mobile-nav button:not(.active) {
+  :root[data-chrome="hidden"] .mobile-nav button:not(.active):not(.is-parked) {
     opacity: 0;
     transform: translateX(calc((var(--nav-i) - var(--nav-me)) * var(--nav-slot))) scale(.5);
     pointer-events: none;
