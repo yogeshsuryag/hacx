@@ -1,18 +1,3 @@
-/* Geist Sans is loaded only for the start screen (latin subset, font-display: swap). */
-@font-face {
-  font-family: "Geist Sans";
-  src: url("/fonts/geist-sans-500.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Geist Sans";
-  src: url("/fonts/geist-sans-600.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
 
 /* Dark typographic welcome: wordmark in the leftover space, actions docked at the bottom
    like X / Threads. Buttons are a matched 52px pill pair, 12px apart, 16px/600. */
