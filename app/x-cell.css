@@ -3,6 +3,10 @@
   padding: var(--s3) var(--s4);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   contain: content;
+  /* Content box of a compact one-line row (203px minus 12+12 padding and the
+     1px border). Off-screen content-visibility otherwise uses the 200px
+     fallback (225px with padding) and shrinks 22px when first laid out. */
+  contain-intrinsic-size: auto 178px;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 120ms ease-out;
 }
