@@ -220,7 +220,7 @@ select {
 .brand {
   letter-spacing: -2px;
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: center;
@@ -361,7 +361,7 @@ select {
 }
 .page-header h1 {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.6px;
 }
 .page-header > .icon-button:last-child {
@@ -518,7 +518,7 @@ select {
 .welcome h2 {
   font-size: 27px;
   letter-spacing: -1.2px;
-  font-weight: 800;
+  font-weight: 700;
   margin: 12px 0 7px;
   line-height: 1.2;
 }
@@ -554,7 +554,7 @@ select {
   height: 180px;
 }
 .signal-art > span {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -5px;
   font-size: 54px;
   transform: rotate(-9deg);
@@ -878,7 +878,7 @@ kbd {
 }
 .join-card h2 {
   font-size: 23px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.9px;
   line-height: 1.25;
   margin-top: 15px;
@@ -925,7 +925,7 @@ kbd {
 .rail-card-heading h2 {
   font-size: 15px;
   letter-spacing: -0.4px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .rail-card-heading svg {
   color: var(--muted);
@@ -1035,7 +1035,7 @@ kbd {
   background: var(--soft);
   color: var(--orange);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -3px;
 }
 .install-card > span {
@@ -1083,7 +1083,7 @@ kbd {
   font-size: 10px;
 }
 .mini-brand {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -1px;
   color: var(--orange);
   font-size: 18px;
@@ -1119,24 +1119,33 @@ kbd {
 .empty-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 22px;
-  border-radius: 20px;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
   background: var(--soft);
   color: var(--orange);
 }
+.empty-icon svg { width: 40px; height: 40px; }
 .empty h2 {
-  font-size: 23px;
-  font-weight: 800;
-  letter-spacing: -0.8px;
-  line-height: 1.25;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 24px;
 }
 .empty-description {
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 22px;
   color: var(--muted);
-  margin: 12px 0 22px;
+  margin: 8px 0 20px;
+}
+.empty .primary, .empty button.primary {
+  min-height: 52px;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .load-more {
   display: flex;
@@ -1443,7 +1452,7 @@ kbd {
 }
 .related-heading h2 {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .related-heading p {
   color: var(--muted);
@@ -1568,7 +1577,7 @@ kbd {
 }
 .profile-info h2 {
   font-size: 23px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.6px;
 }
 .profile-info > .muted {
@@ -1658,7 +1667,7 @@ kbd {
 }
 .setting-title h2 {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.3px;
 }
 .setting-title p {
@@ -1808,7 +1817,7 @@ kbd {
   font-size: 34px;
   line-height: 1.2;
   letter-spacing: -1.4px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .about p {
   font-size: 14px;
@@ -1819,7 +1828,7 @@ kbd {
 .about h3 {
   margin-top: 32px;
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.4px;
 }
 .about-links {
@@ -1880,7 +1889,7 @@ kbd {
 }
 .login-content h2 {
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -1px;
 }
 .login-content > p {
@@ -2049,7 +2058,7 @@ kbd {
 .install-help h2 {
   font-size: 24px;
   letter-spacing: -0.7px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .install-help p {
   font-size: 13px;
@@ -2793,7 +2802,7 @@ kbd {
   padding: 48px 32px;
   text-align: center;
 }
-.signed-out-profile-body h2 { margin: 4px 0 0; font-size: 23px; font-weight: 800; }
+.signed-out-profile-body h2 { margin: 4px 0 0; font-size: 20px; line-height: 24px; font-weight: 700; }
 .signed-out-profile-body p { margin: 0; max-width: 320px; color: var(--muted); font-size: 15px; line-height: 20px; }
-.signed-out-profile-body .primary { margin-top: 8px; min-width: 160px; }
+.signed-out-profile-body .primary { margin-top: 16px; min-width: 160px; min-height: 52px; height: 52px; padding: 0 24px; border-radius: 999px; font-size: 16px; font-weight: 600; }
 .signed-out-profile-body .signed-out-profile-avatar { width: 80px; height: 80px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); }

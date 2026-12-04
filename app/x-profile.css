@@ -43,7 +43,7 @@
 .profile-top { margin-top: -42px; margin-bottom: 8px; min-height: 80px; }
 .profile-top .avatar { font-size: 27px; }
 .profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-weight: 700; }
-.profile-info h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -.35px; }
+.profile-info h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -.35px; }
 .profile-info > .muted { margin: 0 0 10px; font-size: 15px; }
 .x-profile-bio { margin: 8px 0 10px; line-height: 20px; overflow-wrap: anywhere; }
 .profile-facts { margin: 8px 0 0; gap: 16px; font-size: 14px; }

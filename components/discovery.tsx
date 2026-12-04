@@ -399,7 +399,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
             autoCorrect="off"
             spellCheck={false}
             aria-label="Search Hacker News"
-            placeholder="Search"
+            placeholder="Search hacx"
             value={query}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}

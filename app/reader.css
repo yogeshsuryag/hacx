@@ -18,10 +18,10 @@
 .article-back:active { background: var(--hover); }
 .article-loading > .article-back, .article-view > .article-back { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 10px; color: #fff; }
 .x-article .reader-article { max-width: 680px; padding: 0 16px 32px; }
-.x-article .reader-article h1, .web-sheet .reader-article h1 { font-family: inherit; font-size: 26px; font-weight: 800; line-height: 30px; letter-spacing: -.01em; margin: 0 0 22px; overflow-wrap: anywhere; }
+.x-article .reader-article h1, .web-sheet .reader-article h1 { font-family: inherit; font-size: 26px; font-weight: 700; line-height: 30px; letter-spacing: -.01em; margin: 0 0 22px; overflow-wrap: anywhere; }
 .x-article .reader-content, .web-sheet .reader-content { font-family: inherit; font-size: 16px; line-height: 26.5px; }
 .x-article .reader-content :is(p, h2, h3, h4, blockquote, pre, figure, ul, ol), .web-sheet .reader-content :is(p, h2, h3, h4, blockquote, pre, figure, ul, ol) { margin: 0 0 27px; }
-.x-article .reader-content h2, .x-article .reader-content h3 { font-weight: 800; font-size: 20px; line-height: 26px; }
+.x-article .reader-content h2, .x-article .reader-content h3 { font-weight: 700; font-size: 20px; line-height: 26px; }
 .article-byline { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; }
 .reader-content + .article-byline { margin: 28px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
 .article-byline-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 20px; }

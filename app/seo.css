@@ -16,7 +16,7 @@ html[data-seo="app"] .seo-landing { display: none; }
   margin: 0 auto;
 }
 .marketing-top { padding-top: max(16px, env(safe-area-inset-top)); }
-.marketing-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; text-decoration: none; letter-spacing: -.03em; }
+.marketing-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; text-decoration: none; letter-spacing: -.03em; }
 .marketing-brand img { border-radius: 8px; }
 .marketing-top nav { display: flex; gap: 16px; margin-left: auto; }
 .marketing-top nav a { color: #e7e9ea; text-decoration: none; font-weight: 600; }

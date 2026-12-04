@@ -37,7 +37,7 @@
 }
 .home-tabs-customize:active { opacity: .72; }
 .home-tabs-sheet { padding: var(--s2) var(--s4) var(--s4); }
-.home-tabs-sheet-title { margin: var(--s1) 0 var(--s2); font-size: 17px; line-height: 24px; font-weight: 800; }
+.home-tabs-sheet-title { margin: var(--s1) 0 var(--s2); font-size: 17px; line-height: 24px; font-weight: 700; }
 .home-tab-option {
   display: flex;
   align-items: center;
@@ -50,6 +50,7 @@
   cursor: pointer;
 }
 .home-tab-option input { width: 20px; height: 20px; accent-color: var(--orange); }
+.home-tab-option[data-locked] input { opacity: 1; filter: none; accent-color: var(--orange); }
 .home-tab-option[data-locked] { cursor: default; }
 .home-tab-option svg { margin-left: auto; color: var(--orange); }
 .home-tabs-sheet-done {
@@ -139,7 +140,7 @@
   padding: 16px;
   border-bottom: 1px solid var(--line);
 }
-.topic-picker-card h2 { font-size: 17px; line-height: 24px; font-weight: 800; }
+.topic-picker-card h2 { font-size: 17px; line-height: 24px; font-weight: 700; }
 .topic-picker-card p { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
 .topic-picker-card .topic-pills,
 .topic-picker-inline .topic-pills { padding: 0; gap: 8px; }

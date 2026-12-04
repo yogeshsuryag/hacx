@@ -63,10 +63,10 @@
   transform: translateY(-50%);
 }
 .story:not(.story-detail) .story-menu .icon-button {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--muted);
 }
 .story:not(.story-detail) .story-title {
@@ -167,6 +167,7 @@
   justify-content: center;
 }
 .story:not(.story-detail) .story-actions svg {
+  stroke-width: 1.75;
   width: 18px;
   height: 18px;
 }

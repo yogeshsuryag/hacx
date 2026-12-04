@@ -675,8 +675,8 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          aria-label="Search Hacx"
-          placeholder="Search Hacx"
+          aria-label="Search hacx"
+          placeholder="Search hacx"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
