@@ -188,6 +188,7 @@ select {
   width: fit-content;
   padding: 0 12px;
 }
+.brand .brand-x { display: none; }
 .brand > span {
   color: var(--orange);
   font-size: 33px;
@@ -2178,11 +2179,9 @@ kbd {
     font-size: 0;
     padding: 0;
   }
-  .sidebar > .brand:before {
-    content: "h";
-    font-size: 38px;
-    letter-spacing: -4px;
-  }
+  .sidebar > .brand:before { content: none; }
+  .sidebar > .brand .brand-wordmark { display: none; }
+  .sidebar > .brand .brand-x { display: block; width: 28px; height: 24px; color: var(--orange); }
   .sidebar > .brand > span {
     font-size: 32px;
   }

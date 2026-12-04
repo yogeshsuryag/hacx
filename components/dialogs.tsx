@@ -1,4 +1,5 @@
 "use client";
+import { HacxWordmark } from "@/components/hacx-mark";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -71,7 +72,7 @@ export function Login({
     <Dialog close={close} label="Sign in to Hacx">
       <div className="login-content">
         <div className="brand">
-          hacx<span>↗</span>
+          <HacxWordmark cap={28} />
         </div>
         <h2>Sign in with Hacker News</h2>
         <form

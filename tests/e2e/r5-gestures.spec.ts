@@ -245,18 +245,20 @@ test('pull-to-refresh grows the header logo with the finger, glimmers only its a
   const mark = page.locator('.mobile-topbar .hacx-mark');
   const active = page.locator('.screen-motion[data-active="true"]');
   const pulses = () => mark.evaluate(element =>
-    element.getAnimations({ subtree: true }).filter(animation => (animation as CSSAnimation).animationName === 'hacx-arrow-glimmer' && (animation.effect as KeyframeEffect | null)?.target !== element).length);
+    element.getAnimations({ subtree: true }).filter(animation => ['hacx-x-slash', 'hacx-x-backslash'].includes((animation as CSSAnimation).animationName) && (animation.effect as KeyframeEffect | null)?.target !== element).length);
   try {
     const topbar0 = (await page.locator('.mobile-topbar').boundingBox())!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 120 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 225 }] });
     await expect(main).toHaveClass(/pulling/);
     expect(await inlineStyle(page, '.main-column')).not.toContain('--pull-');
-    // Past the threshold: the logo is fully grown (1.6x) and dropped; the
-    // top bar itself does not move; the feed is pulled ~64px.
+    // Past the threshold: both strokes of the Geist x are fully drawn and the
+    // mark drops slightly; the top bar itself does not move; the feed is pulled ~64px.
     const markStyle = await inlineStyle(page, '.mobile-topbar .hacx-mark');
-    expect(markStyle).toMatch(/scale\(1\.60?0?\)/);
-    expect(markStyle).toMatch(/translateY\(14(\.0+)?px\)/);
+    expect(markStyle).toMatch(/translateY\(8(\.0+)?px\)/);
+    expect(markStyle).not.toContain('scale(');
+    expect(await mark.evaluate(el => getComputedStyle(el).getPropertyValue('--slash').trim())).toBe('1.000');
+    expect(await mark.evaluate(el => getComputedStyle(el).getPropertyValue('--backslash').trim())).toBe('1.000');
     expect((await page.locator('.mobile-topbar').boundingBox())!.y).toBe(topbar0.y);
     const pulled = /^translateY\(([\d.]+)px\)$/.exec(await active.evaluate(element => (element as HTMLElement).style.transform));
     expect(pulled).not.toBeNull();

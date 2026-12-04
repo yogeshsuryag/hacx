@@ -1,0 +1,64 @@
+"use client";
+
+/** Geist Sans SemiBold (600) v1.002 outlines, upem 1000.
+ *  Paths below are pre-flipped into SVG y-down space so CSS scaleY from the
+ *  bottom can paint the exact glyph: `/` first, then `\`. */
+const SLASH = "M46 531H192L576 0H431Z";
+const BACKSLASH = "M54 0H199L438 531H583Z";
+const LETTERS = {
+  h: { d: "M70 710V0H200V296C200 384 240 433 311 433C379 433 402 384 402 296V0H531V341C531 456 469 542 353 542C290 542 232 519 200 462V710Z", adv: 601 },
+  a: { d: "M50 369 182 361C195 419 231 449 287 449C356 449 390 410 391 330L242 300C118 275 42 242 42 139C42 45 126 -12 232 -12C324 -12 384 28 408 80C418 -2 503 -1 544 -1L574 0V94H554C534 94 521 102 521 133V314C521 463 440 542 287 542C157 542 71 478 50 369ZM175 143C175 204 226 211 293 224L393 242V236C393 131 339 79 267 79C205 79 175 107 175 143Z", adv: 605 },
+  c: { d: "M417 335 550 342C536 466 431 542 304 542C146 542 42 433 42 265C42 97 146 -12 304 -12C435 -12 539 67 554 195L420 201C410 130 363 93 304 93C222 93 175 156 175 265C175 374 222 437 304 437C360 437 407 401 417 335Z", adv: 586 },
+};
+const X_ADV = 630;
+const WORD_ADV = LETTERS.h.adv + LETTERS.a.adv + LETTERS.c.adv + X_ADV;
+const VIEW_H = 722;
+
+export function HacxX({ className, title }: { className?: string; title?: string }) {
+  return (
+    <svg className={`hacx-x-icon${className ? ` ${className}` : ""}`} viewBox="0 0 630 531" fill="currentColor" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+      <g className="hacx-x">
+        <path className="slash" d={SLASH} />
+        <path className="backslash" d={BACKSLASH} />
+      </g>
+    </svg>
+  );
+}
+
+export function HacxWordmark({
+  className,
+  cap = 24,
+  loader = false,
+  title = "hacx",
+}: {
+  className?: string;
+  cap?: number;
+  loader?: boolean;
+  title?: string;
+}) {
+  const height = cap * (VIEW_H / 710);
+  const width = cap * (WORD_ADV / 710);
+  let x = 0;
+  const letterPaths = (["h", "a", "c"] as const).map((ch) => {
+    const node = <path key={ch} d={LETTERS[ch].d} transform={`translate(${x})`} />;
+    x += LETTERS[ch].adv;
+    return node;
+  });
+  return (
+    <svg
+      className={`hacx-wordmark${loader ? " hacx-mark" : ""}${className ? ` ${className}` : ""}`}
+      viewBox={`0 0 ${WORD_ADV} ${VIEW_H}`}
+      width={width}
+      height={height}
+      fill="currentColor"
+      role="img"
+      aria-label={title}
+    >
+      <g transform="translate(0 710) scale(1 -1)">{letterPaths}</g>
+      <g className="hacx-x" transform={`translate(${x})`}>
+        <path className="slash" d="M46 710H192L576 179H431Z" />
+        <path className="backslash" d="M54 179H199L438 710H583Z" />
+      </g>
+    </svg>
+  );
+}

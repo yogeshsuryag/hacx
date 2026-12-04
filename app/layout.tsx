@@ -29,6 +29,7 @@ import "./r23-post-open.css";
 import "./r25-nav-slide.css";
 import "./post-sheet.css";
 import "./start-screen.css";
+import "./hacx-mark.css";
 import "./seo.css";
 export const viewport: Viewport = {
   width: "device-width",
@@ -69,8 +70,9 @@ export default function RootLayout({
               <path className="hacx-splash-cover" fillRule="evenodd" d="M-6400-6400h12928v12928h-12928zM28 0h72a28 28 0 0 1 28 28v72a28 28 0 0 1-28 28H28A28 28 0 0 1 0 100V28A28 28 0 0 1 28 0z" fill="#000" />
               <g className="hacx-splash-mark">
                 <rect width="128" height="128" rx="28" fill="#ef622d" />
-                <path d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z" fill="#fff" />
-                <path d="M83 29h22v22M104 30 81 53" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                <g transform="translate(4.028 13.372) scale(0.190689) translate(0 531) scale(1 -1)">
+                  <path d="M431 531 315 357 199 531H54L240 271L46 0H192L315 184L438 0H583L392 270L576 531Z" fill="#fff" />
+                </g>
               </g>
             </svg>
           </div>

@@ -23,9 +23,9 @@ html {
 /* Pull-to-refresh (X): the header logo is the indicator. While pulling it
    follows the finger (inline transform, no transition); on release it eases
    back to rest and pulses until the refresh lands. */
-.mobile-topbar .hacx-mark { display: inline-block; transform-origin: 50% 50%; transition: transform 220ms var(--ease-out); }
+.mobile-topbar .hacx-mark { display: inline-flex; align-items: center; transform-origin: 50% 50%; transition: transform 220ms var(--ease-out); }
 .app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark { transition: none; }
-.mobile-topbar .hacx-mark.is-refreshing { animation: hacx-pull-pulse 900ms ease-in-out 220ms infinite; }
+/* Refresh motion lives on the x strokes in hacx-mark.css. */
 @keyframes hacx-pull-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.92); } }
 .main-column { position: relative; overflow-x: clip; }
 .side-drawer { touch-action: pan-y; transition: transform 180ms var(--ease-out); }
@@ -89,7 +89,7 @@ html {
   .mobile-nav {
     transition: none;
   }
-  .mobile-topbar .hacx-mark.is-refreshing { animation-name: hacx-pull-fade; }
+  .mobile-topbar .hacx-mark.is-refreshing { animation: hacx-x-fade 900ms ease-in-out infinite; }
   @keyframes hacx-pull-fade { 50% { opacity: .45; } }
 }
 

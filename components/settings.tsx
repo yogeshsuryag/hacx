@@ -18,6 +18,7 @@ import { useApp } from "@/components/app-context";
 import { Toggle } from "@/components/common";
 import { DeviceAlerts } from "@/components/device-alerts";
 import { hasInstallPrompt } from "@/components/install";
+import { HacxWordmark } from "@/components/hacx-mark";
 
 export function PreferencesScreen({
   update,
@@ -165,7 +166,7 @@ export function PreferencesScreen({
           </button>
         )}
         <button className="text-link" onClick={() => nav({ screen: "about" })}>
-          About Hacx
+          About hacx
           <ArrowUpRight size={14} />
         </button>
       </section>
@@ -177,11 +178,11 @@ export function About() {
   return (
     <>
       <header className="page-header">
-        <h1>About Hacx</h1>
+        <h1>About hacx</h1>
       </header>
       <div className="about">
         <div className="brand">
-          hacx<span>↗</span>
+          <HacxWordmark cap={36} />
         </div>
         <h3>Hacker News</h3>
         <p>

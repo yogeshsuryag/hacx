@@ -1,4 +1,5 @@
 "use client";
+import { HacxWordmark } from "@/components/hacx-mark";
 import React, { useState, useEffect, useRef } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import { shouldLoadFavorites } from "@/lib/profile-favorites";
@@ -633,6 +634,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <>
           <section className="x-profile" aria-label={`${name}'s profile`}>
             <div className="x-profile-banner">
+              <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />
               <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
               <div className="x-profile-tools">
                 <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>

@@ -1,12 +1,12 @@
+import { HacxWordmark } from "@/components/hacx-mark";
 import type { ReactNode } from "react";
 
 export function MarketingPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="marketing">
       <header className="marketing-top">
-        <a href="/" className="marketing-brand" aria-label="HacX home">
-          <img src="/icons/favicon-32.png" width={32} height={32} alt="" />
-          HacX
+        <a href="/" className="marketing-brand" aria-label="hacx home">
+          <HacxWordmark cap={22} title="hacx" />
         </a>
         <nav>
           <a href="/">Feed</a>

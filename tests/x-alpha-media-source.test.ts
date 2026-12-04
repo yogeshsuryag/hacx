@@ -16,9 +16,9 @@ test("layout renders the Hacx-branded splash as the first body child", async () 
     end = source.indexOf("</body>", start);
   assert.notEqual(end, -1);
   const markup = source.slice(start, end);
-  // The same vector as public/favicon.svg: the "h" and the arrow strokes.
-  assert.match(markup, /M30 30h13v28/);
-  assert.match(markup, /M83 29h22v22M104 30 81 53/);
+  // The same vector as public/favicon.svg: the Geist x glyph.
+  assert.match(markup, /M431 531/);
+
   // X-style mask reveal: an evenodd cover with a tile-shaped hole over the mark.
   assert.match(markup, /className="hacx-splash-cover" fillRule="evenodd"/);
   assert.match(markup, /className="hacx-splash-mark"/);

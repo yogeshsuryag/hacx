@@ -1,0 +1,73 @@
+/* Geist 600 wordmark + two-stroke x loader (the exact glyph, split into / and \). */
+.hacx-wordmark, .hacx-x-icon { display: inline-block; vertical-align: middle; overflow: visible; }
+.hacx-wordmark .hacx-x, .hacx-x-icon .hacx-x { transform-box: fill-box; }
+.hacx-wordmark .slash, .hacx-wordmark .backslash,
+.hacx-x-icon .slash, .hacx-x-icon .backslash {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transform: scaleY(var(--slash, 1));
+}
+.hacx-wordmark .backslash, .hacx-x-icon .backslash { transform: scaleY(var(--backslash, 1)); }
+
+/* Pull-to-refresh: the x tracks --slash / --backslash set from JS. */
+.app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark .slash,
+.app-shell:has(.main-column.pulling) .mobile-topbar .hacx-mark .backslash {
+  transition: none;
+}
+.mobile-topbar .hacx-mark {
+  display: inline-flex;
+  transform-origin: 50% 50%;
+  color: var(--text);
+}
+.mobile-topbar .hacx-mark .slash,
+.mobile-topbar .hacx-mark .backslash { fill: var(--orange, #ef622d); }
+.mobile-topbar .hacx-mark:not(.is-refreshing) .slash,
+.mobile-topbar .hacx-mark:not(.is-refreshing) .backslash {
+  transition: transform 180ms cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Refresh loop: 80ms clear, 350ms / ease-out, 100ms hold, 350ms \, 100ms hold. */
+.mobile-topbar .hacx-mark.is-refreshing { animation: none; }
+.mobile-topbar .hacx-mark.is-refreshing .slash {
+  animation: hacx-x-slash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
+  transition: none;
+}
+.mobile-topbar .hacx-mark.is-refreshing .backslash {
+  animation: hacx-x-backslash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
+  transition: none;
+}
+@keyframes hacx-x-slash {
+  0%, 8.16% { transform: scaleY(0); }
+  43.88%, 100% { transform: scaleY(1); }
+}
+@keyframes hacx-x-backslash {
+  0%, 54.08% { transform: scaleY(0); }
+  89.8%, 100% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-topbar .hacx-mark.is-refreshing .slash,
+  .mobile-topbar .hacx-mark.is-refreshing .backslash {
+    animation: none;
+    transform: scaleY(1);
+  }
+  .mobile-topbar .hacx-mark.is-refreshing {
+    animation: hacx-x-fade 900ms ease-in-out infinite;
+  }
+  @keyframes hacx-x-fade { 50% { opacity: .45; } }
+  .mobile-topbar .hacx-mark:not(.is-refreshing) .slash,
+  .mobile-topbar .hacx-mark:not(.is-refreshing) .backslash { transition: none; }
+}
+
+/* In-app wordmarks (sign-in, about, marketing, sidebar). */
+.brand .hacx-wordmark, .login-content .hacx-wordmark, .about .hacx-wordmark,
+.marketing-brand .hacx-wordmark, .desktop-brand .hacx-wordmark { color: var(--text, #fff); }
+.brand .hacx-wordmark .slash, .brand .hacx-wordmark .backslash,
+.login-content .hacx-wordmark .slash, .login-content .hacx-wordmark .backslash,
+.about .hacx-wordmark .slash, .about .hacx-wordmark .backslash,
+.marketing-brand .hacx-wordmark .slash, .marketing-brand .hacx-wordmark .backslash {
+  fill: var(--orange, #ef622d);
+}
+
+/* Profile banner watermark: a large faint wordmark, no arrow. */
+.profile-banner { background-image: none; }

@@ -15,19 +15,7 @@
 .side-drawer nav button, .drawer-bottom > button { transition: background-color 120ms ease, scale 120ms var(--ease-out); }
 .side-drawer nav button:active, .drawer-bottom > button:active { scale: .97; }
 
-/* Hacx logo: only the arrow glimmers. The letters stay still; a light band
-   sweeps across the arrow glyph while a refresh runs. */
-.hacx-mark > span, .brand > span { display: inline-block; }
-.mobile-topbar .hacx-mark.is-refreshing { animation: none; }
-.mobile-topbar .hacx-mark.is-refreshing > span {
-  color: var(--orange);
-  animation: hacx-arrow-glimmer 1100ms ease-in-out infinite;
-}
-/* r31: flat brand orange, no gradient; the arrow pulses instead of sweeping. */
-@keyframes hacx-arrow-glimmer {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .4; }
-}
+/* Pull-to-refresh stroke draw lives in hacx-mark.css. */
 
 /* Popovers scale in from their trigger and leave the same way (exit ghosts,
    lib/exit-ghost.ts); menu sheets keep their own slide. */
@@ -70,8 +58,6 @@ dialog.dialog.is-exiting {
 @keyframes article-bar-in { from { transform: translateY(100%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mobile-topbar .hacx-mark.is-refreshing > span { animation: hacx-arrow-fade 900ms ease infinite !important; }
-  @keyframes hacx-arrow-fade { 50% { opacity: .45; } }
   .popover.is-exiting, dialog.dialog.is-exiting { animation: rm-fade-out 120ms ease both !important; }
   .x-follow, .x-article .article-bar { animation: none !important; }
 }

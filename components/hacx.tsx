@@ -72,6 +72,7 @@ import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
 import { StartScreen, START_SEEN_KEY } from "@/components/start-screen";
+import { HacxWordmark, HacxX } from "@/components/hacx-mark";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
 
@@ -361,20 +362,26 @@ export default function Hacx({
       }
       return swipe;
     };
-    // X's pull-to-refresh: no spinner. The top bar stays put while the tabs
-    // and feed follow the finger with resistance; the header logo drops and
-    // grows to ~1.6x as the pull reaches the threshold, then shrinks back and
-    // glimmers its arrow while the refresh runs (CSS: .hacx-mark.is-refreshing > span).
+    // Pull-to-refresh: the top bar stays put while the tabs and feed follow
+    // the finger with resistance. The wordmark's Geist x paints `/` then `\`
+    // in orange as progress goes 0–1, then loops while the refresh runs.
     const pullMark = () => document.querySelector<HTMLElement>(".mobile-topbar .hacx-mark");
     const resetPullVisuals = () => {
-      pullMark()?.style.removeProperty("transform");
+      const mark = pullMark();
+      mark?.style.removeProperty("transform");
+      mark?.style.removeProperty("--slash");
+      mark?.style.removeProperty("--backslash");
       const active = pullActive ?? main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]');
       // A horizontal Home swipe may own the active screen's transform.
       if (active?.style.transform.startsWith("translateY(")) active.style.removeProperty("transform");
     };
     const setPullVisuals = (content: number, progress: number) => {
       const mark = pullMark();
-      if (mark) mark.style.transform = `translateY(${(progress * 14).toFixed(2)}px) scale(${(1 + progress * 0.6).toFixed(3)})`;
+      if (mark) {
+        mark.style.transform = `translateY(${(progress * 8).toFixed(2)}px)`;
+        mark.style.setProperty("--slash", Math.min(1, progress / 0.5).toFixed(3));
+        mark.style.setProperty("--backslash", Math.max(0, Math.min(1, (progress - 0.5) / 0.5)).toFixed(3));
+      }
       if (pullActive === undefined) pullActive = main.current?.querySelector<HTMLElement>('.screen-motion[data-active="true"]') ?? null;
       if (pullActive) pullActive.style.transform = `translateY(${content}px)`;
     };
@@ -1498,7 +1505,8 @@ export default function Hacx({
             onClick={() => nav({ screen: "home" })}
             aria-label="Hacx home"
           >
-            hacx<span>↗</span>
+            <HacxWordmark className="brand-wordmark" cap={22} />
+            <HacxX className="brand-x" />
           </button>
           <nav aria-label="Main navigation" ref={moreMenuRef}>
             {links.map(({ id, label, icon: Icon }) => (
@@ -1631,7 +1639,7 @@ export default function Hacx({
         <button ref={drawerTrigger} className="mobile-avatar-trigger" aria-label="Open navigation menu" onClick={() => setDrawerOpen(true)}>
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
-        <strong>{view.screen === "home" ? <span className="hacx-mark">hacx<span>↗</span></span> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
+        <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
         {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
@@ -1718,9 +1726,9 @@ export default function Hacx({
         <Dialog close={() => setInstallHelp(false)} label="Install Hacx">
           <div className="install-help">
             <div className="brand">
-              hacx<span>↗</span>
+              <HacxWordmark cap={28} />
             </div>
-            <h2>Install Hacx</h2>
+            <h2>Install hacx</h2>
             <p>
               <strong>iPhone / iPad</strong>
               <br />

@@ -139,12 +139,13 @@ test('scrolling Home collapses the nav to the Home circle on the left', async ({
   expect(await home.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
 });
 
-test('only the arrow of the logo glimmers while refreshing', async ({ page }) => {
+test('the Geist x strokes of the logo draw while refreshing', async ({ page }) => {
   await openHome(page);
   const mark = page.locator('.mobile-topbar .hacx-mark');
   await mark.evaluate(el => el.classList.add('is-refreshing'));
   expect(await mark.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
-  expect(await mark.locator('span').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-arrow-glimmer');
+  expect(await mark.locator('.slash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-slash');
+  expect(await mark.locator('.backslash').evaluate(el => getComputedStyle(el).animationName)).toBe('hacx-x-backslash');
 });
 
 test('comment threads collapse with a transition', async ({ page }) => {

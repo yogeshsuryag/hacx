@@ -5,7 +5,7 @@
 //   node scripts/gen-icons.mjs
 //
 // `any` icons are full-bleed orange squares: no transparent corners, and the
-// h+arrow glyph inside the centre 80%. `maskable` icons are opaque black with
+// Geist x glyph inside the centre 80%. `maskable` icons are opaque black with
 // a small rounded Hacx tile in the centre, well inside every mask's safe zone.
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ const iconDir = join(root, "public", "icons");
 const source = await readFile(join(iconDir, "hacx-mark.svg"), "utf8");
 
 const glyphOpen = '<g id="hacx-glyph">';
-if (!source.includes(glyphOpen)) {
+if (!source.includes('id="hacx-glyph"')) {
   throw new Error("hacx-mark.svg must contain <g id=\"hacx-glyph\">");
 }
 
@@ -54,3 +54,14 @@ const favicon = source.replace(
 );
 await writeFile(join(root, "public", "favicon.svg"), favicon);
 console.log("favicon.svg");
+
+// Open Graph: Geist x on black, 1200×630.
+const ogX = source
+  .replace('<rect width="128" height="128" fill="#ef622d" />', '<rect width="128" height="128" fill="#000" />')
+  .replace('fill="#fff"', 'fill="#ef622d"');
+const og = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#000"/><g transform="translate(600 315) scale(2.4) translate(-64 -64)">${ogX.replace(/^<svg[^>]*>\n?/, "").replace(/<\/svg>\s*$/, "")}</g></svg>`;
+{
+  const png = await sharp(Buffer.from(og)).resize(1200, 630, { fit: "fill" }).png().toBuffer();
+  await writeFile(join(iconDir, "og-1200x630.png"), png);
+  console.log(`og-1200x630.png (1200x630, ${png.length} bytes)`);
+}
