@@ -11,7 +11,7 @@ type AppEnv = Cloudflare.Env & { HACX_ORIGIN?: string; HACX_HN_FIXTURE_URL?: str
 const worker = {
   async fetch(request: Request, env: AppEnv, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     configureHnFixture(env.HACX_HN_FIXTURE_URL, import.meta.env.DEV);
-    // Off until hacx.tech nameservers are active. Set HACX_CANONICAL_REDIRECT=1 to 301 workers.dev → https://hacx.tech.
+    // 301 *.workers.dev → https://hacx.tech when HACX_CANONICAL_REDIRECT=1 (set in wrangler vars).
     const redirected = canonicalRedirect(request, env.HACX_CANONICAL_REDIRECT === "1");
     if (redirected) return redirected;
     let binding = ctx.props?.CONNECTORS;

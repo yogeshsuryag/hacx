@@ -6,6 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  // 301 *.workers.dev to https://hacx.tech. hacx.tech itself is never redirected.
+  "vars": {
+    "HACX_CANONICAL_REDIRECT": "1"
+  },
   // vinext emits an already-bundled ESM server; upload it as-is.
   "no_bundle": true,
   "rules": [{ "type": "ESModule", "globs": ["**/*.js", "**/*.mjs"] }],
