@@ -1,27 +1,34 @@
 "use client";
 
-/** Hacx-themed logged-out start screen. The brand mark keeps a sharp 90° arrowhead at the top right. */
+import { lazy, Suspense, useEffect, useState } from "react";
+
 export const START_SEEN_KEY = "hacx-start-seen";
 
-export function StartMark() {
+const TextHoverEffect = lazy(() =>
+  import("@/components/ui/text-hover-effect").then(module => ({ default: module.TextHoverEffect })),
+);
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return reduced;
+}
+
+function StartWordmark() {
+  const reduced = usePrefersReducedMotion();
+  if (reduced) return <span className="start-wordmark-fallback">HacX</span>;
   return (
-    <svg className="start-mark" viewBox="0 0 128 128" overflow="visible" aria-hidden="true">
-      <defs>
-        <filter id="start-rim-glow" x="-25%" y="-25%" width="150%" height="150%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <rect width="128" height="128" rx="28" fill="var(--orange, #ef622d)" />
-      <path d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z" fill="#fff" />
-      <path d="M83 29h22v22M104 30 81 53" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="2" />
-      <rect className="start-rim start-rim-glow" x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" pathLength="100" strokeDasharray="11 89" filter="url(#start-rim-glow)" />
-      <rect className="start-rim" x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" pathLength="100" strokeDasharray="11 89" />
-    </svg>
+    <Suspense fallback={<span className="start-wordmark-fallback">HacX</span>}>
+      <TextHoverEffect text="HacX" />
+    </Suspense>
   );
 }
 
@@ -29,20 +36,20 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
   return (
     <div className="start-screen" role="dialog" aria-modal="true" aria-label="Welcome to Hacx">
       <div className="start-body">
-        <div className="start-mark-wrap">
-          <StartMark />
+        <div className="start-hero">
+          <h1 className="start-wordmark">
+            <StartWordmark />
+          </h1>
+          <p className="start-brand">A Better Tech Twitter</p>
         </div>
-        <h1>
-          <span className="start-name">HacX</span>
-          <span className="start-brand">A Better Tech Twitter</span>
-        </h1>
-        <p className="start-fact">Hacker News stories and discussions in a fast X-style feed.</p>
-        {installable
-          ? <button type="button" className="start-primary" onClick={onInstall}>Get the app</button>
-          : <button type="button" className="start-primary" onClick={onContinue}>Explore HacX</button>}
-        <p className="start-have">Already have an account?</p>
-        <button type="button" className="start-secondary" onClick={onSignIn}>Sign in</button>
-        {installable && <button type="button" className="start-guest" onClick={onContinue}>Continue without account</button>}
+        <div className="start-actions">
+          {installable
+            ? <button type="button" className="start-primary" onClick={onInstall}>Get the app</button>
+            : <button type="button" className="start-primary" onClick={onContinue}>Explore HacX</button>}
+          <p className="start-have">Already have an account?</p>
+          <button type="button" className="start-secondary" onClick={onSignIn}>Sign in</button>
+          {installable && <button type="button" className="start-guest" onClick={onContinue}>Continue without account</button>}
+        </div>
       </div>
       <footer className="start-footer">
         <a href="/about">About</a>

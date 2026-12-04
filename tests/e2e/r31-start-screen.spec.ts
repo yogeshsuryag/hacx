@@ -16,8 +16,8 @@ test('start screen shows the Hacx welcome and continues as a guest', async ({ pa
   await page.goto('/');
   const start = page.getByRole('dialog', { name: 'Welcome to Hacx' });
   await expect(start).toBeVisible();
-  await expect(start.getByText('HacX', { exact: true })).toBeVisible();
-  await expect(start.getByRole('heading', { name: 'HacX A Better Tech Twitter' })).toBeVisible();
+  await expect(start.getByRole('heading', { name: 'HacX' })).toBeVisible();
+  await expect(start.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
   const getApp = start.getByRole('button', { name: 'Get the app' });
   await expect(getApp).toBeVisible();
   await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');
@@ -62,7 +62,7 @@ test('start screen motion is off when the user prefers reduced motion', async ({
   await page.goto('/');
   const start = page.getByRole('dialog', { name: 'Welcome to Hacx' });
   await expect(start).toBeVisible();
-  await expect(start.locator('.start-mark-wrap')).toHaveCSS('animation-name', 'none');
-  await expect(start.getByRole('heading', { name: 'HacX A Better Tech Twitter' })).toHaveCSS('animation-name', 'none');
+  await expect(start.locator('.start-hero')).toHaveCSS('animation-name', 'none');
+  await expect(start.locator('.start-actions')).toHaveCSS('animation-name', 'none');
   await expect(start.getByRole('button', { name: 'Get the app' })).toHaveCSS('animation-name', 'none');
 });
