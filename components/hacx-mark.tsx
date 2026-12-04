@@ -77,6 +77,12 @@ export function HacxWordmark({
         <clipPath id={`${uid}-backslash`}>
           <rect className="hacx-clip-backslash" x="54" y="179" width="529" height="531" />
         </clipPath>
+        {loader ? (
+          <>
+            <path className="hacx-x-track" d="M46 710H192L576 179H431Z" />
+            <path className="hacx-x-track" d="M54 179H199L583 710H438Z" />
+          </>
+        ) : null}
         <path className="slash" d="M46 710H192L576 179H431Z" clipPath={`url(#${uid}-slash)`} />
         <path className="backslash" d="M54 179H199L583 710H438Z" clipPath={`url(#${uid}-backslash)`} />
       </g>

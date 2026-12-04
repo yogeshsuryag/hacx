@@ -20,12 +20,17 @@
 }
 .mobile-topbar .hacx-mark .slash,
 .mobile-topbar .hacx-mark .backslash { fill: var(--orange, #ef622d); }
+.mobile-topbar .hacx-mark .hacx-x-track { fill: #cfd9de; }
+:root[data-theme="dark"] .mobile-topbar .hacx-mark .hacx-x-track { fill: #3a3a3a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mobile-topbar .hacx-mark .hacx-x-track { fill: #3a3a3a; }
+}
 .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-slash,
 .mobile-topbar .hacx-mark:not(.is-refreshing) .hacx-clip-backslash {
   transition: transform 180ms cubic-bezier(.16, 1, .3, 1);
 }
 
-/* Refresh loop: 80ms clear, 350ms / ease-out, 100ms hold, 350ms \, 100ms hold. */
+/* Refresh loop: 80ms clear, 350ms \ ease-out, 100ms hold, 350ms /, 100ms hold. */
 .mobile-topbar .hacx-mark.is-refreshing { animation: none; }
 .mobile-topbar .hacx-mark.is-refreshing .hacx-clip-slash {
   animation: hacx-x-slash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
@@ -35,11 +40,11 @@
   animation: hacx-x-backslash 980ms cubic-bezier(.16, 1, .3, 1) infinite;
   transition: none;
 }
-@keyframes hacx-x-slash {
+@keyframes hacx-x-backslash {
   0%, 8.16% { transform: scaleY(0); }
   43.88%, 100% { transform: scaleY(1); }
 }
-@keyframes hacx-x-backslash {
+@keyframes hacx-x-slash {
   0%, 54.08% { transform: scaleY(0); }
   89.8%, 100% { transform: scaleY(1); }
 }
