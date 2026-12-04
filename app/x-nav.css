@@ -66,12 +66,13 @@
   }
   @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
     .mobile-nav::before { background: rgba(255, 255, 255, .97); }
+    :root[data-theme="dark"] .mobile-nav::before { background: rgba(10, 10, 10, .97); }
   }
   :root[data-theme="dark"] .mobile-nav::before {
-    background: #0b0b0b;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+    background: rgba(10, 10, 10, .85);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 1px rgba(255, 255, 255, .14);
   }
   /* Light mode: a soft shadow follows the ::before clip (pill or collapsed
      circle). A `filter` makes the nav a backdrop root, so ::before can no
@@ -119,7 +120,7 @@
   }
   .mobile-nav[data-nav-dir] .nav-indicator-fill { animation: nav-indicator-stretch var(--dur-tab) var(--ease-emph); }
   .mobile-nav[data-nav-dir="prev"] .nav-indicator-fill { transform-origin: right center; }
-  :root[data-theme="dark"] .nav-indicator-fill { background: #fff; }
+  :root[data-theme="dark"] .nav-indicator-fill { background-color: #1f1f1f; background-image: linear-gradient(180deg, #2a2a2a, #1f1f1f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
   @keyframes nav-indicator-stretch {
     0% { transform: scaleX(1); }
     35% { transform: scaleX(1.45); }
@@ -140,7 +141,7 @@
     color: #536471;
     transition: transform var(--dur-chrome-in) var(--ease-emph), opacity var(--dur-chrome-in) var(--ease-out), color 100ms ease;
   }
-  :root[data-theme="dark"] .mobile-nav button { color: #71767b; }
+  :root[data-theme="dark"] .mobile-nav button { color: #8b8b8b; }
   /* The active colour lands with the sliding indicator (50ms in), so in dark
      mode the black icon never sits on the black pill before the white circle
      arrives. Deactivation fades immediately. */
@@ -148,7 +149,7 @@
     color: #0f1419;
     transition: transform var(--dur-chrome-in) var(--ease-emph), opacity var(--dur-chrome-in) var(--ease-out), color 100ms ease 50ms;
   }
-  :root[data-theme="dark"] .mobile-nav button.active { color: #000; }
+  :root[data-theme="dark"] .mobile-nav button.active { color: #fff; }
   /* Both icon variants are always mounted: the switch is a crossfade. */
   .nav-ico-outline,
   .nav-ico-fill {
@@ -187,7 +188,7 @@
   }
   /* The lens under the finger is the only filled icon while dragging. */
   .mobile-nav button[data-preview] { color: #0f1419; }
-  :root[data-theme="dark"] .mobile-nav button[data-preview] { color: #000; }
+  :root[data-theme="dark"] .mobile-nav button[data-preview] { color: #fff; }
   .mobile-nav button[data-preview] .nav-ico-outline { opacity: 0; transform: scale(.88); }
   .mobile-nav button[data-preview] .nav-ico-fill {
     opacity: 1;
@@ -197,7 +198,7 @@
   .mobile-nav.nav-dragging button.active:not([data-preview]),
   .mobile-nav.nav-settling button.active:not([data-preview]) { color: #536471; }
   :root[data-theme="dark"] .mobile-nav.nav-dragging button.active:not([data-preview]),
-  :root[data-theme="dark"] .mobile-nav.nav-settling button.active:not([data-preview]) { color: #71767b; }
+  :root[data-theme="dark"] .mobile-nav.nav-settling button.active:not([data-preview]) { color: #8b8b8b; }
   .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-outline,
   .mobile-nav.nav-settling button.active:not([data-preview]) .nav-ico-outline { opacity: 1; transform: scale(1); }
   .mobile-nav.nav-dragging button.active:not([data-preview]) .nav-ico-fill,
@@ -217,7 +218,7 @@
     background: rgba(15, 20, 25, .08);
     opacity: 0;
   }
-  :root[data-theme="dark"] .mobile-nav button.active::before { background: #fff; }
+  :root[data-theme="dark"] .mobile-nav button.active::before { background: #1f1f1f; }
   /* Non-active icons slide INTO the active slot, shrink and fade (90ms) while
      the surface clips around them — a squeeze, not a cut. */
   :root[data-chrome="hidden"] .mobile-nav button:not(.active) {

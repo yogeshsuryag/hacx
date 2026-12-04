@@ -280,7 +280,7 @@ test('fresh storage shows three tabs; the customize sheet persists and deep link
   expect(await page.evaluate(() => localStorage.getItem('hacx-home-tabs'))).toBe(JSON.stringify(['foryou', 'new', 'top', 'ask']));
 });
 
-test('the shared indicator is opaque white in dark mode and subtle in light', async ({ page }) => {
+test('the shared indicator is a raised dark pill in dark mode and subtle in light', async ({ page }) => {
   await openApp(page);
   const light = await page.locator('.nav-indicator-fill').evaluate(el => getComputedStyle(el).backgroundColor);
   expect(light).toBe('rgba(15, 20, 25, 0.08)');
@@ -288,5 +288,5 @@ test('the shared indicator is opaque white in dark mode and subtle in light', as
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const dark = await page.locator('.nav-indicator-fill').evaluate(el => getComputedStyle(el).backgroundColor);
-  expect(dark).toBe('rgb(255, 255, 255)');
+  expect(dark).toBe('rgb(31, 31, 31)');
 });

@@ -2443,20 +2443,9 @@ kbd {
     margin-left: 45px;
     gap: 5px;
   }
+  /* Chrome for the island lives in x-nav.css. Do not paint a full-width dock here. */
   .mobile-nav {
     display: flex;
-    align-items: center;
-    justify-content: space-around;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: color-mix(in srgb, var(--bg) 94%, transparent);
-    backdrop-filter: blur(16px);
-    border-top: 1px solid var(--line);
-    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
-    z-index: 30;
-    min-height: 64px;
   }
   .mobile-nav button {
     flex: 1 1 0;
