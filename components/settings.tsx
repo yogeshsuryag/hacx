@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Check,
   Download,
-  Settings,
   Sun,
   Moon,
   Monitor,

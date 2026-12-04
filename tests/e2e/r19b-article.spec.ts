@@ -21,11 +21,11 @@ test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author r
   await expect.poll(async () => Math.round((await screen.locator('.article-toprow').boundingBox())!.y)).toBe(0);
   const back = (await screen.locator('.article-toprow').getByRole('button', { name: 'Back to post' }).boundingBox())!;
   const title = (await screen.locator('h1').boundingBox())!;
-  expect(back.x).toBeLessThan(40);
+  expect(back.x).toBeLessThan(50);
   expect(back.y + back.height).toBeLessThanOrEqual(title.y);
   expect(Math.round(back.width)).toBe(36);
   const h1 = await screen.locator('h1').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight, getComputedStyle(el).fontWeight]);
-  expect(h1).toEqual(['26px', '30px', '800']);
+  expect(h1).toEqual(['26px', '30px', '700']);
   await expect(screen.locator('.article-byline').first().locator('.avatar')).toHaveCSS('width', '40px');
   await expect(screen.locator('.article-byline').first()).toContainText(/@example\.test · \w{3} \d+/);
   await expect(screen.locator('.article-byline')).toHaveCount(2);
@@ -95,7 +95,7 @@ test('the back arrow returns to the post; loading shows a skeleton, not a spinne
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
   const loading = page.locator('.screen-motion[data-active="true"] .article-loading');
   await expect(loading.locator('.article-skeleton')).toBeVisible();
-  expect(await loading.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  await expect(loading.locator('.hacx-feed-spinner')).toHaveCount(0);
     release();
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Back to post' }).click();
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();

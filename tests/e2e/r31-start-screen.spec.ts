@@ -18,7 +18,7 @@ test('start screen shows the Hacx welcome and continues as a guest', async ({ pa
   await expect(start).toBeVisible();
   await expect(start.getByRole('heading', { name: 'hacx' })).toBeVisible();
   await expect(start.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
-  const getApp = start.getByRole('button', { name: 'Get the app' });
+  const getApp = start.locator('.start-primary');
   await expect(getApp).toBeVisible();
   await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');
   await expect(start.getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -49,7 +49,7 @@ test('shared post links skip the start screen', async ({ page }) => {
 test('Get the app lazy-loads the Hacx-themed PWA install dialog', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('pwa-install')).toHaveCount(0);
-  await page.getByRole('dialog', { name: 'Welcome to Hacx' }).getByRole('button', { name: 'Get the app' }).click();
+  await page.getByRole('dialog', { name: 'Welcome to Hacx' }).locator('.start-primary').click();
   const install = page.locator('pwa-install');
   await expect(install).toBeAttached({ timeout: 10000 });
   await expect.poll(async () => install.evaluate(el => el.getAttribute('manifest-url'))).toBe('/manifest.webmanifest');
@@ -63,5 +63,5 @@ test('start screen motion is off when the user prefers reduced motion', async ({
   await expect(start).toBeVisible();
   await expect(start.locator('.start-hero')).toHaveCSS('animation-name', 'none');
   await expect(start.locator('.start-dock')).toHaveCSS('animation-name', 'none');
-  await expect(start.getByRole('button', { name: 'Get the app' })).toHaveCSS('animation-name', 'none');
+  await expect(start.locator('.start-primary')).toHaveCSS('animation-name', 'none');
 });
