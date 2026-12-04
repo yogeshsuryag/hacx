@@ -233,8 +233,8 @@
     z-index: 28;
     right: 16px;
     bottom: calc(86px + env(safe-area-inset-bottom));
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     min-width: 0;
     min-height: 0;
     display: grid;

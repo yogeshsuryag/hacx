@@ -1682,7 +1682,7 @@ export default function Hacx({
         aria-label="Create post"
         onClick={() => { expandChrome(); compose(); }}
       >
-        <Plus size={27} />
+        <Plus size={22} />
       </button>
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {startOpen && !user && (
