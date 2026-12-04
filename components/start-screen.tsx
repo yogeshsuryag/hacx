@@ -12,14 +12,14 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
       <div className="start-dock">
         <div className="start-actions">
           {installable
-            ? <button type="button" className="start-primary" onClick={onInstall}>Get the app</button>
-            : <button type="button" className="start-primary" onClick={onContinue}>Explore hacx</button>}
-          <button type="button" className="start-secondary" onClick={onSignIn}>Sign in</button>
-          {installable && <button type="button" className="start-guest" onClick={onContinue}>Continue without account</button>}
+            ? <button type="button" className="start-primary" data-start-action="install" onClick={onInstall}>Get the app</button>
+            : <button type="button" className="start-primary" data-start-action="continue" onClick={onContinue}>Explore hacx</button>}
+          <button type="button" className="start-secondary" data-start-action="signin" onClick={onSignIn}>Sign in</button>
+          {installable && <button type="button" className="start-guest" data-start-action="continue" onClick={onContinue}>Continue without account</button>}
         </div>
         <footer className="start-footer">
           <a href="/about">About</a>
-          <button type="button" onClick={onInstall}>Get the app</button>
+          <button type="button" data-start-action="install" onClick={onInstall}>Get the app</button>
           <a href="/faq">FAQ</a>
           <a href="/guidelines">Community guidelines</a>
           <a href="https://www.ycombinator.com/legal/#tou" target="_blank" rel="noreferrer">Terms</a>

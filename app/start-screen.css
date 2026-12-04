@@ -1,3 +1,4 @@
+html[data-start="seen"] .start-screen { display: none; }
 
 /* Dark typographic welcome: wordmark in the leftover space, actions docked at the bottom
    like X / Threads. Buttons are a matched 52px pill pair, 12px apart, 16px/600. */

@@ -116,7 +116,9 @@ export default function Hacx({
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
     [installHelp, setInstallHelp] = useState(false),
-    [startOpen, setStartOpen] = useState(false),
+    [startOpen, setStartOpen] = useState(initialView.screen === "home"),
+    [installable, setInstallable] = useState(true),
+    pendingInstall = useRef(false),
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
@@ -898,7 +900,14 @@ export default function Hacx({
       setUser(previous);
       setSaved(stored(`hacx-library-${previous.id}`, []));
     } else setSaved(stored("hacx-library-guest", []));
-    if (!previous && initial.screen === "home" && !stored(START_SEEN_KEY, false)) setStartOpen(true);
+    // A start-screen button pressed before hydration was recorded by the layout script; replay it now.
+    const pending = document.documentElement.dataset.startPending;
+    delete document.documentElement.dataset.startPending;
+    document.documentElement.dataset.hydrated = "1";
+    setStartOpen(!previous && initial.screen === "home" && !stored(START_SEEN_KEY, false));
+    if (pending === "signin") setLogin(true);
+    else if (pending === "install") pendingInstall.current = true;
+    try { setInstallable(!matchMedia("(display-mode: standalone)").matches && !(navigator as Navigator & { standalone?: boolean }).standalone); } catch {}
     setOnline(navigator.onLine);
     setReady(true);
     const epoch = sessionEpoch.current;
@@ -1373,6 +1382,11 @@ export default function Hacx({
       } else setInstallHelp(true);
     }
   }
+  useEffect(() => {
+    if (!ready || !pendingInstall.current) return;
+    pendingInstall.current = false;
+    void install();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   async function logout() {
     const owner = user?.id;
     if (!owner) return;
@@ -1689,7 +1703,7 @@ export default function Hacx({
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {startOpen && !user && (
         <StartScreen
-          installable={!matchMedia("(display-mode: standalone)").matches && !(navigator as Navigator & { standalone?: boolean }).standalone}
+          installable={installable}
           onInstall={() => void install()}
           onSignIn={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); setLogin(true); }}
           onContinue={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); }}

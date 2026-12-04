@@ -23,6 +23,8 @@ test('start screen shows the Hacx welcome and continues as a guest', async ({ pa
   await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');
   await expect(start.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(start).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  // The start screen is server-rendered; Playwright's screenshot touches inputs, so let React hydrate first.
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await page.screenshot({ path: test.info().outputPath('start.png') });
   await start.getByRole('button', { name: 'Continue without account' }).click();
   await expect(start).toHaveCount(0);
