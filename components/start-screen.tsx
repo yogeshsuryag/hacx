@@ -32,11 +32,14 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
         <div className="start-mark-wrap">
           <StartMark />
         </div>
-        <p className="start-name">Hacx</p>
-        <h1>The stories hackers are talking about</h1>
+        <h1>
+          <span className="start-name">HacX</span>
+          <span className="start-brand">A Better Tech Twitter</span>
+        </h1>
+        <p className="start-fact">Hacker News stories and discussions in a fast X-style feed.</p>
         {installable
           ? <button type="button" className="start-primary" onClick={onInstall}>Get the app</button>
-          : <button type="button" className="start-primary" onClick={onContinue}>Explore Hacx</button>}
+          : <button type="button" className="start-primary" onClick={onContinue}>Explore HacX</button>}
         <p className="start-have">Already have an account?</p>
         <button type="button" className="start-secondary" onClick={onSignIn}>Sign in</button>
         {installable && <button type="button" className="start-guest" onClick={onContinue}>Continue without account</button>}
@@ -49,7 +52,7 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
         <a href="https://www.ycombinator.com/legal/#tou" target="_blank" rel="noreferrer">Terms</a>
         <a href="/privacy">Privacy</a>
         <a href="https://github.com/HackerNews/API" target="_blank" rel="noreferrer">API</a>
-        <span>© {new Date().getFullYear()} Hacx</span>
+        <span>© {new Date().getFullYear()} HacX</span>
       </footer>
     </div>
   );
