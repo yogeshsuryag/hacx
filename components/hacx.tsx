@@ -1357,10 +1357,16 @@ export default function Hacx({
     }
   }
   async function install() {
-    if (installEvent) {
-      await installEvent.prompt();
+    try {
+      const { openPwaInstall } = await import("@/lib/pwa-install");
+      await openPwaInstall(installEvent);
       setInstallEvent(null);
-    } else setInstallHelp(true);
+    } catch {
+      if (installEvent) {
+        await installEvent.prompt();
+        setInstallEvent(null);
+      } else setInstallHelp(true);
+    }
   }
   async function logout() {
     const owner = user?.id;

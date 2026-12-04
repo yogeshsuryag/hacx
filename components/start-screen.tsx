@@ -1,26 +1,26 @@
 "use client";
 
-/** X-style logged-out start screen. The mark is the outlined X with its top-right arm turned into a 90° arrowhead. */
+/** Hacx-themed logged-out start screen. The brand mark keeps a sharp 90° arrowhead at the top right. */
 export const START_SEEN_KEY = "hacx-start-seen";
 
 export function StartMark() {
   return (
-    <svg className="start-mark" viewBox="0 0 300 300" aria-hidden="true">
+    <svg className="start-mark" viewBox="0 0 128 128" overflow="visible" aria-hidden="true">
       <defs>
-        <linearGradient id="start-sheen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3a3a3a" />
-          <stop offset=".45" stopColor="#5a5a5a" />
-          <stop offset=".55" stopColor="#e8e8e8" />
-          <stop offset=".65" stopColor="#5a5a5a" />
-          <stop offset="1" stopColor="#2e2e2e" />
-        </linearGradient>
+        <filter id="start-rim-glow" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
       </defs>
-      <g fill="#000" stroke="url(#start-sheen)" strokeWidth="2.5" strokeLinejoin="miter">
-        <path d="M38 282h26L264 48l-22-22z" />
-        <path d="M188 14h86v86h-22V36h-64z" />
-        <path d="M30 16h72l170 266h-72z" />
-        <path d="M60 30h32l150 238h-32z" fill="none" />
-      </g>
+      <rect width="128" height="128" rx="28" fill="var(--orange, #ef622d)" />
+      <path d="M30 30h13v28c5-7 12-10 21-10 14 0 22 9 22 24v27H73V74c0-10-4-15-12-15-10 0-18 7-18 18v22H30z" fill="#fff" />
+      <path d="M83 29h22v22M104 30 81 53" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="2" />
+      <rect className="start-rim start-rim-glow" x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" pathLength="100" strokeDasharray="11 89" filter="url(#start-rim-glow)" />
+      <rect className="start-rim" x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" pathLength="100" strokeDasharray="11 89" />
     </svg>
   );
 }
@@ -29,8 +29,11 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
   return (
     <div className="start-screen" role="dialog" aria-modal="true" aria-label="Welcome to Hacx">
       <div className="start-body">
-        <StartMark />
-        <h1>See what’s happening</h1>
+        <div className="start-mark-wrap">
+          <StartMark />
+        </div>
+        <p className="start-name">Hacx</p>
+        <h1>The stories hackers are talking about</h1>
         {installable
           ? <button type="button" className="start-primary" onClick={onInstall}>Get the app</button>
           : <button type="button" className="start-primary" onClick={onContinue}>Explore Hacx</button>}
