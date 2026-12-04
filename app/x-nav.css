@@ -303,5 +303,5 @@
   .mobile-nav { transition: translate var(--dur-release) var(--ease-out); }
   /* A post has no active tab: the circle is Home, in its own (first) slot. */
   :root[data-screen="post"][data-chrome="hidden"] .mobile-nav::before { clip-path: inset(5px calc(100% - var(--nav-slot) / 2 - 4px - 24px) 5px calc(var(--nav-slot) / 2 + 4px - 24px) round 24px); }
-  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav button:first-of-type { opacity: 1; transform: none; pointer-events: auto; color: #0f1419; }
+  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav button:first-of-type { opacity: 1; transform: none; pointer-events: auto; }
 }

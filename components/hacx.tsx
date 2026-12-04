@@ -1657,13 +1657,17 @@ export default function Hacx({
           <span className="nav-indicator-fill" key={activeIndex} />
         </span>
         {links.map(({ id, label, icon: Icon }, index) => {
-          const active = view.screen === id;
+          const current = view.screen === id;
+          // Screens with no island tab (post, settings, about, reader) still
+          // park the indicator on Home (activeIndex 0). Keep the pill and the
+          // filled icon in sync with that slot.
+          const active = index === activeIndex;
           return (
             <button
               key={id}
               style={{ "--nav-me": index } as CSSProperties}
               aria-label={id === "explore" ? "Search" : label}
-              aria-current={active ? "page" : undefined}
+              aria-current={current ? "page" : undefined}
               className={active ? "active" : ""}
               onClick={() => selectTab(id)}
               onFocus={() => {
