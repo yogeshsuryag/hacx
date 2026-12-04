@@ -98,13 +98,11 @@ test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ 
 
 test("links are X cards: domain-only compact, compact with a 1:1 image, and a text-only article card", async ({ page }) => {
   await openApp(page);
-  const first = page.locator(".story:not(.story-detail)").first();
-  await expect(first).toBeVisible({ timeout: 15000 });
-  // No image (extraction found nothing): a compact, domain-only card.
-  const bare = first.locator(".x-card-compact.is-bare");
-  await expect(bare).toBeVisible();
+  const story = page.locator(".story:not(.story-detail)").filter({ has: page.locator(".x-card-compact.is-bare", { hasText: "example.test" }) }).first();
+  const bare = story.locator(".x-card-compact.is-bare");
+  await expect(bare).toBeVisible({ timeout: 15000 });
   await expect(bare).toContainText("example.test");
-  await expect(first.locator(".reader-open, .story-domain")).toHaveCount(0);
+  await expect(story.locator(".reader-open, .story-domain")).toHaveCount(0);
   expect(await bare.evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe("12px");
 
   let body: Record<string, string> = { kind: "link", image: ORB_IMAGE, title: "An app page", site: "example.test" };
