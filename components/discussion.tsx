@@ -243,9 +243,9 @@ export function Discussion({
                 {[ ["ranked", "HN ranking"], ["new", "Newest"], ["old", "Oldest"] ].map(([value, label]) => <button role="menuitemradio" aria-checked={sort === value} key={value} onClick={() => { setSort(value); setSortMenu(false); }}>{label}</button>)}
               </div>}
             </div>
-            <strong>{item?.descendants ?? data.comments.length} replies</strong>
+            <strong>{(loading ? (item?.descendants ?? data.comments.length) : data.comments.length)} {(loading ? (item?.descendants ?? data.comments.length) : data.comments.length) === 1 ? "reply" : "replies"}</strong>
           </div>
-          {loading && !data.comments.length && (item?.descendants ?? 1) > 0 ? (
+          {loading && !data.comments.length && (item?.descendants ?? 0) > 0 ? (
             <ReplySkeletons />
           ) : data.comments.length ? (
             [...data.comments]

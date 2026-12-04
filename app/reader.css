@@ -7,8 +7,15 @@
    no top bar, no cover (t138u). */
 .x-article { position: relative; background: var(--bg); padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 .article-view { position: relative; min-height: 60dvh; }
-.article-loading { min-height: 100dvh; display: grid; place-items: center; background: #000; }
-.article-loading .hacx-feed-spinner { width: 26px; height: 26px; border: 2.5px solid transparent; border-top-color: #1d9bf0; border-right-color: #1d9bf0; }
+.article-loading { min-height: 100dvh; background: var(--bg); padding: calc(72px + env(safe-area-inset-top)) 16px 32px; }
+.article-skeleton { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.article-skeleton .x-sk-line-title { height: 28px; width: 78%; border-radius: 6px; }
+.article-skeleton .x-sk-line { display: block; height: 14px; width: 100%; border-radius: 4px; background: var(--soft); }
+.article-skeleton .x-sk-line-short { width: 62%; }
+.article-skeleton .x-sk-meta { display: flex; gap: 8px; height: 14px; margin: 4px 0 10px; }
+.article-skeleton .x-sk-name, .article-skeleton .x-sk-time { display: block; height: 14px; border-radius: 4px; background: var(--soft); }
+.article-skeleton .x-sk-name { width: 88px; }
+.article-skeleton .x-sk-time { width: 64px; }
 /* The back arrow floats in a round dark button over a top fade and stays put. */
 .article-toprow { height: calc(60px + env(safe-area-inset-top)); }
 .article-toprow::before { content: ""; position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: linear-gradient(var(--bg) 30%, transparent); pointer-events: none; }

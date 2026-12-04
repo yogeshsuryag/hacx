@@ -69,3 +69,11 @@
   .explore-screen { padding-top: calc(54px + env(safe-area-inset-top)); }
   .explore-screen > .section-label { margin-top: 0; }
 }
+
+.explore-section-title {
+  margin: 12px 16px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0;
+}

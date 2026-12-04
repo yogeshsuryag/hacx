@@ -68,7 +68,7 @@ function pointsVelocity(item: Item) {
 
 function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggleMenu }: {
   item: Item;
-  context: string;
+  context?: string;
   bookmarked: boolean;
   menu: boolean;
   onOpen: () => void;
@@ -78,7 +78,7 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
   return (
     <div className="explore-trend-row">
       <button className="explore-trend-hit" onClick={onOpen}>
-        <div className="explore-trend-context">{context}</div>
+        {context ? <div className="explore-trend-context">{context}</div> : null}
         <div className="explore-trend-title">{plain(item.title || "Discussion")}</div>
         <div className="explore-trend-meta">{(item.score || 0).toLocaleString()} points · {(item.descendants || item.kids?.length || 0).toLocaleString()} comments</div>
       </button>
@@ -200,6 +200,9 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
       {children}
       <div className={current ? "explore-results explore-results-list" : "explore-results-list"} aria-busy={loading}>
         {error && <Failure title="Search didn’t finish" retryLabel="Retry search" message={error} retry={() => setAttempt((value) => value + 1)} />}
+        {browse && !q && (tab === "For you" || tab === "Trending") && items.length > 0 && (
+          <h2 className="explore-section-title">Trending on Hacker News</h2>
+        )}
         {items.map((i) =>
           i.type === "comment" ? (
             <div className="search-comment" key={i.id}>
@@ -214,7 +217,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
             <TrendRow
               key={i.id}
               item={i}
-              context={tab === "For you" || tab === "Trending" ? "Trending on Hacker News" : exploreTabContext(tab)}
+              context={tab === "For you" || tab === "Trending" ? undefined : exploreTabContext(tab)}
               bookmarked={saved.some((s) => s.kind === "bookmark" && s.target === String(i.id))}
               menu={trendMenu === i.id}
               onOpen={() => nav({ screen: "post", id: i.id })}

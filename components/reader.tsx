@@ -81,7 +81,15 @@ export function ArticleView({
   </div>;
   if (!article) return <div className="article-view article-loading" aria-label="Loading article">
     {back}
-    <span className="hacx-feed-spinner" aria-hidden="true" />
+    <div className="article-skeleton" role="status">
+      <b className="x-sk-line x-sk-line-title" aria-hidden="true" />
+      <div className="x-sk-meta" aria-hidden="true"><b className="x-sk-name" /><b className="x-sk-time" /></div>
+      <b className="x-sk-line" aria-hidden="true" />
+      <b className="x-sk-line" aria-hidden="true" />
+      <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
+      <b className="x-sk-line" aria-hidden="true" />
+      <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
+    </div>
   </div>;
   // No cover banner (t138u). X (x-article2): a floating round back arrow over a
   // top fade, then the title, the author row and the body.

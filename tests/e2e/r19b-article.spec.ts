@@ -87,17 +87,16 @@ test('post detail: article card has a 3-line white excerpt, no site line; bold c
   await expect(page.getByRole('button', { name: 'Sort replies' })).toHaveText('Relevant');
 });
 
-test('the back arrow returns to the post; loading shows a black screen with a spinner', async ({ page }) => {
+test('the back arrow returns to the post; loading shows a skeleton, not a spinner', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(url => url.pathname === '/api/reader', async route => { await gate; await route.continue(); });
   await page.goto('/?post=1987');
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
   const loading = page.locator('.screen-motion[data-active="true"] .article-loading');
-  await expect(loading.locator('.hacx-feed-spinner')).toBeVisible();
+  await expect(loading.locator('.article-skeleton')).toBeVisible();
   expect(await loading.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
-  await expect(loading.locator('.hacx-feed-spinner')).toHaveCSS('border-top-color', 'rgb(29, 155, 240)');
-  release();
+    release();
   await page.locator('.screen-motion[data-active="true"]').getByRole('button', { name: 'Back to post' }).click();
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });
