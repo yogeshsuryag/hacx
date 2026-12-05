@@ -22,6 +22,7 @@ import "./x-rail.css";
 import "./x-desktop.css";
 import "./web-sheet.css";
 import { SplashHandoff } from "@/components/splash";
+import { HacxX } from "@/components/hacx-mark";
 import "./x-hover.css";
 import "./r21-motion.css";
 import "./r22-ui.css";
@@ -62,20 +63,10 @@ export default function RootLayout({
       </head>
       <body>
         <div id="hacx-splash" aria-hidden="true">
-          {/* X-style launch: black with a small Hacx tile (matches the OS splash
-              from the maskable icon). On hand-off the black layer, which has a
-              tile-shaped hole, zooms up so the hole reveals the feed. */}
+          {/* Standalone first-load only: the PTR x loader, painted with CSS
+              before hydration on the same #000 as the OS/manifest splash. */}
           <div className="hacx-splash-inner">
-            <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" overflow="visible">
-              <path className="hacx-splash-cover" fillRule="evenodd" d="M-6400-6400h12928v12928h-12928zM28 0h72a28 28 0 0 1 28 28v72a28 28 0 0 1-28 28H28A28 28 0 0 1 0 100V28A28 28 0 0 1 28 0z" fill="#000" />
-              <g className="hacx-splash-mark">
-                <rect width="128" height="128" rx="28" fill="#ef622d" />
-                <g transform="translate(4.028 13.372) scale(0.190689) translate(0 531) scale(1 -1)">
-                  <path d="M46 0H192L576 531H431Z" fill="#fff" />
-                  <path d="M54 531H199L583 0H438Z" fill="#fff" />
-                </g>
-              </g>
-            </svg>
+            <HacxX loader />
           </div>
         </div>
         <SplashHandoff />

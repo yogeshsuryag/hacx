@@ -26,12 +26,18 @@ function XClips({ uid }: { uid: string }) {
   );
 }
 
-export function HacxX({ className, title }: { className?: string; title?: string }) {
+export function HacxX({ className, title, loader = false }: { className?: string; title?: string; loader?: boolean }) {
   const uid = useId().replace(/:/g, "");
   return (
-    <svg className={`hacx-x-icon${className ? ` ${className}` : ""}`} viewBox="0 0 630 531" fill="currentColor" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+    <svg className={`hacx-x-icon${loader ? " hacx-mark" : ""}${className ? ` ${className}` : ""}`} viewBox="0 0 630 531" fill="currentColor" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
       <XClips uid={uid} />
       <g className="hacx-x">
+        {loader ? (
+          <>
+            <path className="hacx-x-track" d={SLASH} />
+            <path className="hacx-x-track" d={BACKSLASH} />
+          </>
+        ) : null}
         <path className="slash" d={SLASH} clipPath={`url(#${uid}-slash)`} />
         <path className="backslash" d={BACKSLASH} clipPath={`url(#${uid}-backslash)`} />
       </g>

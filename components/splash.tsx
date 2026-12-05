@@ -30,8 +30,7 @@ export function SplashHandoff() {
       if (done || el.classList.contains("hacx-splash-hide")) return;
       observer?.disconnect();
       el.classList.add("hacx-splash-hide");
-      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      doneTimer = window.setTimeout(finish, reduced ? 160 : 410);
+      doneTimer = window.setTimeout(finish, 160);
     };
     const ready = () => Boolean(document.querySelector('.screen-motion[data-active="true"] article'));
 

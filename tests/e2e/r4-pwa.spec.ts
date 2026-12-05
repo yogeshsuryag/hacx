@@ -65,16 +65,15 @@ function standaloneInit() {
     const splash = document.getElementById('hacx-splash');
     if (!splash) return;
     state.__splashSeen = getComputedStyle(splash).display !== 'none';
-    const inner = splash.querySelector<HTMLElement>('.hacx-splash-inner');
     const observer = new MutationObserver(() => {
-      if (state.__splashExit || !splash.classList.contains('hacx-splash-hide') || !inner) return;
-      const style = getComputedStyle(inner);
+      if (state.__splashExit || !splash.classList.contains('hacx-splash-hide')) return;
+      const style = getComputedStyle(splash);
       state.__splashExit = {
         animationDuration: style.animationDuration,
         animationTimingFunction: style.animationTimingFunction,
         transitionDuration: style.transitionDuration,
         transform: style.transform,
-        animations: inner.getAnimations().map(animation => ({
+        animations: splash.getAnimations().map(animation => ({
           duration: animation.effect?.getTiming().duration,
           easing: animation.effect?.getTiming().easing,
         })),
@@ -195,7 +194,7 @@ test('meta theme-color follows the resolved theme, manifest stays dark-first', a
   expect(manifest.background_color).toBe('#000000');
 });
 
-test('standalone splash hands off with the X-style 400ms mask zoom reveal and no layout shift', async ({ page }) => {
+test('standalone splash hands off with a 150ms opacity fade and no layout shift', async ({ page }) => {
   await page.addInitScript(standaloneInit);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __splashSeen?: boolean }).__splashSeen)).toBe(true);
@@ -208,9 +207,8 @@ test('standalone splash hands off with the X-style 400ms mask zoom reveal and no
     return undefined;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
-  expect(exit!.animationDuration).toBe('0.4s');
-  expect(exit!.animationTimingFunction).toBe('cubic-bezier(0.77, 0, 0.175, 1)');
-  expect(exit!.animations).toEqual(expect.arrayContaining([expect.objectContaining({ duration: 400 })]));
+  expect(exit!.transitionDuration).toContain('0.15s');
+  expect(exit!.animations.filter(animation => (animation as { duration?: unknown }).duration === 400)).toEqual([]);
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
   expect(await page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 1)).toBeLessThan(0.1);
 });

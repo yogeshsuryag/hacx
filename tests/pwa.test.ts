@@ -203,18 +203,18 @@ test("install card uses ROUND4 sheet timing and captures the prompt early", asyn
   assert.match(css, /@media \(display-mode: standalone\), \(display-mode: fullscreen\), \(display-mode: minimal-ui\)/);
 });
 
-test("splash hand-off is standalone-first-load only with a 1s cap and an X-style mask zoom reveal", async () => {
+test("splash hand-off is standalone-first-load only with a 1s cap and a 150ms opacity fade", async () => {
   const css = await readFile(new URL("../app/x-splash.css", import.meta.url), "utf8");
   const component = await readFile(new URL("../components/splash.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(css, /animation: hacx-splash-cap 1\.2s linear forwards/);
   assert.match(css, /83\.333%, 100% \{ opacity: 0; visibility: hidden/);
-  assert.match(css, /hacx-splash-zoom 400ms var\(--ease-in-out\) both/);
-  assert.match(css, /to \{ transform: scale\(40\); \}/);
-  assert.match(css, /transition: opacity 150ms linear !important/);
+  assert.match(css, /transition: opacity 150ms linear/);
+  assert.doesNotMatch(css, /hacx-splash-zoom|scale\(40\)/);
   assert.match(component, /hacx-first-load/);
   assert.match(component, /600 - performance\.now\(\)/);
   assert.match(component, /1000 - performance\.now\(\)/);
   assert.match(layout, /hacx-splash-seen/);
   assert.match(layout, /classList\.add\("hacx-first-load"\)/);
+  assert.match(layout, /<HacxX loader/);
 });

@@ -1,7 +1,9 @@
 /* Hacx-branded splash for standalone (installed PWA) cold starts only.
-   Hidden in a normal tab. CSS paints it before hydration; the JS handoff only
-   shortens it once the first feed article is present. The 1.2s timeline below
-   reaches its invisible/hidden stop at 83.333% = 1000ms (the hard cap). */
+   Hidden in a normal tab. CSS paints the PTR x loader before hydration; the
+   JS handoff only shortens it once the first feed article is present. The
+   1.2s timeline below reaches its invisible/hidden stop at 83.333% = 1000ms
+   (the hard cap). The OS splash (Android manifest icon on background_color)
+   cannot be turned off; this layer matches that #000 background. */
 
 #hacx-splash {
   display: none;
@@ -27,42 +29,29 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
   83.333%, 100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
-/* The black comes from the cover path's huge outer rect (it overflows the
-   tile-sized SVG), so the hole can grow by transform alone. */
 .hacx-splash-inner {
   position: relative;
   z-index: 1;
   width: clamp(64px, 20vw, 96px);
-  aspect-ratio: 1;
-  transform-origin: center;
 }
-.hacx-splash-inner svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hacx-splash-inner svg { display: block; width: 100%; height: auto; overflow: visible; }
 
-/* X's hand-off (x-splash.mp4): the tile becomes a window that zooms up
-   (~400ms --ease-in-out) over the already-rendered feed. Transform/opacity only. */
-#hacx-splash.hacx-splash-hide { background: transparent; }
-#hacx-splash.hacx-splash-hide .hacx-splash-inner {
-  animation: hacx-splash-zoom 400ms var(--ease-in-out) both;
+/* Fade the black layer off the already-rendered feed. Opacity only; the
+   loader animation itself lives in hacx-mark.css. */
+#hacx-splash.hacx-splash-hide {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms linear;
 }
-#hacx-splash.hacx-splash-hide .hacx-splash-mark {
-  animation: hacx-splash-mark-out 120ms linear both;
-}
-@keyframes hacx-splash-zoom {
-  from { transform: scale(1); }
-  to { transform: scale(40); }
-}
-@keyframes hacx-splash-mark-out { to { opacity: 0; } }
 #hacx-splash.hacx-splash-done { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   /* motion.css zeroes all transitions globally; restore a 150ms opacity-only
      fade here with a specific !important rule so reduced motion still gets a
      soft hand-off without any transform. */
-  #hacx-splash.hacx-splash-hide .hacx-splash-inner,
-  #hacx-splash.hacx-splash-hide .hacx-splash-mark {
-    animation: none !important;
-    transform: none !important;
+  #hacx-splash.hacx-splash-hide {
+    background: #000;
+    opacity: 0 !important;
+    transition: opacity 150ms linear !important;
   }
-  #hacx-splash.hacx-splash-hide { background: #000; opacity: 0 !important; transition: opacity 150ms linear !important; }
-  #hacx-splash.hacx-splash-hide .hacx-splash-inner { opacity: 0 !important; transition: opacity 150ms linear !important; }
 }
