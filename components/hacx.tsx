@@ -85,6 +85,15 @@ function nextChromeState(hidden: boolean, previousY: number, y: number) {
   return hidden;
 }
 
+// The open Post sheet (browser or article expand-to-post) scrolls inside
+// .post-sheet-thread, not the window. Normal post/home views still use window.
+function chromeScroller() {
+  return document.querySelector<HTMLElement>('.post-sheet[data-peek="open"] .post-sheet-thread');
+}
+function chromeScrollY() {
+  return chromeScroller()?.scrollTop ?? window.scrollY;
+}
+
 export default function Hacx({
   initialView = { screen: "home" },
   initialItems = [],
@@ -192,7 +201,7 @@ export default function Hacx({
     document.documentElement.dataset.chrome = hidden ? "hidden" : "expanded";
   }, []);
   const expandChrome = useCallback(() => {
-    previousY.current = window.scrollY;
+    previousY.current = chromeScrollY();
     applyChrome(false);
   }, [applyChrome]);
   // r31: an opened Post sheet is a Post at rest, so its islands show in full.
@@ -233,7 +242,8 @@ export default function Hacx({
     // is unnecessary while the same Home screen is under the finger.
     let pullActive: HTMLElement | null | undefined;
     let refreshing = false;
-    previousY.current = window.scrollY;
+    previousY.current = chromeScrollY();
+    let chromeSource: "sheet" | "window" = chromeScroller() ? "sheet" : "window";
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const finePointer = matchMedia("(pointer: fine)");
     const moveChrome = () => {
@@ -248,7 +258,13 @@ export default function Hacx({
         const keyboardOpen = (!!viewport && window.innerHeight - viewport.height > 120) || (matchMedia("(pointer: coarse)").matches && editing);
         const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
         if (keepVisible) chromeHidden.current = false;
-        const y = window.scrollY;
+        const scroller = chromeScroller();
+        const y = scroller ? scroller.scrollTop : window.scrollY;
+        const source = scroller ? "sheet" : "window";
+        if (source !== chromeSource) {
+          chromeSource = source;
+          previousY.current = y;
+        }
         if (!keepVisible) chromeHidden.current = nextChromeState(chromeHidden.current, previousY.current, y);
         applyChrome(chromeHidden.current && !keepVisible);
         previousY.current = y;
@@ -723,7 +739,7 @@ export default function Hacx({
     // A sheet opening (customize tabs today, others later) keeps the chrome
     // visible without touching the scroll tracker directly.
     addEventListener("hacx-chrome-expand", expandChrome);
-    addEventListener("scroll", moveChrome, { passive: true });
+    document.addEventListener("scroll", moveChrome, { passive: true, capture: true });
     addEventListener("resize", refreshChrome, { passive: true });
     window.visualViewport?.addEventListener("resize", refreshChrome, { passive: true });
     document.addEventListener("focusin", refreshChrome);
@@ -748,7 +764,7 @@ export default function Hacx({
       if (chromeFrame.current) cancelAnimationFrame(chromeFrame.current);
       chromeFrame.current = 0;
       removeEventListener("hacx-chrome-expand", expandChrome);
-      removeEventListener("scroll", moveChrome);
+      document.removeEventListener("scroll", moveChrome, true);
       removeEventListener("resize", refreshChrome);
       window.visualViewport?.removeEventListener("resize", refreshChrome);
       document.removeEventListener("focusin", refreshChrome);
