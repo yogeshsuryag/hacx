@@ -36,7 +36,7 @@ test("feed skeleton shows the avatar circle and media block while loading", asyn
   ).toContain("16");
 });
 
-test("splash is hidden in a normal tab but carries the 1.2s hard cap", async ({
+test("splash is hidden in a normal tab but carries the 1.62s hard cap", async ({
   page,
 }) => {
   await page.goto("/");
@@ -48,7 +48,7 @@ test("splash is hidden in a normal tab but carries the 1.2s hard cap", async ({
     return { name: style.animationName, duration: style.animationDuration };
   });
   expect(animation.name).toContain("hacx-splash-cap");
-  expect(animation.duration).toBe("1.2s");
+  expect(animation.duration).toBe("1.62s");
 });
 
 test("What's happening card shows the right title and Show more opens Explore", async ({

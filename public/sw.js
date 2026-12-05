@@ -1,5 +1,5 @@
 import { PUSH_STORE_VERSION, readPushState, seenPush, markPushSeen } from './push-store.js?v=2';
-const VERSION='hacx-v6';
+const VERSION='hacx-v7';
 const SHELL=['/','/favicon.svg','/icons/favicon-32.png','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/icons/maskable-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{

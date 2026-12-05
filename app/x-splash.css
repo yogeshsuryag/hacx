@@ -1,9 +1,10 @@
 /* Hacx-branded splash for standalone (installed PWA) cold starts only.
    Hidden in a normal tab. CSS paints the PTR x loader before hydration; the
    JS handoff only shortens it once the first feed article is present. The
-   1.2s timeline below reaches its invisible/hidden stop at 83.333% = 1000ms
-   (the hard cap). The OS splash (Android manifest icon on background_color)
-   cannot be turned off; this layer matches that #000 background. */
+   1.62s timeline below holds through three 490ms loops (1470ms) and fades
+   over the last 150ms if JS never runs. The OS splash (Android manifest
+   icon on background_color) cannot be turned off; this layer matches that
+   #000 background. */
 
 #hacx-splash {
   display: none;
@@ -13,7 +14,7 @@
   place-items: center;
   background: #000;
   pointer-events: all;
-  animation: hacx-splash-cap 1.2s linear forwards;
+  animation: hacx-splash-cap 1.62s linear forwards;
 }
 
 /* The head bootstrap adds these classes only on the first standalone load of
@@ -23,10 +24,10 @@
 }
 html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
 
-/* Whole-layer fallback if JS never runs: gone at 1000ms, never later. */
+/* Whole-layer fallback if JS never runs: fade after three loops, never later. */
 @keyframes hacx-splash-cap {
-  0%, 82% { opacity: 1; visibility: visible; }
-  83.333%, 100% { opacity: 0; visibility: hidden; pointer-events: none; }
+  0%, 90.7407% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
 .hacx-splash-inner {

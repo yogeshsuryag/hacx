@@ -67,7 +67,7 @@ function glyphBBox(img: Image) {
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       const p = pixel(img, x, y);
-      if (p.r > 230 && p.g > 230 && p.b > 230 && p.a > 200) {
+      if (isOrange(p)) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -113,25 +113,18 @@ test("manifest keeps any and maskable icons separate with valid purposes", async
   }
 });
 
-test("generated icons are opaque, full-bleed and correctly sized", async () => {
+test("generated icons are opaque, full-bleed black and correctly sized", async () => {
   for (const [name, size] of [
     ["icon-192.png", 192], ["icon-512.png", 512],
     ["maskable-192.png", 192], ["maskable-512.png", 512],
     ["apple-touch-icon.png", 180], ["favicon-32.png", 32],
   ] as const) {
     const img = await icon(name);
-    if (name.startsWith("maskable")) {
-      // Maskable icons are opaque black (the launch background), see below.
-      for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
-        const p = pixel(img, x, y);
-        assert.ok(p.a === 255 && p.r + p.g + p.b < 30, `${name} corner ${x},${y} must be opaque black`);
-      }
-      continue;
-    }
     assert.equal(img.width, size, `${name} width`);
     assert.equal(img.height, size, `${name} height`);
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
-      assert.ok(isOrange(pixel(img, x, y)), `${name} corner ${x},${y} must be opaque orange`);
+      const p = pixel(img, x, y);
+      assert.ok(p.a === 255 && p.r + p.g + p.b < 30, `${name} corner ${x},${y} must be opaque black`);
     }
   }
   const big = await icon("icon-512.png");
@@ -139,39 +132,41 @@ test("generated icons are opaque, full-bleed and correctly sized", async () => {
   assert.notDeepEqual(big.data, other.data, "any and maskable must not be identical bytes");
 });
 
-test("maskable icon is a small centred Hacx tile on black (X-style OS splash)", async () => {
+test("icons are an orange Geist x on black, with maskable x inside the safe zone", async () => {
   for (const [name, size] of [["maskable-192.png", 192], ["maskable-512.png", 512]] as const) {
-    const img = await icon(name);
-    const box = glyphBBox(img);
-    assert.ok(box.maxX >= 0, `${name}: no white glyph found`);
-    // The orange tile spans ~32%..68%: Android's ~240dp splash icon then shows
-    // it at ~20% of a phone's width, like X's launch logo.
-    let minX: number = size, maxX = -1;
-    for (let x = 0; x < size; x++) if (isOrange(pixel(img, x, size >> 1))) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
-    assert.ok(minX >= size * 0.3 && maxX <= size * 0.7, `${name}: tile ${minX}..${maxX} must sit in the centre 40%`);
-    assert.ok(maxX - minX >= size * 0.32, `${name}: tile too small`);
-    assert.ok(box.minX > minX && box.maxX < maxX, `${name}: glyph must sit on the tile`);
+    const box = glyphBBox(await icon(name));
+    assert.ok(box.maxX >= 0, `${name}: no orange glyph found`);
+    // Adaptive-icon safe zone is the centre 66%; leave a little room for AA.
+    assert.ok(box.minX >= size * 0.15 && box.maxX <= size * 0.85, `${name}: glyph ${box.minX}..${box.maxX} must sit in the safe zone`);
+    assert.ok(box.minY >= size * 0.15 && box.maxY <= size * 0.85, `${name}: glyph ${box.minY}..${box.maxY} must sit in the safe zone`);
+    assert.ok(box.maxX - box.minX >= size * 0.4, `${name}: glyph too small`);
   }
   for (const [name, size] of [["icon-192.png", 192], ["icon-512.png", 512], ["apple-touch-icon.png", 180]] as const) {
     const box = glyphBBox(await icon(name));
+    assert.ok(box.maxX >= 0, `${name}: no orange glyph found`);
     assert.ok(box.minX >= size * 0.08 && box.maxX <= size * 0.92, `${name}: glyph outside centre 80%`);
     assert.ok(box.minY >= size * 0.08 && box.maxY <= size * 0.92, `${name}: glyph outside centre 80%`);
   }
+  const anyBox = glyphBBox(await icon("icon-512.png"));
+  const maskBox = glyphBBox(await icon("maskable-512.png"));
+  assert.ok(maskBox.maxX - maskBox.minX < (anyBox.maxX - anyBox.minX) * 0.9, "maskable x must be smaller than the any icon");
 });
 
 test("icons come from one source and installed clients refetch them", async () => {
   const source = await readFile(new URL("../public/icons/hacx-mark.svg", import.meta.url), "utf8");
   const favicon = await readFile(new URL("../public/favicon.svg", import.meta.url), "utf8");
   const generator = await readFile(new URL("../scripts/gen-icons.mjs", import.meta.url), "utf8");
-  assert.match(source, /<rect width="128" height="128" fill="#ef622d" \/>/);
+  assert.match(source, /<rect width="128" height="128" fill="#000" \/>/);
+  assert.match(source, /fill="#ef622d"/);
   assert.match(source, /M46 0H192L576 531H431Z/);
   assert.match(source, /M54 531H199L583 0H438Z/);
   assert.match(source, /id="hacx-glyph"/);
   assert.match(generator, /hacx-mark\.svg/);
-  assert.match(generator, /scale\(0\.36\)/);
+  assert.match(generator, /scale\(0\.66\)/);
   assert.match(favicon, /rx="28"/);
+  assert.match(favicon, /fill="#000"/);
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /VERSION='hacx-v6'/);
+  assert.match(sw, /VERSION='hacx-v7'/);
   assert.match(sw, /\/icons\/maskable-512\.png/);
 });
 
@@ -203,17 +198,18 @@ test("install card uses ROUND4 sheet timing and captures the prompt early", asyn
   assert.match(css, /@media \(display-mode: standalone\), \(display-mode: fullscreen\), \(display-mode: minimal-ui\)/);
 });
 
-test("splash hand-off is standalone-first-load only with a 1s cap and a 150ms opacity fade", async () => {
+test("splash hand-off holds one 490ms loop, finishes the current loop, then fades", async () => {
   const css = await readFile(new URL("../app/x-splash.css", import.meta.url), "utf8");
   const component = await readFile(new URL("../components/splash.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  assert.match(css, /animation: hacx-splash-cap 1\.2s linear forwards/);
-  assert.match(css, /83\.333%, 100% \{ opacity: 0; visibility: hidden/);
+  assert.match(css, /animation: hacx-splash-cap 1\.62s linear forwards/);
+  assert.match(css, /90\.7407%, 100% \{ opacity: 0; visibility: hidden|0%, 90\.7407% \{ opacity: 1/);
   assert.match(css, /transition: opacity 150ms linear/);
   assert.doesNotMatch(css, /hacx-splash-zoom|scale\(40\)/);
   assert.match(component, /hacx-first-load/);
-  assert.match(component, /600 - performance\.now\(\)/);
-  assert.match(component, /1000 - performance\.now\(\)/);
+  assert.match(component, /const LOOP_MS = 490/);
+  assert.match(component, /const CAP_LOOPS = 3/);
+  assert.match(component, /loopEnd\(/);
   assert.match(layout, /hacx-splash-seen/);
   assert.match(layout, /classList\.add\("hacx-first-load"\)/);
   assert.match(layout, /<HacxX loader/);

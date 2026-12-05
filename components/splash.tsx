@@ -2,9 +2,28 @@
 import { useEffect } from "react";
 
 // The head bootstrap marks the first standalone load of the session with
-// `hacx-first-load`. CSS paints the splash before hydration; this handoff only
-// shortens it once the first feed article exists. A hard cap removes it at
-// 1000ms from navigation start even if content never arrives or JS is slow.
+// `hacx-first-load`. CSS paints the splash before hydration; this handoff
+// waits until the first feed article exists, then holds through at least one
+// full 490ms loader loop from first paint and until the current loop ends,
+// so the 150ms fade never cuts a stroke mid-fill. A cap at three loops
+// still fades on a loop boundary if content never arrives or JS is slow.
+const LOOP_MS = 490;
+const FADE_MS = 160;
+const CAP_LOOPS = 3;
+
+function splashOrigin(el: Element) {
+  const clip = el.querySelector(".hacx-clip-slash, .hacx-clip-backslash");
+  const start = clip?.getAnimations?.()[0]?.startTime;
+  if (typeof start === "number") return start;
+  const paint = performance.getEntriesByType("paint")[0];
+  return paint?.startTime ?? 0;
+}
+
+function loopEnd(origin: number, now: number) {
+  const held = Math.max(Math.max(0, now - origin), LOOP_MS);
+  return origin + Math.ceil(held / LOOP_MS - 1e-9) * LOOP_MS;
+}
+
 export function SplashHandoff() {
   useEffect(() => {
     const el = document.getElementById("hacx-splash");
@@ -16,6 +35,8 @@ export function SplashHandoff() {
     let capTimer = 0;
     let doneTimer = 0;
     let done = false;
+    let armed = false;
+    const origin = splashOrigin(el);
 
     const finish = () => {
       if (done) return;
@@ -30,23 +51,24 @@ export function SplashHandoff() {
       if (done || el.classList.contains("hacx-splash-hide")) return;
       observer?.disconnect();
       el.classList.add("hacx-splash-hide");
-      doneTimer = window.setTimeout(finish, 160);
+      doneTimer = window.setTimeout(finish, FADE_MS);
+    };
+    const armHide = () => {
+      if (done || armed) return;
+      armed = true;
+      hideTimer = window.setTimeout(hide, Math.max(0, loopEnd(origin, performance.now()) - performance.now()));
     };
     const ready = () => Boolean(document.querySelector('.screen-motion[data-active="true"] article'));
 
-    if (ready()) hide();
+    if (ready()) armHide();
     else {
       observer = new MutationObserver(() => {
-        if (ready()) hide();
+        if (ready()) armHide();
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // Begin the 400ms zoom reveal by 600ms so the hand-off completes at 1s.
-    const toHide = Math.max(0, 600 - performance.now());
-    hideTimer = window.setTimeout(hide, toHide);
-    const toCap = Math.max(0, 1000 - performance.now());
-    capTimer = window.setTimeout(finish, toCap);
+    capTimer = window.setTimeout(hide, Math.max(0, origin + CAP_LOOPS * LOOP_MS - performance.now()));
 
     return () => {
       observer?.disconnect();

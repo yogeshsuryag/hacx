@@ -29,12 +29,12 @@ test("layout renders the Hacx-branded splash as the first body child", async () 
   assert.doesNotMatch(markup, /x-logo|X logo|twitter/i);
 });
 
-test("splash CSS is standalone-only with a 1.2s hard cap and a 150ms opacity fade", async () => {
+test("splash CSS is standalone-only with a 1.62s hard cap and a 150ms opacity fade", async () => {
   const css = await readFile(splashCssUrl, "utf8");
   const markCss = await readFile(markCssUrl, "utf8");
   assert.match(css, /#hacx-splash\s*\{[^}]*display:\s*none/);
   assert.match(css, /@media \(display-mode: standalone\)/);
-  assert.match(css, /animation:\s*hacx-splash-cap 1\.2s linear forwards/);
+  assert.match(css, /animation:\s*hacx-splash-cap 1\.62s linear forwards/);
   assert.match(css, /@keyframes hacx-splash-cap/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /transition: opacity 150ms linear/);
