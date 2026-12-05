@@ -75,6 +75,7 @@ import { StartScreen, START_SEEN_KEY } from "@/components/start-screen";
 import { HacxWordmark, HacxX } from "@/components/hacx-mark";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
+import { bootAnalytics, track } from "@/lib/analytics";
 
 // ROUND4 chrome thresholds: collapse only below a settled scroll position, after
 // 12px of downward travel; expand on 8px upward or as soon as we reach the top.
@@ -877,6 +878,26 @@ export default function Hacx({
   useLayoutEffect(() => {
     document.documentElement.dataset.screen = view.screen;
   }, [view.screen]);
+  const analyticsScreen = useRef(false);
+  useEffect(() => {
+    bootAnalytics();
+  }, []);
+  useEffect(() => {
+    if (!analyticsScreen.current) {
+      analyticsScreen.current = true;
+      return;
+    }
+    if (view.screen === "post") track("post_open");
+    else if (view.screen === "reader") track("article_open");
+    else if (
+      view.screen === "home" ||
+      view.screen === "explore" ||
+      view.screen === "notifications" ||
+      view.screen === "bookmarks" ||
+      view.screen === "profile"
+    )
+      track("tab_switch");
+  }, [view.screen, view.screen === "post" || view.screen === "reader" ? view.id : 0]);
   useLayoutEffect(() => {
     applyChrome(false);
     previousY.current = window.scrollY;
@@ -1296,6 +1317,7 @@ export default function Hacx({
     const remove = savedRef.current.some(
       (s) => s.kind === "bookmark" && s.target === String(i.id),
     );
+    if (!remove) track("bookmark");
     persist(
       { kind: "bookmark", target: String(i.id), data: i, created: Date.now() },
       remove,

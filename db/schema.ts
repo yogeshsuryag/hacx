@@ -96,3 +96,15 @@ export const linkCache = sqliteTable("link_cache", {
   value: text("value").notNull(),
   expires: integer("expires").notNull(),
 }, table => [primaryKey({ columns: [table.id, table.kind] }), index("link_cache_expires_idx").on(table.expires)]);
+
+// Anonymous daily users and event counts. No PII.
+export const dailyUsers = sqliteTable("daily_users", {
+  day: text("day").notNull(),
+  uid: text("uid").notNull(),
+  standalone: integer("standalone").notNull().default(0),
+}, table => [primaryKey({ columns: [table.day, table.uid] })]);
+export const dailyEvents = sqliteTable("daily_events", {
+  day: text("day").notNull(),
+  name: text("name").notNull(),
+  n: integer("n").notNull(),
+}, table => [primaryKey({ columns: [table.day, table.name] })]);
