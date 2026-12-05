@@ -88,9 +88,17 @@
   /* The pill surface is its own layer: only it clips while collapsing, so the
      icons stay visible and squeeze into the active slot. Expand 100ms, collapse
      120ms, both --ease-emph (ui-tour.mp4). Collapsed = a 48px circle. */
+  /* Always squeeze to the left (first) slot, like Home, on every tab. */
   :root[data-chrome="hidden"] .mobile-nav::before {
-    clip-path: inset(5px calc(100% - var(--nav-center) - 24px) 5px calc(var(--nav-center) - 24px) round 24px);
+    clip-path: inset(5px calc(100% - var(--nav-slot) / 2 - 4px - 24px) 5px calc(var(--nav-slot) / 2 + 4px - 24px) round 24px);
     transition: clip-path var(--dur-chrome) var(--ease-emph);
+  }
+  :root[data-chrome="hidden"] .nav-indicator {
+    transform: translateX(0);
+  }
+  :root[data-chrome="hidden"] .mobile-nav button.active,
+  :root[data-chrome="hidden"] .mobile-nav button.is-parked {
+    transform: translateX(calc(-1 * var(--nav-me) * var(--nav-slot)));
   }
   /* Collapsed: only the visible circle takes taps; the rest passes through. */
   :root[data-chrome="hidden"] .mobile-nav { pointer-events: none; }
@@ -240,7 +248,7 @@
      the surface clips around them — a squeeze, not a cut. */
   :root[data-chrome="hidden"] .mobile-nav button:not(.active):not(.is-parked) {
     opacity: 0;
-    transform: translateX(calc((var(--nav-i) - var(--nav-me)) * var(--nav-slot))) scale(.5);
+    transform: translateX(calc(-1 * var(--nav-me) * var(--nav-slot))) scale(.5);
     pointer-events: none;
     transition: transform var(--dur-chrome) var(--ease-emph), opacity 90ms var(--ease-out), color 100ms ease;
   }
@@ -311,14 +319,8 @@
   button.mobile-compose.fab-hidden { animation: none !important; }
 }
 
-/* Round 18b: screen-specific scroll chrome on phones (X).
-   Home (r21): the nav squeezes to the Home circle in its own (left) slot and
-   the FAB drops into the same row; it never leaves the screen. Post: the nav squeezes to
-   one circle parked in the first slot and the reply bar drops into the same
-   row beside it; both reverse as soon as the page scrolls up. */
+/* Round 18b: scroll chrome on phones (X). Every tab squeezes to the left
+   48px circle; a post parks Home there so the reply bar can sit beside it. */
 @media (max-width: 600px) {
   .mobile-nav { transition: translate var(--dur-release) var(--ease-out); }
-  /* A post has no active tab: the circle is Home, in its own (first) slot. */
-  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav::before { clip-path: inset(5px calc(100% - var(--nav-slot) / 2 - 4px - 24px) 5px calc(var(--nav-slot) / 2 + 4px - 24px) round 24px); }
-  :root[data-screen="post"][data-chrome="hidden"] .mobile-nav button:first-of-type { opacity: 1; transform: none; pointer-events: auto; }
 }
