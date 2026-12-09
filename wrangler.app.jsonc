@@ -30,5 +30,33 @@
   ],
   "triggers": {
     "crons": ["*/2 * * * *"]
+  },
+  // Dev branch only (push to `dev`): separate Worker hacx-dev on workers.dev with
+  // its own D1 `hacx-dev`. No canonical redirect (so dev serves on workers.dev),
+  // noindex header, and no Cron (dev never sends push). Prod (top level) is unchanged.
+  "env": {
+    "dev": {
+      "name": "hacx-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "HACX_CANONICAL_REDIRECT": "0",
+        "HACX_NOINDEX": "1"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "hacx-dev",
+          "database_id": "39ed0045-02ba-4f84-9957-93c30f23339b",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "ratelimits": [
+        { "name": "HACX_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+      ],
+      "triggers": {
+        "crons": []
+      }
+    }
   }
 }
