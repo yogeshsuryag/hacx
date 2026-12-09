@@ -11,11 +11,13 @@ import {
   EyeOff,
   Plus,
   Check,
+  X,
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
 import type { FeedName } from "@/lib/navigation";
 import { readHomeTabs, writeHomeTabs } from "@/lib/preferences";
 import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, toggleHomeTab } from "@/lib/home-tabs";
+import { dismissTabsHint, readTabsHint, TABS_HINT_DONE } from "@/lib/tabs-hint";
 import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { FORYOU_CHANGED, isHiddenForYou } from "@/lib/foryou/client";
@@ -451,6 +453,7 @@ function Feed({
         </button>
       )}
       <>
+          {feed === "foryou" && <TabsHint />}
           {feed === "following" &&
             social.map((p) => (
               <SocialPost
@@ -534,15 +537,29 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = useMenuSheet(sheetOpen, setSheetOpen);
   const hadSheetOpen = useRef(false);
+  // Opening the customize sheet retires the one-time tabs hint (shown in the For you list).
+  const closeHint = () => {
+    dismissTabsHint();
+    dispatchEvent(new Event(TABS_HINT_DONE));
+  };
   // A temporary deep-linked feed must never reach the persisted list.
   const sheetTabs = tabs.filter((tab) => tab === "foryou" || tab === "new" || OPTIONAL_HOME_TABS.includes(tab));
   const openSheet = () => {
+    closeHint();
     if (sheetOpen) { sheet.close(true); return; }
     // A sheet is chrome-visible: expand the collapsed nav before it opens.
     dispatchEvent(new Event("hacx-chrome-expand"));
     sheet.pointerClosed.current = false;
     setSheetOpen(true);
   };
+  useEffect(() => {
+    const open = () => customizeRef.current?.click();
+    addEventListener("hacx-open-tabs-sheet", open);
+    return () => removeEventListener("hacx-open-tabs-sheet", open);
+  }, []);
+  // Count the session on every Home visit, even when the For you pane (which
+  // shows the hint) is not mounted.
+  useEffect(() => { readTabsHint(readHomeTabs()); }, []);
   useEffect(() => {
     if (!sheetOpen) {
       if (!hadSheetOpen.current) return;
@@ -751,5 +768,36 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
         <span>© {new Date().getFullYear()} Hacx</span>
       </footer>
     </aside>
+  );
+}
+
+/* One-time, in-flow hint row at the top of the For you list: points at the
+   existing customize sheet for the optional Ask / Show / Jobs tabs. Decided in
+   a layout effect (client storage) so it is in place before the feed paints. */
+function TabsHint() {
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    setOpen(readTabsHint(readHomeTabs()));
+    const done = () => setOpen(false);
+    addEventListener(TABS_HINT_DONE, done);
+    return () => removeEventListener(TABS_HINT_DONE, done);
+  }, []);
+  // The strip's "+" glows while the hint is on screen (CSS on html[data-tabs-hint]).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const plus = document.querySelector(".home-tabs-customize");
+    plus?.classList.add("is-hint-glow");
+    return () => { plus?.classList.remove("is-hint-glow"); };
+  }, [open]);
+  if (!open) return null;
+  const retire = () => {
+    dismissTabsHint();
+    dispatchEvent(new Event(TABS_HINT_DONE));
+  };
+  return (
+    <div className="home-tabs-hint" role="status">
+      <button className="home-tabs-hint-add" onClick={() => { retire(); dispatchEvent(new Event("hacx-open-tabs-sheet")); }}>Add Show HN, Ask HN or Jobs tabs here</button>
+      <button className="home-tabs-hint-close" aria-label="Dismiss tabs hint" onClick={retire}><X size={16} aria-hidden="true" /></button>
+    </div>
   );
 }

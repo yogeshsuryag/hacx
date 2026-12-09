@@ -232,3 +232,41 @@
 @media (hover: hover) and (pointer: fine) {
   .danger-link:hover { text-decoration: underline; }
 }
+/* One-time hint for the optional Ask / Show / Jobs tabs: an in-flow row at the
+   top of the For you list, above the first post; scrolls away with the feed. */
+.home-tabs-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 0 var(--s2) 0 calc(var(--s4) + 4px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-tabs-hint-add { flex: 1; min-height: 40px; padding: 0; text-align: left; color: #ef622d; font: inherit; }
+.home-tabs-hint-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); }
+/* While the tabs hint is visible, the strip's "+" gets a soft orange glow on a
+   small circle drawn by a pseudo-element (tighter than the 44px button).
+   Color and box-shadow only: no layout change. */
+.home-tabs-customize.is-hint-glow { position: relative; color: #ef622d; }
+.home-tabs-customize.is-hint-glow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: home-tabs-plus-glow 1.6s ease-in-out infinite;
+}
+@keyframes home-tabs-plus-glow {
+  0%, 100% { box-shadow: 0 0 0 0 #ef622d00, 0 0 0 0 #ef622d00; }
+  50% { box-shadow: 0 0 0 2px #ef622d40, 0 0 8px 1px #ef622d59; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tabs-customize.is-hint-glow::after { animation: none; box-shadow: 0 0 0 2px #ef622d33; }
+}
