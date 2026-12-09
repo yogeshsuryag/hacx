@@ -285,7 +285,19 @@ export function Story({
   }
   if (item.deleted) return <article className="story deleted-item" data-item-id={item.id}><p>Post deleted</p></article>;
   return (
-    <article ref={cardRef} data-item-id={item.id} className={`story ${detail ? "story-detail" : ""}`}>
+    <article
+      ref={cardRef}
+      data-item-id={item.id}
+      className={`story ${detail ? "story-detail" : ""}`}
+      // Feed cells: tapping the body (text-only Ask/Show HN has no link card)
+      // opens the post. Buttons, links and the link card keep their own action.
+      onClick={detail ? undefined : (event) => {
+        const target = event.target as HTMLElement;
+        if (event.defaultPrevented || target.closest("a,button,input,textarea,select,[contenteditable=true]")) return;
+        if (getSelection()?.toString()) return;
+        open();
+      }}
+    >
       <div className="story-layout">
         {detail ? avatar : (
           <div className="story-side">
