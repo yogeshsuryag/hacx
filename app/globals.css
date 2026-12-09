@@ -2080,15 +2080,15 @@ kbd {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 15px 18px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
   box-shadow: var(--shadow);
   background: var(--text);
   color: var(--bg);
-  font-size: 12px;
+  font-size: 11px;
   z-index: 100;
-  max-width: calc(100% - 30px);
+  max-width: min(320px, calc(100% - 48px));
   width: max-content;
   line-height: 1.5;
   animation: toast-in 200ms var(--ease-out);
@@ -2104,9 +2104,9 @@ kbd {
   color: inherit;
   display: grid;
   place-items: center;
-  margin-left: 10px;
-  min-width: 32px;
-  min-height: 32px;
+  margin-left: 4px;
+  min-width: 24px;
+  min-height: 24px;
 }
 .toast .toast-action {
   width: auto;

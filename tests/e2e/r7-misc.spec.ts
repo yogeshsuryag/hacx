@@ -8,7 +8,10 @@ async function openApp(page: Page) {
 
 test('toast stays through its exit after dismissal', async ({ page }) => {
   await openApp(page);
+  // Saving a bookmark no longer toasts; removing one keeps its Undo toast.
   await page.getByRole('button', { name: 'Bookmark post' }).first().click();
+  await expect(page.getByRole('button', { name: 'Remove bookmark' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Remove bookmark' }).first().click();
   const toast = page.locator('.toast');
   await expect(toast).toBeVisible();
 
