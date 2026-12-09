@@ -6,7 +6,7 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
   return (
     <div className="start-screen" role="dialog" aria-modal="true" aria-label="Welcome to Hacx">
       <div className="start-hero">
-        <h1 className="start-wordmark">hacx</h1>
+        <p className="start-wordmark" role="heading" aria-level={2}>hacx</p>
         <p className="start-brand">A Better Tech Twitter</p>
       </div>
       <div className="start-dock">
