@@ -15,6 +15,17 @@ export const profiles = sqliteTable("profiles", {
   username: text("username").primaryKey(),
   preferences: text("preferences").notNull().default("{}"),
   updated: integer("updated").notNull(),
+  // Public profile fields (kept apart from private `preferences`).
+  displayName: text("display_name").notNull().default(""),
+  bio: text("bio").notNull().default(""),
+  building: text("building").notNull().default(""),
+  tags: text("tags").notNull().default(""),
+  xHandle: text("x_handle").notNull().default(""),
+  githubHandle: text("github_handle").notNull().default(""),
+  linkedinHandle: text("linkedin_handle").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  email: text("email").notNull().default(""),
+  website: text("website").notNull().default(""),
 });
 export const saved = sqliteTable(
   "saved",

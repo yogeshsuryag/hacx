@@ -263,7 +263,7 @@ test('Profile: the slide starts on the header or a post; a right swipe on Posts 
     await expect(page.locator(`${activeScreen} .profile-tabs`).getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
     await page.waitForTimeout(500);
   }, [
-    ['profile header', fixed(260)],
+    ['profile header', centreOf('.profile-info h2')],
     ['post', centreOf('.tab-pager-panel[data-pane="current"] article.story')],
   ], 'Posts', 'Replies');
 });

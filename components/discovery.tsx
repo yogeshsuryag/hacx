@@ -1,5 +1,9 @@
 "use client";
 import { HacxWordmark } from "@/components/hacx-mark";
+import { HacxName } from "@/components/hacx-name";
+import { ProfileEditor } from "@/components/profile-editor";
+import { emptyProfile, PROFILE_TAG_LABELS, websiteLabel, type PublicProfile } from "@/lib/profile";
+import { markHacxUser } from "@/lib/hacx-users";
 import React, { useState, useEffect, useRef } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import { shouldLoadFavorites } from "@/lib/profile-favorites";
@@ -18,6 +22,8 @@ import {
   PenLine,
   CalendarDays,
   MoreHorizontal,
+  Mail,
+  Phone,
   Share2,
   Settings,
   UserRound,
@@ -507,7 +513,9 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
     [loadingMore, setLoadingMore] = useState(false),
     [profileScrolled, setProfileScrolled] = useState(false),
-    [profileMenu, setProfileMenu] = useState(false);
+    [profileMenu, setProfileMenu] = useState(false),
+    [custom, setCustom] = useState<PublicProfile | null>(null),
+    [editing, setEditing] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
   // The strip mounts only after the profile request resolves, so its first
   // render is not the one the layout effect saw. Re-measure when it appears.
@@ -619,10 +627,20 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   }, [name, active]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
+  useEffect(() => {
+    let active = true;
+    setCustom(null);
+    void api<{ profile: PublicProfile }>(`/api/profile?user=${encodeURIComponent(name)}`, undefined, own)
+      .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name); } })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [name, own]);
+  const showHn = data ? data.items.filter((i) => i.type !== "comment" && /^show hn\b/i.test(i.title || "")).slice(0, 3) : [];
   const remaining = remainingIds(data?.user.submitted, requested);
   const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
+      {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={setCustom} />}
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
           <ArrowLeft size={21} />
@@ -653,15 +671,25 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             <div className="profile-info">
               <div className="profile-top">
                 <Avatar name={name} size={80} />
-                {own ? <button className="outline" onClick={() => nav({ screen: "settings" })}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+                {own ? <button className="outline" onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
               </div>
-              <h2>{name}</h2>
-              <p className="muted">@{name}</p>
-              {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
-              <div className="profile-facts">
-                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span><CalendarDays size={16} />Joined <JoinedDate time={data.user.created} /></span>}
-                <span><strong>{data.user.karma.toLocaleString()}</strong> karma</span>
-              </div>
+              <h2>{custom?.display_name || name}</h2>
+              <p className="muted profile-handle">
+                <HacxName username={name}>@{name}</HacxName>
+                <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>
+                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
+              </p>
+              {custom?.building && <p className="profile-building">{custom.building}</p>}
+              {!!custom?.tags.length && <div className="profile-chips">{custom.tags.map((tag) => <span className="profile-chip" key={tag}>{PROFILE_TAG_LABELS[tag]}</span>)}</div>}
+              {custom?.bio ? <div className="x-profile-bio">{custom.bio}</div> : data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
+              {custom && (custom.x || custom.github || custom.linkedin || custom.website || custom.email || custom.phone) && <div className="profile-badges">
+                {custom.x && <a className="profile-badge" href={`https://x.com/${encodeURIComponent(custom.x)}`} target="_blank" rel="nofollow noopener noreferrer"><b>X</b>@{custom.x}</a>}
+                {custom.github && <a className="profile-badge" href={`https://github.com/${encodeURIComponent(custom.github)}`} target="_blank" rel="nofollow noopener noreferrer"><b>GitHub</b>@{custom.github}</a>}
+                {custom.linkedin && <a className="profile-badge" href={`https://www.linkedin.com/in/${encodeURIComponent(custom.linkedin)}`} target="_blank" rel="nofollow noopener noreferrer"><b>LinkedIn</b>{custom.linkedin}</a>}
+                {custom.website && <a className="profile-badge" href={custom.website} target="_blank" rel="nofollow noopener noreferrer"><b>Web</b>{websiteLabel(custom.website)}</a>}
+                {custom.email && <button type="button" className="profile-badge" aria-label="Email" onClick={() => { location.href = `mailto:${custom.email}`; }}><Mail size={14} /><span>{custom.email.split("@")[0]}<i>@</i>{custom.email.split("@")[1]}</span></button>}
+                {custom.phone && <button type="button" className="profile-badge" aria-label="Phone" onClick={() => { location.href = `tel:${custom.phone}`; }}><Phone size={14} />{custom.phone}</button>}
+              </div>}
             </div>
           </section>
           <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
@@ -697,6 +725,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             panelClassName="profile-tabpanel"
             panelProps={(t) => ({ role: "tabpanel", "aria-labelledby": `profile-tab-${t}` })}
             render={(tab, isActive) => <>
+          {tab === "posts" && showHn.length > 0 && <div className="profile-showhn"><strong>Show HN</strong>{showHn.map((i) => <button key={i.id} onClick={() => nav({ screen: "post", id: i.id })}>{plain(i.title || "")}</button>)}</div>}
           {isActive && newCount > 0 && <button className="new-posts" onClick={() => {
             setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
             setSocial(previous => mergeRetainedItems(pendingSocial, previous));
