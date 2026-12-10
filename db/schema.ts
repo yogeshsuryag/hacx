@@ -4,6 +4,7 @@ import {
   integer,
   primaryKey,
   index,
+  blob,
 } from "drizzle-orm/sqlite-core";
 export const sessions = sqliteTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
@@ -119,3 +120,15 @@ export const dailyEvents = sqliteTable("daily_events", {
   name: text("name").notNull(),
   n: integer("n").notNull(),
 }, table => [primaryKey({ columns: [table.day, table.name] })]);
+
+export const profileMedia = sqliteTable(
+  "profile_media",
+  {
+    username: text("username").notNull(),
+    kind: text("kind").notNull(),
+    mime: text("mime").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.username, table.kind] })],
+);

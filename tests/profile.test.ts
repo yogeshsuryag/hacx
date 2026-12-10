@@ -4,6 +4,7 @@ import {
   normalizeEmail, normalizeGithub, normalizeLinkedin, normalizePhone, normalizeProfileInput,
   normalizeTags, normalizeWebsite, normalizeX, publicProfile, cleanText,
 } from "../lib/profile.ts";
+import { MEDIA_MAX_BYTES, coverCrop, isWebp, mediaUrl, validateMedia } from "../lib/profile-media.ts";
 
 test("X and GitHub accept handles and URLs and store the bare handle", () => {
   assert.equal(normalizeX("@abc_1"), "abc_1");
@@ -77,5 +78,25 @@ test("public profile exposes only public fields and marks hacx users", () => {
   assert.equal(p.is_hacx, true);
   assert.deepEqual(p.tags, ["hiring"]);
   assert.equal(JSON.stringify(p).includes("secret"), false);
-  assert.deepEqual(Object.keys(p).sort(), ["bio", "building", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "tags", "website", "x"]);
+  assert.deepEqual(Object.keys(p).sort(), ["avatar_v", "banner_v", "bio", "building", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "tags", "website", "x"]);
+});
+
+test("media validation accepts only small WebP images of a known kind", () => {
+  const webp = new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8 "), 1, 2, 3, 4]);
+  assert.equal(validateMedia("avatar", "image/webp", webp), "avatar");
+  assert.equal(validateMedia("banner", "image/webp", webp), "banner");
+  assert.throws(() => validateMedia("cover", "image/webp", webp), /Unknown/);
+  assert.throws(() => validateMedia("avatar", "image/png", webp), /WebP/);
+  assert.throws(() => validateMedia("avatar", "image/webp", new Uint8Array(30)), /WebP/);
+  assert.throws(() => validateMedia("avatar", "image/webp", new Uint8Array()), /Empty/);
+  const big = new Uint8Array(MEDIA_MAX_BYTES + 1); big.set(webp);
+  assert.throws(() => validateMedia("avatar", "image/webp", big), /too large/);
+  assert.equal(isWebp(webp), true);
+});
+
+test("coverCrop centre-crops to fill the target frame", () => {
+  assert.deepEqual(coverCrop(1000, 500, 400, 400), { sx: 250, sy: 0, sw: 500, sh: 500 });
+  assert.deepEqual(coverCrop(500, 1000, 1500, 500), { sx: 0, sy: 416, sw: 500, sh: 167 });
+  assert.deepEqual(coverCrop(400, 400, 400, 400), { sx: 0, sy: 0, sw: 400, sh: 400 });
+  assert.equal(mediaUrl("a b", "banner", 5), "/api/profile/media?user=a%20b&kind=banner&v=5");
 });

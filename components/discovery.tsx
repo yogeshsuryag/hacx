@@ -2,6 +2,8 @@
 import { HacxWordmark } from "@/components/hacx-mark";
 import { HacxName } from "@/components/hacx-name";
 import { ProfileEditor } from "@/components/profile-editor";
+import { ProfileLinks } from "@/components/profile-links";
+import { mediaUrl } from "@/lib/profile-media";
 import { emptyProfile, PROFILE_TAG_LABELS, websiteLabel, type PublicProfile } from "@/lib/profile";
 import { markHacxUser } from "@/lib/hacx-users";
 import React, { useState, useEffect, useRef } from "react";
@@ -22,8 +24,6 @@ import {
   PenLine,
   CalendarDays,
   MoreHorizontal,
-  Mail,
-  Phone,
   Share2,
   Settings,
   UserRound,
@@ -655,7 +655,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <>
           <section className="x-profile" aria-label={`${name}'s profile`}>
             <div className="x-profile-banner">
-              <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />
+              {custom?.banner_v ? <img className="x-profile-banner-img" src={mediaUrl(name, "banner", custom.banner_v)} alt="" /> : <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />}
               <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
               <div className="x-profile-tools">
                 <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
@@ -670,26 +670,19 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             </div>
             <div className="profile-info">
               <div className="profile-top">
-                <Avatar name={name} size={80} />
+                {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
                 {own ? <button className="outline" onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
               </div>
               <h2>{custom?.display_name || name}</h2>
               <p className="muted profile-handle">
-                <HacxName username={name}>@{name}</HacxName>
+                <span className="profile-handle-text"><HacxName username={name}>@{name}</HacxName></span>
                 <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>
                 {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
               </p>
               {custom?.building && <p className="profile-building">{custom.building}</p>}
               {!!custom?.tags.length && <div className="profile-chips">{custom.tags.map((tag) => <span className="profile-chip" key={tag}>{PROFILE_TAG_LABELS[tag]}</span>)}</div>}
               {custom?.bio ? <div className="x-profile-bio">{custom.bio}</div> : data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
-              {custom && (custom.x || custom.github || custom.linkedin || custom.website || custom.email || custom.phone) && <div className="profile-badges">
-                {custom.x && <a className="profile-badge" href={`https://x.com/${encodeURIComponent(custom.x)}`} target="_blank" rel="nofollow noopener noreferrer"><b>X</b>@{custom.x}</a>}
-                {custom.github && <a className="profile-badge" href={`https://github.com/${encodeURIComponent(custom.github)}`} target="_blank" rel="nofollow noopener noreferrer"><b>GitHub</b>@{custom.github}</a>}
-                {custom.linkedin && <a className="profile-badge" href={`https://www.linkedin.com/in/${encodeURIComponent(custom.linkedin)}`} target="_blank" rel="nofollow noopener noreferrer"><b>LinkedIn</b>{custom.linkedin}</a>}
-                {custom.website && <a className="profile-badge" href={custom.website} target="_blank" rel="nofollow noopener noreferrer"><b>Web</b>{websiteLabel(custom.website)}</a>}
-                {custom.email && <button type="button" className="profile-badge" aria-label="Email" onClick={() => { location.href = `mailto:${custom.email}`; }}><Mail size={14} /><span>{custom.email.split("@")[0]}<i>@</i>{custom.email.split("@")[1]}</span></button>}
-                {custom.phone && <button type="button" className="profile-badge" aria-label="Phone" onClick={() => { location.href = `tel:${custom.phone}`; }}><Phone size={14} />{custom.phone}</button>}
-              </div>}
+              {custom && <ProfileLinks profile={custom} />}
             </div>
           </section>
           <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {

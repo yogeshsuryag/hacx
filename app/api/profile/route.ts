@@ -22,7 +22,15 @@ export async function GET(req: Request) {
     }
     const name = p.get("user") || "";
     if (!NAME.test(name)) throw new Error("Invalid user.");
-    const row = await db.prepare(`SELECT ${COLUMNS} FROM profiles WHERE username = ?`).bind(name).first();
+    const row = await db
+      .prepare(
+        `SELECT ${COLUMNS},
+          (SELECT updated_at FROM profile_media WHERE username = profiles.username AND kind = 'avatar') AS avatar_v,
+          (SELECT updated_at FROM profile_media WHERE username = profiles.username AND kind = 'banner') AS banner_v
+         FROM profiles WHERE username = ?`,
+      )
+      .bind(name)
+      .first();
     return Response.json({ profile: publicProfile(row as never) }, { headers: { "Cache-Control": "public, max-age=20, s-maxage=60" } });
   } catch (e) {
     return apiError(e, 400);
@@ -46,7 +54,15 @@ export async function POST(req: Request) {
       )
       .bind(s.username, Date.now(), v.display_name, v.bio, v.building, v.tags.join(","), v.x, v.github, v.linkedin, v.email, v.phone, v.website)
       .run();
-    return Response.json({ profile: { is_hacx: true, ...v } }, { headers: { "Cache-Control": "no-store" } });
+    const media = await database()
+      .prepare("SELECT kind, updated_at FROM profile_media WHERE username = ?")
+      .bind(s.username)
+      .all<{ kind: string; updated_at: number }>();
+    const version = (kind: string) => media.results.find((m) => m.kind === kind)?.updated_at || 0;
+    return Response.json(
+      { profile: { is_hacx: true, ...v, avatar_v: version("avatar"), banner_v: version("banner") } },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (e) {
     return apiError(e, 400);
   }

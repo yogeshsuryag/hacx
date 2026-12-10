@@ -57,6 +57,13 @@
       "when": 1796852646497,
       "tag": "0007_profile_customisation",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796882084234,
+      "tag": "0008_profile_media",
+      "breakpoints": true
     }
   ]
 }

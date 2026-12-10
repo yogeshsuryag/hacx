@@ -20,11 +20,13 @@ export type PublicProfile = {
   phone: string;
   email: string;
   website: string;
+  avatar_v: number;
+  banner_v: number;
 };
-export type ProfileInput = Omit<PublicProfile, "is_hacx">;
+export type ProfileInput = Omit<PublicProfile, "is_hacx" | "avatar_v" | "banner_v">;
 
 export const emptyProfile: PublicProfile = {
-  is_hacx: false, display_name: "", bio: "", building: "", tags: [], x: "", github: "", linkedin: "", email: "", phone: "", website: "",
+  is_hacx: false, display_name: "", bio: "", building: "", tags: [], x: "", github: "", linkedin: "", email: "", phone: "", website: "", avatar_v: 0, banner_v: 0,
 };
 
 /** Strip control characters and angle brackets, collapse whitespace. Output is always rendered as text. */
@@ -142,6 +144,7 @@ type Row = {
   display_name?: string; bio?: string; building?: string; tags?: string;
   x_handle?: string; github_handle?: string; linkedin_handle?: string;
   email?: string; phone?: string; website?: string;
+  avatar_v?: number | null; banner_v?: number | null;
 } | null | undefined;
 
 /** Public shape for a profiles row. Never includes preferences. */
@@ -160,6 +163,8 @@ export function publicProfile(row: Row): PublicProfile {
     email: row.email || "",
     phone: row.phone || "",
     website: row.website || "",
+    avatar_v: row.avatar_v || 0,
+    banner_v: row.banner_v || 0,
   };
 }
 
