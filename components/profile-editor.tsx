@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, Pencil } from "lucide-react";
 import { Avatar, Dialog } from "@/components/common";
 import { HacxWordmark } from "@/components/hacx-mark";
 import { api } from "@/lib/client";
@@ -97,17 +97,19 @@ export function ProfileEditor({ username, initial, close, saved }: {
         <h2>Edit profile</h2>
         <form onSubmit={submit}>
           <div className="profile-media">
-            <div className="profile-media-banner x-profile-banner">{shown("banner", banner) ? <img src={shown("banner", banner)} alt="Banner preview" /> : <HacxWordmark className="x-profile-mark" cap={44} title="hacx" />}</div>
-            <div className="profile-media-actions">
-              <label>Banner<input type="file" accept="image/*" aria-label="Banner image" onChange={(e) => { void choose("banner", e.target.files?.[0]); e.target.value = ""; }} /></label>
-              {shown("banner", banner) && <button type="button" onClick={() => setBanner({ remove: true })}>Remove banner</button>}
-            </div>
+            <label className="profile-media-banner x-profile-banner">
+              {shown("banner", banner) ? <img src={shown("banner", banner)} alt="Banner preview" /> : <HacxWordmark className="x-profile-mark" cap={44} title="hacx" />}
+              <span className="profile-media-edit" aria-hidden="true"><Pencil size={16} aria-hidden="true" /></span>
+              <input type="file" accept="image/*" aria-label="Edit banner" onChange={(e) => { void choose("banner", e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+            {shown("banner", banner) && <div className="profile-media-actions"><button type="button" onClick={() => setBanner({ remove: true })}>Remove banner</button></div>}
             <div className="profile-media-row">
-              <div className="profile-media-avatar">{shown("avatar", avatar) ? <img src={shown("avatar", avatar)} alt="Photo preview" /> : <Avatar name={username} size={54} user={false} />}</div>
-              <div className="profile-media-actions">
-                <label>Photo<input type="file" accept="image/*" aria-label="Profile photo" onChange={(e) => { void choose("avatar", e.target.files?.[0]); e.target.value = ""; }} /></label>
-                {shown("avatar", avatar) && <button type="button" onClick={() => setAvatar({ remove: true })}>Remove photo</button>}
-              </div>
+              <label className="profile-media-avatar">
+                {shown("avatar", avatar) ? <img src={shown("avatar", avatar)} alt="Photo preview" /> : <Avatar name={username} size={54} user={false} />}
+                <span className="profile-media-edit" aria-hidden="true"><Pencil size={16} aria-hidden="true" /></span>
+                <input type="file" accept="image/*" aria-label="Edit photo" onChange={(e) => { void choose("avatar", e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {shown("avatar", avatar) && <div className="profile-media-actions"><button type="button" onClick={() => setAvatar({ remove: true })}>Remove photo</button></div>}
             </div>
           </div>
           <label>Name

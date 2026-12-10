@@ -92,6 +92,14 @@
 .profile-media-row { display: flex; align-items: center; gap: 12px; }
 .profile-media-avatar { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line); flex: none; background: var(--hover); }
 .profile-media-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-media-banner > input[type="file"], .profile-media-avatar > input[type="file"] { display: none; }
+.profile-media-banner, .profile-media-avatar { cursor: pointer; }
+.profile-media-avatar { position: relative; overflow: visible; border: 0; background: transparent; }
+.profile-media-edit { position: absolute; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(15 20 25 / .75); color: #fff; pointer-events: none; }
+.profile-media-banner > .profile-media-edit { right: 8px; top: 8px; width: 36px; height: 36px; }
+.profile-media-avatar > .profile-media-edit { right: -4px; bottom: -4px; width: 26px; height: 26px; border: 2px solid var(--bg); }
+.profile-media-avatar > .profile-media-edit svg { width: 13px; height: 13px; }
+.profile-media-banner:focus-within, .profile-media-avatar:focus-within { outline: 2px solid var(--orange); outline-offset: 2px; }
 .profile-media-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .profile-media-actions button, .profile-media-actions label { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; }
 .profile-media-actions input { display: none; }

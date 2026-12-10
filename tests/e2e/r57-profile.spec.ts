@@ -98,8 +98,8 @@ test('the editor uploads a photo and banner as WebP and the profile shows them',
     return [...new Uint8Array(await b.arrayBuffer())];
   });
   const file = { name: 'p.png', mimeType: 'image/png', buffer: Buffer.from(png) };
-  await dialog.getByLabel('Profile photo').setInputFiles(file);
-  await dialog.getByLabel('Banner image').setInputFiles(file);
+  await dialog.getByLabel('Edit photo').setInputFiles(file);
+  await dialog.getByLabel('Edit banner').setInputFiles(file);
   await expect(dialog.getByAltText('Photo preview')).toBeVisible();
   await expect(dialog.getByAltText('Banner preview')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save' }).click();
