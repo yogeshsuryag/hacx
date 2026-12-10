@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const full = {
-  is_hacx: true, avatar_v: 0, banner_v: 0, display_name: 'Ada Builder', bio: 'Compilers and tiny tools.', building: 'A tiny editor for hn threads',
-  tags: ['open_to_collab', 'hiring'], x: 'ada_b', github: 'ada-b', linkedin: 'ada-builder', website: 'https://ada.dev',
+  is_hacx: true, avatar_v: 0, banner_v: 0, display_name: 'Ada Builder', building: 'A tiny editor for hn threads',
+  x: 'ada_b', github: 'ada-b', linkedin: 'ada-builder', website: 'https://ada.dev',
   email: 'ada@ada.dev', phone: '+919876543210',
 };
 
-async function mockProfile(page: Page, profile: unknown, saved?: { body?: unknown }) {
+async function mockProfile(page: Page, profile: unknown, saved?: { body?: unknown }, avatars = false) {
   await page.route(url => url.pathname === '/api/profile', async route => {
     const req = route.request();
     const u = new URL(req.url());
@@ -14,20 +14,18 @@ async function mockProfile(page: Page, profile: unknown, saved?: { body?: unknow
       if (saved) saved.body = req.postDataJSON();
       return route.fulfill({ json: { profile: { is_hacx: true, ...(req.postDataJSON().profile) } } });
     }
-    if (u.searchParams.has('users')) return route.fulfill({ json: { hacx: ['fixture'] } });
+    if (u.searchParams.has('users')) return route.fulfill({ json: { hacx: ['fixture'], avatars: avatars ? { fixture: 7 } : {} } });
     return route.fulfill({ json: { profile } });
   });
 }
 
-test('profile shows name, handle line, chips, bio, badges and no mark for plain users', async ({ page }) => {
+test('profile shows name, handle line, building, links and no mark for plain users', async ({ page }) => {
   await mockProfile(page, full);
   await page.goto('/?user=fixture');
   await expect(page.getByRole('heading', { name: 'Ada Builder', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-handle')).toContainText('@fixture');
   await expect(page.locator('.profile-handle .hacx-tick')).toHaveAttribute('aria-label', 'hacx user');
   await expect(page.getByText('A tiny editor for hn threads')).toBeVisible();
-  await expect(page.locator('.profile-chips .profile-chip')).toHaveText(['Open to collab', 'Hiring']);
-  await expect(page.locator('.x-profile-bio')).toHaveText('Compilers and tiny tools.');
   const x = page.getByRole('link', { name: 'X: @ada_b' });
   await expect(x).toHaveAttribute('href', 'https://x.com/ada_b');
   await expect(x).toHaveAttribute('rel', /nofollow/);
@@ -44,7 +42,7 @@ test('profile shows name, handle line, chips, bio, badges and no mark for plain 
 });
 
 test('a profile without customisation falls back to the HN name and about, with no badges', async ({ page }) => {
-  await mockProfile(page, { is_hacx: false, display_name: '', bio: '', building: '', tags: [], x: '', github: '', linkedin: '', website: '', email: '', phone: '', avatar_v: 0, banner_v: 0 });
+  await mockProfile(page, { is_hacx: false, display_name: '', building: '', x: '', github: '', linkedin: '', website: '', email: '', phone: '', avatar_v: 0, banner_v: 0 });
   await page.goto('/?user=fixture');
   await expect(page.getByRole('heading', { name: 'fixture', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-links')).toHaveCount(0);
@@ -109,6 +107,62 @@ test('the editor uploads a photo and banner as WebP and the profile shows them',
   await expect(dialog).toHaveCount(0);
   expect(uploads.map(u => u.kind).sort()).toEqual(['avatar', 'banner']);
   for (const u of uploads) { expect(u.type).toBe('image/webp'); expect(u.size).toBeLessThanOrEqual(150 * 1024); }
-  await expect(page.locator('.avatar-photo')).toHaveAttribute('src', /kind=avatar&v=111/);
+  await expect(page.locator('.avatar-photo').first()).toHaveAttribute('src', /kind=avatar&v=111/);
   await expect(page.locator('.x-profile-banner-img')).toHaveAttribute('src', /kind=banner&v=111/);
+});
+
+async function mockAbout(page: Page, state: { saved?: string; fail?: boolean }, current = 'Hello from HN') {
+  await page.route(url => url.pathname === '/api/profile/about', async route => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      if (state.fail) return route.fulfill({ status: 502, json: { error: 'Hacker News did not accept the change. Your bio was not saved.' } });
+      state.saved = req.postDataJSON().about;
+      return route.fulfill({ json: { ok: true, about: state.saved } });
+    }
+    return route.fulfill({ json: { about: current } });
+  });
+}
+
+test('the bio field is the HN about: prefilled from HN and written back on save', async ({ page }) => {
+  await page.context().addCookies([{ name: 'hacx_e2e_session', value: 'fixture', url: 'http://127.0.0.1' }]);
+  const hn: { saved?: string } = {}, profileSave: { body?: any } = {};
+  await mockProfile(page, full, profileSave);
+  await mockAbout(page, hn);
+  await page.goto('/?user=fixture');
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit profile' });
+  const bio = dialog.getByLabel(/Bio/);
+  await expect(bio).toHaveValue('Hello from HN');
+  await bio.fill('Building tiny tools.\n\nhttps://ada.dev');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(hn.saved).toBe('Building tiny tools.\n\nhttps://ada.dev');
+  expect(profileSave.body.profile.bio).toBeUndefined();
+  expect(profileSave.body.profile.tags).toBeUndefined();
+  await expect(page.locator('.x-profile-bio')).toContainText('Building tiny tools.');
+});
+
+test('if Hacker News refuses the bio, an error shows and nothing is saved locally', async ({ page }) => {
+  await page.context().addCookies([{ name: 'hacx_e2e_session', value: 'fixture', url: 'http://127.0.0.1' }]);
+  const hn = { fail: true }, profileSave: { body?: any } = {};
+  await mockProfile(page, full, profileSave);
+  await mockAbout(page, hn);
+  await page.goto('/?user=fixture');
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit profile' });
+  await expect(dialog.getByLabel(/Bio/)).toHaveValue('Hello from HN');
+  await dialog.getByLabel(/Bio/).fill('changed');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('did not accept');
+  expect(profileSave.body).toBeUndefined();
+});
+
+test('a hacx user\'s uploaded photo replaces the generated avatar in the feed', async ({ page }) => {
+  await mockProfile(page, full, undefined, true);
+  await page.route(url => url.pathname === '/api/profile/media', route => route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('RIFF\0\0\0\0WEBPVP8 ') }));
+  await page.goto('/');
+  const photo = page.locator('article.story .avatar-photo').first();
+  await expect(photo).toHaveAttribute('src', /kind=avatar&v=7/, { timeout: 15000 });
+  await expect(photo).toHaveAttribute('loading', 'lazy');
+  await expect(photo).toHaveAttribute('width', '40');
 });

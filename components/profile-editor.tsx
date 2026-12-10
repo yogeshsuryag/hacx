@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Dialog } from "@/components/common";
 import { api } from "@/lib/client";
@@ -7,9 +7,9 @@ import { markHacxUser } from "@/lib/hacx-users";
 import { resizeToWebp } from "@/lib/image-resize";
 import { mediaUrl, type MediaKind } from "@/lib/profile-media";
 import {
-  PROFILE_LIMITS, PROFILE_TAGS, PROFILE_TAG_LABELS, normalizeProfileInput,
-  type ProfileTag, type PublicProfile,
+  PROFILE_LIMITS, normalizeProfileInput, type PublicProfile,
 } from "@/lib/profile";
+import { ABOUT_MAX, cleanAbout } from "@/lib/hn-profile-form";
 
 type Pick = { blob?: Blob; preview?: string; remove?: boolean };
 
@@ -27,12 +27,13 @@ export function ProfileEditor({ username, initial, close, saved }: {
   username: string;
   initial: PublicProfile;
   close: () => void;
-  saved: (profile: PublicProfile) => void;
+  saved: (profile: PublicProfile, about?: string) => void;
 }) {
   const [name, setName] = useState(initial.display_name),
     [building, setBuilding] = useState(initial.building),
-    [bio, setBio] = useState(initial.bio),
-    [tags, setTags] = useState<ProfileTag[]>(initial.tags),
+    [about, setAbout] = useState(""),
+    [aboutOriginal, setAboutOriginal] = useState<string | null>(null),
+    [aboutError, setAboutError] = useState(""),
     [x, setX] = useState(initial.x ? `@${initial.x}` : ""),
     [github, setGithub] = useState(initial.github ? `@${initial.github}` : ""),
     [linkedin, setLinkedin] = useState(initial.linkedin ? `in/${initial.linkedin}` : ""),
@@ -43,12 +44,26 @@ export function ProfileEditor({ username, initial, close, saved }: {
     [banner, setBanner] = useState<Pick>({}),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  // The bio is the Hacker News "about": load the raw text from HN so what you see is what HN has.
+  useEffect(() => {
+    let active = true;
+    void api<{ about: string }>("/api/profile/about", undefined, true)
+      .then((d) => { if (active) { setAbout(d.about); setAboutOriginal(d.about); } })
+      .catch((e) => { if (active) setAboutError((e as Error).message); });
+    return () => { active = false; };
+  }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const profile = normalizeProfileInput({ display_name: name, building, bio, tags, x, github, linkedin, email, phone, website });
+      const profile = normalizeProfileInput({ display_name: name, building, x, github, linkedin, email, phone, website });
+      // Write the bio through to Hacker News first. If HN refuses, nothing is saved here either.
+      let newAbout: string | undefined;
+      if (aboutOriginal !== null && cleanAbout(about) !== cleanAbout(aboutOriginal)) {
+        const w = await api<{ about: string }>("/api/profile/about", { about: cleanAbout(about) });
+        newAbout = w.about;
+      }
       const d = await api<{ profile: PublicProfile }>("/api/profile", { profile });
       markHacxUser(username);
       const v = { avatar_v: d.profile.avatar_v, banner_v: d.profile.banner_v };
@@ -56,7 +71,8 @@ export function ProfileEditor({ username, initial, close, saved }: {
         if (pick.blob) v[`${kind}_v`] = await sendMedia(kind, pick.blob);
         else if (pick.remove && v[`${kind}_v`]) v[`${kind}_v`] = await sendMedia(kind, null);
       }
-      saved({ ...d.profile, ...v });
+      markHacxUser(username, v.avatar_v);
+      saved({ ...d.profile, ...v }, newAbout);
       close();
     } catch (err) {
       setError((err as Error).message);
@@ -75,7 +91,6 @@ export function ProfileEditor({ username, initial, close, saved }: {
   }
   const shown = (kind: MediaKind, pick: Pick) =>
     pick.remove ? "" : pick.preview || (initial[`${kind}_v`] ? mediaUrl(username, kind, initial[`${kind}_v`]) : "");
-  const toggle = (tag: ProfileTag) => setTags((current) => current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag]);
   return (
     <Dialog close={close} label="Edit profile">
       <div className="login-content profile-editor">
@@ -101,15 +116,9 @@ export function ProfileEditor({ username, initial, close, saved }: {
           <label>What I’m building
             <input value={building} maxLength={PROFILE_LIMITS.building} onChange={(e) => setBuilding(e.target.value)} placeholder="A one-line pitch" autoComplete="off" />
           </label>
-          <fieldset className="profile-editor-tags">
-            <legend>Tags</legend>
-            {PROFILE_TAGS.map((tag) => (
-              <button type="button" key={tag} className={`profile-chip${tags.includes(tag) ? " is-on" : ""}`} aria-pressed={tags.includes(tag)} onClick={() => toggle(tag)}>{PROFILE_TAG_LABELS[tag]}</button>
-            ))}
-          </fieldset>
-          <label>Bio
-            <textarea value={bio} maxLength={PROFILE_LIMITS.bio} rows={3} onChange={(e) => setBio(e.target.value)} placeholder="Shown instead of your Hacker News about" />
-            <span className="profile-editor-count">{bio.length}/{PROFILE_LIMITS.bio}</span>
+          <label>Bio (your Hacker News about)
+            <textarea value={about} maxLength={ABOUT_MAX} rows={4} disabled={aboutOriginal === null} onChange={(e) => setAbout(e.target.value)} placeholder={aboutError ? "" : aboutOriginal === null ? "Loading from Hacker News…" : "Tell people about yourself"} />
+            <span className="profile-editor-hint">{aboutError || "Saved to your Hacker News profile, so it shows there too."}</span>
           </label>
           <label>X
             <input value={x} onChange={(e) => setX(e.target.value)} placeholder="@handle or x.com link" autoCapitalize="none" spellCheck={false} />

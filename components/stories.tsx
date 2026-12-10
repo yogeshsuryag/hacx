@@ -787,7 +787,7 @@ export function SocialPost({
       <div className="social-by">
         <Repeat2 size={14} />
         <button onClick={() => nav({ screen: "profile", name: post.username })}>
-          {post.username}
+          <HacxName username={post.username} />
         </button>
         <span>
           {post.body ? "quoted" : "reposted"} ·{" "}

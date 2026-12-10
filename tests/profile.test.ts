@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   normalizeEmail, normalizeGithub, normalizeLinkedin, normalizePhone, normalizeProfileInput,
-  normalizeTags, normalizeWebsite, normalizeX, publicProfile, cleanText,
+  normalizeWebsite, normalizeX, publicProfile, cleanText,
 } from "../lib/profile.ts";
 import { MEDIA_MAX_BYTES, coverCrop, isWebp, mediaUrl, validateMedia } from "../lib/profile-media.ts";
 
@@ -54,18 +54,11 @@ test("email and phone are validated and normalized", () => {
   assert.throws(() => normalizePhone("call me"));
 });
 
-test("tags are limited to the fixed set, in fixed order", () => {
-  assert.deepEqual(normalizeTags(["cofounder", "hiring", "hiring"]), ["hiring", "cofounder"]);
-  assert.throws(() => normalizeTags(["admin"]));
-  assert.throws(() => normalizeTags("hiring"));
-});
-
 test("text is stripped of control characters and angle brackets and length limited", () => {
   assert.equal(cleanText("  a\n\tb <script>  ", 40, "Name"), "a b script");
   assert.throws(() => cleanText("x".repeat(41), 40, "Name"));
-  const ok = normalizeProfileInput({ display_name: "Ada", bio: "b".repeat(160), building: "x".repeat(80), tags: [], x: "", github: "", website: "" });
-  assert.equal(ok.bio.length, 160);
-  assert.throws(() => normalizeProfileInput({ bio: "b".repeat(161) }));
+  const ok = normalizeProfileInput({ display_name: "Ada", building: "x".repeat(80), x: "", github: "", website: "" });
+  assert.equal(ok.building.length, 80);
   assert.throws(() => normalizeProfileInput({ building: "x".repeat(81) }));
   assert.throws(() => normalizeProfileInput(null));
 });
@@ -73,12 +66,11 @@ test("text is stripped of control characters and angle brackets and length limit
 test("public profile exposes only public fields and marks hacx users", () => {
   const none = publicProfile(null);
   assert.equal(none.is_hacx, false);
-  const row = { display_name: "Ada", tags: "hiring,bogus", x_handle: "ada", preferences: "{\"secret\":1}" } as never;
+  const row = { display_name: "Ada", x_handle: "ada", preferences: "{\"secret\":1}" } as never;
   const p = publicProfile(row);
   assert.equal(p.is_hacx, true);
-  assert.deepEqual(p.tags, ["hiring"]);
   assert.equal(JSON.stringify(p).includes("secret"), false);
-  assert.deepEqual(Object.keys(p).sort(), ["avatar_v", "banner_v", "bio", "building", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "tags", "website", "x"]);
+  assert.deepEqual(Object.keys(p).sort(), ["avatar_v", "banner_v", "building", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "website", "x"]);
 });
 
 test("media validation accepts only small WebP images of a known kind", () => {

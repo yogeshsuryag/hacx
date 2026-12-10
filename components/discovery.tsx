@@ -4,7 +4,7 @@ import { HacxName } from "@/components/hacx-name";
 import { ProfileEditor } from "@/components/profile-editor";
 import { ProfileLinks } from "@/components/profile-links";
 import { mediaUrl } from "@/lib/profile-media";
-import { emptyProfile, PROFILE_TAG_LABELS, websiteLabel, type PublicProfile } from "@/lib/profile";
+import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
 import { markHacxUser } from "@/lib/hacx-users";
 import React, { useState, useEffect, useRef } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
@@ -36,7 +36,9 @@ import {
   api,
   read,
   saveLocal,
+  invalidatePublicReads,
 } from "@/lib/client";
+import { aboutToHtml } from "@/lib/hn-profile-form";
 import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
@@ -631,7 +633,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     let active = true;
     setCustom(null);
     void api<{ profile: PublicProfile }>(`/api/profile?user=${encodeURIComponent(name)}`, undefined, own)
-      .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name); } })
+      .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name, d.profile.avatar_v); } })
       .catch(() => {});
     return () => { active = false; };
   }, [name, own]);
@@ -640,7 +642,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
-      {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={setCustom} />}
+      {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={(next, about) => { setCustom(next); if (about !== undefined) { invalidatePublicReads(); setData((d) => d && { ...d, user: { ...d.user, about: aboutToHtml(about) } }); } }} />}
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
           <ArrowLeft size={21} />
@@ -680,8 +682,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
                 {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
               </p>
               {custom?.building && <p className="profile-building">{custom.building}</p>}
-              {!!custom?.tags.length && <div className="profile-chips">{custom.tags.map((tag) => <span className="profile-chip" key={tag}>{PROFILE_TAG_LABELS[tag]}</span>)}</div>}
-              {custom?.bio ? <div className="x-profile-bio">{custom.bio}</div> : data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
+              {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
               {custom && <ProfileLinks profile={custom} />}
             </div>
           </section>

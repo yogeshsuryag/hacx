@@ -2,7 +2,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /** Which usernames have a hacx profile. Batched, de-duplicated and cached for the session. */
-const known = new Map<string, boolean>();
+type Known = { hacx: boolean; avatar: number };
+const known = new Map<string, Known>();
 const queued = new Set<string>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -19,20 +20,20 @@ async function flush() {
     const batch = names.slice(i, i + 100);
     try {
       const r = await fetch(`/api/profile?users=${batch.join(",")}`);
-      const d = (await r.json()) as { hacx?: string[] };
+      const d = (await r.json()) as { hacx?: string[]; avatars?: Record<string, number> };
       const hacx = new Set(r.ok ? d.hacx : []);
-      for (const n of batch) known.set(n, hacx.has(n));
+      for (const n of batch) known.set(n, { hacx: hacx.has(n), avatar: (r.ok && d.avatars?.[n]) || 0 });
     } catch {
-      for (const n of batch) known.set(n, false);
+      for (const n of batch) known.set(n, { hacx: false, avatar: 0 });
     }
   }
   notify();
 }
 
-export function markHacxUser(name: string) { known.set(name, true); notify(); }
+export function markHacxUser(name: string, avatar?: number) { known.set(name, { hacx: true, avatar: avatar ?? known.get(name)?.avatar ?? 0 }); notify(); }
 
-export function useIsHacxUser(name?: string | null): boolean {
-  const value = useSyncExternalStore(subscribe, () => (name ? known.get(name) === true : false), () => false);
+function useKnown<T>(name: string | null | undefined, pick: (k?: Known) => T, server: T): T {
+  const value = useSyncExternalStore(subscribe, () => pick(name ? known.get(name) : undefined), () => server);
   useEffect(() => {
     if (!name || !VALID.test(name) || known.has(name) || queued.has(name)) return;
     queued.add(name);
@@ -40,3 +41,7 @@ export function useIsHacxUser(name?: string | null): boolean {
   }, [name]);
   return value;
 }
+
+export const useIsHacxUser = (name?: string | null) => useKnown(name, (k) => k?.hacx === true, false);
+/** Version of the uploaded avatar (0 = none), from the same batched lookup. */
+export const useAvatarVersion = (name?: string | null) => useKnown(name, (k) => k?.avatar || 0, 0);

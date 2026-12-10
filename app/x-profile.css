@@ -66,15 +66,9 @@
 /* profile customisation */
 .profile-handle { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
 .profile-building { margin: 0 0 8px; font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.profile-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.profile-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; }
-button.profile-chip { min-height: 34px; cursor: pointer; }
-.profile-chip.is-on { border-color: #ef622d; color: #ef622d; background: color-mix(in srgb, #ef622d 10%, transparent); }
 .profile-showhn { display: flex; flex-direction: column; gap: 2px; padding: 10px var(--s4); border-bottom: 1px solid var(--line); }
 .profile-showhn > strong { font-size: 12px; letter-spacing: .02em; color: #ef622d; }
 .profile-showhn button { text-align: left; padding: 4px 0; font-size: 14px; line-height: 19px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-editor fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.profile-editor legend { font-size: 14px; font-weight: 600; margin-bottom: 7px; padding: 0; }
 .profile-editor textarea { border: 1px solid var(--line); border-radius: 10px; width: 100%; padding: 13px; font-size: 16px; resize: none; font-family: inherit; box-sizing: border-box; }
 .profile-editor-count { align-self: flex-end; font-size: 12px; font-weight: 400; color: var(--muted); }
 .profile-editor.login-content { padding: 15px 24px 32px; }

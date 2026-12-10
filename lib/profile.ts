@@ -1,19 +1,10 @@
 /** Public profile fields: normalization and validation (pure, shared by API, UI and tests). */
-export const PROFILE_TAGS = ["open_to_collab", "hiring", "cofounder"] as const;
-export type ProfileTag = (typeof PROFILE_TAGS)[number];
-export const PROFILE_TAG_LABELS: Record<ProfileTag, string> = {
-  open_to_collab: "Open to collab",
-  hiring: "Hiring",
-  cofounder: "Looking for a cofounder",
-};
-export const PROFILE_LIMITS = { displayName: 40, bio: 160, building: 80, website: 200 } as const;
+export const PROFILE_LIMITS = { displayName: 40, building: 80, website: 200 } as const;
 
 export type PublicProfile = {
   is_hacx: boolean;
   display_name: string;
-  bio: string;
   building: string;
-  tags: ProfileTag[];
   x: string;
   github: string;
   linkedin: string;
@@ -26,7 +17,7 @@ export type PublicProfile = {
 export type ProfileInput = Omit<PublicProfile, "is_hacx" | "avatar_v" | "banner_v">;
 
 export const emptyProfile: PublicProfile = {
-  is_hacx: false, display_name: "", bio: "", building: "", tags: [], x: "", github: "", linkedin: "", email: "", phone: "", website: "", avatar_v: 0, banner_v: 0,
+  is_hacx: false, display_name: "", building: "", x: "", github: "", linkedin: "", email: "", phone: "", website: "", avatar_v: 0, banner_v: 0,
 };
 
 /** Strip control characters and angle brackets, collapse whitespace. Output is always rendered as text. */
@@ -116,21 +107,12 @@ export function normalizeWebsite(value: unknown): string {
   return out;
 }
 
-export function normalizeTags(value: unknown): ProfileTag[] {
-  if (value == null) return [];
-  if (!Array.isArray(value)) throw new Error("Tags are invalid.");
-  if (value.some((tag) => !PROFILE_TAGS.includes(tag as ProfileTag))) throw new Error("Tags are invalid.");
-  return PROFILE_TAGS.filter((tag) => value.includes(tag));
-}
-
 export function normalizeProfileInput(input: unknown): ProfileInput {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid profile.");
   const b = input as Record<string, unknown>;
   return {
     display_name: cleanText(b.display_name, PROFILE_LIMITS.displayName, "Name"),
-    bio: cleanText(b.bio, PROFILE_LIMITS.bio, "Bio"),
     building: cleanText(b.building, PROFILE_LIMITS.building, "What I’m building"),
-    tags: normalizeTags(b.tags),
     x: normalizeX(b.x),
     github: normalizeGithub(b.github),
     linkedin: normalizeLinkedin(b.linkedin),
@@ -141,7 +123,7 @@ export function normalizeProfileInput(input: unknown): ProfileInput {
 }
 
 type Row = {
-  display_name?: string; bio?: string; building?: string; tags?: string;
+  display_name?: string; building?: string;
   x_handle?: string; github_handle?: string; linkedin_handle?: string;
   email?: string; phone?: string; website?: string;
   avatar_v?: number | null; banner_v?: number | null;
@@ -150,13 +132,10 @@ type Row = {
 /** Public shape for a profiles row. Never includes preferences. */
 export function publicProfile(row: Row): PublicProfile {
   if (!row) return { ...emptyProfile };
-  const tags = (row.tags || "").split(",");
   return {
     is_hacx: true,
     display_name: row.display_name || "",
-    bio: row.bio || "",
     building: row.building || "",
-    tags: PROFILE_TAGS.filter((tag) => tags.includes(tag)),
     x: row.x_handle || "",
     github: row.github_handle || "",
     linkedin: row.linkedin_handle || "",

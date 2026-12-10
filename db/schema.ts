@@ -18,9 +18,7 @@ export const profiles = sqliteTable("profiles", {
   updated: integer("updated").notNull(),
   // Public profile fields (kept apart from private `preferences`).
   displayName: text("display_name").notNull().default(""),
-  bio: text("bio").notNull().default(""),
   building: text("building").notNull().default(""),
-  tags: text("tags").notNull().default(""),
   xHandle: text("x_handle").notNull().default(""),
   githubHandle: text("github_handle").notNull().default(""),
   linkedinHandle: text("linkedin_handle").notNull().default(""),

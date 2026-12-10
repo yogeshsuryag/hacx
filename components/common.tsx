@@ -4,6 +4,8 @@ import { Search, X, RefreshCw, WifiOff } from "lucide-react";
 import { Style, Avatar as DiceBearAvatar } from "@dicebear/core";
 import marbles from "@dicebear/styles/marbles.json" with { type: "json" };
 import { plain, safeUrl } from "@/lib/hn";
+import { useAvatarVersion } from "@/lib/hacx-users";
+import { mediaUrl } from "@/lib/profile-media";
 
 const MARBLES = new Style(marbles);
 // topProbability 0 = never draw the hat/hair "top"; scale+translateY centre the
@@ -26,11 +28,16 @@ export const Avatar = memo(function Avatar({
   name = "hn",
   size = 40,
   onClick,
+  user = true,
 }: {
   name?: string;
   size?: number;
   onClick?: () => void;
+  /** False for non-user names (e.g. a site), which never get an uploaded photo. */
+  user?: boolean;
 }) {
+  const photo = useAvatarVersion(user ? name : null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const Tag = onClick ? "button" : "span";
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const svg = useMemo(() => {
@@ -47,7 +54,9 @@ export const Avatar = memo(function Avatar({
       onClick={onClick}
       aria-label={onClick ? `View ${name}'s profile` : undefined}
     >
-      <span className="avatar-marble" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+      {photo && !photoFailed
+        ? <img className="avatar-photo" src={mediaUrl(name, "avatar", photo)} width={size} height={size} loading="lazy" decoding="async" alt="" aria-hidden="true" onError={() => setPhotoFailed(true)} />
+        : <span className="avatar-marble" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />}
     </Tag>
   );
 });
