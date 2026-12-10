@@ -681,7 +681,6 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
                 <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>
                 {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
               </p>
-              {custom?.building && <p className="profile-building">{custom.building}</p>}
               {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
               {custom && <ProfileLinks profile={custom} />}
             </div>

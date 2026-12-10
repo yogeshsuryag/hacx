@@ -57,9 +57,8 @@ test("email and phone are validated and normalized", () => {
 test("text is stripped of control characters and angle brackets and length limited", () => {
   assert.equal(cleanText("  a\n\tb <script>  ", 40, "Name"), "a b script");
   assert.throws(() => cleanText("x".repeat(41), 40, "Name"));
-  const ok = normalizeProfileInput({ display_name: "Ada", building: "x".repeat(80), x: "", github: "", website: "" });
-  assert.equal(ok.building.length, 80);
-  assert.throws(() => normalizeProfileInput({ building: "x".repeat(81) }));
+  const ok = normalizeProfileInput({ display_name: "Ada", x: "", github: "", website: "" });
+  assert.equal(ok.display_name, "Ada");
   assert.throws(() => normalizeProfileInput(null));
 });
 
@@ -70,7 +69,7 @@ test("public profile exposes only public fields and marks hacx users", () => {
   const p = publicProfile(row);
   assert.equal(p.is_hacx, true);
   assert.equal(JSON.stringify(p).includes("secret"), false);
-  assert.deepEqual(Object.keys(p).sort(), ["avatar_v", "banner_v", "building", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "website", "x"]);
+  assert.deepEqual(Object.keys(p).sort(), ["avatar_v", "banner_v", "display_name", "email", "github", "is_hacx", "linkedin", "phone", "website", "x"]);
 });
 
 test("media validation accepts only small WebP images of a known kind", () => {

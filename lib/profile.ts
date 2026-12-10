@@ -1,10 +1,9 @@
 /** Public profile fields: normalization and validation (pure, shared by API, UI and tests). */
-export const PROFILE_LIMITS = { displayName: 40, building: 80, website: 200 } as const;
+export const PROFILE_LIMITS = { displayName: 40, website: 200 } as const;
 
 export type PublicProfile = {
   is_hacx: boolean;
   display_name: string;
-  building: string;
   x: string;
   github: string;
   linkedin: string;
@@ -17,7 +16,7 @@ export type PublicProfile = {
 export type ProfileInput = Omit<PublicProfile, "is_hacx" | "avatar_v" | "banner_v">;
 
 export const emptyProfile: PublicProfile = {
-  is_hacx: false, display_name: "", building: "", x: "", github: "", linkedin: "", email: "", phone: "", website: "", avatar_v: 0, banner_v: 0,
+  is_hacx: false, display_name: "", x: "", github: "", linkedin: "", email: "", phone: "", website: "", avatar_v: 0, banner_v: 0,
 };
 
 /** Strip control characters and angle brackets, collapse whitespace. Output is always rendered as text. */
@@ -112,7 +111,6 @@ export function normalizeProfileInput(input: unknown): ProfileInput {
   const b = input as Record<string, unknown>;
   return {
     display_name: cleanText(b.display_name, PROFILE_LIMITS.displayName, "Name"),
-    building: cleanText(b.building, PROFILE_LIMITS.building, "What I’m building"),
     x: normalizeX(b.x),
     github: normalizeGithub(b.github),
     linkedin: normalizeLinkedin(b.linkedin),
@@ -123,7 +121,7 @@ export function normalizeProfileInput(input: unknown): ProfileInput {
 }
 
 type Row = {
-  display_name?: string; building?: string;
+  display_name?: string;
   x_handle?: string; github_handle?: string; linkedin_handle?: string;
   email?: string; phone?: string; website?: string;
   avatar_v?: number | null; banner_v?: number | null;
@@ -135,7 +133,6 @@ export function publicProfile(row: Row): PublicProfile {
   return {
     is_hacx: true,
     display_name: row.display_name || "",
-    building: row.building || "",
     x: row.x_handle || "",
     github: row.github_handle || "",
     linkedin: row.linkedin_handle || "",

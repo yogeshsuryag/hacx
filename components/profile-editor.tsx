@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import { Dialog } from "@/components/common";
+import { Avatar, Dialog } from "@/components/common";
+import { HacxWordmark } from "@/components/hacx-mark";
 import { api } from "@/lib/client";
 import { markHacxUser } from "@/lib/hacx-users";
 import { resizeToWebp } from "@/lib/image-resize";
@@ -30,7 +31,6 @@ export function ProfileEditor({ username, initial, close, saved }: {
   saved: (profile: PublicProfile, about?: string) => void;
 }) {
   const [name, setName] = useState(initial.display_name),
-    [building, setBuilding] = useState(initial.building),
     [about, setAbout] = useState(""),
     [aboutOriginal, setAboutOriginal] = useState<string | null>(null),
     [aboutError, setAboutError] = useState(""),
@@ -57,7 +57,7 @@ export function ProfileEditor({ username, initial, close, saved }: {
     setBusy(true);
     setError("");
     try {
-      const profile = normalizeProfileInput({ display_name: name, building, x, github, linkedin, email, phone, website });
+      const profile = normalizeProfileInput({ display_name: name, x, github, linkedin, email, phone, website });
       // Write the bio through to Hacker News first. If HN refuses, nothing is saved here either.
       let newAbout: string | undefined;
       if (aboutOriginal !== null && cleanAbout(about) !== cleanAbout(aboutOriginal)) {
@@ -97,13 +97,13 @@ export function ProfileEditor({ username, initial, close, saved }: {
         <h2>Edit profile</h2>
         <form onSubmit={submit}>
           <div className="profile-media">
-            <div className="profile-media-banner">{shown("banner", banner) && <img src={shown("banner", banner)} alt="Banner preview" />}</div>
+            <div className="profile-media-banner x-profile-banner">{shown("banner", banner) ? <img src={shown("banner", banner)} alt="Banner preview" /> : <HacxWordmark className="x-profile-mark" cap={44} title="hacx" />}</div>
             <div className="profile-media-actions">
               <label>Banner<input type="file" accept="image/*" aria-label="Banner image" onChange={(e) => { void choose("banner", e.target.files?.[0]); e.target.value = ""; }} /></label>
               {shown("banner", banner) && <button type="button" onClick={() => setBanner({ remove: true })}>Remove banner</button>}
             </div>
             <div className="profile-media-row">
-              <div className="profile-media-avatar">{shown("avatar", avatar) && <img src={shown("avatar", avatar)} alt="Photo preview" />}</div>
+              <div className="profile-media-avatar">{shown("avatar", avatar) ? <img src={shown("avatar", avatar)} alt="Photo preview" /> : <Avatar name={username} size={54} user={false} />}</div>
               <div className="profile-media-actions">
                 <label>Photo<input type="file" accept="image/*" aria-label="Profile photo" onChange={(e) => { void choose("avatar", e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {shown("avatar", avatar) && <button type="button" onClick={() => setAvatar({ remove: true })}>Remove photo</button>}
@@ -112,9 +112,6 @@ export function ProfileEditor({ username, initial, close, saved }: {
           </div>
           <label>Name
             <input value={name} maxLength={PROFILE_LIMITS.displayName} onChange={(e) => setName(e.target.value)} placeholder={username} autoComplete="off" />
-          </label>
-          <label>What I’m building
-            <input value={building} maxLength={PROFILE_LIMITS.building} onChange={(e) => setBuilding(e.target.value)} placeholder="A one-line pitch" autoComplete="off" />
           </label>
           <label>Bio (your Hacker News about)
             <textarea value={about} maxLength={ABOUT_MAX} rows={4} disabled={aboutOriginal === null} onChange={(e) => setAbout(e.target.value)} placeholder={aboutError ? "" : aboutOriginal === null ? "Loading from Hacker News…" : "Tell people about yourself"} />

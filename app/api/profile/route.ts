@@ -3,7 +3,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { normalizeProfileInput, publicProfile } from "@/lib/profile";
 
 const NAME = /^[\w-]{1,32}$/;
-const COLUMNS = "display_name,building,x_handle,github_handle,linkedin_handle,email,phone,website";
+const COLUMNS = "display_name,x_handle,github_handle,linkedin_handle,email,phone,website";
 
 /** Public: ?user=name returns that user's public profile fields; ?users=a,b returns which of them use hacx. */
 export async function GET(req: Request) {
@@ -56,10 +56,10 @@ export async function POST(req: Request) {
     const v = normalizeProfileInput(b.profile);
     await database()
       .prepare(
-        `INSERT INTO profiles (username,preferences,updated,${COLUMNS}) VALUES (?,'{}',?,?,?,?,?,?,?,?,?)
-         ON CONFLICT(username) DO UPDATE SET updated=excluded.updated,display_name=excluded.display_name,building=excluded.building,x_handle=excluded.x_handle,github_handle=excluded.github_handle,linkedin_handle=excluded.linkedin_handle,email=excluded.email,phone=excluded.phone,website=excluded.website`,
+        `INSERT INTO profiles (username,preferences,updated,${COLUMNS}) VALUES (?,'{}',?,?,?,?,?,?,?,?)
+         ON CONFLICT(username) DO UPDATE SET updated=excluded.updated,display_name=excluded.display_name,x_handle=excluded.x_handle,github_handle=excluded.github_handle,linkedin_handle=excluded.linkedin_handle,email=excluded.email,phone=excluded.phone,website=excluded.website`,
       )
-      .bind(s.username, Date.now(), v.display_name, v.building, v.x, v.github, v.linkedin, v.email, v.phone, v.website)
+      .bind(s.username, Date.now(), v.display_name, v.x, v.github, v.linkedin, v.email, v.phone, v.website)
       .run();
     const media = await database()
       .prepare("SELECT kind, updated_at FROM profile_media WHERE username = ?")

@@ -18,6 +18,7 @@ export const profiles = sqliteTable("profiles", {
   updated: integer("updated").notNull(),
   // Public profile fields (kept apart from private `preferences`).
   displayName: text("display_name").notNull().default(""),
+  // Unused since the building line was removed; kept so the schema matches the prod DB.
   building: text("building").notNull().default(""),
   xHandle: text("x_handle").notNull().default(""),
   githubHandle: text("github_handle").notNull().default(""),

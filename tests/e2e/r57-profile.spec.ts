@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const full = {
-  is_hacx: true, avatar_v: 0, banner_v: 0, display_name: 'Ada Builder', building: 'A tiny editor for hn threads',
+  is_hacx: true, avatar_v: 0, banner_v: 0, display_name: 'Ada Builder',
   x: 'ada_b', github: 'ada-b', linkedin: 'ada-builder', website: 'https://ada.dev',
   email: 'ada@ada.dev', phone: '+919876543210',
 };
@@ -19,13 +19,12 @@ async function mockProfile(page: Page, profile: unknown, saved?: { body?: unknow
   });
 }
 
-test('profile shows name, handle line, building, links and no mark for plain users', async ({ page }) => {
+test('profile shows name, handle line, links and no mark for plain users', async ({ page }) => {
   await mockProfile(page, full);
   await page.goto('/?user=fixture');
   await expect(page.getByRole('heading', { name: 'Ada Builder', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-handle')).toContainText('@fixture');
   await expect(page.locator('.profile-handle .hacx-tick')).toHaveAttribute('aria-label', 'hacx user');
-  await expect(page.getByText('A tiny editor for hn threads')).toBeVisible();
   const x = page.getByRole('link', { name: 'X: @ada_b' });
   await expect(x).toHaveAttribute('href', 'https://x.com/ada_b');
   await expect(x).toHaveAttribute('rel', /nofollow/);
@@ -42,7 +41,7 @@ test('profile shows name, handle line, building, links and no mark for plain use
 });
 
 test('a profile without customisation falls back to the HN name and about, with no badges', async ({ page }) => {
-  await mockProfile(page, { is_hacx: false, display_name: '', building: '', x: '', github: '', linkedin: '', website: '', email: '', phone: '', avatar_v: 0, banner_v: 0 });
+  await mockProfile(page, { is_hacx: false, display_name: '', x: '', github: '', linkedin: '', website: '', email: '', phone: '', avatar_v: 0, banner_v: 0 });
   await page.goto('/?user=fixture');
   await expect(page.getByRole('heading', { name: 'fixture', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-links')).toHaveCount(0);
