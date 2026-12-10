@@ -16,7 +16,7 @@ function attrs(tag: string): Record<string, string> {
 
 /** Returns every submitted field of the xuser form in order, with its current value. */
 export function parseXuserForm(html: string): { fields: FormField[]; about: string } {
-  const form = html.match(/<form\b[^>]*action=["']?xuser["']?[^>]*>([\s\S]*?)<\/form>/i)?.[1];
+  const form = html.match(/<form\b[^>]*action=["']?\/?xuser["']?[^>]*>([\s\S]*?)<\/form>/i)?.[1];
   if (!form) throw new Error("Could not read your Hacker News profile form.");
   const fields: FormField[] = [];
   const re = /<input\b[^>]*>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<select\b[^>]*>[\s\S]*?<\/select>/gi;

@@ -20,6 +20,12 @@ test("parses every field of the HN profile form with its current value", () => {
   assert.deepEqual(fields.find(([n]) => n === "hmac"), ["hmac", "abc123"]);
 });
 
+test("accepts the live HN form action \"/xuser\" and selected=\"t\" options", () => {
+  const { fields, about } = parseXuserForm(html.replace('action="xuser"', 'class="profileform" action="/xuser"').replace('<option value="yes" selected>', '<option selected="t">yes</option>'));
+  assert.equal(about, "Line one & more\n\nhttps://ada.dev <3");
+  assert.deepEqual(fields.find(([n]) => n === "showd"), ["showd", "yes"]);
+});
+
 test("rebuilding the form body changes only about and keeps hmac and every other value", () => {
   const { fields } = parseXuserForm(html);
   const body = buildXuserBody(fields, "New bio\nsecond line");
