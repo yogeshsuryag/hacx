@@ -638,7 +638,8 @@ test('bookmarks can be removed and restored with Undo', async ({ page }) => {
   await openApp(page);
   await expect(page.getByText('Fixture story 1000').first()).toBeVisible();
   await page.getByRole('button', { name: 'Bookmark post' }).first().click();
-  await expect(page.getByRole('status').getByText('Saved to your library')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove bookmark' }).first()).toBeVisible();
+  await expect(page.locator('.toast')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
   await expect(page.locator('main').getByRole('button', { name: 'Fixture story 1000', exact: true }).last()).toBeVisible();
   await page.locator('main').getByRole('button', { name: 'Remove bookmark' }).click();
@@ -773,7 +774,10 @@ test('keyboard shortcuts navigate and stay inactive inside inputs', async ({ pag
 
 test('toast timeout pauses while hovered', async ({ page }) => {
   await openApp(page);
+  // Saving a bookmark no longer toasts; removing one keeps its Undo toast.
   await page.getByRole('button', { name: 'Bookmark post' }).first().click();
+  await expect(page.getByRole('button', { name: 'Remove bookmark' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Remove bookmark' }).first().click();
   const toast = page.getByRole('status');
   await expect(toast).toBeVisible();
   await toast.hover();

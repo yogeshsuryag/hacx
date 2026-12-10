@@ -1,4 +1,5 @@
 "use client";
+import { HacxName } from "@/components/hacx-name";
 import { AuthorActions } from "./author-actions";
 import { DetailTime, Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
@@ -310,7 +311,7 @@ export function Story({
               className="author"
               onClick={() => nav({ screen: "profile", name: item.by })}
             >
-              {item.by || "Hacker News"}
+              <HacxName username={item.by}>{item.by || "Hacker News"}</HacxName>
             </button>
             <span>·</span>
             <Timestamp time={item.time} />
@@ -617,7 +618,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           className="author"
           onClick={() => nav({ screen: "profile", name: item.by })}
         >
-          {item.by || "[deleted]"}
+          <HacxName username={item.by}>{item.by || "[deleted]"}</HacxName>
         </button>}
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
@@ -786,7 +787,7 @@ export function SocialPost({
       <div className="social-by">
         <Repeat2 size={14} />
         <button onClick={() => nav({ screen: "profile", name: post.username })}>
-          {post.username}
+          <HacxName username={post.username} />
         </button>
         <span>
           {post.body ? "quoted" : "reposted"} ·{" "}

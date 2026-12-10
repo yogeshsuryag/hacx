@@ -1322,7 +1322,10 @@ export default function Hacx({
       { kind: "bookmark", target: String(i.id), data: i, created: Date.now() },
       remove,
     );
-    notice(remove ? "Bookmark removed" : "Saved to your library", remove ? { label: "Undo", undo: () => setSaved(current => current.some(s => s.kind === "bookmark" && s.target === String(i.id)) ? current : [...current, { kind: "bookmark", target: String(i.id), data: i, created: Date.now() }]) } : undefined);
+    // Saving is optimistic and the bookmark icon already shows it: no success toast.
+    // Removing keeps its Undo toast.
+    if (remove)
+      notice("Bookmark removed", { label: "Undo", undo: () => setSaved(current => current.some(s => s.kind === "bookmark" && s.target === String(i.id)) ? current : [...current, { kind: "bookmark", target: String(i.id), data: i, created: Date.now() }]) });
     if (!remove) void read(`/api/hn?action=item&id=${i.id}`).catch(() => {});
   }
   function follow(name: string) {
@@ -1357,6 +1360,13 @@ export default function Hacx({
       return false;
     }
     const session = { owner: user.id, epoch: sessionEpoch.current };
+    // Optimistic: flip the vote now; confirm or revert when HN answers.
+    const previousVote = votes[i.id];
+    const baseScore = previousVote?.score ?? i.score;
+    setVotes((prev) => ({
+      ...prev,
+      [i.id]: { liked: !undo, score: typeof baseScore === "number" ? Math.max(0, baseScore + (undo ? -1 : 1)) : baseScore },
+    }));
     return voteOrdering.current.runWrite({
       session,
       isCurrent: (expected) => sessionEpoch.current === expected.epoch && currentUser.current?.id === expected.owner,
@@ -1366,10 +1376,17 @@ export default function Hacx({
       ),
       item: i.id,
       onSuccess: (result) => {
-        setVotes((prev) => ({ ...prev, [i.id]: { liked: result.voted, score: result.score } }));
-        notice(undo ? "Upvote removed" : "Upvoted on Hacker News");
+        setVotes((prev) => ({ ...prev, [i.id]: { liked: result.voted, score: result.score ?? prev[i.id]?.score } }));
       },
-      onFailure: (error) => notice((error as Error).message),
+      onFailure: (error) => {
+        setVotes((prev) => {
+          const next = { ...prev };
+          if (previousVote) next[i.id] = previousVote;
+          else delete next[i.id];
+          return next;
+        });
+        notice((error as Error).message || "Couldn’t update your vote");
+      },
     });
   }
   const loadVotes = useCallback(

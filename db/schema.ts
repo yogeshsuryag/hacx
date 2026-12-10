@@ -4,6 +4,7 @@ import {
   integer,
   primaryKey,
   index,
+  blob,
 } from "drizzle-orm/sqlite-core";
 export const sessions = sqliteTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
@@ -15,6 +16,16 @@ export const profiles = sqliteTable("profiles", {
   username: text("username").primaryKey(),
   preferences: text("preferences").notNull().default("{}"),
   updated: integer("updated").notNull(),
+  // Public profile fields (kept apart from private `preferences`).
+  displayName: text("display_name").notNull().default(""),
+  // Unused since the building line was removed; kept so the schema matches the prod DB.
+  building: text("building").notNull().default(""),
+  xHandle: text("x_handle").notNull().default(""),
+  githubHandle: text("github_handle").notNull().default(""),
+  linkedinHandle: text("linkedin_handle").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  email: text("email").notNull().default(""),
+  website: text("website").notNull().default(""),
 });
 export const saved = sqliteTable(
   "saved",
@@ -108,3 +119,15 @@ export const dailyEvents = sqliteTable("daily_events", {
   name: text("name").notNull(),
   n: integer("n").notNull(),
 }, table => [primaryKey({ columns: [table.day, table.name] })]);
+
+export const profileMedia = sqliteTable(
+  "profile_media",
+  {
+    username: text("username").notNull(),
+    kind: text("kind").notNull(),
+    mime: text("mime").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.username, table.kind] })],
+);

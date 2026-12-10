@@ -1,4 +1,5 @@
 "use client";
+import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
@@ -112,7 +113,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
                 <Avatar name={item.by} size={40} onClick={() => nav({ screen: "profile", name: item.by })} />
                 <div className="notification-content">
                   <button className="notification-post" aria-label={`Reply from ${item.by}, ${plain(item.text).slice(0, 120)}`} onClick={() => nav({ screen: "post", id: item.parent || item.id })}>
-                    <p className="notification-byline"><strong>{item.by}</strong><span> · <Timestamp time={item.time} /></span></p>
+                    <p className="notification-byline"><strong><HacxName username={item.by} /></strong><span> · <Timestamp time={item.time} /></span></p>
                     <p className="notification-replying">Replying to @{user.id}</p>
                     <p className="notification-text">{plain(item.text).slice(0, 220)}</p>
                     {item.parent && <p className="notification-context"><span>In reply to</span> {contexts[item.parent]

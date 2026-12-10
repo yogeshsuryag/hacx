@@ -18,7 +18,7 @@ function Byline({ article, time }: { article: Article; time?: number }) {
   const name = article.author || article.site;
   const date = shortDate(time);
   return <div className="article-byline">
-    <Avatar name={article.site} size={40} />
+    <Avatar name={article.site} size={40} user={false} />
     <span className="article-byline-text"><strong>{name}</strong><span>@{article.site}{date && <> · {date}</>}</span></span>
   </div>;
 }

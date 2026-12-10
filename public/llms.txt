@@ -30,3 +30,6 @@ The official Hacker News site remains https://news.ycombinator.com/
 - [Install](https://hacx.tech/install)
 - [Privacy](https://hacx.tech/privacy)
 - [Community guidelines](https://hacx.tech/guidelines)
+- [Blog](https://hacx.tech/blog)
+- [Hacker News clients compared](https://hacx.tech/blog/hacker-news-clients)
+- [A quieter tech Twitter alternative](https://hacx.tech/blog/tech-twitter-alternative)

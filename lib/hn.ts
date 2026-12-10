@@ -129,6 +129,10 @@ function retryDelay(response: Response) {
   const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
   return Math.max(0, Math.min(2000, Number.isFinite(delay) ? delay : 100));
 }
+/** Drop one cached upstream response (e.g. after we change it on Hacker News). */
+export function forgetUpstream(url: string) {
+  cache.delete(url);
+}
 export async function upstream<T>(
   url: string,
   ttl = 60000,

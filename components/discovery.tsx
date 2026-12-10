@@ -1,5 +1,11 @@
 "use client";
 import { HacxWordmark } from "@/components/hacx-mark";
+import { HacxName } from "@/components/hacx-name";
+import { ProfileEditor } from "@/components/profile-editor";
+import { ProfileLinks } from "@/components/profile-links";
+import { mediaUrl } from "@/lib/profile-media";
+import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
+import { markHacxUser } from "@/lib/hacx-users";
 import React, { useState, useEffect, useRef } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import { shouldLoadFavorites } from "@/lib/profile-favorites";
@@ -30,7 +36,9 @@ import {
   api,
   read,
   saveLocal,
+  invalidatePublicReads,
 } from "@/lib/client";
+import { aboutToHtml } from "@/lib/hn-profile-form";
 import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
@@ -507,7 +515,9 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
     [loadingMore, setLoadingMore] = useState(false),
     [profileScrolled, setProfileScrolled] = useState(false),
-    [profileMenu, setProfileMenu] = useState(false);
+    [profileMenu, setProfileMenu] = useState(false),
+    [custom, setCustom] = useState<PublicProfile | null>(null),
+    [editing, setEditing] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
   // The strip mounts only after the profile request resolves, so its first
   // render is not the one the layout effect saw. Re-measure when it appears.
@@ -619,10 +629,20 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   }, [name, active]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
+  useEffect(() => {
+    let active = true;
+    setCustom(null);
+    void api<{ profile: PublicProfile }>(`/api/profile?user=${encodeURIComponent(name)}`, undefined, own)
+      .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name, d.profile.avatar_v); } })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [name, own]);
+  const showHn = data ? data.items.filter((i) => i.type !== "comment" && /^show hn\b/i.test(i.title || "")).slice(0, 3) : [];
   const remaining = remainingIds(data?.user.submitted, requested);
   const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
+      {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={(next, about) => { setCustom(next); if (about !== undefined) { invalidatePublicReads(); setData((d) => d && { ...d, user: { ...d.user, about: aboutToHtml(about) } }); } }} />}
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
           <ArrowLeft size={21} />
@@ -637,7 +657,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <>
           <section className="x-profile" aria-label={`${name}'s profile`}>
             <div className="x-profile-banner">
-              <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />
+              {custom?.banner_v ? <img className="x-profile-banner-img" src={mediaUrl(name, "banner", custom.banner_v)} alt="" /> : <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />}
               <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
               <div className="x-profile-tools">
                 <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
@@ -652,16 +672,17 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             </div>
             <div className="profile-info">
               <div className="profile-top">
-                <Avatar name={name} size={80} />
-                {own ? <button className="outline" onClick={() => nav({ screen: "settings" })}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+                {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
+                {own ? <button className="outline" onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
               </div>
-              <h2>{name}</h2>
-              <p className="muted">@{name}</p>
+              <h2>{custom?.display_name || name}</h2>
+              <p className="muted profile-handle">
+                <span className="profile-handle-text"><HacxName username={name}>@{name}</HacxName></span>
+                <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>
+                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
+              </p>
               {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
-              <div className="profile-facts">
-                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span><CalendarDays size={16} />Joined <JoinedDate time={data.user.created} /></span>}
-                <span><strong>{data.user.karma.toLocaleString()}</strong> karma</span>
-              </div>
+              {custom && <ProfileLinks profile={custom} />}
             </div>
           </section>
           <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
@@ -697,6 +718,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             panelClassName="profile-tabpanel"
             panelProps={(t) => ({ role: "tabpanel", "aria-labelledby": `profile-tab-${t}` })}
             render={(tab, isActive) => <>
+          {tab === "posts" && showHn.length > 0 && <div className="profile-showhn"><strong>Show HN</strong>{showHn.map((i) => <button key={i.id} onClick={() => nav({ screen: "post", id: i.id })}>{plain(i.title || "")}</button>)}</div>}
           {isActive && newCount > 0 && <button className="new-posts" onClick={() => {
             setData(previous => previous ? { ...previous, items: mergeRetainedItems(pendingItems, previous.items) } : previous);
             setSocial(previous => mergeRetainedItems(pendingSocial, previous));

@@ -1,5 +1,6 @@
 "use client";
 import { HacxWordmark } from "@/components/hacx-mark";
+import { HacxName } from "@/components/hacx-name";
 import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -353,7 +354,7 @@ export function Compose({
         }}>
           {inline ? (
             <>
-              {item ? <span className="replying-to">Replying to @{item.by || "unknown"}</span> : <span>{quote ? "Quote post" : "Create post"}</span>}
+              {item ? <span className="replying-to">Replying to <HacxName username={item.by}>@{item.by || "unknown"}</HacxName></span> : <span>{quote ? "Quote post" : "Create post"}</span>}
               <button type="button" className="icon-button" aria-label="Close reply composer" onClick={requestClose}><X size={18} /></button>
             </>
           ) : (
@@ -415,7 +416,7 @@ export function Compose({
             />}
             {item && (
               <div className="quoted-post">
-                <strong>{item.by}</strong>
+                <strong><HacxName username={item.by} /></strong>
                 <p>{plain(item.title || item.text).slice(0, 260)}</p>
               </div>
             )}

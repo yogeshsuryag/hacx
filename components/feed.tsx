@@ -191,7 +191,7 @@ export function HomeFeed({
   };
   return <>
     <header className="page-header">
-      <h1>Home</h1>
+      <p className="page-title" role="heading" aria-level={2}>Home</p>
       <button
         className="icon-button"
         aria-label="Feed preferences"
