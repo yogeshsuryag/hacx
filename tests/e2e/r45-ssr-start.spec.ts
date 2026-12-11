@@ -12,6 +12,7 @@ test('the start screen is in the initial HTML and hydrates without warnings', as
   const html = await (await request.get(`${baseURL}/`)).text();
   expect(html).toContain('class="start-screen"');
   expect(html).toContain('A Better Tech Twitter');
+  expect(html).toContain('Public Beta · v0.1.0');
   const warnings = hydrationWarnings(page);
   await page.goto('/');
   await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });

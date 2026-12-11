@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { canonicalRedirect, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from "../lib/site.ts";
+import { canonicalRedirect, APP_VERSION, SITE_DESCRIPTION, SITE_ORIGIN, SITE_TITLE } from "../lib/site.ts";
 
 const root = new URL("..", import.meta.url);
 
@@ -23,11 +23,13 @@ test("sitemap lists only hacx.tech canonical pages", async () => {
   assert.doesNotMatch(xml, /view=/);
 });
 
-test("homepage SEO strings use the HacX brand line and a positive description", () => {
-  assert.equal(SITE_TITLE, "HacX: A Better Tech Twitter (Hacker News in an X-style feed)");
+test("homepage SEO strings use the hacx brand line and a positive description", async () => {
+  const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { version: string };
+  assert.equal(APP_VERSION, pkg.version);
+  assert.equal(SITE_TITLE, "hacx: A Better Tech Twitter (Hacker News in an X-style feed)");
   assert.equal(
     SITE_DESCRIPTION,
-    "HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed. Free, no ads, installs as an app.",
+    "hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed. Free, no ads, installs as an app.",
   );
   assert.equal(SITE_ORIGIN, "https://hacx.tech");
   assert.doesNotMatch(SITE_TITLE + SITE_DESCRIPTION, /unofficial|affiliated/i);
@@ -61,10 +63,10 @@ test("canonical redirect never loops and leaves hacx.tech and local origins alon
   assert.equal(canonicalRedirect(new Request("https://hacx.tech/"), true), null);
 });
 
-test("llms.txt uses HacX and does not include an affiliation disclaimer", async () => {
+test("llms.txt uses hacx and does not include an affiliation disclaimer", async () => {
   const text = await readFile(new URL("public/llms.txt", root), "utf8");
-  assert.match(text, /^# HacX/m);
-  assert.match(text, /^> HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed\.$/m);
+  assert.match(text, /^# hacx/m);
+  assert.match(text, /^> hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed\.$/m);
   assert.doesNotMatch(text, /unofficial|affiliated with/i);
 });
 

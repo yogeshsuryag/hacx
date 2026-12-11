@@ -13,6 +13,7 @@ export type FeedbackDiagnostics = {
   theme?: string;
   viewport?: string;
   userAgent?: string;
+  version?: string;
 };
 
 export type ValidFeedbackInput = {
@@ -79,6 +80,10 @@ export function sanitizeDiagnostics(raw: unknown): FeedbackDiagnostics {
   if (typeof rec.userAgent === "string") {
     const userAgent = stripControl(rec.userAgent).trim().slice(0, 240);
     if (userAgent) out.userAgent = userAgent;
+  }
+  if (typeof rec.version === "string") {
+    const version = stripControl(rec.version).trim().slice(0, 32);
+    if (version) out.version = version;
   }
   return out;
 }
@@ -184,7 +189,7 @@ export function githubPrefillUrl(
   const meta = KIND_META[input.kind];
   const payload = buildGitHubIssuePayload({
     kind: input.kind,
-    message: cleanMessage || `${meta.title} on HacX`,
+    message: cleanMessage || `${meta.title} on hacx`,
     contact: stripControl(input.contact || "").trim().slice(0, FEEDBACK_CONTACT_MAX),
     screen: sanitizeScreen(input.screen),
     diagnostics: sanitizeDiagnostics(input.diagnostics),
@@ -192,7 +197,7 @@ export function githubPrefillUrl(
   const params = new URLSearchParams({
     labels: payload.labels[0],
     title: cleanMessage ? payload.title : `${meta.prefix} `,
-    body: cleanMessage ? payload.body : payload.body.replace(`### Description\n\n${meta.title} on HacX`, "### Description\n\n"),
+    body: cleanMessage ? payload.body : payload.body.replace(`### Description\n\n${meta.title} on hacx`, "### Description\n\n"),
   });
   return `https://github.com/${resolveFeedbackRepo(repo)}/issues/new?${params.toString()}`;
 }

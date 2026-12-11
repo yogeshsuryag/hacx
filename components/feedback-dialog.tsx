@@ -4,6 +4,7 @@ import { ArrowUpRight, Bug, Lightbulb, LoaderCircle, MessageSquare } from "lucid
 import { Dialog } from "@/components/common";
 import { useApp } from "@/components/app-context";
 import { api } from "@/lib/client";
+import { APP_VERSION, APP_VERSION_LABEL } from "@/lib/site";
 import {
   FEEDBACK_CONTACT_MAX,
   FEEDBACK_KINDS,
@@ -32,12 +33,12 @@ const KIND_OPTIONS: Record<FeedbackKind, { label: string; icon: typeof Bug; plac
   idea: {
     label: "Idea",
     icon: Lightbulb,
-    placeholder: "What would make HacX faster, clearer, or better to use?",
+    placeholder: "What would make hacx faster, clearer, or better to use?",
   },
   other: {
     label: "Other",
     icon: MessageSquare,
-    placeholder: "Share any feedback about HacX…",
+    placeholder: "Share any feedback about hacx…",
   },
 };
 
@@ -58,6 +59,7 @@ function captureContext(): { screen: string; diagnostics: FeedbackDiagnostics } 
       theme,
       viewport,
       userAgent: navigator.userAgent,
+      version: APP_VERSION,
     },
   };
 }
@@ -118,7 +120,10 @@ export function FeedbackDialog({ close }: { close: () => void }) {
   return (
     <Dialog close={close} label="Send feedback" className="feedback-dialog">
       <div className="login-content feedback-content">
-        <h2>Send feedback</h2>
+        <div className="feedback-head">
+          <h2>Send feedback</h2>
+          <span className="version-pill">{APP_VERSION_LABEL}</span>
+        </div>
         <p className="feedback-lead">
           Reports are saved for review and may open a public GitHub issue — please don’t include passwords or private details.
         </p>

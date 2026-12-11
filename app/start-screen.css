@@ -30,6 +30,18 @@ html[data-start="seen"] .start-screen { display: none; }
   font-weight: 500; letter-spacing: -.01em;
   color: #8b98a5;
 }
+.start-version {
+  display: inline-flex;
+  align-items: center;
+  margin: 14px 0 0;
+  padding: 4px 12px;
+  border: 1px solid #2f3336;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px; line-height: 16px;
+  font-weight: 600; letter-spacing: .01em;
+  color: #8b98a5;
+}
 .start-dock {
   flex: 0 0 auto;
   width: 100%; max-width: 412px;

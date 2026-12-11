@@ -13,6 +13,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { topics } from "@/lib/hn";
+import { APP_VERSION_LABEL } from "@/lib/site";
 import { Preferences } from "@/lib/client";
 import { resetForYou } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
@@ -178,7 +179,7 @@ export function PreferencesScreen({
           <MessageSquare size={20} />
           <div>
             <h2>Feedback</h2>
-            <p>Spot a bug or rough edge? Send a report directly from HacX.</p>
+            <p>Spot a bug or rough edge? Send a report directly from hacx.</p>
           </div>
         </div>
         <button
@@ -208,6 +209,9 @@ export function About() {
         <div className="brand">
           <HacxWordmark cap={36} />
         </div>
+        <p className="about-version">
+          <span className="version-pill">{APP_VERSION_LABEL}</span>
+        </p>
         <h3>Hacker News</h3>
         <p>
           Stories, authors, comments and votes come from Hacker News. When you

@@ -1,8 +1,8 @@
-# HacX
+# hacx
 
-> HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.
+> hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.
 
-HacX is a free web app at https://hacx.tech. It is made for people who read Hacker News and for people on tech Twitter who want a quieter, familiar feed of high-signal tech stories. It is not a social network: you do not post updates or follow accounts on HacX.
+hacx is a free web app at https://hacx.tech. It is made for people who read Hacker News and for people on tech Twitter who want a quieter, familiar feed of high-signal tech stories. It is not a social network: you do not post updates or follow accounts on hacx.
 
 ## Also not
 
