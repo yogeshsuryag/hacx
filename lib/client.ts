@@ -121,6 +121,12 @@ export function prefetchDiscussion(id: number) {
   void read(`/api/hn?action=thread&id=${id}`).catch(() => {});
 }
 
+/** Warm a profile so the shell can fill from cache the moment it opens. */
+export function prefetchProfile(name?: string) {
+  if (!name || !/^[\w-]{1,32}$/.test(name)) return;
+  void read(`/api/hn?action=user&name=${encodeURIComponent(name)}`).catch(() => {});
+}
+
 export async function read<T>(url: string, force = false): Promise<T> {
   const revision = invalidated.get(url);
   force ||= revision !== undefined;

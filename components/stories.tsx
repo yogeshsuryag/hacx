@@ -248,7 +248,6 @@ export function Story({
   const openReader = () => nav({ screen: "reader", id: item.id });
   const url = safeUrl(item.url);
   const prefetch = () => {
-    void read(`/api/hn?action=item&id=${item.id}`).catch(() => {});
     prefetchDiscussion(item.id);
   };
   const avatar = (
@@ -292,6 +291,11 @@ export function Story({
       className={`story ${detail ? "story-detail" : ""}`}
       // Feed cells: tapping the body (text-only Ask/Show HN has no link card)
       // opens the post. Buttons, links and the link card keep their own action.
+      onPointerDown={detail ? undefined : (event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest("a, .avatar, input, textarea, select")) return;
+        prefetch();
+      }}
       onClick={detail ? undefined : (event) => {
         const target = event.target as HTMLElement;
         if (event.defaultPrevented || target.closest("a,button,input,textarea,select,[contenteditable=true]")) return;

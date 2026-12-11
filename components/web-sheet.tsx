@@ -96,7 +96,7 @@ export function WebSheet({
     void api<FrameInfo>(`/api/frame?id=${state.id}`)
       .then(value => { if (active) setFrame(value); })
       .catch(reason => { if (active) setFrame({ error: reason instanceof Error ? reason.message : "This page could not be checked." }); });
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${state.id}`)
+    void read<{ item?: Item }>(`/api/hn?action=item&id=${state.id}&brief=1`)
       .then(value => { if (active && value.item) setItem(value.item); })
       .catch(() => {});
     return () => { active = false; };

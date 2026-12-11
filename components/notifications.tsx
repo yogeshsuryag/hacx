@@ -41,7 +41,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     const parents = items.map(item => item.parent).filter((id): id is number => id !== undefined);
     let current = true;
     void loadNotificationContexts(parents, new Set(Object.keys(contexts).map(Number)), contextRequests.current,
-      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}`)).item,
+      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}&brief=1`)).item,
       (id, item) => { if (current && owner.current === user?.id) setContexts(previous => ({ ...previous, [id]: item })); });
     return () => { current = false; };
   }, [items]);
@@ -95,7 +95,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     <>
       <header className="notification-header">
         <h1 className="notification-title">Notifications</h1>
-        <button className="notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}>
+        <button className="notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}>
           <Settings size={21} />
         </button>
       </header>
@@ -103,7 +103,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
         <section className="x-notifications-empty" aria-labelledby="notifications-empty-title">
           <h1 id="notifications-empty-title">Nothing to see here — yet</h1>
           <p>When there’s activity, it’ll show up here.</p>
-          <button className="primary notification-signin" onClick={login}>Sign in with Hacker News</button>
+          <button className="primary notification-signin" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={login}>Sign in with Hacker News</button>
         </section>
       ) : (
         <>

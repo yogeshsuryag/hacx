@@ -195,6 +195,7 @@ export function HomeFeed({
       <button
         className="icon-button"
         aria-label="Feed preferences"
+        onPointerDown={() => { void import("@/components/settings"); }}
         onClick={() => nav({ screen: "settings" })}
       >
         <SlidersHorizontal size={19} />

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type P
 import { Globe } from "lucide-react";
 import { type Item, domain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
-import { shouldOpenInApp } from "@/lib/external-link";
+import { shouldOpenInApp, inAppBrowserContext } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
 import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
@@ -44,6 +44,8 @@ export function SourcePreview({ item }: { item: Item }) {
   // A long press must reach the browser's context menu / new-tab gesture.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
   const onPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    if (article) void import("@/components/reader");
+    else if (prefs.openLinksInHacx && inAppBrowserContext()) void import("@/components/web-sheet");
     press.current.long = false;
     press.current.x = event.clientX;
     press.current.y = event.clientY;

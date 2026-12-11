@@ -4,6 +4,7 @@ import { Search, X, RefreshCw, WifiOff } from "lucide-react";
 import { Style, Avatar as DiceBearAvatar } from "@dicebear/core";
 import marbles from "@dicebear/styles/marbles.json" with { type: "json" };
 import { plain, safeUrl } from "@/lib/hn";
+import { prefetchProfile } from "@/lib/client";
 import { useAvatarVersion } from "@/lib/hacx-users";
 import { mediaUrl } from "@/lib/profile-media";
 
@@ -52,6 +53,7 @@ export const Avatar = memo(function Avatar({
       className="avatar"
       style={{ width: size, height: size }}
       onClick={onClick}
+      onPointerDown={onClick ? () => prefetchProfile(name) : undefined}
       aria-label={onClick ? `View ${name}'s profile` : undefined}
     >
       {photo && !photoFailed

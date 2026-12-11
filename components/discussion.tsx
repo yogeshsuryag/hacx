@@ -10,12 +10,14 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
-import { FeedResponse, cached, read, displayedItem } from "@/lib/client";
+import { FeedResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
 import { Story, Comment, Poll, rememberedStory } from "@/components/stories";
-import { Compose } from "@/components/dialogs";
+import dynamic from "next/dynamic";
+
+const Compose = dynamic(() => import("@/components/dialogs").then((m) => m.Compose));
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
 
@@ -69,31 +71,32 @@ export function Discussion({
   useEffect(() => {
     let active = true;
     setError("");
-    if (!cached(`/api/hn?action=thread&id=${id}`)) setLoading(true);
-    read<ThreadTree>(
-      `/api/hn?action=thread&id=${id}`,
-      attempt > 0,
-    )
+    const threadUrl = `/api/hn?action=thread&id=${id}`;
+    if (!cached(threadUrl)) setLoading(true);
+    if (seed?.by) prefetchProfile(seed.by);
+    const relatedFrom = (title?: string) => {
+      const words = plain(title || "")
+        .replace(/^(Show|Ask) HN:\s*/, "")
+        .split(" ")
+        .filter((w) => w.length > 3)
+        .slice(0, 4)
+        .join(" ");
+      if (!words) return;
+      void read<FeedResponse>(`/api/hn?action=search&q=${encodeURIComponent(words)}`)
+        .then((r) => {
+          if (active) setRelated(r.items.filter((i) => i.id !== id).slice(0, 4));
+        })
+        .catch(() => {});
+    };
+    const knownTitle = seed?.title || cached<ThreadTree>(threadUrl)?.item.title;
+    if (knownTitle) relatedFrom(knownTitle);
+    read<ThreadTree>(threadUrl, attempt > 0)
       .then((d) => {
         if (!active) return;
         setData(previous => previous ? { item: d.item, thread: d, comments: mergeRetainedItems(previous.comments, d.children.map(child => child.item)) } : { item: d.item, thread: d, comments: d.children.map(child => child.item) });
         setRequested(previous => [...new Set([...previous, ...d.children.map(child => child.item.id)])]);
         markRead(d.item);
-        const words = plain(d.item.title || "")
-          .replace(/^(Show|Ask) HN:\s*/, "")
-          .split(" ")
-          .filter((w) => w.length > 3)
-          .slice(0, 4)
-          .join(" ");
-        if (words)
-          void read<FeedResponse>(
-            `/api/hn?action=search&q=${encodeURIComponent(words)}`,
-          )
-            .then((r) => {
-              if (active)
-                setRelated(r.items.filter((i) => i.id !== id).slice(0, 4));
-            })
-            .catch(() => {});
+        if (!knownTitle) relatedFrom(d.item.title);
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -306,7 +309,7 @@ export function Discussion({
         <div className="detail-reply-inline" ref={inlineHostRef}><Compose config={{ item }} close={() => setInlineReply(false)} inline /></div>
       ) : (
         <div className="detail-reply-dock">
-          <button ref={pillRef} className="reply-prompt" aria-label="Post your reply" onClick={() => user ? setInlineReply(true) : compose(item)}>
+          <button ref={pillRef} className="reply-prompt" aria-label="Post your reply" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={() => user ? setInlineReply(true) : compose(item)}>
             <Avatar name={user?.id || "you"} size={32} />
             <span className="reply-prompt-text">Post your reply</span>
             <span className="reply-prompt-icons" aria-hidden="true"><ImageIcon size={19} /><Smile size={19} /></span>

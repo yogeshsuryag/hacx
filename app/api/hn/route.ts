@@ -48,11 +48,17 @@ async function read(req: Request) {
           { error: "This post was not found." },
           { status: 404 },
         );
-      result = {
-        item,
-        comments: await commentsById((item.kids || []).slice(0, 30)),
-        loaded: Math.min(30, item.kids?.length || 0),
-      };
+      // Reader, notifications and the in-app browser only need the story.
+      // Skipping the 30-comment follow-up removes a second upstream wave.
+      if (p.get("brief") === "1") {
+        result = { item };
+      } else {
+        result = {
+          item,
+          comments: await commentsById((item.kids || []).slice(0, 30)),
+          loaded: Math.min(30, item.kids?.length || 0),
+        };
+      }
     } else if (action === "children") {
       const ids = (p.get("ids") || "")
         .split(",")
