@@ -4,7 +4,7 @@ function organization() {
   return {
     "@type": "Organization",
     "@id": `${SITE_ORIGIN}/#organization`,
-    "name": "HacX",
+    "name": "hacx",
     "alternateName": ["Hacx", "hacx.tech"],
     "url": `${SITE_ORIGIN}/`,
     "logo": `${SITE_ORIGIN}/icons/icon-512.png`,
@@ -17,8 +17,8 @@ function softwareApplication() {
   return {
     "@type": ["SoftwareApplication", "WebApplication"],
     "@id": `${SITE_ORIGIN}/#app`,
-    "name": "HacX",
-    "alternateName": ["Hacx", "HacX: A Better Tech Twitter"],
+    "name": "hacx",
+    "alternateName": ["Hacx", "hacx: A Better Tech Twitter"],
     "url": `${SITE_ORIGIN}/`,
     "applicationCategory": "NewsApplication",
     "operatingSystem": "Web, iOS, Android",
@@ -40,12 +40,12 @@ export function softwareJsonLd(opts?: { aboutPage?: boolean }) {
       "@type": "AboutPage",
       "@id": `${SITE_ORIGIN}/about#webpage`,
       "url": `${SITE_ORIGIN}/about`,
-      "name": "What is HacX?",
+      "name": "What is hacx?",
       "about": { "@id": `${SITE_ORIGIN}/#app` },
       "isPartOf": {
         "@type": "WebSite",
         "@id": `${SITE_ORIGIN}/#website`,
-        "name": "HacX",
+        "name": "hacx",
         "url": `${SITE_ORIGIN}/`,
       },
     });

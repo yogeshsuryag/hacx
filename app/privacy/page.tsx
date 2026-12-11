@@ -4,8 +4,8 @@ import { pageMeta } from "@/lib/site";
 
 const meta = pageMeta(
   "/privacy",
-  "Privacy — HacX",
-  "How HacX works with your data and Hacker News sign-in.",
+  "Privacy — hacx",
+  "How hacx works with your data and Hacker News sign-in.",
 );
 
 export default function PrivacyPage() {
@@ -13,9 +13,9 @@ export default function PrivacyPage() {
     <>
       <SiteHead {...meta} />
       <MarketingPage title="Privacy">
-        <p>You can read the HacX feed without an account. Preferences and bookmarks you save in the browser stay on your device, and bookmarks sync when you sign in.</p>
-        <p>If you sign in, you use your existing Hacker News account to vote and reply. HacX sends your login to Hacker News and keeps a session so you can vote and reply.</p>
-        <p>If you submit a bug report or feedback inside the app, HacX saves your message, optional reply contact, signed-in Hacker News username (when signed in), and any page details you choose to attach, and may file an issue on the project&apos;s public GitHub issue tracker.</p>
+        <p>You can read the hacx feed without an account. Preferences and bookmarks you save in the browser stay on your device, and bookmarks sync when you sign in.</p>
+        <p>If you sign in, you use your existing Hacker News account to vote and reply. hacx sends your login to Hacker News and keeps a session so you can vote and reply.</p>
+        <p>If you submit a bug report or feedback inside the app, hacx saves your message, optional reply contact, signed-in Hacker News username (when signed in), and any page details you choose to attach, and may file an issue on the project&apos;s public GitHub issue tracker.</p>
         <p>See also the official Hacker News site at <a href="https://news.ycombinator.com/">news.ycombinator.com</a>.</p>
       </MarketingPage>
     </>

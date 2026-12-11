@@ -14,7 +14,7 @@ test("parseFeedbackBody validates and sanitizes valid reports", () => {
     message: "  Reply button overlaps bottom bar on mobile \r\n ",
     contact: " @yogesh ",
     screen: "https://hacx.tech/?post=42#top",
-    diagnostics: { standalone: true, theme: "dark\n", viewport: "393x852", userAgent: "TestUA/1.0" },
+    diagnostics: { standalone: true, theme: "dark\n", viewport: "393x852", userAgent: "TestUA/1.0", version: "0.1.0\n" },
   });
   assert.deepEqual(parsed, {
     honeypot: false,
@@ -22,7 +22,7 @@ test("parseFeedbackBody validates and sanitizes valid reports", () => {
     message: "Reply button overlaps bottom bar on mobile",
     contact: "@yogesh",
     screen: "/?post=42",
-    diagnostics: { standalone: true, theme: "dark", viewport: "393x852", userAgent: "TestUA/1.0" },
+    diagnostics: { standalone: true, theme: "dark", viewport: "393x852", userAgent: "TestUA/1.0", version: "0.1.0" },
   });
 });
 

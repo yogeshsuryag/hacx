@@ -1,4 +1,5 @@
 "use client";
+import { APP_VERSION_LABEL } from "@/lib/site";
 
 export const START_SEEN_KEY = "hacx-start-seen";
 
@@ -8,6 +9,7 @@ export function StartScreen({ installable, onInstall, onSignIn, onContinue }: { 
       <div className="start-hero">
         <p className="start-wordmark" role="heading" aria-level={2}>hacx</p>
         <p className="start-brand">A Better Tech Twitter</p>
+        <p className="start-version">{APP_VERSION_LABEL}</p>
       </div>
       <div className="start-dock">
         <div className="start-actions">

@@ -18,6 +18,7 @@ test('start screen shows the Hacx welcome and continues as a guest', async ({ pa
   await expect(start).toBeVisible();
   await expect(start.getByRole('heading', { name: 'hacx' })).toBeVisible();
   await expect(start.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
+  await expect(start.getByText('Public Beta · v0.1.0', { exact: true })).toBeVisible();
   const getApp = start.locator('.start-primary');
   await expect(getApp).toBeVisible();
   await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');

@@ -17,18 +17,18 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ page, r
 
   const llms = await request.get('/llms.txt');
   expect(llms.ok()).toBeTruthy();
-  expect(await llms.text()).toMatch(/^# HacX/m);
+  expect(await llms.text()).toMatch(/^# hacx/m);
 
   const html = await request.get('/').then(r => r.text());
   const head = html.slice(0, html.indexOf('</head>'));
-  expect(head).toContain('<title>HacX: A Better Tech Twitter (Hacker News in an X-style feed)</title>');
-  expect(head).toContain('HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed. Free, no ads, installs as an app.');
+  expect(head).toContain('<title>hacx: A Better Tech Twitter (Hacker News in an X-style feed)</title>');
+  expect(head).toContain('hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed. Free, no ads, installs as an app.');
   expect(head).toContain('href="https://hacx.tech/"');
   expect(head).toContain('content="https://hacx.tech/"');
   expect(head).toContain('https://hacx.tech/icons/og-1200x630.png');
   expect(head).not.toContain('workers.dev');
   expect(head).not.toMatch(/unofficial client|affiliated with/i);
-  expect(html).toContain('HacX is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.');
+  expect(html).toContain('hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.');
   expect(html).toContain('application/ld+json');
 
   for (const path of ['/about', '/faq', '/install', '/privacy', '/guidelines']) {
