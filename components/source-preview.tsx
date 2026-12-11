@@ -91,7 +91,7 @@ export function SourcePreview({ item }: { item: Item }) {
   if (article) {
     // X article card: no cover banner, just title, 2-line excerpt and site.
     return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
-      <span className="x-card-body">
+      <span key="body" className="x-card-body">
         <strong className="x-card-title">{title}</strong>
         {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
         <span className="x-card-site">{site}</span>
@@ -99,8 +99,8 @@ export function SourcePreview({ item }: { item: Item }) {
     </a>;
   }
   return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}`} data-kind={article ? "article" : "link"} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
-    {img("x-card-thumb") || <span className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
-    <span className="x-card-body">
+    {img("x-card-thumb") || <span key="thumb" className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
+    <span key="body" className="x-card-body">
       <strong className="x-card-title">{title}</strong>
       {title !== site && <span className="x-card-site">{site}</span>}
     </span>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { bindTouchGesture } from "../lib/touch-gesture.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
   start: { x: startX, y: startY, time: 0 },
@@ -148,4 +149,70 @@ test("scroll chrome uses direction hysteresis and stays visible at top", () => {
   assert.equal(updateScrollChrome(true, 32, 25), true);
   assert.equal(updateScrollChrome(true, 32, 20), false);
   assert.equal(updateScrollChrome(true, 20, 0), false);
+});
+
+test("bindTouchGesture still delivers move and end events if the touched element detaches mid-swipe", () => {
+  const windowTarget = new EventTarget();
+  const childTarget = new EventTarget();
+  const seen: string[] = [];
+  let connected = true;
+
+  const dispatchTouch = (type: string, x: number, touchesCount = 1) => {
+    const touch = { identifier: 7, clientX: x, clientY: 180 };
+    const makeEvent = () => {
+      const event = new Event(type, { bubbles: true }) as Event & {
+        touches: typeof touch[];
+        changedTouches: typeof touch[];
+      };
+      event.touches = touchesCount ? [touch] : [];
+      event.changedTouches = [touch];
+      return event;
+    };
+    const childEvent = makeEvent();
+    Object.defineProperty(childEvent, "target", { value: childTarget });
+    childTarget.dispatchEvent(childEvent);
+    if (connected) {
+      const bubbleEvent = makeEvent();
+      Object.defineProperty(bubbleEvent, "target", { value: childTarget });
+      windowTarget.dispatchEvent(bubbleEvent);
+    }
+  };
+
+  const unbind = bindTouchGesture(windowTarget, {
+    down: (p) => seen.push(`down:${p.clientX}`),
+    move: (p) => seen.push(`move:${p.clientX}`),
+    up: (p) => seen.push(`up:${p.clientX}`),
+  });
+
+  // Start while connected (childEvent hits childTarget? wait: down only listens on start/windowTarget).
+  const startEvent = new Event("touchstart", { bubbles: true }) as Event & {
+    touches: { identifier: number; clientX: number; clientY: number }[];
+    changedTouches: { identifier: number; clientX: number; clientY: number }[];
+    target: EventTarget;
+  };
+  startEvent.touches = [{ identifier: 7, clientX: 300, clientY: 180 }];
+  startEvent.changedTouches = [{ identifier: 7, clientX: 300, clientY: 180 }];
+  Object.defineProperty(startEvent, "target", { value: childTarget });
+  windowTarget.dispatchEvent(startEvent);
+
+  // Move while connected (fires on both child and window in our harness; must NOT double-deliver).
+  const sharedMove = new Event("touchmove", { bubbles: true }) as Event & {
+    touches: { identifier: number; clientX: number; clientY: number }[];
+    changedTouches: { identifier: number; clientX: number; clientY: number }[];
+  };
+  sharedMove.touches = [{ identifier: 7, clientX: 200, clientY: 180 }];
+  sharedMove.changedTouches = [{ identifier: 7, clientX: 200, clientY: 180 }];
+  Object.defineProperty(sharedMove, "target", { value: childTarget });
+  childTarget.dispatchEvent(sharedMove);
+  windowTarget.dispatchEvent(sharedMove);
+
+  // Simulate DOM unmount mid-swipe: events fire ONLY on childTarget and never reach windowTarget.
+  connected = false;
+  dispatchTouch("touchmove", 80, 1);
+  dispatchTouch("touchend", 80, 0);
+  // After touchend cleans up the target listeners, stray moves on childTarget are ignored.
+  dispatchTouch("touchmove", 40, 1);
+
+  assert.deepEqual(seen, ["down:300", "move:200", "move:80", "up:80"]);
+  unbind();
 });
