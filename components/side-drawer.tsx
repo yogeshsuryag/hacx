@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Info, LogIn, LogOut, Moon, Settings, Sun, UserRound, X } from "lucide-react";
+import { Bookmark, Info, LogIn, LogOut, MessageSquare, Moon, Settings, Sun, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/common";
 import type { View, Preferences } from "@/lib/client";
 import { shouldCloseDrawer } from "@/lib/gestures";
@@ -13,11 +13,12 @@ type Props = {
   nav: (view: View) => void;
   login: () => void;
   logout: () => void;
+  feedback: () => void;
   update: (prefs: Partial<Preferences>) => void;
   returnFocus: React.RefObject<HTMLButtonElement | null>;
 };
 
-export function SideDrawer({ open, user, prefs, close, nav, login, logout, update, returnFocus }: Props) {
+export function SideDrawer({ open, user, prefs, close, nav, login, logout, feedback, update, returnFocus }: Props) {
   const panel = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
@@ -90,6 +91,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
+    const focusTarget = returnFocus.current;
     panel.current?.querySelector<HTMLElement>("nav button")?.focus();
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); close(); }
@@ -101,7 +103,10 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", keydown);
-    return () => { document.removeEventListener("keydown", keydown); if (previous) returnFocus.current?.focus(); };
+    return () => {
+      document.removeEventListener("keydown", keydown);
+      if (previous && !document.querySelector("dialog[open]")) focusTarget?.focus();
+    };
   }, [open, mounted, close, returnFocus]);
   if (!mounted) return null;
   const go = (view: View) => { close(); nav(view); };
@@ -116,6 +121,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, updat
         <button onClick={() => go({ screen: "bookmarks" })}><Bookmark />Bookmarks</button>
         <button onPointerDown={() => { void import("@/components/settings"); }} onClick={() => go({ screen: "settings" })}><Settings />Settings</button>
         <button onPointerDown={() => { void import("@/components/settings"); }} onClick={() => go({ screen: "about" })}><Info />About</button>
+        <button onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={() => { close(); feedback(); }}><MessageSquare />Feedback</button>
       </nav>
       <div className="drawer-bottom">
         <button className="drawer-theme" aria-label={`Switch to ${theme ? "light" : "dark"} theme`} onClick={() => update({ theme: theme ? "light" : "dark" })}>{theme ? <Sun /> : <Moon />}</button>

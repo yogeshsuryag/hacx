@@ -26,6 +26,7 @@ import {
   Settings,
   Info,
   LogOut,
+  MessageSquare,
   PenLine,
 } from "lucide-react";
 import { type Item, plain, safeUrl } from "@/lib/hn";
@@ -86,6 +87,7 @@ const About = dynamic(() => import("@/components/settings").then((m) => m.About)
 });
 const Login = dynamic(() => import("@/components/dialogs").then((m) => m.Login));
 const Compose = dynamic(() => import("@/components/dialogs").then((m) => m.Compose));
+const FeedbackDialog = dynamic(() => import("@/components/feedback-dialog").then((m) => m.FeedbackDialog));
 const ShortcutsDialog = dynamic(() => import("@/components/shortcuts-dialog").then((m) => m.ShortcutsDialog));
 
 const SECONDARY_CHUNKS = [
@@ -95,6 +97,7 @@ const SECONDARY_CHUNKS = [
   () => import("@/components/settings"),
   () => import("@/components/profile-editor"),
   () => import("@/components/shortcuts-dialog"),
+  () => import("@/components/feedback-dialog"),
 ];
 
 function warmScreen(screen: string) {
@@ -147,6 +150,7 @@ export default function Hacx({
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
     [login, setLogin] = useState(false),
+    [feedbackOpen, setFeedbackOpen] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
     [toast, setToast] = useState<{ message: string; id: number; action?: { label: string; undo: () => void } } | null>(null),
@@ -1551,6 +1555,11 @@ export default function Hacx({
   }, []);
   // r21: popovers and dialogs animate out instead of vanishing.
   useEffect(() => installExitGhosts(), []);
+  const openFeedback = useCallback(() => {
+    void import("@/components/feedback-dialog");
+    setMoreOpen(false);
+    setFeedbackOpen(true);
+  }, []);
   const ctx: AppContext = {
     publication,
     publicationParent,
@@ -1566,6 +1575,7 @@ export default function Hacx({
     nav,
     goBack,
     openWeb,
+    openFeedback,
     notice,
     login: () => { void import("@/components/dialogs"); setLogin(true); },
     bookmark,
@@ -1674,6 +1684,7 @@ export default function Hacx({
             {moreOpen && <div className="popover more-menu" role="menu">
               <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
               <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={openFeedback}><MessageSquare size={16} />Feedback</button>
             </div>}
           </nav>
           <button
@@ -1814,7 +1825,7 @@ export default function Hacx({
           );
         })}
       </nav>
-      <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
+      <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} feedback={openFeedback} update={update} returnFocus={drawerTrigger} />
       <button
         className={`mobile-compose ${view.screen !== "home" ? "fab-hidden" : ""} ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
@@ -1856,6 +1867,7 @@ export default function Hacx({
         />
       )}
       {shortcuts && <ShortcutsDialog close={() => setShortcuts(false)} />}
+      {feedbackOpen && <FeedbackDialog close={() => setFeedbackOpen(false)} />}
       <Install onCompose={openComposer} hasDraft={!!composer} username={user?.id || "guest"} />
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />

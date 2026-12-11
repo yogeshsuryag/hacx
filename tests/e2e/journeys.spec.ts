@@ -1297,3 +1297,61 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await expectEveryMeta('#ffffff');
   expect(await navBg()).toBe('rgba(255, 255, 255, 0.96)');
 });
+
+test('feedback modal opens from mobile drawer and desktop More menu and submits report', async ({ page }) => {
+  const capturedBodies: Array<Record<string, unknown>> = [];
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    capturedBodies.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        id: 'fb-test-1',
+        issueNumber: 42,
+        issueUrl: 'https://github.com/yogeshsuryag/hacx/issues/42',
+        saved: true,
+      }),
+    });
+  });
+
+  // Mobile left drawer entry
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Account menu' });
+  await expect(drawer.getByRole('button', { name: 'Feedback' })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Feedback' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Send feedback' });
+  await expect(dialog).toBeVisible();
+  const githubFallback = dialog.getByRole('link', { name: /Open on GitHub/ });
+  await expect(githubFallback).toHaveAttribute('target', '_blank');
+  await expect(githubFallback).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await dialog.getByRole('button', { name: 'Idea', exact: true }).click();
+  await dialog.getByRole('textbox', { name: /Details/ }).fill('Mobile drawer feedback test works smoothly.');
+  await dialog.getByRole('button', { name: 'Send feedback', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Feedback sent — opened issue #42')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Desktop More menu & Right Rail footer entries
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'More', exact: true }).click();
+  const moreMenu = page.getByRole('menu');
+  await expect(moreMenu.getByRole('menuitem', { name: 'Feedback' })).toBeVisible();
+  await moreMenu.getByRole('menuitem', { name: 'Feedback' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator('.rail-footer').getByRole('button', { name: 'Feedback', exact: true }).click();
+  await expect(dialog).toBeVisible();
+
+  expect(capturedBodies).toHaveLength(1);
+  expect(capturedBodies[0]).toMatchObject({
+    kind: 'idea',
+    message: 'Mobile drawer feedback test works smoothly.',
+  });
+});
