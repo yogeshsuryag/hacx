@@ -4,7 +4,7 @@ import {
   normalizeEmail, normalizeGithub, normalizeLinkedin, normalizePhone, normalizeProfileInput,
   normalizeWebsite, normalizeX, publicProfile, cleanText,
 } from "../lib/profile.ts";
-import { MEDIA_MAX_BYTES, coverCrop, isWebp, mediaUrl, validateMedia } from "../lib/profile-media.ts";
+import { MEDIA_MAX_BYTES, coverCrop, isWebp, mediaBytes, mediaOriginError, mediaUrl, validateMedia } from "../lib/profile-media.ts";
 
 test("X and GitHub accept handles and URLs and store the bare handle", () => {
   assert.equal(normalizeX("@abc_1"), "abc_1");
@@ -25,6 +25,7 @@ test("LinkedIn takes a slug, in/<slug> or a URL", () => {
   assert.equal(normalizeLinkedin("jane-doe"), "jane-doe");
   assert.equal(normalizeLinkedin("in/jane-doe"), "jane-doe");
   assert.equal(normalizeLinkedin("https://www.linkedin.com/in/jane-doe/"), "jane-doe");
+  assert.equal(normalizeLinkedin("https://www.linkedin.com/in/jane.doe/"), "jane.doe");
   assert.equal(normalizeLinkedin("in.linkedin.com/in/jane-doe"), "jane-doe");
   assert.throws(() => normalizeLinkedin("https://evil.com/in/jane"));
   assert.throws(() => normalizeLinkedin("https://linkedin.com/company/acme"));
@@ -90,4 +91,21 @@ test("coverCrop centre-crops to fill the target frame", () => {
   assert.deepEqual(coverCrop(500, 1000, 1500, 500), { sx: 0, sy: 416, sw: 500, sh: 167 });
   assert.deepEqual(coverCrop(400, 400, 400, 400), { sx: 0, sy: 0, sw: 400, sh: 400 });
   assert.equal(mediaUrl("a b", "banner", 5), "/api/profile/media?user=a%20b&kind=banner&v=5");
+});
+
+test("profile images accept a same-origin WebP upload and a body-less delete", () => {
+  assert.equal(mediaOriginError(null, "https://hacx.tech", "image/webp", false), "Please refresh Hacx and try again.");
+  assert.equal(mediaOriginError("https://evil.example", "https://hacx.tech", "image/webp", false), "Please refresh Hacx and try again.");
+  assert.equal(mediaOriginError("https://hacx.tech", "https://hacx.tech", "application/json", false), "Images must be WebP.");
+  assert.equal(mediaOriginError("https://hacx.tech", "https://hacx.tech", "image/webp", false), null);
+  assert.equal(mediaOriginError("https://hacx.tech", "https://hacx.tech", null, true), null);
+});
+
+test("stored profile images round-trip from array buffers, views and base64", () => {
+  const webp = new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8 "), 1, 2, 3, 4]);
+  assert.deepEqual(mediaBytes(webp.buffer.slice(webp.byteOffset, webp.byteOffset + webp.byteLength)), webp);
+  assert.deepEqual(mediaBytes(webp), webp);
+  assert.deepEqual(mediaBytes([...webp]), webp);
+  assert.deepEqual(mediaBytes(Buffer.from(webp).toString("base64")), webp);
+  assert.throws(() => mediaBytes(null), /image/);
 });

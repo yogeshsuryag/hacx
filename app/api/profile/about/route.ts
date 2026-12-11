@@ -1,11 +1,14 @@
 import { apiError, discardUnreadBody, hnFetch, readBody, requireOrigin, session } from "@/lib/account";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { forgetUpstream } from "@/lib/hn";
-import { buildXuserBody, cleanAbout, parseXuserForm } from "@/lib/hn-profile-form";
+import { buildXuserBody, cleanAbout, parseXuserForm, profileWriteResult } from "@/lib/hn-profile-form";
 
 async function loadForm(username: string, cookie: string) {
   const page = await hnFetch(`/user?id=${encodeURIComponent(username)}`, cookie);
-  if (page.status !== 200) throw new Error("Hacker News could not load your profile. Try again shortly.");
+  if (page.status !== 200) {
+    await page.body?.cancel().catch(() => {});
+    throw new Error("Hacker News could not load your profile. Try again shortly.");
+  }
   const html = await page.text();
   if (!html.includes("logout?")) throw new Error("SESSION");
   return parseXuserForm(html);
@@ -37,8 +40,12 @@ export async function POST(req: Request) {
     const about = cleanAbout((await readBody(req, 12000)).about);
     const { fields } = await loadForm(s.username, s.hn_cookie);
     const r = await hnFetch("/xuser", s.hn_cookie, buildXuserBody(fields, about));
-    if (r.status >= 400 || (r.status === 200 && !r.headers.get("location") && /<form[^>]*action=["']?login/i.test(await r.text())))
-      throw new Error("Hacker News did not accept the change. Your bio was not saved.");
+    const location = r.headers.get("location");
+    const body = r.status === 200 ? await r.text() : "";
+    if (r.status !== 200) await r.body?.cancel().catch(() => {});
+    const result = profileWriteResult(r.status, location, body, s.username);
+    if (result === "session") throw new Error("SESSION");
+    if (result !== "ok") throw new Error("Hacker News did not accept the change. Your bio was not saved.");
     forgetUpstream(`https://hacker-news.firebaseio.com/v0/user/${s.username}.json`);
     return Response.json({ ok: true, about }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

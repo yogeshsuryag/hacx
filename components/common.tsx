@@ -293,7 +293,7 @@ export function Dialog({
     syncViewport();
     viewport?.addEventListener("resize", syncViewport);
     viewport?.addEventListener("scroll", syncViewport);
-    el?.querySelector<HTMLElement>('input:not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly]),select:not([disabled]),form button:not([type="button"]):not([disabled])')?.focus({ preventScroll: true });
+    el?.querySelector<HTMLElement>('input:not([type="hidden"]):not([type="file"]):not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly]),select:not([disabled]),form button:not([type="button"]):not([disabled])')?.focus({ preventScroll: true });
     if (openDialogs++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {

@@ -53,6 +53,24 @@ export function buildXuserBody(fields: FormField[], about: string): URLSearchPar
   return body;
 }
 
+/**
+ * Result of POST /xuser with redirects left unfollowed.
+ * A save comes back to your own user page. A login redirect is an expired session.
+ */
+export function profileWriteResult(status: number, location: string | null, body: string, username: string): "ok" | "session" | "rejected" {
+  if (status < 200 || status >= 400) return "rejected";
+  let dest: URL | null = null;
+  if (location) {
+    try { dest = new URL(location, "https://news.ycombinator.com/"); } catch { return "rejected"; }
+    if (dest.origin !== "https://news.ycombinator.com" || dest.username || dest.password) return "rejected";
+    if (dest.pathname === "/login") return "session";
+  }
+  if (status >= 300) {
+    return dest?.pathname === "/user" && dest.searchParams.get("id") === username ? "ok" : "rejected";
+  }
+  return body.includes("logout?") ? "ok" : "session";
+}
+
 export const ABOUT_MAX = 5000;
 export function cleanAbout(value: unknown): string {
   if (typeof value !== "string") throw new Error("Bio must be text.");

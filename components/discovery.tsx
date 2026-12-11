@@ -4,7 +4,7 @@ import { HacxName } from "@/components/hacx-name";
 import { ProfileEditor } from "@/components/profile-editor";
 import { ProfileLinks } from "@/components/profile-links";
 import { mediaUrl } from "@/lib/profile-media";
-import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
+import { type PublicProfile } from "@/lib/profile";
 import { markHacxUser } from "@/lib/hacx-users";
 import React, { useState, useEffect, useRef } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
@@ -517,7 +517,13 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [profileScrolled, setProfileScrolled] = useState(false),
     [profileMenu, setProfileMenu] = useState(false),
     [custom, setCustom] = useState<PublicProfile | null>(null),
+    [customFor, setCustomFor] = useState(name),
     [editing, setEditing] = useState(false);
+  if (customFor !== name) {
+    setCustomFor(name);
+    setCustom(null);
+    setEditing(false);
+  }
   const profileTabs = useRef<HTMLDivElement>(null);
   // The strip mounts only after the profile request resolves, so its first
   // render is not the one the layout effect saw. Re-measure when it appears.
@@ -631,7 +637,6 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     own = user?.id === name;
   useEffect(() => {
     let active = true;
-    setCustom(null);
     void api<{ profile: PublicProfile }>(`/api/profile?user=${encodeURIComponent(name)}`, undefined, own)
       .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name, d.profile.avatar_v); } })
       .catch(() => {});
@@ -642,7 +647,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   const newCount = tab === "hacx" ? pendingSocial.length : pendingItems.filter(item => tab === "replies" ? item.type === "comment" : item.type !== "comment").length;
   return (
     <>
-      {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={(next, about) => { setCustom(next); if (about !== undefined) { invalidatePublicReads(); setData((d) => d && { ...d, user: { ...d.user, about: aboutToHtml(about) } }); } }} />}
+      {editing && custom && <ProfileEditor username={name} initial={custom} close={() => setEditing(false)} saved={(next, about) => { setCustom(next); if (about !== undefined) { invalidatePublicReads(); setData((d) => d && { ...d, user: { ...d.user, about: aboutToHtml(about) } }); } }} />}
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
           <ArrowLeft size={21} />
@@ -673,7 +678,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
             <div className="profile-info">
               <div className="profile-top">
                 {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
-                {own ? <button className="outline" onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+                {own ? <button className="outline" disabled={!custom} onClick={() => { if (custom) setEditing(true); }}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
               </div>
               <h2>{custom?.display_name || name}</h2>
               <p className="muted profile-handle">

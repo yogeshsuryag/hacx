@@ -76,7 +76,7 @@ export function normalizeLinkedin(value: unknown): string {
   }
   const m = v.match(/^\/?in\/([^/?#]+)\/?$/i);
   const slug = m ? m[1] : v;
-  if (!/^[A-Za-z0-9_-]{3,100}$/.test(slug)) throw new Error("LinkedIn profile is not valid. Use linkedin.com/in/your-name.");
+  if (slug.includes("..") || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,98}[A-Za-z0-9]$/.test(slug)) throw new Error("LinkedIn profile is not valid. Use linkedin.com/in/your-name.");
   return slug;
 }
 

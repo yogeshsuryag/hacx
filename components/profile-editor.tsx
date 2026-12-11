@@ -61,18 +61,23 @@ export function ProfileEditor({ username, initial, close, saved }: {
       // Write the bio through to Hacker News first. If HN refuses, nothing is saved here either.
       let newAbout: string | undefined;
       if (aboutOriginal !== null && cleanAbout(about) !== cleanAbout(aboutOriginal)) {
-        const w = await api<{ about: string }>("/api/profile/about", { about: cleanAbout(about) });
+        const next = cleanAbout(about);
+        const w = await api<{ about: string }>("/api/profile/about", { about: next });
         newAbout = w.about;
+        setAboutOriginal(next);
       }
       const d = await api<{ profile: PublicProfile }>("/api/profile", { profile });
       markHacxUser(username);
+      // Text is already stored. Show it even if a later image write fails.
+      saved({ ...d.profile }, newAbout);
       const v = { avatar_v: d.profile.avatar_v, banner_v: d.profile.banner_v };
       for (const [kind, pick] of [["avatar", avatar], ["banner", banner]] as const) {
         if (pick.blob) v[`${kind}_v`] = await sendMedia(kind, pick.blob);
         else if (pick.remove && v[`${kind}_v`]) v[`${kind}_v`] = await sendMedia(kind, null);
+        else continue;
+        markHacxUser(username, v.avatar_v);
+        saved({ ...d.profile, ...v });
       }
-      markHacxUser(username, v.avatar_v);
-      saved({ ...d.profile, ...v }, newAbout);
       close();
     } catch (err) {
       setError((err as Error).message);
@@ -105,7 +110,9 @@ export function ProfileEditor({ username, initial, close, saved }: {
             {shown("banner", banner) && <div className="profile-media-actions"><button type="button" onClick={() => setBanner({ remove: true })}>Remove banner</button></div>}
             <div className="profile-media-row">
               <label className="profile-media-avatar">
-                {shown("avatar", avatar) ? <img src={shown("avatar", avatar)} alt="Photo preview" /> : <Avatar name={username} size={54} user={false} />}
+                <span className="profile-media-avatar-frame">
+                  {shown("avatar", avatar) ? <img src={shown("avatar", avatar)} alt="Photo preview" /> : <Avatar name={username} size={56} user={false} />}
+                </span>
                 <span className="profile-media-edit" aria-hidden="true"><Pencil size={16} aria-hidden="true" /></span>
                 <input type="file" accept="image/*" aria-label="Edit photo" onChange={(e) => { void choose("avatar", e.target.files?.[0]); e.target.value = ""; }} />
               </label>
@@ -117,7 +124,7 @@ export function ProfileEditor({ username, initial, close, saved }: {
           </label>
           <label>Bio (your Hacker News about)
             <textarea value={about} maxLength={ABOUT_MAX} rows={4} disabled={aboutOriginal === null} onChange={(e) => setAbout(e.target.value)} placeholder={aboutError ? "" : aboutOriginal === null ? "Loading from Hacker News…" : "Tell people about yourself"} />
-            <span className="profile-editor-hint">{aboutError || "Saved to your Hacker News profile, so it shows there too."}</span>
+            <span className={aboutError ? "inline-error" : "profile-editor-hint"}>{aboutError || "Saved to your Hacker News profile, so it shows there too."}</span>
           </label>
           <label>X
             <input value={x} onChange={(e) => setX(e.target.value)} placeholder="@handle or x.com link" autoCapitalize="none" spellCheck={false} />

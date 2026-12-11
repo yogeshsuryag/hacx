@@ -1,6 +1,6 @@
-import { apiError, database, requireOrigin, session } from "@/lib/account";
+import { apiError, database, session } from "@/lib/account";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { MEDIA_MAX_BYTES, isMediaKind, validateMedia } from "@/lib/profile-media";
+import { MEDIA_MAX_BYTES, isMediaKind, isWebp, mediaBytes, mediaOriginError, validateMedia } from "@/lib/profile-media";
 
 const NAME = /^[\w-]{1,32}$/;
 
@@ -15,7 +15,8 @@ export async function GET(req: Request) {
       .bind(user, kind)
       .first<{ mime: string; data: ArrayBuffer | number[] }>();
     if (!row) return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
-    const bytes = row.data instanceof ArrayBuffer ? new Uint8Array(row.data) : Uint8Array.from(row.data);
+    const bytes = mediaBytes(row.data);
+    if (!isWebp(bytes)) return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
     return new Response(bytes, {
       headers: {
         "Content-Type": "image/webp",
@@ -35,7 +36,8 @@ export async function POST(req: Request) {
   try {
     const limited = await enforceRateLimit(req, "account");
     if (limited) return limited;
-    requireOrigin(req);
+    const originError = mediaOriginError(req.headers.get("origin"), new URL(req.url).origin, req.headers.get("content-type"), false);
+    if (originError) throw new Error(originError);
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to edit your profile."), 401);
     if (Number(req.headers.get("content-length") || 0) > MEDIA_MAX_BYTES) throw new Error("Image is too large (150 KB max).");
@@ -60,7 +62,8 @@ export async function DELETE(req: Request) {
   try {
     const limited = await enforceRateLimit(req, "account");
     if (limited) return limited;
-    requireOrigin(req);
+    const originError = mediaOriginError(req.headers.get("origin"), new URL(req.url).origin, req.headers.get("content-type"), true);
+    if (originError) throw new Error(originError);
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to edit your profile."), 401);
     const kind = new URL(req.url).searchParams.get("kind");

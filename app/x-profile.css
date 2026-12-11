@@ -87,14 +87,23 @@
 /* The editor's default banner reuses the profile banner; keep its X white over the login-content orange rule. */
 .login-content .profile-media-banner .x-profile-mark .slash,
 .login-content .profile-media-banner .x-profile-mark .backslash { fill: #fff; }
+.login-content .profile-media-banner,
+.login-content .profile-media-avatar { display: block; gap: 0; font-weight: 400; }
 .profile-media-banner { position: relative; height: 84px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
 .profile-media-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile-media-row { display: flex; align-items: center; gap: 12px; }
-.profile-media-avatar { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line); flex: none; background: var(--hover); }
-.profile-media-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.profile-media-banner > input[type="file"], .profile-media-avatar > input[type="file"] { display: none; }
-.profile-media-banner, .profile-media-avatar { cursor: pointer; }
-.profile-media-avatar { position: relative; overflow: visible; border: 0; background: transparent; }
+.profile-media-avatar { position: relative; width: 56px; height: 56px; flex: none; overflow: visible; border: 0; background: transparent; cursor: pointer; }
+.profile-media-avatar-frame { display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.profile-media-avatar-frame img,
+.profile-media-avatar-frame .avatar { width: 56px !important; height: 56px !important; border: 0; box-shadow: none; }
+.profile-media-banner,
+.profile-media-avatar { cursor: pointer; }
+/* Cover the control instead of display:none, so iOS opens the picker on tap. */
+.login-content .profile-media-banner > input[type="file"],
+.login-content .profile-media-avatar > input[type="file"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
+  border: 0; border-radius: 0; opacity: 0; cursor: pointer; font-size: 16px;
+}
 .profile-media-edit { position: absolute; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(15 20 25 / .75); color: #fff; pointer-events: none; }
 .profile-media-banner > .profile-media-edit { right: 8px; top: 8px; width: 36px; height: 36px; }
 .profile-media-avatar > .profile-media-edit { right: -4px; bottom: -4px; width: 26px; height: 26px; border: 2px solid var(--bg); }

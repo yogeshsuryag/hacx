@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aboutToHtml, buildXuserBody, cleanAbout, decodeEntities, parseXuserForm } from "../lib/hn-profile-form.ts";
+import { aboutToHtml, buildXuserBody, cleanAbout, decodeEntities, parseXuserForm, profileWriteResult } from "../lib/hn-profile-form.ts";
 
 const html = `<html><body><a href="logout?auth=x">logout</a>
 <form action="xuser" method="post"><input type="hidden" name="id" value="ada"><input type="hidden" name="hmac" value="abc123">
@@ -38,6 +38,17 @@ test("rebuilding the form body changes only about and keeps hmac and every other
 test("refuses a page without the xuser form, hmac, or id", () => {
   assert.throws(() => parseXuserForm("<html>login</html>"), /profile form/);
   assert.throws(() => parseXuserForm('<form action="xuser"><textarea name="about"></textarea></form>'), /changed/);
+});
+
+test("a profile save is accepted only when Hacker News sends you back to your page", () => {
+  assert.equal(profileWriteResult(302, "https://news.ycombinator.com/user?id=ada", "", "ada"), "ok");
+  assert.equal(profileWriteResult(303, "user?id=ada", "", "ada"), "ok");
+  assert.equal(profileWriteResult(200, null, "<a href='logout?'>logout</a>", "ada"), "ok");
+  assert.equal(profileWriteResult(302, "https://news.ycombinator.com/login", "", "ada"), "session");
+  assert.equal(profileWriteResult(200, null, "<form method='post'><input name='acct'></form>", "ada"), "session");
+  assert.equal(profileWriteResult(302, "https://news.ycombinator.com/user?id=other", "", "ada"), "rejected");
+  assert.equal(profileWriteResult(403, null, "", "ada"), "rejected");
+  assert.equal(profileWriteResult(302, "https://evil.example/user?id=ada", "", "ada"), "rejected");
 });
 
 test("about is cleaned and length limited, and previewed as escaped paragraphs", () => {
