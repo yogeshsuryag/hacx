@@ -103,9 +103,12 @@ export async function api<T>(
         }
       : {}),
   });
-  const data = (await r.json()) as T & { error?: string };
-  if (!r.ok)
-    throw new Error(data.error || "Something went wrong. Please try again.");
+  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) {
+    const err = new Error(data.error || "Something went wrong. Please try again.") as Error & { status?: number };
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
 

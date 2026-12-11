@@ -3,10 +3,8 @@ import { useState, useEffect, useLayoutEffect, useRef, type MouseEvent as ReactM
 import {
   ArrowLeft,
   ArrowUpRight,
-  Image as ImageIcon,
   MessageCircle,
   ChevronDown,
-  Smile,
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
@@ -312,7 +310,6 @@ export function Discussion({
           <button ref={pillRef} className="reply-prompt" aria-label="Post your reply" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={() => user ? setInlineReply(true) : compose(item)}>
             <Avatar name={user?.id || "you"} size={32} />
             <span className="reply-prompt-text">Post your reply</span>
-            <span className="reply-prompt-icons" aria-hidden="true"><ImageIcon size={19} /><Smile size={19} /></span>
           </button>
         </div>
       ))}

@@ -209,7 +209,10 @@ test('composer sheet is a single raised surface in dark mode', async ({ page }) 
   expect(surface).toBe('rgb(22, 24, 28)');
   expect(heading).toBe(surface);
   expect(toolbar).toBe(surface);
-  await expect(dialog.locator('.composer-tools > span').first()).toHaveCSS('color', 'rgb(231, 233, 234)');
+  await expect(dialog.locator('.composer-tools > button').first()).toHaveCSS('color', 'rgb(231, 233, 234)');
+  await expect(dialog.getByRole('button', { name: 'Link', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Text', exact: true })).toBeVisible();
+  await expect(dialog.locator('.composer-tools > span')).toHaveCount(0);
 });
 
 test('overflow sheet is a raised surface in dark mode', async ({ page }) => {

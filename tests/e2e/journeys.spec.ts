@@ -691,6 +691,49 @@ test('composer sheet opens, draft discard confirms, and authenticated post reach
   expect(ownPublication[0].input).toMatchObject({ action: 'submit', title: titleText, url: 'https://example.test/fixture-only' });
 });
 
+test('new post composer supports only Link and Text, normalizes bare links, and posts text stories', async ({ page }) => {
+  const textTitle = `Text post ${crypto.randomUUID()}`;
+  const linkTitle = `Bare link ${crypto.randomUUID()}`;
+  await authenticateFixture(page);
+  await openApp(page);
+
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create a post' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.composer-tools > button')).toHaveCount(2);
+  await expect(dialog.getByRole('button', { name: 'Link', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-pressed', 'false');
+
+  // Invalid link reports inline error without locking the composer behind "Check status".
+  await dialog.getByRole('textbox', { name: 'Post title' }).fill(linkTitle);
+  await dialog.getByRole('textbox', { name: 'Article URL' }).fill('not a valid link');
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('valid link');
+  await expect(dialog.getByRole('button', { name: 'Post', exact: true })).toBeVisible();
+
+  // Bare domain normalizes to https:// and submits cleanly.
+  await dialog.getByRole('textbox', { name: 'Article URL' }).fill('example.test/bare-link');
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Post confirmed on Hacker News')).toBeVisible();
+
+  // Switch to Text mode and submit a text post.
+  await page.getByRole('button', { name: 'Create post' }).first().click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('textbox', { name: 'Article URL' })).toHaveCount(0);
+  await dialog.getByRole('textbox', { name: 'Post title' }).fill(textTitle);
+  await dialog.getByRole('textbox', { name: 'Post text' }).fill('Hello from text mode');
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByRole('status').getByText('Post confirmed on Hacker News')).toBeVisible();
+
+  const fixtureState = await readFixtureState(page);
+  expect(fixtureState.publications.find((p: { input: { title?: string } }) => p.input.title === linkTitle)?.input)
+    .toMatchObject({ action: 'submit', title: linkTitle, url: 'https://example.test/bare-link', text: '' });
+  expect(fixtureState.publications.find((p: { input: { title?: string } }) => p.input.title === textTitle)?.input)
+    .toMatchObject({ action: 'submit', title: textTitle, url: '', text: 'Hello from text mode' });
+});
+
 test('authenticated reply submits to the fixture and notifications show fixture replies', async ({ page }) => {
   const replyText = `A private fixture reply ${crypto.randomUUID()}`;
   await authenticateFixture(page);

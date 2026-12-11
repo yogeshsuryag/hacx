@@ -102,6 +102,13 @@ function warmScreen(screen: string) {
   else if (screen === "settings" || screen === "about") void import("@/components/settings");
 }
 
+if (typeof window !== "undefined") {
+  const params = new URLSearchParams(window.location.search);
+  const initialViewParam = params.get("view");
+  if (initialViewParam === "reader" || params.has("article")) void import("@/components/reader");
+  else if (initialViewParam === "settings" || initialViewParam === "about") void import("@/components/settings");
+}
+
 // ROUND4 chrome thresholds: collapse only below a settled scroll position, after
 // 12px of downward travel; expand on 8px upward or as soon as we reach the top.
 function nextChromeState(hidden: boolean, previousY: number, y: number) {
