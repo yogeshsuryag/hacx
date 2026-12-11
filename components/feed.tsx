@@ -195,6 +195,7 @@ export function HomeFeed({
       <button
         className="icon-button"
         aria-label="Feed preferences"
+        onPointerDown={() => { void import("@/components/settings"); }}
         onClick={() => nav({ screen: "settings" })}
       >
         <SlidersHorizontal size={19} />
@@ -668,7 +669,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
 }
 
 export function RightRail({ onLogin }: { onLogin: () => void }) {
-  const { nav, user, prefs } = useApp();
+  const { nav, user, prefs, openFeedback } = useApp();
   const [q, setQ] = useState(""),
     [trending, setTrending] = useState<Item[]>([]);
   useEffect(() => {
@@ -765,6 +766,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
         <a href="/guidelines">Community guidelines</a>
         <a href="/faq">FAQ</a>
         <button onClick={() => nav({ screen: "settings" })}>Preferences</button>
+        <button onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={openFeedback}>Feedback</button>
         <span>© {new Date().getFullYear()} Hacx</span>
       </footer>
     </aside>

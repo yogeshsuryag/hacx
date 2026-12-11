@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { api, prefetchDiscussion, read } from "@/lib/client";
-import type { Item } from "@/lib/hn";
+import { domain, plain, type Item } from "@/lib/hn";
+import { rememberedStory } from "@/components/stories";
 import type { ArticleData } from "@/lib/link-preview";
 import { useApp } from "@/components/app-context";
 import { PostSheet } from "@/components/post-sheet";
@@ -43,15 +44,16 @@ export function ArticleView({
   onBack?: () => void;
   backLabel?: string;
 }) {
+  const known = rememberedStory(id);
   const [article, setArticle] = useState<Article>();
   const [error, setError] = useState("");
-  const [source, setSource] = useState("");
-  const [time, setTime] = useState<number>();
+  const [source, setSource] = useState(known?.url || "");
+  const [time, setTime] = useState<number | undefined>(known?.time);
   const callbacks = useRef({ onSource, onError });
   callbacks.current = { onSource, onError };
   useEffect(() => {
     let active = true;
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}`).then(value => {
+    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}&brief=1`).then(value => {
       if (active && value.item?.time) setTime(value.item.time);
       if (active && value.item?.url) {
         setSource(value.item.url);
@@ -79,18 +81,38 @@ export function ArticleView({
     {back}
     <div className="reader-error" role="alert"><p>{error}</p><a href={fallback || `https://news.ycombinator.com/item?id=${id}`} target="_blank" rel="noopener noreferrer">Open source link <ExternalLink size={15} /></a></div>
   </div>;
-  if (!article) return <div className="article-view article-loading" aria-label="Loading article">
-    {back}
-    <div className="article-skeleton" role="status">
-      <b className="x-sk-line x-sk-line-title" aria-hidden="true" />
-      <div className="x-sk-meta" aria-hidden="true"><b className="x-sk-name" /><b className="x-sk-time" /></div>
+  if (!article) {
+    const bodySkeleton = <>
       <b className="x-sk-line" aria-hidden="true" />
       <b className="x-sk-line" aria-hidden="true" />
       <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
       <b className="x-sk-line" aria-hidden="true" />
       <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
-    </div>
-  </div>;
+    </>;
+    if (!known?.title) return <div className="article-view article-loading" aria-label="Loading article">
+      {back}
+      <div className="article-skeleton" role="status">
+        <b className="x-sk-line x-sk-line-title" aria-hidden="true" />
+        <div className="x-sk-meta" aria-hidden="true"><b className="x-sk-name" /><b className="x-sk-time" /></div>
+        {bodySkeleton}
+      </div>
+    </div>;
+    const preview: Article = {
+      title: plain(known.title),
+      author: known.by || "",
+      content: "",
+      url: known.url || "",
+      site: domain(known.url) || "news.ycombinator.com",
+    };
+    return <div className="article-view article-loading" aria-label="Loading article">
+      {back && <div className="article-toprow">{back}</div>}
+      <article className="reader-article">
+        <h1>{preview.title}</h1>
+        <Byline article={preview} time={known.time} />
+        <div className="article-skeleton" role="status">{bodySkeleton}</div>
+      </article>
+    </div>;
+  }
   // No cover banner (t138u). X (x-article2): a floating round back arrow over a
   // top fade, then the title, the author row and the body.
   return <div className="article-view">
@@ -106,13 +128,13 @@ export function ArticleView({
 
 export function Reader({ id }: { id?: number }) {
   const { goBack } = useApp();
-  const [item, setItem] = useState<Item>();
   const valid = !!id && Number.isSafeInteger(id) && id > 0;
+  const [item, setItem] = useState<Item | undefined>(() => valid ? rememberedStory(id as number) : undefined);
   useEffect(() => {
     if (!valid) return;
     prefetchDiscussion(id);
     let active = true;
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
+    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}&brief=1`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
     return () => { active = false; };
   }, [id, valid]);
   if (!valid) {

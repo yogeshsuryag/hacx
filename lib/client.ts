@@ -103,9 +103,12 @@ export async function api<T>(
         }
       : {}),
   });
-  const data = (await r.json()) as T & { error?: string };
-  if (!r.ok)
-    throw new Error(data.error || "Something went wrong. Please try again.");
+  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) {
+    const err = new Error(data.error || "Something went wrong. Please try again.") as Error & { status?: number };
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
 
@@ -119,6 +122,12 @@ export function cached<T>(url: string): T | undefined {
 export function prefetchDiscussion(id: number) {
   if (!Number.isSafeInteger(id) || id < 1) return;
   void read(`/api/hn?action=thread&id=${id}`).catch(() => {});
+}
+
+/** Warm a profile so the shell can fill from cache the moment it opens. */
+export function prefetchProfile(name?: string) {
+  if (!name || !/^[\w-]{1,32}$/.test(name)) return;
+  void read(`/api/hn?action=user&name=${encodeURIComponent(name)}`).catch(() => {});
 }
 
 export async function read<T>(url: string, force = false): Promise<T> {

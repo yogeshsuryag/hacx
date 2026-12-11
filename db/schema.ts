@@ -131,3 +131,21 @@ export const profileMedia = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.username, table.kind] })],
 );
+
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    message: text("message").notNull(),
+    contact: text("contact").notNull().default(""),
+    username: text("username"),
+    screen: text("screen").notNull().default(""),
+    diagnosticsJson: text("diagnostics_json").notNull().default("{}"),
+    githubIssueNumber: integer("github_issue_number"),
+    githubIssueUrl: text("github_issue_url"),
+    githubError: text("github_error"),
+    created: integer("created").notNull(),
+  },
+  (table) => [index("feedback_created_idx").on(table.created)],
+);

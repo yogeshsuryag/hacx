@@ -54,6 +54,7 @@ export async function POST(req: Request) {
       candidates: indexedCandidates,
       item: id => getItem(id, true),
       page: (url, fields) => hnFetch(url, current.hn_cookie, fields),
+      confirmDelays: [500, 1000],
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error, error instanceof PublicationError ? error.status : error instanceof TypeError ? 400 : 503); }

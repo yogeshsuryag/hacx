@@ -147,7 +147,6 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   font-size: 17px;
   line-height: 24px;
 }
-.composer-switch { min-height: 40px; color: var(--orange); font-size: 14px; }
 .dialog.composer-dialog .composer-post {
   min-width: 66px;
   min-height: 38px;
@@ -173,16 +172,25 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   border-top: 1px solid var(--line);
   background: var(--composer-surface);
 }
-.composer-tools { display: flex; align-items: center; gap: 4px; }
-.composer-tools > span,
+.composer-tools { display: flex; align-items: center; gap: 8px; }
 .composer-tools > button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
 }
-.composer-tools > button { border: 1px solid var(--line); border-radius: 50%; }
+.composer-tools > button.is-active {
+  border-color: var(--orange);
+  background: rgba(239, 98, 45, 0.14);
+}
+.composer-tools > button:disabled { opacity: 0.5; }
 .composer-tools-tail { display: flex; align-items: center; gap: 12px; }
 .composer-counter {
   display: grid;

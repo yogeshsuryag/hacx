@@ -10,6 +10,7 @@ import {
   Monitor,
   Sparkles,
   Hash,
+  MessageSquare,
 } from "lucide-react";
 import { topics } from "@/lib/hn";
 import { Preferences } from "@/lib/client";
@@ -29,7 +30,7 @@ export function PreferencesScreen({
   install: () => void;
   active?: boolean;
 }) {
-  const { prefs, user, nav, goBack, saved, login, notice } = useApp();
+  const { prefs, user, nav, goBack, saved, login, notice, openFeedback } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -172,12 +173,29 @@ export function PreferencesScreen({
           <ArrowUpRight size={14} />
         </button>
       </section>
+      <section className="settings-section">
+        <div className="setting-title">
+          <MessageSquare size={20} />
+          <div>
+            <h2>Feedback</h2>
+            <p>Spot a bug or rough edge? Send a report directly from HacX.</p>
+          </div>
+        </div>
+        <button
+          className="outline"
+          onPointerDown={() => { void import("@/components/feedback-dialog"); }}
+          onClick={openFeedback}
+        >
+          <MessageSquare size={16} />
+          Send feedback
+        </button>
+      </section>
     </>
   );
 }
 
 export function About() {
-  const { goBack } = useApp();
+  const { goBack, openFeedback } = useApp();
   return (
     <>
       <header className="page-header">
@@ -229,6 +247,22 @@ export function About() {
             rel="noopener noreferrer"
           >
             HN API
+            <ArrowUpRight size={15} />
+          </a>
+          <button
+            type="button"
+            onPointerDown={() => { void import("@/components/feedback-dialog"); }}
+            onClick={openFeedback}
+          >
+            Send feedback
+            <MessageSquare size={15} />
+          </button>
+          <a
+            href="https://github.com/yogeshsuryag/hacx/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub Issues
             <ArrowUpRight size={15} />
           </a>
         </div>

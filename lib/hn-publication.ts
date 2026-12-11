@@ -74,6 +74,21 @@ async function confirm(owner: string, input: PublicationInput, receipt: Publicat
   return { status: "pending", error: "Publication is not confirmed yet. Your draft is saved; check again before posting a new attempt." };
 }
 
+function hnRejectionMessage(html: string): string {
+  if (html && !html.includes("logout?")) {
+    return "Your HN session expired. Sign in again before posting.";
+  }
+  const body = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const known = body.match(/(Unknown or expired link\.?|Sorry, you(?:'|&#x27;)re submitting too fast\.?|Please try again\.?|Titles cannot be longer than 80 characters\.?|That(?:'|&#x27;)s an invalid URL\.?|We(?:'|&#x27;)re sorry,[^.]*\.|Please provide [^.]*\.|You must [^.]*\.)/i);
+  if (known) return known[1].replace(/&#x27;/g, "'");
+  return "Hacker News did not accept this post. Check your title, link, and account status.";
+}
+
 export async function publish(owner: string, keyValue: unknown, value: unknown, check: boolean, deps: PublicationDependencies): Promise<PublicationResult> {
   const key = publicationKey(keyValue), input = normalizePublication(value);
   const now = deps.now || Date.now;
@@ -92,6 +107,10 @@ export async function publish(owner: string, keyValue: unknown, value: unknown, 
     const before = await deps.submitted(owner);
     receipt.baseline = before.reduce((highest, id) => Number.isSafeInteger(id) ? Math.max(highest, id) : highest, 0);
     const response = await deps.page(input.action === "reply" ? `/reply?id=${input.id}` : "/submit");
+    if (response.status >= 300 && response.status < 400 && /\/login\b/i.test(response.headers.get("location") || "")) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("Your HN session expired. Sign in again before posting.");
+    }
     if (response.status !== 200) { await response.body?.cancel().catch(() => {}); throw new Error("HN could not open the composer. Try again later."); }
     const html = await response.text();
     if (!html.includes("logout?")) throw new Error("Your HN session expired. Sign in again before posting.");
@@ -113,11 +132,28 @@ export async function publish(owner: string, keyValue: unknown, value: unknown, 
   else { fields.set("title", input.title); fields.set("url", input.url); fields.set("text", input.text); }
   receipt.sent = now(); receipt.status = "sending";
   await deps.store.update(key, owner, { status: "sending", baseline: receipt.baseline, sent: receipt.sent });
+  let postStatus = 0;
+  let postHtml = "";
   try {
     const response = await deps.page(form.action, fields);
-    receipt.destination = response.status >= 300 && response.status < 400 ? destination(response.headers.get("location")) : null;
-    await response.body?.cancel().catch(() => {});
+    postStatus = response.status;
+    receipt.destination = postStatus >= 300 && postStatus < 400 ? destination(response.headers.get("location")) : null;
+    if (postStatus === 200) postHtml = await response.text().catch(() => "");
+    else await response.body?.cancel().catch(() => {});
   } catch { /* The request may have reached HN. Never send it again. */ }
   await deps.store.update(key, owner, { status: "pending", destination: receipt.destination });
-  return confirm(owner, input, receipt, deps);
+  let verified = await confirm(owner, input, receipt, deps);
+  if (verified.status === "pending" && postStatus >= 300 && postStatus < 400 && deps.confirmDelays?.length) {
+    for (const delay of deps.confirmDelays) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      verified = await confirm(owner, input, receipt, deps);
+      if (verified.status !== "pending") break;
+    }
+  }
+  if (verified.status === "pending" && postStatus === 200) {
+    const message = hnRejectionMessage(postHtml);
+    await deps.store.update(key, owner, { status: "not_sent", error: message });
+    return { status: "not_sent", error: message };
+  }
+  return verified;
 }

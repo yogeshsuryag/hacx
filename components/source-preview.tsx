@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type P
 import { Globe } from "lucide-react";
 import { type Item, domain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
-import { shouldOpenInApp } from "@/lib/external-link";
+import { shouldOpenInApp, inAppBrowserContext } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
 import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
@@ -44,6 +44,8 @@ export function SourcePreview({ item }: { item: Item }) {
   // A long press must reach the browser's context menu / new-tab gesture.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
   const onPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    if (article) void import("@/components/reader");
+    else if (prefs.openLinksInHacx && inAppBrowserContext()) void import("@/components/web-sheet");
     press.current.long = false;
     press.current.x = event.clientX;
     press.current.y = event.clientY;
@@ -89,7 +91,7 @@ export function SourcePreview({ item }: { item: Item }) {
   if (article) {
     // X article card: no cover banner, just title, 2-line excerpt and site.
     return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
-      <span className="x-card-body">
+      <span key="body" className="x-card-body">
         <strong className="x-card-title">{title}</strong>
         {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
         <span className="x-card-site">{site}</span>
@@ -97,8 +99,8 @@ export function SourcePreview({ item }: { item: Item }) {
     </a>;
   }
   return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}`} data-kind={article ? "article" : "link"} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
-    {img("x-card-thumb") || <span className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
-    <span className="x-card-body">
+    {img("x-card-thumb") || <span key="thumb" className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
+    <span key="body" className="x-card-body">
       <strong className="x-card-title">{title}</strong>
       {title !== site && <span className="x-card-site">{site}</span>}
     </span>
