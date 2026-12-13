@@ -14,7 +14,7 @@ async function scroll(page: Page, dy: number, n: number) {
 
 test('home: tabs stick at the top, the bar leaves, the nav squeezes to the Home circle on the left (X app); scrolling up restores them', async ({ page }) => {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await account;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).nth(5)).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(300);
@@ -36,7 +36,7 @@ test('home: tabs stick at the top, the bar leaves, the nav squeezes to the Home 
 });
 
 test('post: header slides off; the reply bar joins the collapsed Home circle in the nav row', async ({ page }) => {
-  await page.goto('/?post=1000');
+  await page.goto('/feed?post=1000');
   await expect(page.locator('.reply-prompt')).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(800);
   const pill0 = (await box(page, '.reply-prompt'))!;

@@ -21,7 +21,7 @@ async function mockProfile(page: Page, profile: unknown, saved?: { body?: unknow
 
 test('profile shows name, handle line, links and no mark for plain users', async ({ page }) => {
   await mockProfile(page, full);
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await expect(page.getByRole('heading', { name: 'Ada Builder', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-handle')).toContainText('@fixture');
   await expect(page.locator('.profile-handle .hacx-tick')).toHaveAttribute('aria-label', 'hacx user');
@@ -42,7 +42,7 @@ test('profile shows name, handle line, links and no mark for plain users', async
 
 test('a profile without customisation falls back to the HN name and about, with no badges', async ({ page }) => {
   await mockProfile(page, { is_hacx: false, display_name: '', x: '', github: '', linkedin: '', website: '', email: '', phone: '', avatar_v: 0, banner_v: 0 });
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await expect(page.getByRole('heading', { name: 'fixture', level: 2 })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.profile-links')).toHaveCount(0);
 });
@@ -51,7 +51,7 @@ test('Edit profile opens the editor, validates, and saves', async ({ page }) => 
   await page.context().addCookies([{ name: 'hacx_e2e_session', value: 'fixture', url: 'http://127.0.0.1' }]);
   const saved: { body?: any } = {};
   await mockProfile(page, { ...full, display_name: '' }, saved);
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await page.getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit profile' });
   await expect(dialog).toBeVisible();
@@ -71,7 +71,7 @@ test('Edit profile opens the editor, validates, and saves', async ({ page }) => 
 
 test('hacx users get the tick next to their name in the feed', async ({ page }) => {
   await mockProfile(page, full);
-  await page.goto('/');
+  await page.goto('/feed');
   const author = page.locator('article.story .author', { hasText: 'fixture' }).first();
   await expect(author.locator('.hacx-tick')).toBeVisible({ timeout: 15000 });
 });
@@ -88,7 +88,7 @@ test('the editor uploads a photo and banner as WebP and the profile shows them',
     }
     return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('RIFF\0\0\0\0WEBPVP8 ') });
   });
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await page.getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit profile' });
   const png = await page.evaluate(async () => {
@@ -127,7 +127,7 @@ test('the bio field is the HN about: prefilled from HN and written back on save'
   const hn: { saved?: string } = {}, profileSave: { body?: any } = {};
   await mockProfile(page, full, profileSave);
   await mockAbout(page, hn);
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await page.getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit profile' });
   const bio = dialog.getByLabel(/Bio/);
@@ -146,7 +146,7 @@ test('if Hacker News refuses the bio, an error shows and nothing is saved locall
   const hn = { fail: true }, profileSave: { body?: any } = {};
   await mockProfile(page, full, profileSave);
   await mockAbout(page, hn);
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await page.getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit profile' });
   await expect(dialog.getByLabel(/Bio/)).toHaveValue('Hello from HN');
@@ -159,7 +159,7 @@ test('if Hacker News refuses the bio, an error shows and nothing is saved locall
 test('a hacx user\'s uploaded photo replaces the generated avatar in the feed', async ({ page }) => {
   await mockProfile(page, full, undefined, true);
   await page.route(url => url.pathname === '/api/profile/media', route => route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('RIFF\0\0\0\0WEBPVP8 ') }));
-  await page.goto('/');
+  await page.goto('/feed');
   const photo = page.locator('article.story .avatar-photo').first();
   await expect(photo).toHaveAttribute('src', /kind=avatar&v=7/, { timeout: 15000 });
   await expect(photo).toHaveAttribute('loading', 'lazy');

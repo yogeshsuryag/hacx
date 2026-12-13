@@ -175,7 +175,7 @@ export async function dispatchReplies(db: D1Database, secret: string, services: 
           .bind(job.device, job.session_hash, job.username, job.registered, job.reply, clock(), lease, clock()).first();
         if (subscription && current) {
           const result = await services.deliver(subscription, {
-            title: `${reply.by} replied to you`, body: excerpt(reply.text), url: `/?post=${reply.id}`,
+            title: `${reply.by} replied to you`, body: excerpt(reply.text), url: `/feed?post=${reply.id}`,
             tag: `hacx-reply-${reply.id}`, owner: job.username, device: job.device, registered: job.registered,
           });
           if (result.kind === "accepted") { status = "accepted"; accepted++; }

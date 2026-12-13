@@ -20,7 +20,7 @@ async function openApp(page: import('@playwright/test').Page) {
     }
   });
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
 }
 
@@ -55,7 +55,7 @@ test.afterEach(() => {
 });
 
 test('install and social metadata are in the document head', async ({ page }) => {
-  const html = await page.request.get('/').then(response => response.text());
+  const html = await page.request.get('/feed').then(response => response.text());
   const headEnd = html.indexOf('</head>');
   expect(headEnd, 'response must contain </head>').toBeGreaterThan(-1);
   const head = html.slice(0, headEnd);
@@ -64,14 +64,14 @@ test('install and social metadata are in the document head', async ({ page }) =>
   expect(head).toContain('name="description"');
   expect(html.match(/<link rel="manifest"/g) ?? []).toHaveLength(1);
 
-  await page.goto('/');
+  await page.goto('/feed');
   expect(await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.parentElement?.tagName)).toBe('HEAD');
 });
 
 test('post share tags are in the head', async ({ page }) => {
   // Raw SSR HTML: assert where React actually serialized the tags, not the
   // post-hydration DOM. The fixture supplies item 1000, so no live HN request.
-  const html = await page.request.get('/?post=1000').then(response => response.text());
+  const html = await page.request.get('/feed?post=1000').then(response => response.text());
   const headEnd = html.indexOf('</head>');
   expect(headEnd, 'response must contain </head>').toBeGreaterThan(-1);
   const head = html.slice(0, headEnd);
@@ -96,7 +96,7 @@ test('post share tags are in the head', async ({ page }) => {
   const s0 = body.match(/<div[^>]*id="S:0"[^>]*>([\s\S]*?)<\/div>/i);
   if (s0) expect(s0[1], 'S:0 must not contain share tags').not.toMatch(/<meta\b|<title\b/i);
 
-  const homeHtml = await page.request.get('/').then(response => response.text());
+  const homeHtml = await page.request.get('/feed').then(response => response.text());
   const homeHead = homeHtml.slice(0, homeHtml.indexOf('</head>'));
   expect((homeHead.match(/property="og:title"/g) ?? []).length, 'home has exactly one og:title').toBe(1);
   expect(metaContent(homeHead, 'property', 'og:title')).toBe('hacx: A Better Tech Twitter (Hacker News in an X-style feed)');
@@ -166,7 +166,7 @@ test('Home feed tabs start with three defaults, keep keyboard order and allow de
 
   // A hidden feed stays reachable by deep link as a temporary tab, without
   // being written into the persisted three-tab list.
-  await page.goto('/?feed=ask');
+  await page.goto('/feed?feed=ask');
   const ask = page.getByRole('tab', { name: 'Ask' });
   await expect(ask).toHaveAttribute('aria-selected', 'true');
   await expect(forYou).not.toHaveAttribute('aria-selected', 'true');
@@ -881,7 +881,7 @@ test('saved searches survive reload, reopen, and remove', async ({ page }) => {
   await page.getByRole('button', { name: 'Save search' }).click();
   await expect(page.getByRole('status').getByText('Search saved')).toBeVisible();
 
-  await page.goto('/?view=explore');
+  await page.goto('/feed?view=explore');
   await page.reload();
   const section = page.locator('.saved-searches');
   await expect(section.getByRole('heading', { name: 'Saved searches' })).toBeVisible();
@@ -918,14 +918,14 @@ test('quotes and reposts render on profiles and in Following', async ({ page }) 
   }, { action: 'quote', id: 1000, text, owner: 'fixture' });
   expect(created).toBe(true);
 
-  await page.goto('/?user=fixture');
+  await page.goto('/feed?user=fixture');
   await expect(page.getByRole('tablist', { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
   await page.getByRole('tab', { name: 'Reposts & quotes' }).click();
   const profilePost = page.locator('.social-post').filter({ hasText: text });
   await expect(profilePost).toBeVisible();
   await expect(profilePost).toContainText('quoted');
 
-  await page.goto('/?feed=following');
+  await page.goto('/feed?feed=following');
   await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute('aria-selected', 'true');
   const followingPost = page.locator('.social-post').filter({ hasText: text });
   await expect(followingPost).toBeVisible();
@@ -1196,7 +1196,7 @@ test('Home feed tabs are inset and the active underline follows selection at 390
   };
   await expect.poll(underlineMatches).toBe(true);
   // Check the underline again on a different default tab.
-  await page.goto('/?feed=top');
+  await page.goto('/feed?feed=top');
   await expect(page).toHaveURL(/feed=top/);
   await expect.poll(underlineMatches).toBe(true);
 });

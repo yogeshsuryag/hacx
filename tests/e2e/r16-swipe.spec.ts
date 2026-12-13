@@ -32,7 +32,7 @@ const currentPaneX = (page: Page) => page.locator('.screen-motion[data-active="t
 });
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
 }

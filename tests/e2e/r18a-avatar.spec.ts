@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 test('a reply to a reply shows its whole avatar, aligned with the parent, joined by a thread line', async ({ page }) => {
-  await page.goto('/?post=1000');
+  await page.goto('/feed?post=1000');
   const nested = page.locator('.x-detail .comment-children .comment-head > .avatar').first();
   await expect(nested).toBeVisible({ timeout: 15000 });
   const parent = page.locator('.x-detail .comment.depth-0 > .comment-head > .avatar').first();

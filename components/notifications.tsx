@@ -3,7 +3,7 @@ import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
-import { read } from "@/lib/client";
+import { read, viewURL } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
 import { loadNotificationContexts } from "@/lib/notification-context";
@@ -85,7 +85,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
   async function share(item: Item) {
-    const url = `${location.origin}/?post=${item.parent || item.id}`;
+    const url = `${location.origin}${viewURL({ screen: "post", id: item.parent || item.id })}`;
     try {
       if (navigator.share) await navigator.share({ url });
       else { await navigator.clipboard.writeText(url); notice("Link copied"); }

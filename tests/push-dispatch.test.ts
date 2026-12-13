@@ -45,7 +45,7 @@ test("discovery respects authorship, registration baselines and moderation witho
     f.items.set(103, { ...reply(103), deleted: true }); f.items.set(104, { ...reply(104), dead: true });
     f.items.set(105, reply(105, 20)); f.items.set(106, reply(106, 20, "bob")); f.items.set(107, reply(107, 20));
     assert.deepEqual(await f.run(), { busy: false, scanned: 7, accepted: 2, more: false });
-    assert.deepEqual(f.sent.map(p => [p.owner, p.url]), [["alice", "/?post=101"], ["bob", "/?post=107"]]);
+    assert.deepEqual(f.sent.map(p => [p.owner, p.url]), [["alice", "/feed?post=101"], ["bob", "/feed?post=107"]]);
     assert.equal(f.sent[0].body, "A & B");
     assert.equal(f.sent[0].tag, "hacx-reply-101");
     assert.equal(f.sent[0].registered, start);
@@ -135,7 +135,7 @@ test("registration rewinds and fences a concurrent scan that passed the new devi
     const state = f.sql.prepare("SELECT cursor,lease FROM push_state").get()!;
     assert.equal(state.cursor, 105); assert.equal(state.lease, null);
     await f.run(); assert.equal(f.sent.length, 1); assert.equal(f.sent[0].owner, "bob");
-    assert.equal(f.sent[0].url, "/?post=106");
+    assert.equal(f.sent[0].url, "/feed?post=106");
   } finally { f.sql.close(); }
 });
 

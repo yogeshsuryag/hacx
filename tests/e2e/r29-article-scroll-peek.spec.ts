@@ -16,7 +16,7 @@ test.beforeEach(async ({ page, browserName }) => {
 });
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(250);
 }
@@ -89,7 +89,7 @@ test('the peek shows the top of the full post, and Post from Article matches Pos
   await article.locator('.post-sheet-topbar.is-on .post-sheet-back').click();
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home', { timeout: 5000 });
 
-  await page.goto('/?post=1987');
+  await page.goto('/feed?post=1987');
   const post = page.locator('.screen-motion[data-active="true"] .x-detail');
   await expect(post.locator('.story-title').first()).toHaveText('Long read fixture essay', { timeout: 15000 });
   await expect(post.locator('.story-detail')).toHaveCount(1);

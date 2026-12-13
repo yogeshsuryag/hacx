@@ -42,7 +42,7 @@ export default function AboutPage() {
           {" · "}
           <a href="/privacy">Privacy</a>
           {" · "}
-          <a href="/">Open the feed</a>
+          <a href="/feed">Open the feed</a>
         </p>
         <p className="marketing-fine">Not affiliated with Y Combinator or X.</p>
       </MarketingPage>

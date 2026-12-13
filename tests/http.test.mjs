@@ -104,14 +104,31 @@ test("PWA manifest and install icons are served", async () => {
 
 
 test("server startup renders the remembered Home feed and explicit URLs override it", async () => {
-  const remembered = await fetch(base + "/", { headers: { Cookie: "hacx_home_feed=ask" } });
+  const remembered = await fetch(base + "/feed", { headers: { Cookie: "hacx_home_feed=ask" } });
   assert.equal(remembered.status, 200);
   const html = await remembered.text();
   assert.match(html, /data-feed="ask"/);
+  assert.match(html, /<meta name="robots" content="noindex, follow"/);
   assert.ok((html.match(/data-item-id=/g) || []).length > 0);
-  const explicit = await fetch(base + "/?feed=show", { headers: { Cookie: "hacx_home_feed=ask" } });
+  const explicit = await fetch(base + "/feed?feed=show", { headers: { Cookie: "hacx_home_feed=ask" } });
   assert.equal(explicit.status, 200);
   assert.match(await explicit.text(), /data-feed="show"/);
+
+  const landing = await fetch(base + "/", { redirect: "manual" });
+  assert.equal(landing.status, 200);
+  const landingHtml = await landing.text();
+  assert.match(landingHtml, /landing-page/);
+  assert.doesNotMatch(landingHtml, /content="noindex/);
+
+  const returning = await fetch(base + "/", { headers: { Cookie: "hacx_start_seen=1" }, redirect: "manual" });
+  assert.equal(returning.status, 307);
+  assert.equal(returning.headers.get("location")?.endsWith("/feed"), true);
+  await returning.arrayBuffer();
+
+  const legacy = await fetch(base + "/?feed=show", { redirect: "manual" });
+  assert.equal(legacy.status, 308);
+  assert.equal(legacy.headers.get("location")?.endsWith("/feed?feed=show"), true);
+  await legacy.arrayBuffer();
 });
 
 

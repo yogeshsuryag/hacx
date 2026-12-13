@@ -21,6 +21,7 @@ test("sitemap lists only hacx.tech canonical pages", async () => {
   }
   assert.doesNotMatch(xml, /workers\.dev/);
   assert.doesNotMatch(xml, /view=/);
+  assert.doesNotMatch(xml, /hacx\.tech\/feed/);
 });
 
 test("homepage SEO strings use the hacx brand line and a positive description", async () => {
@@ -74,7 +75,8 @@ test("public marketing copy has no unofficial wording", async () => {
   const files = [
     "lib/site.ts",
     "lib/json-ld.ts",
-    "components/seo-landing.tsx",
+    "components/landing-page.tsx",
+    "components/landing-actions.tsx",
     "app/about/page.tsx",
     "app/faq/page.tsx",
     "app/install/page.tsx",
@@ -94,4 +96,6 @@ test("public marketing copy has no unofficial wording", async () => {
   const about = await readFile(new URL("app/about/page.tsx", root), "utf8");
   assert.match(about, /<p className="marketing-fine">Not affiliated with Y Combinator or X\.<\/p>/);
   assert.equal([...about.matchAll(/affiliated with/gi)].length, 1);
+  const seoCss = await readFile(new URL("app/seo.css", root), "utf8");
+  assert.doesNotMatch(seoCss, /seo-landing|clip:\s*rect/);
 });

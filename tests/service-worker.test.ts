@@ -140,11 +140,11 @@ test("a failed upstream read uses cached content but cache failures preserve the
   assert.deepEqual(await unavailable.json(), { error: "Upstream unavailable" });
 });
 
-test("an offline deep link falls back to the cached application shell", async () => {
+test("an offline deep link falls back to the cached /feed application shell", async () => {
   const { handlers } = worker({}, undefined, { fetch: async () => { throw new Error("Offline"); },
-    match: async key => typeof key === "string" && key === "/" ? new Response("<main>Hacx</main>", { headers: { "Content-Type": "text/html" } }) : undefined });
+    match: async key => typeof key === "string" && key === "/feed" ? new Response("<main>Hacx</main>", { headers: { "Content-Type": "text/html" } }) : undefined });
   let response!: Promise<Response>;
-  handlers.get("fetch")!({ request: { url: "https://hacx.test/?post=123", method: "GET", cache: "default", mode: "navigate" },
+  handlers.get("fetch")!({ request: { url: "https://hacx.test/feed?post=123", method: "GET", cache: "default", mode: "navigate" },
     respondWith: (value: Promise<Response>) => { response = value; } });
   assert.equal((await response).headers.get("content-type"), "text/html");
   assert.match(await (await response).text(), /Hacx/);
@@ -187,17 +187,17 @@ test("notification clicks focus an existing app and preserve its client navigati
   });
   let done!: Promise<void>;
   handlers.get("notificationclick")!({
-    notification: { close() {}, data: { url: "/?post=123" } },
+    notification: { close() {}, data: { url: "/feed?post=123" } },
     waitUntil: (value: Promise<void>) => { done = value; },
   });
   await done;
-  assert.deepEqual(calls, ["focus", "https://hacx.test/?post=123"]);
+  assert.deepEqual(calls, ["focus", "https://hacx.test/feed?post=123"]);
 });
 
 test("older app windows receive a navigation fallback and external destinations stay same-origin", async () => {
   let destination = "";
   const { handlers } = worker({ matchAll: async () => [{
-    url: "https://hacx.test/", focus: async () => {}, postMessage() {},
+    url: "https://hacx.test/feed", focus: async () => {}, postMessage() {},
     navigate: async (url: string) => { destination = url; },
   }] });
   let done!: Promise<void>;
@@ -206,11 +206,11 @@ test("older app windows receive a navigation fallback and external destinations 
     waitUntil: (value: Promise<void>) => { done = value; },
   });
   await done;
-  assert.equal(destination, "https://hacx.test/");
+  assert.equal(destination, "https://hacx.test/feed");
 });
 
 const push = { title: "eve replied to you", body: "A reply", owner: "alice", device: "a".repeat(64),
-  registered: 1000, url: "/?post=123", tag: "hacx-reply-123" };
+  registered: 1000, url: "/feed?post=123", tag: "hacx-reply-123" };
 const pushState = { owner: "alice", device: push.device, registered: 1000, enabled: true };
 async function pushed(instance: ReturnType<typeof worker>, data: unknown) {
   let done = Promise.resolve();
@@ -238,7 +238,7 @@ test("push verifies current session and registration, then displays a stable non
   await pushed(instance, push); assert.equal(shown, 1); assert.equal(marked, 1);
 });
 
-test("a shared foreground receipt suppresses the background notification", async () => {
+test("a shared foreground receipt suppresses the background notification, and legacy /?post= pushes still validate", async () => {
   let shown = 0, checked = "";
   const instance = worker({}, undefined, { pushState: async () => pushState,
     seenPush: async key => { checked = key; return true; },
@@ -247,6 +247,13 @@ test("a shared foreground receipt suppresses the background notification", async
   await pushed(instance, push);
   assert.equal(checked, "reply:alice:123");
   assert.equal(shown, 0);
+
+  let legacyShown = 0;
+  const legacy = worker({}, Response.json({ device: push.device, registered: 1000 }), {
+    pushState: async () => pushState, seenPush: async () => false, showNotification: async () => { legacyShown++; },
+  });
+  await pushed(legacy, { ...push, url: "/?post=123" });
+  assert.equal(legacyShown, 1);
 });
 
 test("worker acquires the origin-wide foreground lock before checking and displaying", async () => {

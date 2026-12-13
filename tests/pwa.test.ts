@@ -86,6 +86,10 @@ async function icon(name: string) {
 
 test("manifest advertises install, update, display and share behavior", async () => {
   const manifest = JSON.parse(await readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.id, "/");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.start_url, "/feed");
+  assert.equal(manifest.share_target.action, "/feed?share=1");
   assert.equal(manifest.display, "standalone");
   assert.ok(manifest.display_override.includes("standalone"));
   assert.ok(!manifest.display_override.includes("fullscreen"), "immersive fullscreen is not the chosen nav-bar option");
@@ -108,6 +112,7 @@ test("manifest keeps any and maskable icons separate with valid purposes", async
     assert.ok(manifest.icons.some((i: { purpose: string; sizes: string }) => i.purpose === "maskable" && i.sizes === `${size}x${size}`));
   }
   for (const shortcut of manifest.shortcuts) {
+    assert.match(shortcut.url, /^\/feed\?view=/);
     assert.equal(shortcut.icons[0].src, "/icons/icon-192.png");
     assert.equal(shortcut.icons[0].sizes, "192x192");
   }
@@ -166,7 +171,8 @@ test("icons come from one source and installed clients refetch them", async () =
   assert.match(favicon, /rx="28"/);
   assert.match(favicon, /fill="#000"/);
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /VERSION='hacx-v8'/);
+  assert.match(sw, /VERSION='hacx-v9'/);
+  assert.match(sw, /'\/feed'/);
   assert.match(sw, /\/icons\/maskable-512\.png/);
 });
 

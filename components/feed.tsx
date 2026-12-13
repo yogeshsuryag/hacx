@@ -632,7 +632,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
         role="tab"
         data-feed={key}
         aria-label={key === "new" ? "New" : undefined}
-        href={`/?feed=${key}`}
+        href={`/feed?feed=${key}`}
         tabIndex={feed === key ? 0 : -1}
         aria-selected={feed === key}
         className={feed === key ? "active" : ""}

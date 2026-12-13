@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] .story-title').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(500);
 }
@@ -68,7 +68,7 @@ test('the "New stories" pill is Hacx orange with white text', async ({ page }) =
     if (fresh && Array.isArray(body.items) && body.items.length) for (const k of [0, 1]) body.items.unshift({ ...body.items[0], id: 880000 + k, by: `new${k}` });
     await route.fulfill({ response, json: body });
   });
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
   await page.clock.runFor(1500);
   fresh = true;
@@ -95,7 +95,7 @@ test('nav highlight is a capsule concentric with the island, and a circle when c
 });
 
 test('replies: feed columns, actions on the text edge, and a thread line from avatar to avatar', async ({ page }) => {
-  await page.goto('/?post=1000');
+  await page.goto('/feed?post=1000');
   const parent = page.locator('.x-detail .comment.depth-0').first();
   await expect(parent.locator('.comment-children .comment').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(400);

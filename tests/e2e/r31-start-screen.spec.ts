@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// Round 32: Hacx-themed start screen for signed-out visitors on first launch.
+// Public SSR landing page at / for signed-out first-time visitors, and auto-redirect to /feed for returning visitors.
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, storageState: { cookies: [], origins: [] } });
 
 const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.com', 'hn.algolia.com']);
@@ -12,59 +12,83 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('start screen shows the Hacx welcome and continues as a guest', async ({ page }) => {
+test('landing page shows the Hacx welcome and enters /feed on Explore hacx', async ({ page }) => {
   await page.goto('/');
-  const start = page.getByRole('dialog', { name: 'Welcome to Hacx' });
-  await expect(start).toBeVisible();
-  await expect(start.getByRole('heading', { name: 'hacx' })).toBeVisible();
-  await expect(start.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
-  await expect(start.getByText('Public Beta · v0.1.0', { exact: true })).toBeVisible();
-  const getApp = start.locator('.start-primary');
-  await expect(getApp).toBeVisible();
-  await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');
-  await expect(start.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  await expect(start).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  // The start screen is server-rendered; Playwright's screenshot touches inputs, so let React hydrate first.
-  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
-  await page.screenshot({ path: test.info().outputPath('start.png') });
-  await start.getByRole('button', { name: 'Continue without account' }).click();
-  await expect(start).toHaveCount(0);
+  const landing = page.locator('.landing-page');
+  await expect(landing).toBeVisible();
+  await expect(landing.getByRole('heading', { name: 'hacx', level: 1 })).toBeVisible();
+  await expect(landing.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
+  await expect(landing.getByText('Public Beta · v0.1.0', { exact: true })).toBeVisible();
+  const explore = landing.locator('.start-primary');
+  await expect(explore).toHaveText('Explore hacx');
+  await expect(explore).toHaveAttribute('href', '/feed');
+  await expect(explore).toHaveCSS('background-color', 'rgb(239, 98, 45)');
+  await expect(landing.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/feed?login=1');
+  await expect(landing).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(landing.locator('.landing-details')).toBeVisible();
+
+  await page.screenshot({ path: test.info().outputPath('landing.png') });
+  await explore.click();
+  await expect(page).toHaveURL(/\/feed/);
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
-  await page.reload();
+  await expect(page.locator('.landing-page')).toHaveCount(0);
+
+  // Subsequent visit to / auto-redirects to /feed.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/feed/);
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
 });
 
-test('Sign in on the start screen opens the HN login', async ({ page }) => {
+test('Sign in on the landing page navigates to /feed and opens HN login', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('dialog', { name: 'Welcome to Hacx' }).getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
-  await expect(page.locator('dialog[open]')).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/feed/);
+  await expect(page.locator('dialog[open]')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('dialog[open] input[type="password"]')).toBeVisible();
 });
 
-test('shared post links skip the start screen', async ({ page }) => {
-  await page.goto('/?post=1000');
-  await expect(page.locator('html')).toHaveAttribute('data-screen', 'post');
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
-});
-
-test('Get the app lazy-loads the Hacx-themed PWA install dialog', async ({ page }) => {
+test('beforeinstallprompt switches primary CTA to Get the app and Continue without account', async ({ page }) => {
   await page.goto('/');
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    Object.defineProperty(event, 'prompt', { value: () => Promise.resolve() });
+    window.dispatchEvent(event);
+  });
+  const landing = page.locator('.landing-page');
+  await expect(landing.locator('.start-primary')).toHaveText('Get the app');
+  await expect(landing.getByRole('link', { name: 'Continue without account' })).toHaveAttribute('href', '/feed');
   await expect(page.locator('pwa-install')).toHaveCount(0);
-  await page.getByRole('dialog', { name: 'Welcome to Hacx' }).locator('.start-primary').click();
+  await landing.locator('.start-primary').click();
   const install = page.locator('pwa-install');
   await expect(install).toBeAttached({ timeout: 10000 });
   await expect.poll(async () => install.evaluate(el => el.getAttribute('manifest-url'))).toBe('/manifest.webmanifest');
   await expect.poll(async () => install.evaluate(el => getComputedStyle(el).getPropertyValue('--tint-color').trim())).toBe('#ef622d');
 });
 
-test('start screen motion is off when the user prefers reduced motion', async ({ page }) => {
+test('footer Get the app lazy-loads the PWA install dialog even without beforeinstallprompt', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('pwa-install')).toHaveCount(0);
+  await page.locator('.start-footer').getByRole('link', { name: 'Get the app' }).click();
+  await expect(page.locator('pwa-install')).toBeAttached({ timeout: 10000 });
+});
+
+test('legacy shared post links redirect permanently from /?post= to /feed?post=', async ({ page }) => {
+  const response = await page.request.get('/?post=1000', { maxRedirects: 0 });
+  expect(response.status()).toBe(308);
+  expect(response.headers()['location']).toMatch(/\/feed\?post=1000$/);
+
+  await page.goto('/?post=1000');
+  await expect(page).toHaveURL(/\/feed\?post=1000/);
+  await expect(page.locator('html')).toHaveAttribute('data-screen', 'post');
+  await expect(page.locator('.landing-page')).toHaveCount(0);
+});
+
+test('landing motion is off when the user prefers reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const start = page.getByRole('dialog', { name: 'Welcome to Hacx' });
-  await expect(start).toBeVisible();
-  await expect(start.locator('.start-hero')).toHaveCSS('animation-name', 'none');
-  await expect(start.locator('.start-dock')).toHaveCSS('animation-name', 'none');
-  await expect(start.locator('.start-primary')).toHaveCSS('animation-name', 'none');
+  const landing = page.locator('.landing-page');
+  await expect(landing).toBeVisible();
+  await expect(landing.locator('.start-hero')).toHaveCSS('animation-name', 'none');
+  await expect(landing.locator('.start-dock')).toHaveCSS('animation-name', 'none');
+  await expect(landing.locator('.start-primary')).toHaveCSS('animation-name', 'none');
 });

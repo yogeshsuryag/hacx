@@ -107,7 +107,7 @@ test.afterEach(() => {
 });
 
 test('manifest advertises ROUND4 display, colours and separate icon purposes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/feed');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.display).toBe('standalone');
   expect(manifest.display_override).toEqual(['window-controls-overlay', 'standalone']);
@@ -130,7 +130,7 @@ test('manifest advertises ROUND4 display, colours and separate icon purposes', a
 
 test('synthetic install prompt shows the calm card and Install calls prompt()', async ({ page }) => {
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   const card = page.getByRole('region', { name: 'Install hacx' });
@@ -151,7 +151,7 @@ test('synthetic install prompt shows the calm card and Install calls prompt()', 
 
 test('dismissing the install card persists across a reload', async ({ page }) => {
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   const card = page.getByRole('region', { name: 'Install hacx' });
@@ -174,7 +174,7 @@ test('standalone mode hides the install card even with a live prompt event', asy
         : original(query);
   });
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   await expect(page.getByRole('region', { name: 'Install hacx' })).toHaveCount(0);
@@ -182,7 +182,7 @@ test('standalone mode hides the install card even with a live prompt event', asy
 
 test('meta theme-color follows the resolved theme, manifest stays dark-first', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const colors = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
   await expect.poll(colors).toEqual(['#ffffff', '#ffffff']);
@@ -196,7 +196,7 @@ test('meta theme-color follows the resolved theme, manifest stays dark-first', a
 
 test('standalone splash hands off with a 150ms opacity fade and no layout shift', async ({ page }) => {
   await page.addInitScript(standaloneInit);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __splashSeen?: boolean }).__splashSeen)).toBe(true);
   const exit = await page.evaluate(async () => {
     const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
@@ -216,7 +216,7 @@ test('standalone splash hands off with a 150ms opacity fade and no layout shift'
 test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(standaloneInit);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   const exit = await page.evaluate(async () => {
     const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
     for (let i = 0; i < 200; i++) {
@@ -234,7 +234,7 @@ test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) =>
 });
 
 test('settings shows the Install app row only while a prompt event is available', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();

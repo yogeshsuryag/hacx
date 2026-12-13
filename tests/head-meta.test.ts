@@ -78,7 +78,12 @@ test("page.tsx renders share tags directly and has no metadata export", async ()
   const source = await readFile(pageUrl, "utf8");
   assert.doesNotMatch(source, /generateMetadata/, "generateMetadata streams tags into a hidden body div");
   assert.doesNotMatch(source, /export const metadata/, "a metadata export streams tags into a hidden body div");
-  assert.match(source, /<SiteHead /, "Home must render share tags via SiteHead (hoisted into <head>)");
+  assert.match(source, /<SiteHead[\s>]/, "Home must render share tags via SiteHead (hoisted into <head>)");
+  const feedSource = await readFile(new URL("../app/feed/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(feedSource, /generateMetadata/, "feed/page.tsx must not use generateMetadata");
+  assert.doesNotMatch(feedSource, /export const metadata/, "feed/page.tsx must not export metadata");
+  assert.match(feedSource, /<SiteHead[\s>]/, "FeedPage must render share tags via SiteHead");
+  assert.match(feedSource, /robots="noindex, follow"/, "FeedPage must mark /feed as noindex, follow");
   const head = await readFile(new URL("../components/site-head.tsx", import.meta.url), "utf8");
   for (const fragment of [
     "<title>",

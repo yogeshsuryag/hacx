@@ -7,7 +7,7 @@ type PaneSample = { at: number; feed: string; role: string; x: number; y: number
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible({ timeout: 15000 });
 }

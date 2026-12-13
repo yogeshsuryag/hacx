@@ -5,11 +5,13 @@ export function MarketingPage({ title, children }: { title: string; children: Re
   return (
     <div className="marketing">
       <header className="marketing-top">
+        {/* Keep marketing routes free of feed app JS via standard HTML anchors. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="marketing-brand" aria-label="hacx home">
           <HacxWordmark cap={22} title="hacx" />
         </a>
         <nav>
-          <a href="/">Feed</a>
+          <a href="/feed">Feed</a>
           <a href="/about">About</a>
           <a href="/faq">FAQ</a>
           <a href="/install">Install</a>

@@ -9,7 +9,14 @@ export type ExplorePeriod = typeof explorePeriods[number];
 export type ExploreSearchState = { q: string; type: ExploreType; sort: ExploreSort; period: ExplorePeriod };
 export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName; type?: ExploreType; sort?: ExploreSort; period?: ExplorePeriod; tab?: string };
 
+export const FEED_PATH = "/feed";
+export const START_SEEN_KEY = "hacx-start-seen";
+export const START_SEEN_COOKIE = "hacx_start_seen";
+
 const exploreTabPattern = /^[a-z0-9-]{1,40}$/;
+const legacyAppParams = new Set([
+  "post", "user", "view", "feed", "article", "q", "type", "sort", "period", "tab", "share", "title", "text", "url", "login",
+]);
 
 export function exploreSearchState(view: Partial<ExploreSearchState> = {}): ExploreSearchState {
   return {
@@ -24,8 +31,24 @@ export function homeFeed(value: unknown): FeedName | undefined {
   return homeFeeds.find((feed) => feed === value);
 }
 
+export function legacyFeedRedirect(params: Record<string, string | string[] | undefined>): string | null {
+  let hasAppParam = false;
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const values = Array.isArray(value) ? value : value === undefined ? [] : [value];
+    if (!values.length) continue;
+    if (legacyAppParams.has(key)) hasAppParam = true;
+    for (const entry of values) search.append(key, entry);
+  }
+  if (!hasAppParam) return null;
+  const query = search.toString();
+  return query ? `${FEED_PATH}?${query}` : FEED_PATH;
+}
+
 export function viewFromURL(search = location.search): View {
-  const p = new URLSearchParams(search);
+  const qIndex = search.indexOf("?");
+  const normalized = search.startsWith("/") ? (qIndex >= 0 ? search.slice(qIndex) : "") : search;
+  const p = new URLSearchParams(normalized);
   // Article is its own screen. It must win over `post=` so a reader URL never
   // collapses to a discussion, and the story id must survive a popstate.
   const article = Number(p.get("article") || (p.get("view") === "reader" ? p.get("post") : ""));
@@ -88,7 +111,7 @@ export function viewURL(view: View) {
     if (state.period !== "all") p.set("period", state.period);
     if (view.tab && exploreTabPattern.test(view.tab)) p.set("tab", view.tab);
   }
-  return p.size ? `/?${p}` : "/";
+  return p.size ? `${FEED_PATH}?${p}` : FEED_PATH;
 }
 
 export function rememberedHomeFeed(cookieHeader?: string): FeedName | undefined {
@@ -104,4 +127,10 @@ export function rememberHomeFeed(feed: FeedName) {
   try {
     document.cookie = `hacx_home_feed=${feed}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   } catch { /* Navigation still works when preference cookies are disabled. */ }
+}
+
+export function rememberStartSeen() {
+  try {
+    document.cookie = `${START_SEEN_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch { /* App entry still works when cookies are disabled. */ }
 }

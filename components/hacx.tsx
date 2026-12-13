@@ -6,7 +6,7 @@ import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, mo
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
 import { navIslandIndex } from "@/lib/motion";
-import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
+import { FEED_PATH, START_SEEN_KEY, exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberStartSeen, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
@@ -69,7 +69,6 @@ import type { WebSheetState } from "@/components/web-sheet";
 import { createVoteOrdering } from "@/lib/vote-operation";
 import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector } from "@/lib/shortcuts";
 import { Install } from "@/components/install";
-import { StartScreen, START_SEEN_KEY } from "@/components/start-screen";
 import { HacxWordmark, HacxX } from "@/components/hacx-mark";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
@@ -160,9 +159,6 @@ export default function Hacx({
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
     [installHelp, setInstallHelp] = useState(false),
-    [startOpen, setStartOpen] = useState(initialView.screen === "home"),
-    [installable, setInstallable] = useState(true),
-    pendingInstall = useRef(false),
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
@@ -947,6 +943,8 @@ export default function Hacx({
       setPrefs(previous => ({ ...normalizePreferences(remote.preferences), notifications: previous.notifications }));
   }
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const wantsLogin = params.get("login") === "1";
     let initial = viewFromURL();
     positions.current = readNavigationSnapshot(sessionStorage).entries;
     let entry = hacxEntry(history.state);
@@ -963,6 +961,8 @@ export default function Hacx({
       setFeed(selected);
       rememberHomeFeed(selected);
       history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
+    } else if (wantsLogin) {
+      history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
     }
     setView(initial);
     currentView.current = initial;
@@ -973,14 +973,13 @@ export default function Hacx({
       setUser(previous);
       setSaved(stored(`hacx-library-${previous.id}`, []));
     } else setSaved(stored("hacx-library-guest", []));
-    // A start-screen button pressed before hydration was recorded by the layout script; replay it now.
-    const pending = document.documentElement.dataset.startPending;
-    delete document.documentElement.dataset.startPending;
+    saveLocal(START_SEEN_KEY, true);
+    rememberStartSeen();
     document.documentElement.dataset.hydrated = "1";
-    setStartOpen(!previous && initial.screen === "home" && !stored(START_SEEN_KEY, false));
-    if (pending === "signin") setLogin(true);
-    else if (pending === "install") pendingInstall.current = true;
-    try { setInstallable(!matchMedia("(display-mode: standalone)").matches && !(navigator as Navigator & { standalone?: boolean }).standalone); } catch {}
+    if (wantsLogin && !previous) {
+      void import("@/components/dialogs");
+      setLogin(true);
+    }
     setOnline(navigator.onLine);
     setReady(true);
     const epoch = sessionEpoch.current;
@@ -1002,7 +1001,7 @@ export default function Hacx({
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
     const applyPop = (event: PopStateEvent) => {
-      if (location.pathname !== "/") return;
+      if (location.pathname !== FEED_PATH) return;
       const state = stateForPop(event.state);
       if (state !== event.state) history.replaceState(state, "", location.href);
       currentEntry.current = hacxEntry(state);
@@ -1017,7 +1016,7 @@ export default function Hacx({
       }, requestAnimationFrame, applyPop,
     );
     const handlePop = (event: PopStateEvent) => {
-      if (location.pathname !== "/") return;
+      if (location.pathname !== FEED_PATH) return;
       event.stopImmediatePropagation();
       // A pop while the in-app browser is open is its own history entry closing
       // (OS/Back button or our close control). Keep the underlying view intact.
@@ -1273,7 +1272,7 @@ export default function Hacx({
             if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch || Notification.permission !== "granted") return false;
             const item = visible[0];
             const title = visible.length === 1 ? `${item.by} replied on Hacker News` : `${visible.length} new replies on Hacker News`;
-            const url = visible.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
+            const url = visible.length === 1 ? viewURL({ screen: "post", id: item.id }) : viewURL({ screen: "notifications" });
             const options = { body: plain(item.text).slice(0, 180), icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url, owner, hacx: true } };
             if (registration) await registration.showNotification(title, options);
             else {
@@ -1475,11 +1474,6 @@ export default function Hacx({
       } else setInstallHelp(true);
     }
   }
-  useEffect(() => {
-    if (!ready || !pendingInstall.current) return;
-    pendingInstall.current = false;
-    void install();
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   async function logout() {
     const owner = user?.id;
     if (!owner) return;
@@ -1833,14 +1827,6 @@ export default function Hacx({
         <Plus size={22} />
       </button>
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
-      {startOpen && !user && (
-        <StartScreen
-          installable={installable}
-          onInstall={() => void install()}
-          onSignIn={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); setLogin(true); }}
-          onContinue={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); }}
-        />
-      )}
       {login && (
         <Login
           close={() => setLogin(false)}

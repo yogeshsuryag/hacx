@@ -26,7 +26,7 @@ async function drag(page: Page, cdp: CDPSession, from: [number, number], to: [nu
 }
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(400);
 }
@@ -81,7 +81,7 @@ test('the drawer enters with a slide (starting off-screen), not a pop', async ({
 });
 
 async function openWebSheet(page: Page) {
-  await page.goto('/?post=1988');
+  await page.goto('/feed?post=1988');
   const card = page.locator('.story-detail .x-card').first();
   await expect(card.locator('.x-card-title')).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(600);
@@ -110,7 +110,7 @@ test('in-app browser: a short drag on the chrome springs back', async ({ page })
 });
 
 test('article sheet tracks the finger upward and opens the post', async ({ page }) => {
-  await page.goto('/?post=1987');
+  await page.goto('/feed?post=1987');
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
   const sheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   const handle = page.locator('.screen-motion[data-active="true"] .post-sheet [aria-label="Open post"]');
@@ -149,7 +149,7 @@ test('the Geist x strokes of the logo draw while refreshing', async ({ page }) =
 });
 
 test('comment threads collapse with a transition', async ({ page }) => {
-  await page.goto('/?post=1000');
+  await page.goto('/feed?post=1000');
   const subtree = page.locator('.x-detail .comment.depth-0 > .comment-subtree').first();
   await expect(subtree).toBeAttached({ timeout: 15000 });
   expect(await subtree.evaluate(el => getComputedStyle(el).transitionProperty)).toContain('grid-template-rows');
@@ -158,7 +158,7 @@ test('comment threads collapse with a transition', async ({ page }) => {
 });
 
 test('popovers and dialogs leave with an exit animation', async ({ page }) => {
-  await page.goto('/?post=1000');
+  await page.goto('/feed?post=1000');
   const sort = page.getByRole('button', { name: 'Sort replies' });
   await expect(sort).toBeVisible({ timeout: 15000 });
   const menu = page.locator('.detail-sort .popover:not(.is-exiting)');
@@ -216,7 +216,7 @@ const fixed = (y: number) => async () => y;
 test('Home: the tab slide starts anywhere: header, tab strip, title, link card, mid feed, near the nav', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('hacx-home-tabs', JSON.stringify(['foryou', 'new', 'top'])));
   await expectSwipeAnywhere(page, async () => {
-    await page.goto('/?feed=foryou');
+    await page.goto('/feed?feed=foryou');
     await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
     await page.waitForTimeout(400);
@@ -232,7 +232,7 @@ test('Home: the tab slide starts anywhere: header, tab strip, title, link card, 
 
 test('Explore: the topic slide starts on a trend row, mid list or near the nav', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     await expect(page.locator(`${activeScreen} .explore-pager`)).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(500);
   }, [
@@ -244,7 +244,7 @@ test('Explore: the topic slide starts on a trend row, mid list or near the nav',
 
 test('Library: the slide starts in the empty space under a short list', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
-    await page.goto('/');
+    await page.goto('/feed');
     await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
     await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-screen', 'bookmarks');
@@ -257,9 +257,9 @@ test('Library: the slide starts in the empty space under a short list', async ({
 
 test('Profile: the slide starts on the header or a post; a right swipe on Posts goes back', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
-    await page.goto('/');
+    await page.goto('/feed');
     await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
-    await page.goto('/?user=fixture');
+    await page.goto('/feed?user=fixture');
     await expect(page.locator(`${activeScreen} .profile-tabs`).getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
     await page.waitForTimeout(500);
   }, [

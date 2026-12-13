@@ -5,16 +5,19 @@ export function SiteHead({
   description,
   url,
   image = OG_IMAGE,
+  robots,
 }: {
   title: string;
   description: string;
   url: string;
   image?: string;
+  robots?: string;
 }) {
   return (
     <>
       <title>{title}</title>
       <meta name="description" content={description} />
+      {robots && <meta name="robots" content={robots} />}
       <link rel="canonical" href={url} />
       <link rel="alternate" type="text/plain" href={`${SITE_ORIGIN}/llms.txt`} title="LLM information" />
       <meta property="og:title" content={title} />

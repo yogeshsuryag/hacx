@@ -4,7 +4,7 @@ const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible({ timeout: 15000 });
 }
@@ -69,7 +69,7 @@ test.describe('mobile in-app browser', () => {
     await page.goBack();
     await expect(sheet).toHaveCount(0);
     const location = new URL(page.url());
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/feed');
     expect(location.searchParams.has('post')).toBe(false);
     await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
   });

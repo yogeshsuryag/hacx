@@ -72,7 +72,7 @@ test.describe('mobile 412px touch', () => {
   test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
   test('Explore tap slides old and new topic panels side by side with the underline', async ({ page }) => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     const topics = page.getByRole('tablist', { name: 'Explore topics' });
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(500);
@@ -92,7 +92,7 @@ test.describe('mobile 412px touch', () => {
   });
 
   test('Explore drag moves both panels and the underline 1:1, commits, springs back and rubber-bands', async ({ page }) => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     const topics = page.getByRole('tablist', { name: 'Explore topics' });
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
     await expect(pager(page).locator('[data-pane="next"]')).toHaveCount(1);
@@ -134,7 +134,7 @@ test.describe('mobile 412px touch', () => {
   });
 
   test('a vertical drag on Explore scrolls and never pages', async ({ page }) => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 750 }] });
@@ -149,7 +149,7 @@ test.describe('mobile 412px touch', () => {
   });
 
   test('Explore keeps each tab\'s scroll position', async ({ page }) => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     const topics = page.getByRole('tablist', { name: 'Explore topics' });
     await expect(page.locator('.explore-results .explore-trend-row').nth(10)).toBeVisible({ timeout: 15000 });
     await page.waitForLoadState('networkidle');
@@ -169,7 +169,7 @@ test.describe('mobile 412px touch', () => {
   });
 
   test('Profile tap and drag slide Posts and Replies side by side', async ({ page }) => {
-    await page.goto('/?user=fixture');
+    await page.goto('/feed?user=fixture');
     const tabs = page.locator(`${active} .profile-tabs`);
     await expect(tabs.getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
     await page.waitForTimeout(500);
@@ -189,7 +189,7 @@ test.describe('mobile 412px touch', () => {
   });
 
   test('Home tap slides both feeds side by side, in the tab direction, with no end flash', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/feed');
     await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.home-feed-pages [data-pane="next"]')).toHaveCount(1);
     const strip = page.locator(`${active} .home-feed-tabs`);
@@ -203,7 +203,7 @@ test.describe('mobile 412px touch', () => {
 
   test('reduced motion switches tabs without sliding', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     const topics = page.getByRole('tablist', { name: 'Explore topics' });
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(500);
@@ -217,7 +217,7 @@ test.describe('desktop 1280px click', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('Explore and Home clicks slide inside the timeline column only', async ({ page }) => {
-    await page.goto('/?view=explore');
+    await page.goto('/feed?view=explore');
     const topics = page.getByRole('tablist', { name: 'Explore topics' });
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(500);
@@ -225,7 +225,7 @@ test.describe('desktop 1280px click', () => {
     const frames = await framesDuring(page, () => topics.getByRole('tab', { name: 'Show' }).click(), 500);
     expectCleanSlide(frames, 'For you', 'Show', Math.round(col.width), Math.round(col.x));
     expect(await pager(page).evaluate(el => getComputedStyle(el).overflowX)).toBe('clip');
-    await page.goto('/');
+    await page.goto('/feed');
     await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
     expect(await page.locator('.home-feed-pages').evaluate(el => getComputedStyle(el).overflowX)).toBe('clip');
     await page.locator('.home-feed-tabs [role="tab"]', { hasText: 'Latest' }).click();

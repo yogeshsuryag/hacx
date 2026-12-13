@@ -1,17 +1,18 @@
-/* Crawler landing copy is in the first HTML. Clip it for app users (not display:none). */
-html[data-seo="app"] .seo-landing {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+.landing-details {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 24px max(64px, env(safe-area-inset-bottom));
+  border-top: 1px solid #1d1f23;
+  color: #e7e9ea;
 }
-#feed { scroll-margin-top: 0; }
+.landing-details a { color: var(--orange, #ef622d); }
+.landing-details h2 { font-size: 24px; line-height: 1.25; letter-spacing: -.03em; color: #fff; margin: 0 0 16px; }
+.landing-details h3 { font-size: 19px; color: #fff; margin: 28px 0 10px; }
+.landing-details h4 { font-size: 16px; color: #fff; margin: 18px 0 6px; }
+.landing-details p, .landing-details li { font-size: 15px; line-height: 1.55; margin: 0 0 12px; color: #c4c9cf; }
+.landing-details ul { padding-left: 1.2em; margin: 0 0 20px; }
+.landing-details-cta { margin: 20px 0 12px !important; }
+.landing-details-links { font-size: 14px !important; color: #8b98a5 !important; }
 
 .marketing {
   min-height: 100dvh;

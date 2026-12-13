@@ -264,7 +264,7 @@ export function Story({
     setVoting(false);
   }
   async function share() {
-    const url = `${location.origin}/?post=${item.id}`;
+    const url = `${location.origin}${viewURL({ screen: "post", id: item.id })}`;
     try {
       if (navigator.share) {
         await navigator.share({

@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeFeed, homeFeeds, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
+import { homeFeed, homeFeeds, legacyFeedRedirect, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
 
 test("every Home feed has a canonical reloadable URL", () => {
   for (const feed of homeFeeds) {
     const url = viewURL({ screen: "home", feed });
-    const restored = viewFromURL(url.slice(1));
+    const restored = viewFromURL(url);
     assert.equal(restored.screen, "home");
     assert.equal(restored.feed || "foryou", feed);
-    assert.equal(url, `/?feed=${feed}`);
+    assert.equal(url, `/feed?feed=${feed}`);
   }
 });
 
@@ -20,29 +20,29 @@ test("only supported feeds can come from a cookie or URL", () => {
 });
 
 test("feed selection does not alter post, profile, or search destinations", () => {
-  assert.equal(viewURL({ screen: "post", id: 123, feed: "new" }), "/?post=123");
-  assert.equal(viewURL({ screen: "profile", name: "alice", feed: "new" }), "/?user=alice");
+  assert.equal(viewURL({ screen: "post", id: 123, feed: "new" }), "/feed?post=123");
+  assert.equal(viewURL({ screen: "profile", name: "alice", feed: "new" }), "/feed?user=alice");
   const query = "C++ / Rust & Go";
   const url = viewURL({ screen: "explore", q: query, feed: "new" });
-  assert.equal(viewFromURL(url.slice(1)).q, query);
-  assert.equal(viewFromURL(url.slice(1)).feed, undefined);
+  assert.equal(viewFromURL(url).q, query);
+  assert.equal(viewFromURL(url).feed, undefined);
 });
 
 test("Explore search state round-trips canonical query and filters in stable order", () => {
   const query = "C++ / Rust & Go";
   const view = { screen: "explore", q: query, type: "comment" as const, sort: "new" as const, period: "week" as const };
   const url = viewURL(view);
-  assert.equal(url, "/?view=explore&q=C%2B%2B+%2F+Rust+%26+Go&type=comment&sort=new&period=week");
-  assert.deepEqual(viewFromURL(url.slice(1)), { ...view, feed: undefined });
+  assert.equal(url, "/feed?view=explore&q=C%2B%2B+%2F+Rust+%26+Go&type=comment&sort=new&period=week");
+  assert.deepEqual(viewFromURL(url), { ...view, feed: undefined });
 });
 
 test("Explore tab round-trips in the URL and rejects invalid tabs", () => {
   const url = viewURL({ screen: "explore", tab: "ai-ml" });
-  assert.equal(url, "/?view=explore&tab=ai-ml");
-  assert.equal(viewFromURL(url.slice(1)).tab, "ai-ml");
+  assert.equal(url, "/feed?view=explore&tab=ai-ml");
+  assert.equal(viewFromURL(url).tab, "ai-ml");
   assert.equal(viewFromURL("?view=explore&tab=../admin").tab, undefined);
   assert.equal(viewFromURL("?view=explore").tab, undefined);
-  assert.equal(viewURL({ screen: "home", tab: "ai-ml" }), "/");
+  assert.equal(viewURL({ screen: "home", tab: "ai-ml" }), "/feed");
 });
 
 test("server search params initialize direct Explore links and reload state", () => {
@@ -70,7 +70,7 @@ test("Explore defaults, invalid fields and old query-only URLs remain safe", () 
   assert.deepEqual(viewFromURL("?view=explore"), { screen: "explore", q: "", feed: undefined, type: "story", sort: "relevance", period: "all" });
   assert.deepEqual(viewFromURL("?view=explore&q=old+link"), { screen: "explore", q: "old link", feed: undefined, type: "story", sort: "relevance", period: "all" });
   assert.deepEqual(viewFromURL("?view=explore&type=unknown&sort=hot&period=forever"), { screen: "explore", q: "", feed: undefined, type: "story", sort: "relevance", period: "all" });
-  assert.equal(viewURL({ screen: "explore", q: "", type: "story", sort: "relevance", period: "all" }), "/?view=explore");
+  assert.equal(viewURL({ screen: "explore", q: "", type: "story", sort: "relevance", period: "all" }), "/feed?view=explore");
 });
 
 test("feed preference uses a secure same-site cookie and tolerates disabled storage", () => {
@@ -98,16 +98,26 @@ test("feed preference uses a secure same-site cookie and tolerates disabled stor
 test("a cached shell reads the current feed preference without trusting other cookies", () => {
   assert.equal(rememberedHomeFeed("other=top; hacx_home_feed=new; session=not-a-real-token"), "new");
   assert.equal(rememberedHomeFeed("hacx_home_feed=invalid; other=top"), undefined);
-  assert.equal(viewURL({ screen: "home" }), "/");
+  assert.equal(viewURL({ screen: "home" }), "/feed");
 });
 
 test("Article URLs keep the story id across a round trip and a bare popstate", () => {
   const url = viewURL({ screen: "reader", id: 1987 });
-  assert.equal(url, "/?view=reader&article=1987");
-  assert.deepEqual(viewFromURL(url.slice(1)), { screen: "reader", id: 1987 });
+  assert.equal(url, "/feed?view=reader&article=1987");
+  assert.deepEqual(viewFromURL(url), { screen: "reader", id: 1987 });
   assert.deepEqual(viewFromURL("?article=1987"), { screen: "reader", id: 1987 });
   assert.deepEqual(viewFromURL("?view=reader&post=1987"), { screen: "reader", id: 1987 });
   assert.deepEqual(viewFromURL("?view=reader"), { screen: "reader" });
-  assert.equal(viewURL({ screen: "post", id: 1987 }), "/?post=1987");
+  assert.equal(viewURL({ screen: "post", id: 1987 }), "/feed?post=1987");
   assert.deepEqual(viewFromURL("?post=1987"), { screen: "post", id: 1987 });
+});
+
+test("legacy root app query params resolve to /feed redirect targets", () => {
+  assert.equal(legacyFeedRedirect({}), null);
+  assert.equal(legacyFeedRedirect({ utm_source: "hn" }), null);
+  assert.equal(legacyFeedRedirect({ post: "123", utm_source: "hn" }), "/feed?post=123&utm_source=hn");
+  assert.equal(legacyFeedRedirect({ user: "alice" }), "/feed?user=alice");
+  assert.equal(legacyFeedRedirect({ feed: "top" }), "/feed?feed=top");
+  assert.equal(legacyFeedRedirect({ view: "explore", q: "sqlite" }), "/feed?view=explore&q=sqlite");
+  assert.equal(legacyFeedRedirect({ share: "1", title: "Hi", url: "https://example.com" }), "/feed?share=1&title=Hi&url=https%3A%2F%2Fexample.com");
 });

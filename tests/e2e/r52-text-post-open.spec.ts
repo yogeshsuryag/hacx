@@ -15,7 +15,7 @@ test('tapping the body of a text-only post opens the post screen', async ({ page
     }
     await route.fulfill({ response, json: body });
   });
-  await page.goto('/');
+  await page.goto('/feed');
   const cell = page.locator('.home-feed-pane[data-pane="current"] article.story').filter({ hasText: 'Ask HN: Text only fixture' }).first();
   await expect(cell).toBeVisible({ timeout: 15000 });
   await expect(cell.locator('.x-card')).toHaveCount(0);

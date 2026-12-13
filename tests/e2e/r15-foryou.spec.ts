@@ -9,7 +9,7 @@ const activeStories = (page: Page) => page.locator('.home-feed-pane[data-pane="c
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
   await expect(activeStories(page).first()).toBeVisible({ timeout: 15000 });
 }

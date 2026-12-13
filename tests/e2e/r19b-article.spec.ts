@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 async function openArticle(page: import('@playwright/test').Page) {
-  await page.goto('/?post=1987');
+  await page.goto('/feed?post=1987');
   const card = page.locator('.story-detail .x-card-large');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.click();
@@ -77,7 +77,7 @@ test('swiping the bottom sheet up opens the post', async ({ page }) => {
 });
 
 test('post detail: article card has a 3-line white excerpt, no site line; bold count; Relevant row', async ({ page }) => {
-  await page.goto('/?post=1987');
+  await page.goto('/feed?post=1987');
   const card = page.locator('.story-detail .x-card-large');
   await expect(card.locator('.x-card-title')).toBeVisible({ timeout: 15000 });
   await expect(card.locator('.x-card-site')).toBeHidden();
@@ -91,7 +91,7 @@ test('the back arrow returns to the post; loading shows a skeleton, not a spinne
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(url => url.pathname === '/api/reader', async route => { await gate; await route.continue(); });
-  await page.goto('/?post=1987');
+  await page.goto('/feed?post=1987');
   await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
   const loading = page.locator('.screen-motion[data-active="true"] .article-loading');
   await expect(loading.locator('.article-skeleton')).toBeVisible();

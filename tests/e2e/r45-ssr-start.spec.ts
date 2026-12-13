@@ -8,50 +8,44 @@ const hydrationWarnings = (page: import('@playwright/test').Page) => {
   return seen;
 };
 
-test('the start screen is in the initial HTML and hydrates without warnings', async ({ page, request, baseURL }) => {
-  const html = await (await request.get(`${baseURL}/`)).text();
-  expect(html).toContain('class="start-screen"');
+test('the landing page is server-rendered at / and hydrates without warnings', async ({ page, request, baseURL }) => {
+  const response = await request.get(`${baseURL}/`);
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('class="landing-page"');
   expect(html).toContain('A Better Tech Twitter');
   expect(html).toContain('Public Beta · v0.1.0');
+  expect(html).toContain('class="landing-details"');
+  const head = html.slice(0, html.indexOf('</head>'));
+  expect(head).not.toContain('noindex');
+  expect(response.headers()['x-robots-tag'] ?? '').not.toContain('noindex');
+
   const warnings = hydrationWarnings(page);
   await page.goto('/');
-  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toBeVisible();
+  await expect(page.locator('.landing-page')).toBeVisible();
   await page.waitForTimeout(500);
   expect(warnings).toEqual([]);
 });
 
-test('Continue pressed before hydration still dismisses the start screen', async ({ page }) => {
-  const warnings = hydrationWarnings(page);
-  await page.route(/\.(?:tsx?|jsx?|mjs)(?:\?.*)?$/, async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('html[data-hydrated="1"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Continue without account' }).click();
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
-  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 30000 });
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 30000 });
-  await expect(page.locator('.start-screen')).toHaveCount(0);
-  expect(warnings).toEqual([]);
-});
-
-test('Sign in pressed before hydration opens the login once hydrated', async ({ page }) => {
-  await page.route(/\.(?:tsx?|jsx?|mjs)(?:\?.*)?$/, async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('dialog', { name: 'Welcome to Hacx' })).toHaveCount(0);
-  await expect(page.locator('dialog[open] input[type="password"]')).toBeVisible({ timeout: 30000 });
-});
-
-test('returning visitors never paint the start screen', async ({ page }) => {
+test('returning visitors with localStorage or cookie auto-redirect to /feed cleanly', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('hacx-start-seen', 'true'));
   const warnings = hydrationWarnings(page);
-  await page.goto('/', { waitUntil: 'commit' });
-  await page.waitForFunction(() => document.documentElement.dataset.start === 'seen');
-  const display = await page.evaluate(() => { const el = document.querySelector('.start-screen'); return el ? getComputedStyle(el).display : 'none'; });
-  expect(display).toBe('none');
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/feed/);
+  await expect(page.locator('.landing-page')).toHaveCount(0);
   await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
-  await expect(page.locator('.start-screen')).toHaveCount(0);
   expect(warnings).toEqual([]);
+
+  // Cookie synced during first redirect enables server-side 307 redirect on subsequent visits.
+  const serverRedirect = await page.request.get('/', { maxRedirects: 0 });
+  expect(serverRedirect.status()).toBe(307);
+  expect(serverRedirect.headers()['location']).toMatch(/\/feed$/);
+});
+
+test('Sign in clicked before JS finishes loading still opens HN login on /feed', async ({ page }) => {
+  await page.route(/\.(?:tsx?|jsx?|mjs)(?:\?.*)?$/, async route => { await new Promise(done => setTimeout(done, 1200)); await route.continue(); });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/feed/);
+  await expect(page.locator('dialog[open] input[type="password"]')).toBeVisible({ timeout: 30000 });
 });

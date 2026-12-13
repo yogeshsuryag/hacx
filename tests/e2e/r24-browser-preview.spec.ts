@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] .story-title').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(400);
 }
@@ -20,7 +20,7 @@ async function swipeUp(page: Page, handleY: number) {
 }
 
 test('compact link cards render a real preview image, not just the web icon', async ({ page }) => {
-  await page.goto('/?post=1988');
+  await page.goto('/feed?post=1988');
   const card = page.locator('.story-detail .x-card-compact');
   await expect(card.locator('img')).toBeVisible({ timeout: 15000 });
   await expect(card.locator('.x-card-glyph')).toHaveCount(0);
