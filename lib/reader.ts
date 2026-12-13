@@ -82,6 +82,20 @@ export function extract(html: string, base: string) {
   return { title, author, content: sanitizeArticle(useful.join("\n"), base) };
 }
 
+export function charsetFromContentType(value?: string | null) {
+  const match = value?.match(/;\s*charset\s*=\s*(?:"([^";]+)"|'([^';]+)'|([^;\s]+))/i);
+  const raw = (match?.[1] || match?.[2] || match?.[3] || "").trim().toLowerCase();
+  return raw || "utf-8";
+}
+
+export function createTextDecoder(contentType?: string | null) {
+  try {
+    return new TextDecoder(charsetFromContentType(contentType));
+  } catch {
+    return new TextDecoder("utf-8");
+  }
+}
+
 export async function readBody(response: Response) {
   if (!response.body) return "";
   const reader = response.body.getReader();
@@ -102,7 +116,7 @@ export async function readBody(response: Response) {
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return new TextDecoder().decode(bytes);
+  return createTextDecoder(response.headers?.get("content-type")).decode(bytes);
 }
 
 export type ValidateURL = (input: string) => URL | undefined;
@@ -127,7 +141,7 @@ export async function fetchValidatedResponse(
   let url = validate(input);
   if (!url) throw new Error("This source cannot be opened in Reader.");
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" } });
+    const response: Response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9", "Upgrade-Insecure-Requests": "1", "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" } });
     if (response.status >= 300 && response.status < 400) {
       if (hop === MAX_REDIRECTS) throw new Error("Too many redirects.");
       const location: string | null = response.headers.get("location");

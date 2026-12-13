@@ -34,5 +34,8 @@
 .x-card-thumb { flex: 0 0 64px; width: 64px; height: 64px; aspect-ratio: 1; background: var(--soft); border-right: 1px solid var(--xc-line, #2f3336); }
 .x-card-glyph { display: grid; place-items: center; color: var(--muted); }
 .x-card-compact .x-card-body { flex: 1; padding: 8px 12px; }
+.x-card.is-loading .x-card-thumb { animation: x-card-pulse 1.4s ease-in-out infinite; }
+@keyframes x-card-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+@media (prefers-reduced-motion: reduce) { .x-card.is-loading .x-card-thumb { animation: none; } }
 .x-detail .x-card-compact { min-height: 80px; }
 .x-detail .x-card-compact .x-card-thumb { flex-basis: 80px; width: 80px; height: 80px; }

@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchArticle, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
+import { fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
 
 const html = `<!doctype html><html><head><title>Useful story</title></head><body><nav>Navigation stuff</nav><article><h1>A useful article</h1><p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p><script>alert(1)</script><style>body{display:none}</style><p onclick="evil()">${"Unsafe attributes must not survive. ".repeat(2)}<a href="javascript:alert(1)">bad link</a><img src="https://images.example.org/a.jpg" onerror="evil()" alt="Photo"></p></article></body></html>`;
 const response = (body: string, type = "text/html") => new Response(body, { headers: { "content-type": type } });
@@ -57,4 +57,13 @@ test("blocks a private redirect before fetching it and follows no more than thre
     return new Response(null, { status: 302, headers: { location: `/hop-${calls}` } });
   }), /Too many redirects/);
   assert.equal(calls, 4);
+});
+
+test("readBody decodes Content-Type charsets and falls back safely on unknown encodings", async () => {
+  const latin1 = new Uint8Array([0x43, 0x61, 0x66, 0xe9]); // "Café" in iso-8859-1
+  const res = new Response(latin1, { headers: { "content-type": "text/html; charset=iso-8859-1" } });
+  assert.equal(await readBody(res), "Café");
+
+  const weird = new Response(new Uint8Array([0x48, 0x69]), { headers: { "content-type": "text/html; charset=nonexistent-encoding" } });
+  assert.equal(await readBody(weird), "Hi");
 });

@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { createPortal } from "react-dom";
 import { api, prefetchDiscussion, read } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
-import { ArticleView } from "@/components/reader";
 import { BrowserIsland } from "@/components/browser-island";
 import { PostSheet, type PostPeek } from "@/components/post-sheet";
 
 export type WebSheetState = { id: number; item: Item; opener?: HTMLElement | null };
-type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; error?: string };
+type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; kind?: "html" | "image" | "other"; error?: string };
+
+const TERMINAL_REASONS = new Set(["unavailable", "challenge", "non-html", "blocked"]);
 
 type Drag = { id: number; y: number; dy: number; moved: boolean; samples: { y: number; t: number }[] };
 
@@ -30,6 +31,7 @@ export function WebSheet({
   const [peek, setPeek] = useState<PostPeek>("expanded");
   const [progress, setProgress] = useState(0);
   const [peekHeight, setPeekHeight] = useState(220);
+  const [proxyTarget, setProxyTarget] = useState<string>("");
   const [proxyFailed, setProxyFailed] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hideTimer = useRef<number | null>(null);
@@ -41,9 +43,10 @@ export function WebSheet({
   const closeRef = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const closingRef = useRef(false);
+  const redirectedRef = useRef(false);
 
   const source = safeUrl(item.url) || "";
-  const target = frame?.finalUrl || frame?.url || source;
+  const target = proxyTarget || frame?.finalUrl || frame?.url || source;
   const title = plain(item.title || domain(source));
   const site = domain(target || source);
 
@@ -89,7 +92,9 @@ export function WebSheet({
 
   useEffect(() => {
     let active = true;
+    redirectedRef.current = false;
     setFrame(undefined);
+    setProxyTarget("");
     setLoaded(false);
     setTimedOut(false);
     setProxyFailed(false);
@@ -102,11 +107,51 @@ export function WebSheet({
     return () => { active = false; };
   }, [state.id]);
 
+  const frameFailed = Boolean(frame?.error || (frame?.reason && TERMINAL_REASONS.has(frame.reason)));
+  const launchExternal = useCallback((destination: string) => {
+    const clean = safeUrl(destination);
+    if (!clean || redirectedRef.current || closingRef.current) return;
+    redirectedRef.current = true;
+    const popup = window.open(clean, "_blank");
+    if (popup) {
+      try { popup.opener = null; } catch {}
+      requestClose();
+      return;
+    }
+    window.location.assign(clean);
+  }, [requestClose]);
+
   useEffect(() => {
-    if ((!frame?.frameable && !target) || loaded) return;
+    if (frameFailed || proxyFailed || (timedOut && !loaded)) launchExternal(target);
+  }, [frameFailed, proxyFailed, timedOut, loaded, target, launchExternal]);
+
+  useEffect(() => {
+    if (!frame || frameFailed || loaded || proxyFailed) return;
     const timer = window.setTimeout(() => setTimedOut(true), 10000);
     return () => window.clearTimeout(timer);
-  }, [frame, loaded]);
+  }, [frame, frameFailed, loaded, proxyFailed, reloadKey, proxyTarget]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data as { type?: string; url?: string } | null;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "hacx-proxy-failed") {
+        setProxyFailed(true);
+        return;
+      }
+      if (data.type === "hacx-proxy-nav" && typeof data.url === "string") {
+        const nextUrl = safeUrl(data.url);
+        if (nextUrl) {
+          setLoaded(false);
+          setTimedOut(false);
+          setProxyTarget(nextUrl);
+        }
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -193,11 +238,11 @@ export function WebSheet({
   };
   const onChromePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => endDrag(event.pointerId);
 
-  const direct = !!(frame?.frameable && frame.finalUrl && !(timedOut && !loaded));
+  const imageOnly = !!frame && !frameFailed && frame.kind === "image" && !!target && !(timedOut && !loaded);
+  const direct = !!(frame?.frameable && frame.finalUrl && !proxyTarget && !(timedOut && !loaded));
   const proxySrc = target ? `/api/proxy?url=${encodeURIComponent(target)}` : "";
-  const useProxy = !!frame && !direct && !proxyFailed && !!target && !(timedOut && !loaded);
+  const useProxy = !!frame && !frameFailed && !imageOnly && !direct && !proxyFailed && !!target && !(timedOut && !loaded);
   const iframe = direct || useProxy;
-  const showArticle = !!frame && !iframe;
 
   return createPortal(<div className="web-sheet-layer">
     <div className={`web-sheet-backdrop${closing ? " is-closing" : ""}`} aria-hidden="true" onClick={() => requestClose()} />
@@ -219,9 +264,13 @@ export function WebSheet({
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
           onLoad={() => setLoaded(true)}
-          onError={() => { if (!direct) setProxyFailed(true); }}
-        /> : showArticle ? <ArticleView key={reloadKey} id={state.id} /> : null}
-        {(!frame || (iframe && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
+          onError={() => setProxyFailed(true)}
+        /> : imageOnly ? (
+          <div className="web-image-wrap">
+            <img src={target} alt={title} referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => setProxyFailed(true)} />
+          </div>
+        ) : null}
+        {(!frame || ((iframe || imageOnly) && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
         {islandHidden && <button type="button" className="web-touch-catcher" aria-label="Show browser controls" onPointerDown={event => { event.preventDefault(); revealIsland(); }} />}
       </div>
       {/* r21: a page in the iframe keeps its own touches, so a thin strip
@@ -241,7 +290,7 @@ export function WebSheet({
         collapsed={peek === "collapsed"}
         hidden={islandHidden || progress > 0.85}
         onClose={() => requestClose()}
-        onReload={() => { setLoaded(false); setReloadKey(n => n + 1); revealIsland(); }}
+        onReload={() => { redirectedRef.current = false; setProxyFailed(false); setTimedOut(false); setLoaded(false); setReloadKey(n => n + 1); revealIsland(); }}
       />
       <PostSheet
         id={state.id}

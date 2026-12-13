@@ -1,6 +1,8 @@
 import { attributes } from "./hn-forms.ts";
 import { plain } from "./hn.ts";
 import { devFixtureURL, devFixtureValidator } from "./frame.ts";
+import { limitedHTML } from "./limited-html.ts";
+import { isChallengePage } from "./proxy.ts";
 import { extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
 import type { PersistentCache } from "./persistent-cache.ts";
 
@@ -39,11 +41,15 @@ export function wordCount(html: string) {
   return plain(html).split(/\s+/).filter(word => /\w/.test(word)).length;
 }
 
+export function isNonArticleTarget(url: string) {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return true; }
+  return NON_ARTICLE_HOST.test(parsed.hostname) || /^docs?\./i.test(parsed.hostname) || /\/docs?\//i.test(parsed.pathname) || NON_ARTICLE_PATH.test(parsed.pathname);
+}
+
 /** Pure decision used by the endpoint and unit tests. */
 export function classifyLink(input: { url: string; words: number; blocks: number; ogType?: string }): LinkKind {
-  let parsed: URL;
-  try { parsed = new URL(input.url); } catch { return "link"; }
-  if (NON_ARTICLE_HOST.test(parsed.hostname) || /^docs?\./i.test(parsed.hostname) || /\/docs?\//i.test(parsed.pathname) || NON_ARTICLE_PATH.test(parsed.pathname)) return "link";
+  if (isNonArticleTarget(input.url)) return "link";
   if (/^(video|music|product|profile|book)/i.test(input.ogType || "")) return "link";
   return input.words >= ARTICLE_MIN_WORDS && input.blocks >= 4 ? "article" : "link";
 }
@@ -57,6 +63,42 @@ function meta(html: string) {
   return values;
 }
 
+type LdJson = { title?: string; description?: string; author?: string; image?: string };
+
+function readJsonLd(html: string): LdJson {
+  const out: LdJson = {};
+  const imageOf = (val: unknown): string | undefined => {
+    if (typeof val === "string") return val;
+    if (Array.isArray(val)) return imageOf(val[0]);
+    if (val && typeof val === "object") {
+      const obj = val as { url?: unknown; contentUrl?: unknown };
+      if (typeof obj.url === "string") return obj.url;
+      if (typeof obj.contentUrl === "string") return obj.contentUrl;
+    }
+  };
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    const obj = node as Record<string, unknown>;
+    if (!out.title && typeof obj.headline === "string") out.title = obj.headline;
+    if (!out.title && typeof obj.name === "string" && typeof obj["@type"] === "string" && /article|news|blog|posting|webpage/i.test(obj["@type"])) out.title = obj.name;
+    if (!out.description && typeof obj.description === "string") out.description = obj.description;
+    if (!out.image) out.image = imageOf(obj.image) || imageOf(obj.thumbnailUrl);
+    if (!out.author && obj.author) {
+      const a = Array.isArray(obj.author) ? obj.author[0] : obj.author;
+      if (typeof a === "string") out.author = a;
+      else if (a && typeof a === "object" && typeof (a as { name?: unknown }).name === "string") out.author = (a as { name: string }).name;
+    }
+    if (Array.isArray(obj["@graph"])) visit(obj["@graph"]);
+  };
+  for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    const raw = m[1]?.trim();
+    if (!raw || raw.length > 100_000) continue;
+    try { visit(JSON.parse(raw)); } catch { /* ignore malformed JSON-LD */ }
+  }
+  return out;
+}
+
 const publicImage = (href: string) => href.startsWith("https://") && !!safeReaderURL(href);
 
 const COVER_KEYS = ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src", "twitter:image:url"];
@@ -66,11 +108,13 @@ function linkHref(html: string, rels: string[]) {
   let fallback: string | undefined;
   let bestSize = 0;
   for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
-    const a = attributes(tag), rel = (a.rel || "").toLowerCase(), href = a.href;
-    if (!href || !want.has(rel)) continue;
-    if (rel === "image_src") return href;
+    const a = attributes(tag), rel = (a.rel || "").toLowerCase().trim(), href = a.href;
+    if (!href || !rel) continue;
+    const tokens = rel.split(/\s+/);
+    if (!want.has(rel) && !tokens.some(token => want.has(token))) continue;
+    if (tokens.includes("image_src")) return href;
     const sizes = Math.max(0, ...((a.sizes || "").match(/\d+/g) || []).map(Number));
-    if (rel.startsWith("apple-touch-icon")) return href;
+    if (tokens.includes("apple-touch-icon") || tokens.includes("apple-touch-icon-precomposed")) return href;
     if (sizes >= 128 && sizes > bestSize) { bestSize = sizes; fallback = href; }
     else if (!fallback && /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(href)) fallback = href;
   }
@@ -91,12 +135,16 @@ export function resolveCover(raw: string, base: string, allowImage: (href: strin
   } catch { /* bad image URL */ }
 }
 
-function coverImage(html: string, m: Record<string, string>, base: string, allowImage: (href: string) => boolean) {
+function coverImage(html: string, m: Record<string, string>, base: string, allowImage: (href: string) => boolean, ldImage?: string) {
   for (const key of COVER_KEYS) {
     if (m[key]) {
       const href = resolveCover(m[key], base, allowImage);
       if (href) return href;
     }
+  }
+  if (ldImage) {
+    const href = resolveCover(ldImage, base, allowImage);
+    if (href) return href;
   }
   const linked = linkHref(html, ["image_src", "apple-touch-icon", "apple-touch-icon-precomposed", "icon", "shortcut icon"]);
   return linked ? resolveCover(linked, base, allowImage) : undefined;
@@ -105,17 +153,18 @@ function coverImage(html: string, m: Record<string, string>, base: string, allow
 /** Parses an already-fetched page. `allowImage` decides which cover URLs pass. */
 export function readLink(html: string, url: string, allowImage: (href: string) => boolean = publicImage, base = url): LinkResult {
   const m = meta(html);
+  const ld = readJsonLd(html);
   const host = site(url);
-  const extracted = extract(html, url);
+  const extracted = isNonArticleTarget(url) ? { title: html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, "").trim() || "", author: "", content: "" } : extract(html, url);
   const words = extracted.content ? wordCount(extracted.content) : 0;
   const blocks = (extracted.content.match(/<(p|h[1-4]|blockquote|pre|figure)>/g) || []).length;
   const kind = classifyLink({ url, words, blocks, ogType: m["og:type"] });
-  const image = coverImage(html, m, base, allowImage);
-  const title = plain(m["og:title"] || m["twitter:title"] || extracted.title).slice(0, 300) || undefined;
-  const description = plain(m["og:description"] || m.description || m["twitter:description"] || "").slice(0, 300) || undefined;
+  const image = coverImage(html, m, base, allowImage, ld.image);
+  const title = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title).slice(0, 300) || undefined;
+  const description = plain(m["og:description"] || m.description || m["twitter:description"] || ld.description || "").slice(0, 300) || undefined;
   const preview: LinkPreview = { kind, url, site: host, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), ...(words ? { words } : {}) };
   const excerpt = description || plain(extracted.content).slice(0, 280);
-  const article = extracted.content ? { title: title || extracted.title || host, author: plain(m.author || m["article:author"] || extracted.author || ""), content: extracted.content, url, site: host, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
+  const article = extracted.content ? { title: title || extracted.title || host, author: plain(m.author || m["article:author"] || ld.author || extracted.author || ""), content: extracted.content, url, site: host, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
   return { preview, ...(article ? { article } : {}) };
 }
 
@@ -155,14 +204,20 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
         timeoutMs: 5000,
         validate: fixture ? devFixtureValidator(fixture) : safeReaderURL,
       });
-      // An upstream outage is not the page: keep it out of D1 and the edge.
-      if (response.status >= 500 || response.status === 429) {
+      // Non-OK upstream responses or bot challenges must stay out of D1 and the edge cache.
+      if (!response.ok || isChallengePage(response)) {
         await response.body?.cancel().catch(() => {});
         throw new Error("Upstream unavailable.");
       }
-      const html = response.ok && /^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")
-        ? await readBody(response)
-        : (await response.body?.cancel().catch(() => {}), "");
+      const isHtml = /^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "");
+      const html = !isHtml
+        ? (await response.body?.cancel().catch(() => {}), "")
+        : isNonArticleTarget(fixture ? source : url.href)
+          ? await limitedHTML(response, AbortSignal.timeout(5000))
+          : await readBody(response);
+      if (isChallengePage(response, html)) {
+        throw new Error("Upstream challenge.");
+      }
       // Cards and the Article view always show the story's public URL.
       result = readLink(html, fixture ? source : url.href, href => publicImage(href) || (!!fixtureOrigin && new URL(href).origin === fixtureOrigin), url.href);
     } catch {
