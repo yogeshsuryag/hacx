@@ -125,3 +125,101 @@ test('Home -> Post -> Browser/Article, back returns to Post, then Home', async (
   await page.goBack();
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home', { timeout: 5000 });
 });
+
+test('hidden Home neighbour panes do not eagerly fetch /api/preview until active', async ({ page }) => {
+  const lazyPreviews: number[] = [];
+  await page.route('**/api/hn?feed=new*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [
+        { id: 77001, type: 'story', by: 'fixture', title: 'Hidden neighbour story 1', score: 12, descendants: 0, time: 1710000000, url: 'https://example.test/lazy-new-1' },
+        { id: 77002, type: 'story', by: 'fixture', title: 'Hidden neighbour story 2', score: 11, descendants: 0, time: 1709999999, url: 'https://example.test/lazy-new-2' },
+      ],
+      more: false,
+    }),
+  }));
+  await page.route('**/api/preview?id=*', route => {
+    const id = Number(new URL(route.request().url()).searchParams.get('id'));
+    if (id === 77001 || id === 77002) {
+      lazyPreviews.push(id);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ kind: 'link', url: `https://example.test/lazy-new-${id === 77001 ? 1 : 2}`, site: 'example.test', title: `Lazy resolved ${id}` }),
+      });
+    }
+    return route.continue();
+  });
+
+  await openHome(page);
+  // Allow HomeFeed's 800ms neighboursReady timer and background Latest pane fetch to complete.
+  await expect(page.locator('.home-feed-pane[data-pane="next"] .story[data-item-id="77001"] .x-card')).toBeAttached({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  expect(lazyPreviews, 'inactive Latest neighbour must not fire /api/preview while For you is active').toEqual([]);
+
+  await page.getByRole('tab', { name: 'New' }).click();
+  await expect.poll(() => lazyPreviews.slice().sort()).toEqual([77001, 77002]);
+  await expect(page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="77001"] .x-card-title')).toHaveText('Lazy resolved 77001');
+});
+
+test('proxied pages keep running storage/history scripts and failed proxies open directly in browser', async ({ page }) => {
+  await page.route('**/api/proxy?url=*', async route => {
+    const res = await route.fetch();
+    let html = await res.text();
+    html = html.replace('</body>', '<script>localStorage.setItem("k","1");sessionStorage.setItem("s","2");document.cookie="c=3";history.replaceState({},"","/x");document.body.setAttribute("data-shim-ok",localStorage.getItem("k")||"0");</script></body>');
+    await route.fulfill({ response: res, body: html });
+  });
+
+  await openHome(page);
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+
+  const card1989 = page.locator('.story[data-item-id="1989"] .x-card').first();
+  await card1989.scrollIntoViewIfNeeded();
+  await card1989.click();
+  const sheet = page.getByRole('dialog', { name: 'In-app browser' });
+  await expect(sheet).toBeVisible();
+  const frame = page.frameLocator('iframe[src*="/api/proxy"]');
+  await expect(frame.locator('body')).toHaveAttribute('data-shim-ok', '1', { timeout: 15000 });
+  expect(errors).toEqual([]);
+  await sheet.getByRole('button', { name: 'Close browser' }).click();
+  await expect(sheet).toHaveCount(0);
+
+  // When a site fails upstream in /api/frame, WebSheet directly opens the link externally and closes.
+  const openCalls: string[] = [];
+  await page.evaluate(() => {
+    const origOpen = window.open;
+    window.open = ((url?: string | URL, target?: string, features?: string) => {
+      (window as unknown as { __openedUrls?: string[] }).__openedUrls = [...((window as unknown as { __openedUrls?: string[] }).__openedUrls || []), String(url || '')];
+      return origOpen.call(window, url, target, features);
+    }) as typeof window.open;
+  });
+  await page.route('**/api/frame?id=1988', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ url: 'https://example.test/blocked', finalUrl: 'https://example.test/blocked', frameable: false, reason: 'challenge' }),
+  }));
+  const card1988 = page.locator('.story[data-item-id="1988"] .x-card').first();
+  await card1988.scrollIntoViewIfNeeded();
+  const popupPromise = page.waitForEvent('popup');
+  await card1988.click();
+  const popup = await popupPromise;
+  await popup.close();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __openedUrls?: string[] }).__openedUrls || [])).toContain('https://example.test/blocked');
+  await expect(page.getByRole('dialog', { name: 'In-app browser' })).toHaveCount(0);
+
+  // When /api/proxy itself fails (e.g. non-HTML / challenge), its bridge posts hacx-proxy-failed and directly opens externally.
+  await page.route('**/api/proxy?url=*', route => route.fulfill({
+    status: 502,
+    contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><script>window.parent.postMessage({type:"hacx-proxy-failed",reason:"unavailable"},"*");</script></head><body></body></html>',
+  }));
+  const proxyPopupPromise = page.waitForEvent('popup');
+  await card1989.click();
+  const proxyPopup = await proxyPopupPromise;
+  await proxyPopup.close();
+  await expect.poll(() => page.evaluate(() => ((window as unknown as { __openedUrls?: string[] }).__openedUrls || []).length)).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('dialog', { name: 'In-app browser' })).toHaveCount(0);
+  void openCalls;
+});

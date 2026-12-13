@@ -92,8 +92,6 @@ const ShortcutsDialog = dynamic(() => import("@/components/shortcuts-dialog").th
 
 const SECONDARY_CHUNKS = [
   () => import("@/components/dialogs"),
-  () => import("@/components/web-sheet"),
-  () => import("@/components/reader"),
   () => import("@/components/settings"),
   () => import("@/components/profile-editor"),
   () => import("@/components/shortcuts-dialog"),
