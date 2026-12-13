@@ -162,11 +162,11 @@ test("icons come from one source and installed clients refetch them", async () =
   assert.match(source, /M54 531H199L583 0H438Z/);
   assert.match(source, /id="hacx-glyph"/);
   assert.match(generator, /hacx-mark\.svg/);
-  assert.match(generator, /scale\(0\.66\)/);
+  assert.match(generator, /scale\(0\.55\)/);
   assert.match(favicon, /rx="28"/);
   assert.match(favicon, /fill="#000"/);
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /VERSION='hacx-v7'/);
+  assert.match(sw, /VERSION='hacx-v8'/);
   assert.match(sw, /\/icons\/maskable-512\.png/);
 });
 

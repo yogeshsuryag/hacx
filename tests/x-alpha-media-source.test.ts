@@ -39,7 +39,8 @@ test("splash CSS is standalone-only with a 1.62s hard cap and a 150ms opacity fa
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /transition: opacity 150ms linear/);
   assert.doesNotMatch(css, /hacx-splash-zoom|scale\(40\)/);
-  assert.match(css, /width:\s*clamp\(64px, 20vw, 96px\)/, "logo is ~20% of a phone's width, like X");
+  assert.match(css, /width:\s*114px/, "matches Android dp splash glyph (~97.2px across 537/630 viewBox)");
+  assert.match(css, /max-width:\s*34vw/);
   assert.doesNotMatch(css, /stroke-dash|scale\(1\.6\)/, "no stroke draw and no fading watermark zoom-out");
   // Reuse the PTR fill loop rather than a copied keyframe.
   assert.match(markCss, /#hacx-splash \.hacx-mark \.hacx-clip-slash/);

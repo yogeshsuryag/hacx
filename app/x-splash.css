@@ -30,10 +30,14 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
   100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
+/* Match Android's dp-fixed splash icon (~96-99dp orange glyph width):
+   HacxX has viewBox 630x531 with x strokes spanning 537/630 (85.24%), so a
+   114px container draws ~97.2 CSS px (= dp) on every phone width. */
 .hacx-splash-inner {
   position: relative;
   z-index: 1;
-  width: clamp(64px, 20vw, 96px);
+  width: 114px;
+  max-width: 34vw;
 }
 .hacx-splash-inner svg { display: block; width: 100%; height: auto; overflow: visible; }
 
