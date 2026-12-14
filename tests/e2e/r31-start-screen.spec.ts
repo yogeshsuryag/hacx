@@ -12,23 +12,25 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('landing page shows the Hacx welcome and enters /feed on Explore hacx', async ({ page }) => {
+test('landing page matches the Hacx welcome layout and enters /feed on Continue without account', async ({ page }) => {
   await page.goto('/');
   const landing = page.locator('.landing-page');
   await expect(landing).toBeVisible();
   await expect(landing.getByRole('heading', { name: 'hacx', level: 1 })).toBeVisible();
   await expect(landing.getByText('A Better Tech Twitter', { exact: true })).toBeVisible();
   await expect(landing.getByText('Public Beta · v0.1.0', { exact: true })).toBeVisible();
-  const explore = landing.locator('.start-primary');
-  await expect(explore).toHaveText('Explore hacx');
-  await expect(explore).toHaveAttribute('href', '/feed');
-  await expect(explore).toHaveCSS('background-color', 'rgb(239, 98, 45)');
+  const getApp = landing.locator('.start-primary');
+  await expect(getApp).toHaveText('Get the app');
+  await expect(getApp).toHaveCSS('background-color', 'rgb(239, 98, 45)');
   await expect(landing.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/feed?login=1');
+  const guest = landing.getByRole('link', { name: 'Continue without account' });
+  await expect(guest).toHaveAttribute('href', '/feed');
   await expect(landing).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(landing.locator('.landing-details')).toBeVisible();
 
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await page.screenshot({ path: test.info().outputPath('landing.png') });
-  await explore.click();
+  await guest.click();
   await expect(page).toHaveURL(/\/feed/);
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.landing-page')).toHaveCount(0);
@@ -47,16 +49,17 @@ test('Sign in on the landing page navigates to /feed and opens HN login', async 
   await expect(page.locator('dialog[open] input[type="password"]')).toBeVisible();
 });
 
-test('beforeinstallprompt switches primary CTA to Get the app and Continue without account', async ({ page }) => {
+test('Get the app lazy-loads the Hacx-themed PWA install dialog and uses beforeinstallprompt', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
+    const win = window as Window & { __installCalls?: number };
+    win.__installCalls = 0;
     const event = new Event('beforeinstallprompt', { cancelable: true });
-    Object.defineProperty(event, 'prompt', { value: () => Promise.resolve() });
+    Object.defineProperty(event, 'prompt', { value: () => { win.__installCalls = (win.__installCalls || 0) + 1; return Promise.resolve(); } });
+    Object.defineProperty(event, 'userChoice', { value: Promise.resolve({ outcome: 'dismissed' }) });
     window.dispatchEvent(event);
   });
   const landing = page.locator('.landing-page');
-  await expect(landing.locator('.start-primary')).toHaveText('Get the app');
-  await expect(landing.getByRole('link', { name: 'Continue without account' })).toHaveAttribute('href', '/feed');
   await expect(page.locator('pwa-install')).toHaveCount(0);
   await landing.locator('.start-primary').click();
   const install = page.locator('pwa-install');

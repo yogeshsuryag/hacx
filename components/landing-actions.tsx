@@ -105,53 +105,30 @@ export function LandingActions({ year }: { year: number }) {
   return (
     <div className="start-dock">
       <div className="start-actions">
-        {installPrompt ? (
-          <>
-            <button
-              type="button"
-              className="start-primary"
-              data-start-action="install"
-              onClick={() => void handleInstall()}
-            >
-              Get the app
-            </button>
-            <a
-              className="start-secondary"
-              data-start-action="signin"
-              href="/feed?login=1"
-              onClick={markSeen}
-            >
-              Sign in
-            </a>
-            <a
-              className="start-guest"
-              data-start-action="continue"
-              href="/feed"
-              onClick={markSeen}
-            >
-              Continue without account
-            </a>
-          </>
-        ) : (
-          <>
-            <a
-              className="start-primary"
-              data-start-action="continue"
-              href="/feed"
-              onClick={markSeen}
-            >
-              Explore hacx
-            </a>
-            <a
-              className="start-secondary"
-              data-start-action="signin"
-              href="/feed?login=1"
-              onClick={markSeen}
-            >
-              Sign in
-            </a>
-          </>
-        )}
+        <button
+          type="button"
+          className="start-primary"
+          data-start-action="install"
+          onClick={() => void handleInstall()}
+        >
+          Get the app
+        </button>
+        <a
+          className="start-secondary"
+          data-start-action="signin"
+          href="/feed?login=1"
+          onClick={markSeen}
+        >
+          Sign in
+        </a>
+        <a
+          className="start-guest"
+          data-start-action="continue"
+          href="/feed"
+          onClick={markSeen}
+        >
+          Continue without account
+        </a>
       </div>
       <footer className="start-footer">
         <a href="/about">About</a>
