@@ -1,10 +1,9 @@
 /* Hacx-branded splash for standalone (installed PWA) cold starts only.
-   Hidden in a normal tab. CSS paints the PTR x loader before hydration; the
-   JS handoff only shortens it once the first feed article is present. The
-   1.62s timeline below holds through three 490ms loops (1470ms) and fades
-   over the last 150ms if JS never runs. The OS splash (Android manifest
-   icon on background_color) cannot be turned off; this layer matches that
-   #000 background. */
+   Hidden in a normal tab. CSS paints the PTR x loader before hydration; JS
+   disarms the safety cap on mount (.hacx-splash-armed), holds through the
+   stroke draw + settle window, and then fades out cleanly on the compositor.
+   The 1.98s fallback cap below holds through three 580ms loops (1740ms) and
+   fades over the last 240ms if JS never runs. */
 
 #hacx-splash {
   display: none;
@@ -14,7 +13,16 @@
   place-items: center;
   background: #000;
   pointer-events: all;
-  animation: hacx-splash-cap 1.62s linear forwards;
+  opacity: 1;
+  contain: strict;
+  will-change: opacity;
+  animation: hacx-splash-cap 1.98s linear forwards;
+}
+
+/* JS cancels the fallback opacity keyframe immediately so exit transitions
+   actually interpolate from 1 -> 0 instead of being overridden by @keyframes. */
+#hacx-splash.hacx-splash-armed {
+  animation: none;
 }
 
 /* The head bootstrap adds these classes only on the first standalone load of
@@ -26,27 +34,32 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
 
 /* Whole-layer fallback if JS never runs: fade after three loops, never later. */
 @keyframes hacx-splash-cap {
-  0%, 90.7407% { opacity: 1; visibility: visible; }
+  0%, 87.8788% { opacity: 1; visibility: visible; }
   100% { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
-/* Match Android's dp-fixed splash icon (~96-99dp orange glyph width):
-   HacxX has viewBox 630x531 with x strokes spanning 537/630 (85.24%), so a
-   114px container draws ~97.2 CSS px (= dp) on every phone width. */
+/* Balanced between Android native splash icons (~92-100dp) and the in-app header wordmark. */
 .hacx-splash-inner {
   position: relative;
   z-index: 1;
-  width: 114px;
-  max-width: 34vw;
+  width: clamp(88px, 25vw, 106px);
+  will-change: transform, opacity;
 }
 .hacx-splash-inner svg { display: block; width: 100%; height: auto; overflow: visible; }
 
-/* Fade the black layer off the already-rendered feed. Opacity only; the
-   loader animation itself lives in hacx-mark.css. */
+/* Eased compositor fade + gentle lift over the already-rendered feed. */
 #hacx-splash.hacx-splash-hide {
+  animation: none;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms linear;
+  transition: opacity 240ms cubic-bezier(.23, 1, .32, 1);
+}
+#hacx-splash.hacx-splash-hide .hacx-splash-inner {
+  transform: scale(1.04);
+  opacity: 0;
+  transition:
+    transform 240ms cubic-bezier(.23, 1, .32, 1),
+    opacity 200ms cubic-bezier(.23, 1, .32, 1);
 }
 #hacx-splash.hacx-splash-done { display: none; }
 
@@ -56,6 +69,11 @@ html[data-standalone="true"].hacx-first-load #hacx-splash { display: grid; }
      soft hand-off without any transform. */
   #hacx-splash.hacx-splash-hide {
     background: #000;
+    opacity: 0 !important;
+    transition: opacity 150ms linear !important;
+  }
+  #hacx-splash.hacx-splash-hide .hacx-splash-inner {
+    transform: none !important;
     opacity: 0 !important;
     transition: opacity 150ms linear !important;
   }

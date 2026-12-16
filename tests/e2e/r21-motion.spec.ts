@@ -27,6 +27,7 @@ async function drag(page: Page, cdp: CDPSession, from: [number, number], to: [nu
 
 async function openHome(page: Page) {
   await page.goto('/feed');
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(400);
 }
@@ -74,19 +75,31 @@ test('swiping right on the first Home tab slides the drawer in from the edge', a
 
 test('the drawer enters with a slide (starting off-screen), not a pop', async ({ page }) => {
   await openHome(page);
+  const enterX = page.evaluate(() => new Promise<number>(resolve => {
+    const obs = new MutationObserver(() => {
+      const el = document.querySelector<HTMLElement>('.side-drawer');
+      if (!el) return;
+      obs.disconnect();
+      const x = el.getBoundingClientRect().x;
+      if (x < 0) { resolve(x); return; }
+      requestAnimationFrame(() => resolve(el.getBoundingClientRect().x));
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => { obs.disconnect(); resolve(999); }, 5000);
+  }));
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
-  const x = await page.locator('.side-drawer').evaluate(el => el.getBoundingClientRect().x);
-  expect(x).toBeLessThan(0);
+  expect(await enterX).toBeLessThan(0);
   await expect.poll(() => page.locator('.side-drawer').evaluate(el => Math.round(el.getBoundingClientRect().x))).toBe(0);
 });
 
 async function openWebSheet(page: Page) {
   await page.goto('/feed?post=1988');
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   const card = page.locator('.story-detail .x-card').first();
   await expect(card.locator('.x-card-title')).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(600);
   await card.click();
-  await expect(page.locator('.web-sheet')).toBeVisible();
+  await expect(page.locator('.web-sheet')).toBeVisible({ timeout: 10000 });
   await page.waitForTimeout(500);
 }
 
@@ -233,6 +246,7 @@ test('Home: the tab slide starts anywhere: header, tab strip, title, link card, 
 test('Explore: the topic slide starts on a trend row, mid list or near the nav', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
     await page.goto('/feed?view=explore');
+    await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
     await expect(page.locator(`${activeScreen} .explore-pager`)).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(500);
   }, [
@@ -245,6 +259,7 @@ test('Explore: the topic slide starts on a trend row, mid list or near the nav',
 test('Library: the slide starts in the empty space under a short list', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
     await page.goto('/feed');
+    await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
     await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
     await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-screen', 'bookmarks');
@@ -258,6 +273,7 @@ test('Library: the slide starts in the empty space under a short list', async ({
 test('Profile: the slide starts on the header or a post; a right swipe on Posts goes back', async ({ page }) => {
   await expectSwipeAnywhere(page, async () => {
     await page.goto('/feed');
+    await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
     await expect(page.locator('.story-title').first()).toBeVisible({ timeout: 15000 });
     await page.goto('/feed?user=fixture');
     await expect(page.locator(`${activeScreen} .profile-tabs`).getByRole('tab', { name: 'Posts', exact: true })).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });

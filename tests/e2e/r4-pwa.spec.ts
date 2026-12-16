@@ -48,7 +48,7 @@ function standaloneInit() {
   };
   type State = {
     __splashSeen?: boolean;
-    __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] };
+    __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] };
     __cls?: number;
   };
   const state = window as unknown as State;
@@ -69,6 +69,7 @@ function standaloneInit() {
       if (state.__splashExit || !splash.classList.contains('hacx-splash-hide')) return;
       const style = getComputedStyle(splash);
       state.__splashExit = {
+        animationName: style.animationName,
         animationDuration: style.animationDuration,
         animationTimingFunction: style.animationTimingFunction,
         transitionDuration: style.transitionDuration,
@@ -77,7 +78,14 @@ function standaloneInit() {
           duration: animation.effect?.getTiming().duration,
           easing: animation.effect?.getTiming().easing,
         })),
+        opacitySamples: [],
       };
+      const sample = () => {
+        if (!splash.isConnected) return;
+        state.__splashExit!.opacitySamples.push(Number(getComputedStyle(splash).opacity));
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
       observer.disconnect();
     });
     observer.observe(splash, { attributes: true, attributeFilter: ['class'] });
@@ -194,20 +202,22 @@ test('meta theme-color follows the resolved theme, manifest stays dark-first', a
   expect(manifest.background_color).toBe('#000000');
 });
 
-test('standalone splash hands off with a 150ms opacity fade and no layout shift', async ({ page }) => {
+test('standalone splash hands off with an eased opacity fade and no layout shift', async ({ page }) => {
   await page.addInitScript(standaloneInit);
   await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __splashSeen?: boolean }).__splashSeen)).toBe(true);
   const exit = await page.evaluate(async () => {
-    const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
+    const state = window as unknown as { __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] } };
     for (let i = 0; i < 200; i++) {
-      if (state.__splashExit) return state.__splashExit;
+      if (state.__splashExit && !document.getElementById('hacx-splash')) return state.__splashExit;
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     }
-    return undefined;
+    return state.__splashExit;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
-  expect(exit!.transitionDuration).toContain('0.15s');
+  expect(exit!.animationName).toBe('none');
+  expect(exit!.transitionDuration).toContain('0.24s');
+  expect(exit!.opacitySamples.some(value => value > 0 && value < 1)).toBe(true);
   expect(exit!.animations.filter(animation => (animation as { duration?: unknown }).duration === 400)).toEqual([]);
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
   expect(await page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 1)).toBeLessThan(0.1);
@@ -218,14 +228,15 @@ test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) =>
   await page.addInitScript(standaloneInit);
   await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   const exit = await page.evaluate(async () => {
-    const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
+    const state = window as unknown as { __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] } };
     for (let i = 0; i < 200; i++) {
-      if (state.__splashExit) return state.__splashExit;
+      if (state.__splashExit && !document.getElementById('hacx-splash')) return state.__splashExit;
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     }
-    return undefined;
+    return state.__splashExit;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
+  expect(exit!.animationName).toBe('none');
   expect(exit!.transitionDuration).toBe('0.15s');
   expect(exit!.transform).toBe('none');
   // The only animation is the opacity transition itself; no zoom/transform.

@@ -60,6 +60,7 @@ test('Get the app lazy-loads the Hacx-themed PWA install dialog and uses beforei
     window.dispatchEvent(event);
   });
   const landing = page.locator('.landing-page');
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await expect(page.locator('pwa-install')).toHaveCount(0);
   await landing.locator('.start-primary').click();
   const install = page.locator('pwa-install');
@@ -70,6 +71,7 @@ test('Get the app lazy-loads the Hacx-themed PWA install dialog and uses beforei
 
 test('footer Get the app lazy-loads the PWA install dialog even without beforeinstallprompt', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await expect(page.locator('pwa-install')).toHaveCount(0);
   await page.locator('.start-footer').getByRole('link', { name: 'Get the app' }).click();
   await expect(page.locator('pwa-install')).toBeAttached({ timeout: 10000 });
