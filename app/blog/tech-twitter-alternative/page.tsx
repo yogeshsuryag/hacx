@@ -53,7 +53,7 @@ export default function TechTwitterAlternativePage() {
           hacx is a progressive web app. Open hacx.tech in Safari on iPhone or Chrome on Android and add
           it to your home screen. There is no app-store listing. Step by step: <a href="/install">install guide</a>.
         </p>
-        <p><a className="marketing-cta" href="/">Open the feed</a></p>
+        <p><a className="marketing-cta" href="/feed">Open the feed</a></p>
         <p>
           <a href="/about">About hacx</a>
           {" · "}

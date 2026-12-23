@@ -4,7 +4,7 @@ const blockedHnHosts = new Set(['news.ycombinator.com', 'hacker-news.firebaseio.
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible({ timeout: 15000 });
 }
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('rendered viewport meta keeps the content in view when the keyboard opens', async ({ page }) => {
-  const html = await page.request.get('/').then(response => response.text());
+  const html = await page.request.get('/feed').then(response => response.text());
   const tag = /<meta\b[^>]*name="viewport"[^>]*>/i.exec(html)?.[0];
   expect(tag, 'SSR HTML must render a viewport meta tag').toBeDefined();
   expect(tag).toContain('interactive-widget=resizes-content');

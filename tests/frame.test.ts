@@ -89,3 +89,20 @@ test("frame cache is bounded and expires entries", () => {
   expiring.set(1, result);
   assert.equal(expiring.get(1), undefined);
 });
+
+test("inspectFrame classifies images, non-HTML documents, and bot challenges without false proxy fallback", async () => {
+  const img = await inspectFrame("https://cdn.example.com/photo.png", {
+    fetcher: async () => new Response("img", { headers: { "content-type": "image/png" } }),
+  });
+  assert.deepEqual(img, { url: "https://cdn.example.com/photo.png", finalUrl: "https://cdn.example.com/photo.png", frameable: false, reason: "image", kind: "image" });
+
+  const pdf = await inspectFrame("https://arxiv.org/pdf/2501.00001", {
+    fetcher: async () => new Response("%PDF", { headers: { "content-type": "application/pdf" } }),
+  });
+  assert.deepEqual(pdf, { url: "https://arxiv.org/pdf/2501.00001", finalUrl: "https://arxiv.org/pdf/2501.00001", frameable: false, reason: "non-html", kind: "other" });
+
+  const challenge = await inspectFrame("https://blocked.example.com/post", {
+    fetcher: async () => new Response("blocked", { status: 403, headers: { "cf-mitigated": "challenge", "content-type": "text/html" } }),
+  });
+  assert.deepEqual(challenge, { url: "https://blocked.example.com/post", finalUrl: "https://blocked.example.com/post", frameable: false, reason: "challenge" });
+});

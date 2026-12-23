@@ -54,7 +54,7 @@ async function expectCollapsedLeft(page: Page, activeLabel: string) {
 }
 
 test('Search: the nav island collapses to the left on scroll', async ({ page }) => {
-  await openApp(page, '/?view=explore');
+  await openApp(page, '/feed?view=explore');
   await expect(page.locator('.mobile-nav button[aria-label="Search"]')).toHaveClass(/active/);
   await makeScrollable(page);
   await stepScroll(page, 120);
@@ -62,7 +62,7 @@ test('Search: the nav island collapses to the left on scroll', async ({ page }) 
 });
 
 test('Notifications: the nav island collapses to the left on scroll', async ({ page }) => {
-  await openApp(page, '/?view=notifications');
+  await openApp(page, '/feed?view=notifications');
   await expect(page.locator('.mobile-nav button[aria-label="Notifications"]')).toHaveClass(/active/);
   await makeScrollable(page);
   await stepScroll(page, 120);

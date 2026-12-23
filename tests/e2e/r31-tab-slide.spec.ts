@@ -44,7 +44,7 @@ async function tapTabAndSample(page: Page, label: string) {
 }
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(300);
 }
@@ -67,7 +67,7 @@ test('a tab tap from the Browser Post sheet closes it and slides the tab in', as
 });
 
 test('a tab tap from the Article Post sheet slides like a tab switch', async ({ page }) => {
-  await page.goto('/?view=reader&article=1988');
+  await page.goto('/feed?view=reader&article=1988');
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(600);
@@ -79,7 +79,7 @@ test('a tab tap from the Article Post sheet slides like a tab switch', async ({ 
 });
 
 test('the docked Post sheet shows only the author row and the stats row', async ({ page }) => {
-  await page.goto('/?view=reader&article=1988');
+  await page.goto('/feed?view=reader&article=1988');
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toHaveAttribute('data-peek', 'expanded', { timeout: 15000 });
   await page.waitForTimeout(800);
@@ -120,7 +120,7 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
 
 
 test('the focused post’s body spans the full width under the avatar row', async ({ page }) => {
-  await page.goto('/?post=1988');
+  await page.goto('/feed?post=1988');
   const detail = page.locator('.screen-motion[data-active="true"] .story-detail');
   await expect(detail.locator('.x-card').first()).toBeVisible({ timeout: 15000 });
   const box = async (sel: string) => (await detail.locator(sel).first().boundingBox())!;
@@ -137,7 +137,7 @@ test('the focused post’s body spans the full width under the avatar row', asyn
   expect(actions.x).toBeLessThanOrEqual(avatar.x + 1);
   expect(actions.width).toBeGreaterThanOrEqual(title.width);
 
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   const feed = page.locator('.home-feed-pane[data-pane="current"] article.story:not(.story-detail)').first();
   const feedAvatar = (await feed.locator('.story-side > .avatar').boundingBox())!;
@@ -148,7 +148,7 @@ test('the focused post’s body spans the full width under the avatar row', asyn
 test('the Post sheet keeps light text on its dark surface in light theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => document.documentElement.dataset.theme = 'light');
-  await page.goto('/?view=reader&article=1988');
+  await page.goto('/feed?view=reader&article=1988');
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toBeVisible({ timeout: 15000 });
   await expect(postSheet).toHaveCSS('background-color', 'rgb(0, 0, 0)');

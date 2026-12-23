@@ -4,7 +4,7 @@ async function openApp(page: import("@playwright/test").Page) {
   const account = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/account",
   );
-  await page.goto("/");
+  await page.goto("/feed");
   await account;
 }
 

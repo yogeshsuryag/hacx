@@ -10,8 +10,10 @@ import {
   Monitor,
   Sparkles,
   Hash,
+  MessageSquare,
 } from "lucide-react";
 import { topics } from "@/lib/hn";
+import { APP_VERSION_LABEL } from "@/lib/site";
 import { Preferences } from "@/lib/client";
 import { resetForYou } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
@@ -29,7 +31,7 @@ export function PreferencesScreen({
   install: () => void;
   active?: boolean;
 }) {
-  const { prefs, user, nav, goBack, saved, login, notice } = useApp();
+  const { prefs, user, nav, goBack, saved, login, notice, openFeedback } = useApp();
   function exportData() {
     const data = {
       version: 1,
@@ -172,12 +174,29 @@ export function PreferencesScreen({
           <ArrowUpRight size={14} />
         </button>
       </section>
+      <section className="settings-section">
+        <div className="setting-title">
+          <MessageSquare size={20} />
+          <div>
+            <h2>Feedback</h2>
+            <p>Spot a bug or rough edge? Send a report directly from hacx.</p>
+          </div>
+        </div>
+        <button
+          className="outline"
+          onPointerDown={() => { void import("@/components/feedback-dialog"); }}
+          onClick={openFeedback}
+        >
+          <MessageSquare size={16} />
+          Send feedback
+        </button>
+      </section>
     </>
   );
 }
 
 export function About() {
-  const { goBack } = useApp();
+  const { goBack, openFeedback } = useApp();
   return (
     <>
       <header className="page-header">
@@ -190,6 +209,9 @@ export function About() {
         <div className="brand">
           <HacxWordmark cap={36} />
         </div>
+        <p className="about-version">
+          <span className="version-pill">{APP_VERSION_LABEL}</span>
+        </p>
         <h3>Hacker News</h3>
         <p>
           Stories, authors, comments and votes come from Hacker News. When you
@@ -229,6 +251,22 @@ export function About() {
             rel="noopener noreferrer"
           >
             HN API
+            <ArrowUpRight size={15} />
+          </a>
+          <button
+            type="button"
+            onPointerDown={() => { void import("@/components/feedback-dialog"); }}
+            onClick={openFeedback}
+          >
+            Send feedback
+            <MessageSquare size={15} />
+          </button>
+          <a
+            href="https://github.com/yogeshsuryag/hacx/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub Issues
             <ArrowUpRight size={15} />
           </a>
         </div>

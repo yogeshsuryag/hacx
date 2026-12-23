@@ -1,7 +1,9 @@
 "use client";
 import { HacxWordmark } from "@/components/hacx-mark";
 import { HacxName } from "@/components/hacx-name";
-import { ProfileEditor } from "@/components/profile-editor";
+import dynamic from "next/dynamic";
+
+const ProfileEditor = dynamic(() => import("@/components/profile-editor").then((m) => m.ProfileEditor));
 import { ProfileLinks } from "@/components/profile-links";
 import { mediaUrl } from "@/lib/profile-media";
 import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
@@ -34,6 +36,7 @@ import {
   FeedResponse,
   HacxPost,
   api,
+  cached,
   read,
   saveLocal,
   invalidatePublicReads,
@@ -493,13 +496,12 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   );
 }
 
+type ProfilePayload = { user: HNUser; items: Item[]; more?: boolean };
+const profileRequest = (who: string) => `/api/hn?action=user&name=${encodeURIComponent(who)}`;
+
 export function Profile({ name, active = true }: { name: string; active?: boolean }) {
   const { user, nav, goBack, saved, follow, notice, publication } = useApp();
-  const [data, setData] = useState<{
-      user: HNUser;
-      items: Item[];
-      more?: boolean;
-    } | null>(null),
+  const [data, setData] = useState<ProfilePayload | null>(() => cached<ProfilePayload>(profileRequest(name)) ?? null),
     [error, setError] = useState(""),
     [tab, setTab] = useState("posts"),
     [attempt, setAttempt] = useState(0),
@@ -510,7 +512,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [favoritesPage, setFavoritesPage] = useState(0),
     [favoritesLoaded, setFavoritesLoaded] = useState(false),
     [favoritesAttempt, setFavoritesAttempt] = useState(0),
-    [requested, setRequested] = useState<number[]>([]),
+    [requested, setRequested] = useState<number[]>(() => (cached<ProfilePayload>(profileRequest(name))?.user.submitted || []).slice(0, 24)),
     [pendingItems, setPendingItems] = useState<Item[]>([]),
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
     [loadingMore, setLoadingMore] = useState(false),
@@ -519,27 +521,33 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [custom, setCustom] = useState<PublicProfile | null>(null),
     [editing, setEditing] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
-  // The strip mounts only after the profile request resolves, so its first
-  // render is not the one the layout effect saw. Re-measure when it appears.
+  // The activity strip mounts with the posts, after the optimistic shell, so
+  // its first render is not the one the layout effect saw. Re-measure then.
   useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
   loaded.current = { data, social };
   useEffect(() => {
     let active = true;
-    setData(null);
-    setRequested([]);
-    setPendingItems([]);
-    setPendingSocial([]);
-    setError("");
-    void read<{ user: HNUser; items: Item[]; more?: boolean }>(
-      `/api/hn?action=user&name=${encodeURIComponent(name)}`,
-      attempt > 0,
-    )
+    const url = profileRequest(name);
+    const hit = attempt === 0 ? cached<ProfilePayload>(url) : undefined;
+    if (hit) {
+      setData(hit);
+      setRequested((hit.user.submitted || []).slice(0, 24));
+      setError("");
+    } else if (attempt === 0) {
+      setData(null);
+      setRequested([]);
+      setPendingItems([]);
+      setPendingSocial([]);
+      setError("");
+    } else setError("");
+    void read<ProfilePayload>(url, attempt > 0)
       .then((d) => {
         if (active) {
           setData(d);
           setRequested((d.user.submitted || []).slice(0, 24));
+          setError("");
         }
       })
       .catch((e) => {
@@ -647,44 +655,44 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
           <ArrowLeft size={21} />
         </button>
-        <div><strong>{name}</strong><span>{(data?.user.submitted || []).length.toLocaleString()} submissions</span></div>
+        <div><strong>{name}</strong>{data && <span>{(data.user.submitted || []).length.toLocaleString()} submissions</span>}</div>
       </header>
-      {error ? (
+      <section className="x-profile" aria-label={`${name}'s profile`} aria-busy={!data || undefined}>
+        <div className="x-profile-banner">
+          {custom?.banner_v ? <img className="x-profile-banner-img" src={mediaUrl(name, "banner", custom.banner_v)} alt="" /> : <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />}
+          <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
+          <div className="x-profile-tools">
+            <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
+            <div className="x-profile-menu-wrap">
+              <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={21} /></button>
+              {profileMenu && <div className="x-profile-menu">
+                <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={16} /></a>
+                <button onClick={() => { setProfileMenu(false); if (navigator.share) void navigator.share({ title: name, url: location.href }).catch(() => {}); else void navigator.clipboard?.writeText(location.href); }}>Share profile <Share2 size={16} /></button>
+              </div>}
+            </div>
+          </div>
+        </div>
+        <div className="profile-info">
+          <div className="profile-top">
+            {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
+            {own ? <button className="outline" onPointerDown={() => { void import("@/components/profile-editor"); }} onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+          </div>
+          <h2>{custom?.display_name || name}</h2>
+          <p className="muted profile-handle">
+            <span className="profile-handle-text"><HacxName username={name}>@{name}</HacxName></span>
+            {data && <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>}
+            {data && data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
+          </p>
+          {data?.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
+          {custom && <ProfileLinks profile={custom} />}
+        </div>
+      </section>
+      {error && !data ? (
         <Failure message={error} retry={() => setAttempt((x) => x + 1)} />
       ) : !data ? (
-        <Loading />
+        <Loading label={`Loading posts by ${name}`} />
       ) : (
         <>
-          <section className="x-profile" aria-label={`${name}'s profile`}>
-            <div className="x-profile-banner">
-              {custom?.banner_v ? <img className="x-profile-banner-img" src={mediaUrl(name, "banner", custom.banner_v)} alt="" /> : <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />}
-              <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
-              <div className="x-profile-tools">
-                <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
-                <div className="x-profile-menu-wrap">
-                  <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={21} /></button>
-                  {profileMenu && <div className="x-profile-menu">
-                    <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={16} /></a>
-                    <button onClick={() => { setProfileMenu(false); if (navigator.share) void navigator.share({ title: name, url: location.href }).catch(() => {}); else void navigator.clipboard?.writeText(location.href); }}>Share profile <Share2 size={16} /></button>
-                  </div>}
-                </div>
-              </div>
-            </div>
-            <div className="profile-info">
-              <div className="profile-top">
-                {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
-                {own ? <button className="outline" onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
-              </div>
-              <h2>{custom?.display_name || name}</h2>
-              <p className="muted profile-handle">
-                <span className="profile-handle-text"><HacxName username={name}>@{name}</HacxName></span>
-                <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>
-                {data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
-              </p>
-              {data.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
-              {custom && <ProfileLinks profile={custom} />}
-            </div>
-          </section>
           <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
             const index = tabs.indexOf(event.target as HTMLButtonElement);
@@ -817,7 +825,7 @@ export function SignedOutProfile() {
         <span className="guest-avatar signed-out-profile-avatar" aria-hidden="true"><UserRound size={36} /></span>
         <h2>You’re not signed in</h2>
         <p>Sign in with Hacker News to see your posts, replies and favorites.</p>
-        <button className="primary" onClick={login}>Sign in</button>
+        <button className="primary" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={login}>Sign in</button>
       </div>
     </section>
   );

@@ -18,6 +18,7 @@ export type AppContext = {
   goBack: (fallback?: View) => void;
   /** Opens a story's article in the in-app browser sheet. */
   openWeb: (item: Item, opener?: HTMLElement | null) => void;
+  openFeedback: () => void;
   notice: (s: string, action?: { label: string; undo: () => void }) => void;
   login: () => void;
   bookmark: (item: Item) => void;

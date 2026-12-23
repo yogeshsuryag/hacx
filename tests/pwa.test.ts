@@ -86,6 +86,10 @@ async function icon(name: string) {
 
 test("manifest advertises install, update, display and share behavior", async () => {
   const manifest = JSON.parse(await readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.id, "/");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.start_url, "/feed");
+  assert.equal(manifest.share_target.action, "/feed?share=1");
   assert.equal(manifest.display, "standalone");
   assert.ok(manifest.display_override.includes("standalone"));
   assert.ok(!manifest.display_override.includes("fullscreen"), "immersive fullscreen is not the chosen nav-bar option");
@@ -108,6 +112,7 @@ test("manifest keeps any and maskable icons separate with valid purposes", async
     assert.ok(manifest.icons.some((i: { purpose: string; sizes: string }) => i.purpose === "maskable" && i.sizes === `${size}x${size}`));
   }
   for (const shortcut of manifest.shortcuts) {
+    assert.match(shortcut.url, /^\/feed\?view=/);
     assert.equal(shortcut.icons[0].src, "/icons/icon-192.png");
     assert.equal(shortcut.icons[0].sizes, "192x192");
   }
@@ -162,11 +167,12 @@ test("icons come from one source and installed clients refetch them", async () =
   assert.match(source, /M54 531H199L583 0H438Z/);
   assert.match(source, /id="hacx-glyph"/);
   assert.match(generator, /hacx-mark\.svg/);
-  assert.match(generator, /scale\(0\.66\)/);
+  assert.match(generator, /scale\(0\.58\)/);
   assert.match(favicon, /rx="28"/);
   assert.match(favicon, /fill="#000"/);
   const sw = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
-  assert.match(sw, /VERSION='hacx-v7'/);
+  assert.match(sw, /VERSION='hacx-v10'/);
+  assert.match(sw, /'\/feed'/);
   assert.match(sw, /\/icons\/maskable-512\.png/);
 });
 
@@ -198,18 +204,22 @@ test("install card uses ROUND4 sheet timing and captures the prompt early", asyn
   assert.match(css, /@media \(display-mode: standalone\), \(display-mode: fullscreen\), \(display-mode: minimal-ui\)/);
 });
 
-test("splash hand-off holds one 490ms loop, finishes the current loop, then fades", async () => {
+test("splash hand-off disarms the cap keyframe, holds with coyote settle, then eases out", async () => {
   const css = await readFile(new URL("../app/x-splash.css", import.meta.url), "utf8");
   const component = await readFile(new URL("../components/splash.tsx", import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  assert.match(css, /animation: hacx-splash-cap 1\.62s linear forwards/);
-  assert.match(css, /90\.7407%, 100% \{ opacity: 0; visibility: hidden|0%, 90\.7407% \{ opacity: 1/);
-  assert.match(css, /transition: opacity 150ms linear/);
+  assert.match(css, /animation: hacx-splash-cap 1\.98s linear forwards/);
+  assert.match(css, /87\.8788%, 100% \{ opacity: 0; visibility: hidden|0%, 87\.8788% \{ opacity: 1/);
+  assert.match(css, /#hacx-splash\.hacx-splash-armed\s*\{\s*animation:\s*none;/);
+  assert.match(css, /transition: opacity 240ms cubic-bezier\(\.23, 1, \.32, 1\)/);
   assert.doesNotMatch(css, /hacx-splash-zoom|scale\(40\)/);
   assert.match(component, /hacx-first-load/);
-  assert.match(component, /const LOOP_MS = 490/);
+  assert.match(component, /hacx-splash-armed/);
+  assert.match(component, /const LOOP_MS = 580/);
+  assert.match(component, /const COYOTE_MS = 90/);
   assert.match(component, /const CAP_LOOPS = 3/);
   assert.match(component, /loopEnd\(/);
+  assert.match(component, /transitionend/);
   assert.match(layout, /hacx-splash-seen/);
   assert.match(layout, /classList\.add\("hacx-first-load"\)/);
   assert.match(layout, /<HacxX loader/);

@@ -111,3 +111,34 @@ test("a confirmed attempt reports later moderation without resending it",async()
   const result=await publish("alice",key,reply,true,deps);
   assert.equal(result.status,"confirmed");assert.equal(result.deleted,true);assert.equal(state.posts,1);
 });
+
+test("rejected HN HTTP 200 form responses report not_sent with HN reason instead of locking pending",async()=>{
+  const {deps}=fixture();
+  const basePage=deps.page;
+  deps.page=async(url,body)=>{
+    if(body) return new Response('<a href="logout?">logout</a><form action="r">Sorry, you&#x27;re submitting too fast. Try again.</form>',{status:200});
+    return basePage(url,body);
+  };
+  const result=await publish("alice",key,{action:"submit",title:"Rate limited post",url:"",text:"Body text"},false,deps);
+  assert.equal(result.status,"not_sent");
+  assert.match(result.error||"",/submitting too fast/i);
+});
+
+test("confirmDelays retries async HN indexing after a 302 newest redirect",async()=>{
+  const {state,deps,items}=fixture();
+  state.destination="/newest";
+  state.apply=false;
+  let calls=0;
+  deps.submitted=async()=>{
+    calls++;
+    if(calls>=3){
+      items.set(12,{id:12,type:"story",by:"alice",time:1000,title:"Delayed post",text:"Body text"});
+      return [10,12];
+    }
+    return [10];
+  };
+  const result=await publish("alice",key,{action:"submit",title:"Delayed post",url:"",text:"Body text"},false,{...deps,confirmDelays:[5,5]});
+  assert.equal(result.status,"confirmed");
+  assert.match(result.location!,/id=12$/);
+  assert.equal(state.posts,1);
+});

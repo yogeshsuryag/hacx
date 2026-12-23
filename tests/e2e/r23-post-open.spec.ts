@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 
 const title = (page: Page, text: string) => page.locator('.home-feed-pane[data-pane="current"] .story-title').filter({ hasText: new RegExp(`^${text}$`) }).first();
 async function openHome(page: Page, scroll = 0) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] .story-title').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(500);
   if (scroll) { await page.mouse.wheel(0, scroll); await page.waitForTimeout(600); }

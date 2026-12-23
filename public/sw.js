@@ -1,6 +1,6 @@
 import { PUSH_STORE_VERSION, readPushState, seenPush, markPushSeen } from './push-store.js?v=2';
-const VERSION='hacx-v7';
-const SHELL=['/','/favicon.svg','/icons/favicon-32.png','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/icons/maskable-512.png'];
+const VERSION='hacx-v10';
+const SHELL=['/','/feed','/favicon.svg','/icons/favicon-32.png','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/icons/maskable-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   try{await (await caches.open(VERSION)).addAll(SHELL);}catch{}
@@ -27,7 +27,7 @@ self.addEventListener('fetch',event=>{
   try{response=await fetch(req);}
   catch{
    const hit=await cached(req);if(hit)return hit;
-   if(req.mode==='navigate'){const shell=await cached('/');if(shell)return shell;}
+   if(req.mode==='navigate'){const shell=await cached('/feed')||await cached('/');if(shell)return shell;}
    return new Response(JSON.stringify({error:'This content has not been saved offline. Reconnect and try again.'}),{status:503,headers:{'Content-Type':'application/json'}});
   }
   if(response.status>=500){const stale=await cached(req);if(stale)return stale;}
@@ -56,20 +56,28 @@ self.addEventListener('message',event=>{
  if(event.data?.type==='hacx-push-capabilities')event.ports[0]?.postMessage({version:PUSH_STORE_VERSION});
  if(event.data?.type==='hacx-activate-update')void self.skipWaiting();
 });
+function replyPostId(url){
+ if(typeof url!=='string')return null;
+ const match=/^\/(?:feed)?\?post=([1-9]\d{0,15})$/.exec(url);
+ if(!match)return null;
+ const id=Number(match[1]);
+ return Number.isSafeInteger(id)?match[1]:null;
+}
 function validReplyPush(d){
- return d&&typeof d.owner==='string'&&/^[\w-]{1,32}$/.test(d.owner)&&
+ const postId=replyPostId(d?.url);
+ return Boolean(d&&typeof d.owner==='string'&&/^[\w-]{1,32}$/.test(d.owner)&&
   typeof d.device==='string'&&/^[a-f0-9]{64}$/.test(d.device)&&Number.isSafeInteger(d.registered)&&d.registered>0&&
-  typeof d.url==='string'&&/^\/\?post=[1-9]\d{0,15}$/.test(d.url)&&Number.isSafeInteger(Number(d.url.slice(7)))&&
-  d.tag===`hacx-reply-${d.url.slice(7)}`&&typeof d.title==='string'&&d.title.length>0&&d.title.length<200&&
-  typeof d.body==='string'&&d.body.length<=300;
+  postId&&d.tag===`hacx-reply-${postId}`&&typeof d.title==='string'&&d.title.length>0&&d.title.length<200&&
+  typeof d.body==='string'&&d.body.length<=300);
 }
 const matchesPush=(state,d)=>state?.enabled&&state.owner===d.owner&&state.device===d.device&&state.registered===d.registered;
 async function deliverReplyPush(d){
  if(!validReplyPush(d))return;
+ const postId=replyPostId(d.url);
  let state;
  try{state=await readPushState();}catch{return;}
  if(!matchesPush(state,d))return;
- const key=`reply:${d.owner}:${d.url.slice(7)}`;
+ const key=`reply:${d.owner}:${postId}`;
  try{
   if(await seenPush(key,Date.now()))return;
   const response=await fetch(`/api/account/push?owner=${encodeURIComponent(d.owner)}`,{
@@ -100,8 +108,8 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
- let u=new URL(event.notification.data?.url||'/',location.origin);
- if(u.origin!==location.origin)u=new URL('/',location.origin);
+ let u=new URL(event.notification.data?.url||'/feed',location.origin);
+ if(u.origin!==location.origin)u=new URL('/feed',location.origin);
  event.waitUntil((async()=>{
   const windows=await clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(client=>new URL(client.url).origin===location.origin);

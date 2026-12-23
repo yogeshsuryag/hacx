@@ -6,11 +6,12 @@ import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, mo
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
 import { navIslandIndex } from "@/lib/motion";
-import { exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
+import { FEED_PATH, START_SEEN_KEY, exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberStartSeen, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import {
   Home,
   Search,
@@ -25,6 +26,7 @@ import {
   Settings,
   Info,
   LogOut,
+  MessageSquare,
   PenLine,
 } from "lucide-react";
 import { type Item, plain, safeUrl } from "@/lib/hn";
@@ -49,7 +51,7 @@ import {
   savedSearchEntry,
 } from "@/lib/client";
 import { AppContext, Context } from "@/components/app-context";
-import { Avatar, Dialog, useDismissMenu } from "@/components/common";
+import { Avatar, Dialog, Loading, useDismissMenu } from "@/components/common";
 import { HomeFeed, RightRail } from "@/components/feed";
 import {
   Explore,
@@ -63,19 +65,49 @@ import { ScreenCache } from "@/components/screen-cache";
 import { measureTab } from "@/components/tab-indicator";
 import { useNavDrag } from "@/hooks/use-nav-drag";
 import { Discussion } from "@/components/discussion";
-import { Reader } from "@/components/reader";
-import { WebSheet, type WebSheetState } from "@/components/web-sheet";
-import { PreferencesScreen, About } from "@/components/settings";
-import { Login, Compose } from "@/components/dialogs";
+import type { WebSheetState } from "@/components/web-sheet";
 import { createVoteOrdering } from "@/lib/vote-operation";
 import { isTypingTarget, hasShortcutModifier, resolveKey, shortcutTargetSelector } from "@/lib/shortcuts";
-import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { Install } from "@/components/install";
-import { StartScreen, START_SEEN_KEY } from "@/components/start-screen";
 import { HacxWordmark, HacxX } from "@/components/hacx-mark";
 import { Toast } from "@/components/toast";
 import { SideDrawer } from "@/components/side-drawer";
 import { bootAnalytics, track } from "@/lib/analytics";
+
+const Reader = dynamic(() => import("@/components/reader").then((m) => m.Reader), {
+  loading: () => <Loading label="Loading article" />,
+});
+const WebSheet = dynamic(() => import("@/components/web-sheet").then((m) => m.WebSheet));
+const PreferencesScreen = dynamic(() => import("@/components/settings").then((m) => m.PreferencesScreen), {
+  loading: () => <Loading label="Loading settings" />,
+});
+const About = dynamic(() => import("@/components/settings").then((m) => m.About), {
+  loading: () => <Loading label="Loading page" />,
+});
+const Login = dynamic(() => import("@/components/dialogs").then((m) => m.Login));
+const Compose = dynamic(() => import("@/components/dialogs").then((m) => m.Compose));
+const FeedbackDialog = dynamic(() => import("@/components/feedback-dialog").then((m) => m.FeedbackDialog));
+const ShortcutsDialog = dynamic(() => import("@/components/shortcuts-dialog").then((m) => m.ShortcutsDialog));
+
+const SECONDARY_CHUNKS = [
+  () => import("@/components/dialogs"),
+  () => import("@/components/settings"),
+  () => import("@/components/profile-editor"),
+  () => import("@/components/shortcuts-dialog"),
+  () => import("@/components/feedback-dialog"),
+];
+
+function warmScreen(screen: string) {
+  if (screen === "reader") void import("@/components/reader");
+  else if (screen === "settings" || screen === "about") void import("@/components/settings");
+}
+
+if (typeof window !== "undefined") {
+  const params = new URLSearchParams(window.location.search);
+  const initialViewParam = params.get("view");
+  if (initialViewParam === "reader" || params.has("article")) void import("@/components/reader");
+  else if (initialViewParam === "settings" || initialViewParam === "about") void import("@/components/settings");
+}
 
 // ROUND4 chrome thresholds: collapse only below a settled scroll position, after
 // 12px of downward travel; expand on 8px upward or as soon as we reach the top.
@@ -115,6 +147,7 @@ export default function Hacx({
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
     [login, setLogin] = useState(false),
+    [feedbackOpen, setFeedbackOpen] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
     [toast, setToast] = useState<{ message: string; id: number; action?: { label: string; undo: () => void } } | null>(null),
@@ -126,9 +159,6 @@ export default function Hacx({
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
     [installHelp, setInstallHelp] = useState(false),
-    [startOpen, setStartOpen] = useState(initialView.screen === "home"),
-    [installable, setInstallable] = useState(true),
-    pendingInstall = useRef(false),
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
@@ -780,7 +810,7 @@ export default function Hacx({
       clearSwipe();
     };
   }, [view.screen, feed, applyChrome, expandChrome]);
-  const openComposer = useCallback(() => setComposer({}), []);
+  const openComposer = useCallback(() => { void import("@/components/dialogs"); setComposer({}); }, []);
   const notice = useCallback((s: string, action?: { label: string; undo: () => void }) => setToast({ message: s, action, id: Date.now() + Math.random() }), []);
   // A capture-phase listener runs before React's delegated onClick, so the
   // tracker holds the detail of the click that actually invokes goBack. The
@@ -795,6 +825,7 @@ export default function Hacx({
   const nav = useCallback((v: View, options?: { focus?: boolean; replace?: boolean; motion?: "none" }) => {
     // A fresh in-app navigation makes any outstanding optimistic-back pops
     // stale; their popstates must no longer be swallowed.
+    warmScreen(v.screen);
     ignoredPops.current.clear();
     if (options?.motion === "none") forceNextScreenDirection("none");
     applyChrome(false, v.screen === "post");
@@ -848,6 +879,7 @@ export default function Hacx({
   // Shared view application for browser pops and in-app back navigation, so
   // both restore feed/search state and the active screen identically.
   const restoreView = useCallback((source: View) => {
+    warmScreen(source.screen);
     const v = { ...source };
     if (v.screen === "home") {
       v.feed = v.feed || lastHomeFeed.current;
@@ -911,6 +943,8 @@ export default function Hacx({
       setPrefs(previous => ({ ...normalizePreferences(remote.preferences), notifications: previous.notifications }));
   }
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const wantsLogin = params.get("login") === "1";
     let initial = viewFromURL();
     positions.current = readNavigationSnapshot(sessionStorage).entries;
     let entry = hacxEntry(history.state);
@@ -927,6 +961,8 @@ export default function Hacx({
       setFeed(selected);
       rememberHomeFeed(selected);
       history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
+    } else if (wantsLogin) {
+      history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
     }
     setView(initial);
     currentView.current = initial;
@@ -937,14 +973,13 @@ export default function Hacx({
       setUser(previous);
       setSaved(stored(`hacx-library-${previous.id}`, []));
     } else setSaved(stored("hacx-library-guest", []));
-    // A start-screen button pressed before hydration was recorded by the layout script; replay it now.
-    const pending = document.documentElement.dataset.startPending;
-    delete document.documentElement.dataset.startPending;
+    saveLocal(START_SEEN_KEY, true);
+    rememberStartSeen();
     document.documentElement.dataset.hydrated = "1";
-    setStartOpen(!previous && initial.screen === "home" && !stored(START_SEEN_KEY, false));
-    if (pending === "signin") setLogin(true);
-    else if (pending === "install") pendingInstall.current = true;
-    try { setInstallable(!matchMedia("(display-mode: standalone)").matches && !(navigator as Navigator & { standalone?: boolean }).standalone); } catch {}
+    if (wantsLogin && !previous) {
+      void import("@/components/dialogs");
+      setLogin(true);
+    }
     setOnline(navigator.onLine);
     setReady(true);
     const epoch = sessionEpoch.current;
@@ -966,7 +1001,7 @@ export default function Hacx({
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
     const applyPop = (event: PopStateEvent) => {
-      if (location.pathname !== "/") return;
+      if (location.pathname !== FEED_PATH) return;
       const state = stateForPop(event.state);
       if (state !== event.state) history.replaceState(state, "", location.href);
       currentEntry.current = hacxEntry(state);
@@ -981,7 +1016,7 @@ export default function Hacx({
       }, requestAnimationFrame, applyPop,
     );
     const handlePop = (event: PopStateEvent) => {
-      if (location.pathname !== "/") return;
+      if (location.pathname !== FEED_PATH) return;
       event.stopImmediatePropagation();
       // A pop while the in-app browser is open is its own history entry closing
       // (OS/Back button or our close control). Keep the underlying view intact.
@@ -1056,6 +1091,7 @@ export default function Hacx({
   // consumed before it can change the underlying view or scroll position.
   const openWeb = useCallback((item: Item, opener?: HTMLElement | null) => {
     if (!safeUrl(item.url)) return;
+    void import("@/components/web-sheet");
     webSheetClosing.current = false;
     // Register the overlay as a real history entry so a later replace (swipe
     // up to the post) keeps Home as the back target, and Android back still
@@ -1138,7 +1174,7 @@ export default function Hacx({
       pending = resolved.pending; expiresAt = resolved.expiresAt;
       if (pending) return;
       const action = resolved.action;
-      if (action === "?") { e.preventDefault(); setShortcuts(true); return; }
+      if (action === "?") { e.preventDefault(); void import("@/components/shortcuts-dialog"); setShortcuts(true); return; }
       if (action === "j" || action === "k") {
         const screen = document.querySelector<HTMLElement>('[data-screen]:not([hidden])');
         const items = [...(screen?.querySelectorAll<HTMLElement>("[data-item-id]") || [])];
@@ -1236,7 +1272,7 @@ export default function Hacx({
             if (controller.signal.aborted || currentUser.current?.id !== owner || sessionEpoch.current !== epoch || Notification.permission !== "granted") return false;
             const item = visible[0];
             const title = visible.length === 1 ? `${item.by} replied on Hacker News` : `${visible.length} new replies on Hacker News`;
-            const url = visible.length === 1 ? viewURL({ screen: "post", id: item.id }) : "/?view=notifications";
+            const url = visible.length === 1 ? viewURL({ screen: "post", id: item.id }) : viewURL({ screen: "notifications" });
             const options = { body: plain(item.text).slice(0, 180), icon: "/icons/icon-192.png", tag: `hacx-replies-${owner}`, data: { url, owner, hacx: true } };
             if (registration) await registration.showNotification(title, options);
             else {
@@ -1405,6 +1441,7 @@ export default function Hacx({
     [user],
   );
   function compose(item?: Item, quote = false) {
+    void import("@/components/dialogs");
     if (!user) {
       setLogin(true);
       return;
@@ -1437,11 +1474,6 @@ export default function Hacx({
       } else setInstallHelp(true);
     }
   }
-  useEffect(() => {
-    if (!ready || !pendingInstall.current) return;
-    pendingInstall.current = false;
-    void install();
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   async function logout() {
     const owner = user?.id;
     if (!owner) return;
@@ -1485,8 +1517,41 @@ export default function Hacx({
     return true;
   }
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  useEffect(() => {
+    // Stagger idle pre-warming after initial render settles so background chunk
+    // fetches never contend with hydration or early gestures.
+    let cancelled = false;
+    let timer = 0;
+    let idleId = 0;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const next = (index: number) => {
+      if (cancelled || index >= SECONDARY_CHUNKS.length) return;
+      const run = () => {
+        if (cancelled) return;
+        void SECONDARY_CHUNKS[index]().catch(() => {}).finally(() => {
+          if (!cancelled) timer = window.setTimeout(() => next(index + 1), 150);
+        });
+      };
+      if (win.requestIdleCallback) idleId = win.requestIdleCallback(run, { timeout: 2000 });
+      else run();
+    };
+    timer = window.setTimeout(() => next(0), 3500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (idleId && win.cancelIdleCallback) win.cancelIdleCallback(idleId);
+    };
+  }, []);
   // r21: popovers and dialogs animate out instead of vanishing.
   useEffect(() => installExitGhosts(), []);
+  const openFeedback = useCallback(() => {
+    void import("@/components/feedback-dialog");
+    setMoreOpen(false);
+    setFeedbackOpen(true);
+  }, []);
   const ctx: AppContext = {
     publication,
     publicationParent,
@@ -1502,8 +1567,9 @@ export default function Hacx({
     nav,
     goBack,
     openWeb,
+    openFeedback,
     notice,
-    login: () => setLogin(true),
+    login: () => { void import("@/components/dialogs"); setLogin(true); },
     bookmark,
     follow,
     saveSearch,
@@ -1601,19 +1667,22 @@ export default function Hacx({
               aria-haspopup="menu"
               aria-expanded={moreOpen}
               className={`nav-item ${view.screen === "settings" || view.screen === "about" ? "active" : ""}`}
+              onPointerDown={() => { void import("@/components/settings"); }}
               onClick={() => setMoreOpen(!moreOpen)}
             >
               <MoreHorizontal size={25} />
               <span>More</span>
             </button>
             {moreOpen && <div className="popover more-menu" role="menu">
-              <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
-              <button role="menuitem" onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={openFeedback}><MessageSquare size={16} />Feedback</button>
             </div>}
           </nav>
           <button
             className="post-button"
             aria-label="Create post"
+            onPointerDown={() => { void import("@/components/dialogs"); }}
             onClick={() => compose()}
           >
             <span>Post</span>
@@ -1630,6 +1699,7 @@ export default function Hacx({
                 }
                 aria-haspopup={user ? "menu" : undefined}
                 aria-expanded={user ? menu : undefined}
+                onPointerDown={() => { if (user) void import("@/components/settings"); else void import("@/components/dialogs"); }}
                 onClick={() => (user ? setMenu(!menu) : setLogin(true))}
               >
                 <Avatar name={user?.id || "you"} size={38} />
@@ -1707,7 +1777,7 @@ export default function Hacx({
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
         <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
-        {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
+        {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
         ref={navDrag.ref}
@@ -1747,23 +1817,16 @@ export default function Hacx({
           );
         })}
       </nav>
-      <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} update={update} returnFocus={drawerTrigger} />
+      <SideDrawer open={drawerOpen} user={user} prefs={prefs} close={closeDrawer} nav={nav} login={() => setLogin(true)} logout={() => void logout()} feedback={openFeedback} update={update} returnFocus={drawerTrigger} />
       <button
         className={`mobile-compose ${view.screen !== "home" ? "fab-hidden" : ""} ${view.screen === "post" ? "detail-hidden" : ""}`}
         aria-label="Create post"
+        onPointerDown={() => { void import("@/components/dialogs"); }}
         onClick={() => { expandChrome(); compose(); }}
       >
         <Plus size={22} />
       </button>
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
-      {startOpen && !user && (
-        <StartScreen
-          installable={installable}
-          onInstall={() => void install()}
-          onSignIn={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); setLogin(true); }}
-          onContinue={() => { saveLocal(START_SEEN_KEY, true); setStartOpen(false); }}
-        />
-      )}
       {login && (
         <Login
           close={() => setLogin(false)}
@@ -1788,6 +1851,7 @@ export default function Hacx({
         />
       )}
       {shortcuts && <ShortcutsDialog close={() => setShortcuts(false)} />}
+      {feedbackOpen && <FeedbackDialog close={() => setFeedbackOpen(false)} />}
       <Install onCompose={openComposer} hasDraft={!!composer} username={user?.id || "guest"} />
       {composer && (
         <Compose key={`${user?.id || "guest"}:${composer.item?.id || "post"}:${composer.quote ? "quote" : "hn"}`} config={composer} close={() => setComposer(null)} />

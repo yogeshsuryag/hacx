@@ -13,7 +13,7 @@ const externalHnRequests: string[] = [];
 
 async function openApp(page: Page) {
   const accountResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await accountResponse;
 }
 

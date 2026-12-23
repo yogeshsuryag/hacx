@@ -4,9 +4,11 @@
 //
 //   node scripts/gen-icons.mjs
 //
-// `any` icons are full-bleed black with the orange Geist x in the centre 80%.
-// `maskable` icons keep the same black field but scale the x to 66% so it
-// stays inside the adaptive-icon safe zone. No orange tile.
+// `any` icons are full-bleed black with the orange Geist x in the centre 72%
+// (matching Chrome WebAPK's 128dp container -> ~92dp glyph).
+// `maskable` icons keep the same black field but scale the x to 58% (~41.8%
+// of the tile) so it stays inside Android's adaptive-icon safe zone and
+// renders at ~100dp on Android 12+ splash screens. No orange tile.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -22,7 +24,7 @@ if (!source.includes('id="hacx-glyph"')) {
 }
 
 const inner = source.replace(/^<svg[^>]*>\n?/, "").replace(/<\/svg>\s*$/, "");
-const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#000" /><g transform="translate(64 64) scale(0.66) translate(-64 -64)">${inner}</g></svg>`;
+const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#000" /><g transform="translate(64 64) scale(0.58) translate(-64 -64)">${inner}</g></svg>`;
 
 async function render(svg, size, name) {
   const png = await sharp(Buffer.from(svg)).resize(size, size, { fit: "fill" }).png().toBuffer();
@@ -49,7 +51,7 @@ await writeFile(join(root, "public", "favicon.svg"), favicon);
 console.log("favicon.svg");
 
 // Open Graph: Geist x on black, 1200×630.
-const og = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#000"/><g transform="translate(600 315) scale(2.4) translate(-64 -64)">${inner}</g></svg>`;
+const og = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#000"/><g transform="translate(600 315) scale(2.67) translate(-64 -64)">${inner}</g></svg>`;
 {
   const png = await sharp(Buffer.from(og)).resize(1200, 630, { fit: "fill" }).png().toBuffer();
   await writeFile(join(iconDir, "og-1200x630.png"), png);

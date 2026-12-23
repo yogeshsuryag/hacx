@@ -196,6 +196,8 @@ export type ThreadNode = { item: Item; children: ThreadNode[]; more?: string };
 export type ThreadTree = { item: Item; children: ThreadNode[]; more?: string };
 
 // Keep worst-case retries below the endpoint's 50 upstream-request budget.
+// Replies at one depth are requested together; the next depth still waits,
+// because it needs those kids. The take/cursor rules match the sequential walk.
 export async function getThread(id: number, fresh = false): Promise<ThreadTree | null> {
   const item = await getItem(id, fresh);
   if (!item) return null;
@@ -204,6 +206,7 @@ export async function getThread(id: number, fresh = false): Promise<ThreadTree |
   let fetched = 0;
   while (queue.length && fetched < 23) {
     const batch = queue.splice(0, queue.length);
+    const plans: { node: ThreadNode | ThreadTree; depth: number; selected: number[]; next: number; total: number }[] = [];
     for (const { node, depth } of batch) {
       const ids = node.item.kids || [];
       if (!ids.length) continue;
@@ -211,21 +214,26 @@ export async function getThread(id: number, fresh = false): Promise<ThreadTree |
         node.more = `thread:${node.item.id}:0`;
         continue;
       }
-      const take = Math.min(ids.length - (Number(node.more?.split(":")[2]) || 0), depth === 0 ? 6 : depth === 1 ? 2 : 1, 23 - fetched);
       const offset = Number(node.more?.split(":")[2]) || 0;
+      const take = Math.min(ids.length - offset, depth === 0 ? 6 : depth === 1 ? 2 : 1, 23 - fetched);
+      if (take <= 0) continue;
       const selected = ids.slice(offset, offset + take);
-      const comments = await getItems(selected, fresh, { includeDeletedComments: true });
       fetched += selected.length;
-      node.children.push(...comments.map(comment => ({ item: comment, children: [] })));
-      for (const child of node.children.slice(-comments.length)) queue.push({ node: child, depth: depth + 1 });
-      const next = offset + selected.length;
-      node.more = next < ids.length ? `thread:${node.item.id}:${next}` : undefined;
-      if (fetched >= 23) {
-        for (const pending of queue) {
-          const rest = pending.node.item.kids || [];
-          if (rest.length) pending.node.more = `thread:${pending.node.item.id}:0`;
-        }
-        break;
+      plans.push({ node, depth, selected, next: offset + selected.length, total: ids.length });
+      if (fetched >= 23) break;
+    }
+    const loaded = await Promise.all(plans.map((plan) => getItems(plan.selected, fresh, { includeDeletedComments: true })));
+    for (let i = 0; i < plans.length; i++) {
+      const plan = plans[i];
+      const comments = loaded[i];
+      plan.node.children.push(...comments.map(comment => ({ item: comment, children: [] })));
+      for (const child of plan.node.children.slice(-comments.length)) queue.push({ node: child, depth: plan.depth + 1 });
+      plan.node.more = plan.next < plan.total ? `thread:${plan.node.item.id}:${plan.next}` : undefined;
+    }
+    if (fetched >= 23) {
+      for (const pending of queue) {
+        const rest = pending.node.item.kids || [];
+        if (rest.length) pending.node.more = `thread:${pending.node.item.id}:0`;
       }
     }
   }
@@ -249,16 +257,19 @@ export async function continueThread(cursor: string, fresh = false): Promise<Thr
 }
 
 export async function getItems(ids: number[], fresh = false, options: { includeDeletedComments?: boolean } = {}) {
-  const result: Item[] = [];
-  for (let i = 0; i < ids.length; i += 6) {
-    const chunk = await Promise.all(
-      ids.slice(i, i + 6).map((id) => getItem(id, fresh)),
-    );
-    result.push(
-      ...chunk.filter((x): x is Item => Boolean(x && !x.dead && (!x.deleted || (options.includeDeletedComments && x.type === "comment")))),
-    );
-  }
-  return result;
+  if (!ids.length) return [];
+  // Respect Workers' 6-simultaneous-connection cap without fixed chunk barriers
+  // so one slow item never stalls the remaining items in a page.
+  const loaded: (Item | null)[] = new Array(ids.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < ids.length) {
+      const index = cursor++;
+      loaded[index] = await getItem(ids[index], fresh);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, ids.length) }, worker));
+  return loaded.filter((x): x is Item => Boolean(x && !x.dead && (!x.deleted || (options.includeDeletedComments && x.type === "comment"))));
 }
 
 export function fromSearchHit(h: Record<string, unknown>): Item {

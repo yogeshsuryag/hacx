@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function openApp(page: Page, url = '/') {
+async function openApp(page: Page, url = '/feed') {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto(url);
   await account;
@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
 // Round 18b: Home's nav slides off (tests/e2e/r18b-collapse.spec.ts); the
 // squeeze-to-the-active-circle collapse stays on the other tab screens.
 test('nav collapses to the active icon on scroll down and header state matches (Explore)', async ({ page }) => {
-  await openApp(page, '/?view=explore');
+  await openApp(page, '/feed?view=explore');
   const shell = page.locator('.app-shell');
   const nav = page.locator('.mobile-nav');
   await expect(shell).toHaveAttribute('data-chrome', 'expanded');
@@ -135,7 +135,7 @@ test('collapsed nav passes taps through outside the active circle', async ({ pag
 });
 
 test('collapse, expand and FAB use the measured ROUND4 durations and easing (Explore)', async ({ page }) => {
-  await openApp(page, '/?view=explore');
+  await openApp(page, '/feed?view=explore');
   const sample = async (delta: number) => page.evaluate(async (d) => {
     const nav = document.querySelector('.mobile-nav')!;
     const fab = document.querySelector('.mobile-compose');
@@ -272,7 +272,7 @@ test('fresh storage shows three tabs; the customize sheet persists and deep link
 
   // The app's canonical id for Jobs is "job" (lib/navigation.ts homeFeeds).
   const deepLinkAccount = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/?feed=job');
+  await page.goto('/feed?feed=job');
   await deepLinkAccount;
   await expect(tabs.getByRole('tab', { name: 'Jobs' })).toHaveAttribute('aria-selected', 'true');
   await tabs.getByRole('tab', { name: 'For you' }).click();

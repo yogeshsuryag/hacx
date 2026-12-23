@@ -5,14 +5,10 @@ import { draftKey, normalizeDraft } from "@/lib/drafts";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ArrowUpRight,
-  CalendarClock,
-  ChevronDown,
+  FileText,
   Globe2,
-  Image as ImageIcon,
   Link2,
-  ListFilter,
   LoaderCircle,
-  Smile,
   X,
 } from "lucide-react";
 import { plain } from "@/lib/hn";
@@ -183,6 +179,21 @@ function ComposerSurface({ inline, close, label, children }: { inline: boolean; 
     : <Dialog close={close} label={label} className="composer-dialog">{children}</Dialog>;
 }
 
+function normalizeComposerUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const candidate = !/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && /^[^/\s?#]+\.[^/\s?#]+/.test(trimmed)
+    ? `https://${trimmed}`
+    : trimmed;
+  try {
+    const parsed = new URL(candidate);
+    if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || parsed.username || parsed.password) return "";
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
 export function Compose({
   config,
   close,
@@ -217,7 +228,7 @@ export function Compose({
     [error, setError] = useState(damaged ? "This publication attempt could not be restored. Review Hacker News before starting another attempt." : initialAttempt ? "This draft has an unresolved publication attempt. Check its status before posting again." : ""),
     [confirmDiscard, setConfirmDiscard] = useState(false),
     [draftsAvailable, setDraftsAvailable] = useState(() => savedDrafts(key));
-  const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null), titleRef = useRef<HTMLInputElement>(null);
+  const live = useRef(true), working = useRef(false), textareaRef = useRef<HTMLTextAreaElement>(null), titleRef = useRef<HTMLInputElement>(null), urlRef = useRef<HTMLInputElement>(null);
   const dragStart = useRef<{ y: number; x: number } | null>(null);
   const closeTimer = useRef<number | null>(null), closing = useRef(false);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -300,6 +311,8 @@ export function Compose({
   async function submit(event?: React.FormEvent, checkOnly = false) {
     event?.preventDefault();
     if (working.current || needsReview) return;
+    const hadAttempt = Boolean(attempt);
+    let submittedUrl = url;
     working.current = true; setBusy(true); setError("");
     try {
       let location: string | undefined, existing = false, dead = false, deleted = false;
@@ -309,26 +322,36 @@ export function Compose({
         let current = attempt;
         if (!current) {
           if (checkOnly) return;
+          if (item) {
+            if (!text.trim()) { setError("Write a reply before posting."); textareaRef.current?.focus(); return; }
+          } else {
+            if (!title.trim()) { setError("Enter a title."); titleRef.current?.focus(); return; }
+            if (mode === "link") {
+              submittedUrl = normalizeComposerUrl(url);
+              if (!submittedUrl) { setError("Enter a valid link starting with https:// or http://."); urlRef.current?.focus(); return; }
+              if (submittedUrl !== url) setUrl(submittedUrl);
+            }
+          }
           const input = normalizePublication(item ? { action: "reply", id: item.id, text }
-            : { action: "submit", title, url: mode === "link" ? url : "", text: mode === "text" ? text : "" });
+            : { action: "submit", title, url: mode === "link" ? submittedUrl : "", text: mode === "text" ? text : "" });
           current = { key: crypto.randomUUID(), input };
           setAttempt(current);
           // Save before sending so a closed window can reconcile without sending again.
-          saveLocal(key, { text, title, url, mode, attempt: current });
+          saveLocal(key, { text, title, url: submittedUrl, mode, attempt: current });
         }
         const result = await api<PublicationResult>("/api/account/publish", {
           key: current.key, input: current.input, owner: user?.id, check: Boolean(attempt) || checkOnly,
         });
         if (!live.current) return;
         if (result.status === "pending") { setError(result.error || "Publication is not confirmed yet. Your draft is saved."); return; }
-        if (result.status === "not_sent") { setAttempt(null); setError(result.error || "No post was sent. Try again."); return; }
+        if (result.status === "not_sent") { setAttempt(null); saveLocal(key, { text, title, url: submittedUrl, mode }); setError(result.error || "No post was sent. Try again."); return; }
         if (!result.location || !["confirmed", "existing"].includes(result.status)) throw new Error("Unexpected publication status. Your draft is saved.");
         location = result.location; existing = result.status === "existing"; dead = Boolean(result.dead); deleted = Boolean(result.deleted);
       }
       if (!live.current) return;
       invalidatePublicReads(item?.id);
       const remaining = !item && !quote ? (mode === "link" && text.trim() ? { title, text, url: "", mode: "text" }
-        : mode === "text" && url.trim() ? { title, url, text: "", mode: "link" } : null) : null;
+        : mode === "text" && submittedUrl.trim() ? { title, url: submittedUrl, text: "", mode: "link" } : null) : null;
       saveLocal(key, remaining);
       notice(quote ? text.trim() ? "Quote posted to Hacx" : "Reposted on Hacx"
         : deleted ? "Previously posted on HN; now deleted"
@@ -336,18 +359,27 @@ export function Compose({
         : existing ? "This link is already on Hacker News"
         : item ? "Reply confirmed on Hacker News" : "Post confirmed on Hacker News");
       close(); published(location, !quote ? item?.id : undefined);
-    } catch (e) { if (live.current) setError((e as Error).message); }
+    } catch (e) {
+      const status = (e as { status?: number } | null)?.status;
+      if (live.current) {
+        if (!hadAttempt && status !== undefined && status < 500) {
+          setAttempt(null);
+          saveLocal(key, { text, title, url: submittedUrl, mode });
+        }
+        setError((e as Error).message);
+      }
+    }
     finally { working.current = false; if (live.current) setBusy(false); }
   }
   useEffect(() => {
     if (!attempt || busy || restart) return;
-    const timer = setTimeout(() => void submit(undefined, true), 30000);
+    const timer = setTimeout(() => void submit(undefined, true), 2500);
     return () => clearTimeout(timer);
   }, [attempt, busy, restart]);
   return (
     <>
     <ComposerSurface inline={inline} close={requestClose} label={quote ? "Quote post" : item ? "Write a reply" : "Create a post"}>
-      <form className="composer" onSubmit={submit}>
+      <form className="composer" onSubmit={submit} noValidate>
         <div className="composer-heading" onPointerDown={event => { if (!inline && !(event.target as Element).closest("button, .composer-audience")) { dragStart.current = { y: event.clientY, x: event.clientX }; event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={event => {
           const start = dragStart.current; dragStart.current = null;
           if (start && event.clientY - start.y > 90 && Math.abs(event.clientX - start.x) < 60) requestClose();
@@ -359,7 +391,7 @@ export function Compose({
             </>
           ) : (
             <>
-              <span className="composer-heading-title">{quote ? "Quote" : item ? "Reply" : "New Post"}<ChevronDown size={15} aria-hidden="true" /></span>
+              <span className="composer-heading-title">{quote ? "Quote" : item ? "Reply" : "New Post"}</span>
               <div className="composer-heading-actions">
                 {draftsAvailable.length > 0 && <button type="button" className="composer-drafts" onClick={restoreDraft}>Drafts</button>}
                 <span className="composer-audience"><Globe2 size={15} aria-hidden="true" /><span><span className="sr-only">Posting to </span>Hacker News</span></span>
@@ -385,7 +417,8 @@ export function Compose({
                   onChange={(e) => setTitle(e.target.value)}
                   required
                 />
-                {mode === "link" ? <><input
+                {mode === "link" ? <input
+                  ref={urlRef}
                   aria-label="Article URL"
                   type="url"
                   placeholder="https://"
@@ -393,10 +426,9 @@ export function Compose({
                   required
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                /><button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("text")}>Add text instead</button></> : null}
+                /> : null}
               </>
             )}
-            {mode === "text" && !item && <button className="composer-switch" type="button" disabled={locked} onClick={() => setMode("link")}>Add link instead</button>}
             {(item || mode === "text") && <textarea
               ref={textareaRef}
               readOnly={locked}
@@ -435,11 +467,36 @@ export function Compose({
         {(attempt || needsReview) && <div className="publication-actions"><button className="outline" type="button" disabled={busy} onClick={() => setRestart(true)}>Start another attempt</button></div>}
         {!inline && <div className="composer-toolbar" aria-label="Post tools">
           <div className="composer-tools">
-            <span aria-hidden="true"><ImageIcon size={19} /></span>
-            <span aria-hidden="true"><ListFilter size={19} /></span>
-            <span aria-hidden="true"><Smile size={19} /></span>
-            <span aria-hidden="true"><CalendarClock size={19} /></span>
-            {!item && <button type="button" className="composer-tool" disabled={locked} aria-label={mode === "link" ? "Write text instead" : "Add a link instead"} onClick={() => setMode(mode === "link" ? "text" : "link")}><Link2 size={19} /></button>}
+            {!item && <>
+              <button
+                type="button"
+                className={`composer-tool${mode === "link" ? " is-active" : ""}`}
+                disabled={locked}
+                aria-pressed={mode === "link"}
+                onClick={() => {
+                  setMode("link");
+                  setError("");
+                  requestAnimationFrame(() => urlRef.current?.focus());
+                }}
+              >
+                <Link2 size={16} aria-hidden="true" />
+                <span>Link</span>
+              </button>
+              <button
+                type="button"
+                className={`composer-tool${mode === "text" ? " is-active" : ""}`}
+                disabled={locked}
+                aria-pressed={mode === "text"}
+                onClick={() => {
+                  setMode("text");
+                  setError("");
+                  requestAnimationFrame(() => textareaRef.current?.focus());
+                }}
+              >
+                <FileText size={16} aria-hidden="true" />
+                <span>Text</span>
+              </button>
+            </>}
           </div>
           <div className="composer-tools-tail">
             {!item && <span className="composer-counter" aria-label={`${title.length} of 80 title characters`}><span>{80 - title.length}</span></span>}

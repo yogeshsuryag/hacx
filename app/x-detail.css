@@ -44,7 +44,6 @@ html[data-theme="dark"] .x-detail { --xd-bg: #000; --xd-text: #e7e9ea; --xd-mute
 .x-detail .reply-prompt { display:flex; align-items:center; gap:10px; width:min(360px,100%); min-height:52px; height:52px; margin:0 auto; border:1px solid var(--xd-line); border-radius:999px; background:var(--xd-bg); box-shadow:var(--shadow); padding:0 var(--s3); font-size:15px; color:var(--xd-muted); text-align:left; transition:transform 250ms ease-out, opacity 250ms ease-out; }
 .x-detail .reply-prompt > .reply-prompt-text { flex:1 1 auto; }
 .x-detail .reply-prompt > .avatar { flex:none; width:32px; height:32px; border-radius:50%; }
-.x-detail .reply-prompt-icons { display:inline-flex; align-items:center; gap:10px; color:var(--xd-muted); }
 .x-detail .reply-prompt.is-hidden { transform:translateY(80px); opacity:0; pointer-events:none; }
 /* Phones (X): the reply bar never hides; on scroll down it drops into the nav
    row, to the right of the collapsed nav circle, and comes back up with it. */

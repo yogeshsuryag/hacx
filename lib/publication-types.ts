@@ -34,5 +34,6 @@ export type PublicationDependencies = {
   candidates: (owner: string, since: number, through: number, input: PublicationInput) => Promise<number[]>;
   item: (id: number) => Promise<Item | null>;
   page: (url: string, fields?: URLSearchParams) => Promise<Response>;
+  confirmDelays?: number[];
   now?: () => number;
 };

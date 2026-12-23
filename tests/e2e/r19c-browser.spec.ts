@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 async function openSheet(page: Page, id: number) {
-  await page.goto(`/?post=${id}`);
+  await page.goto(`/feed?post=${id}`);
   const card = page.locator('.story-detail .x-card');
   await expect(card.locator('.x-card-title')).toContainText('fixture page', { timeout: 15000 });
   await card.click();

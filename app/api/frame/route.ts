@@ -41,9 +41,9 @@ async function check(request: Request, id: number) {
       validate: fixture ? devFixtureValidator(fixture) : undefined,
       secure: (final) => final.protocol === "https:" || (!!fixtureOrigin && final.origin === fixtureOrigin),
     });
-    // A non-OK upstream ("unavailable") may be an outage: answer, but keep it
-    // out of every cache so the next visitor re-checks.
-    if (result.reason === "unavailable") return Response.json(result, { headers: { "Cache-Control": "public, max-age=60" } });
+    // A non-OK upstream ("unavailable") or bot challenge may be transient: answer,
+    // but keep it out of long-lived caches so the next visitor re-checks.
+    if (result.reason === "unavailable" || result.reason === "challenge") return Response.json(result, { headers: { "Cache-Control": "public, max-age=60" } });
     cache.set(id, result);
     await store?.put(id, "frame", result);
     return Response.json(result, { headers: { "Cache-Control": EDGE_LONG } });

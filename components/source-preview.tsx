@@ -3,13 +3,68 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type P
 import { Globe } from "lucide-react";
 import { type Item, domain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
-import { shouldOpenInApp } from "@/lib/external-link";
+import { shouldOpenInApp, inAppBrowserContext } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
 import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
 
 type Preview = Partial<LinkPreview>;
+type PreviewEntry = { id: number; run: () => void; cancelQueued: () => boolean; dispose: () => void };
 const previews = new Map<number, Preview>();
+const MAX_PREVIEW_CONCURRENCY = 4;
+const previewQueue: PreviewEntry[] = [];
+let activePreviewFetches = 0;
+
+function drainPreviewQueue() {
+  while (activePreviewFetches < MAX_PREVIEW_CONCURRENCY && previewQueue.length > 0) {
+    const next = previewQueue.shift();
+    if (!next) break;
+    activePreviewFetches++;
+    next.run();
+  }
+}
+
+function enqueuePreview(id: number, onResult: (value: Preview) => void, onDone: () => void) {
+  let active = true;
+  let started = false;
+  const entry = {
+    id,
+    run: () => {
+      started = true;
+      void read<Preview>(`/api/preview?id=${id}`)
+        .then(value => {
+          previews.set(id, value);
+          if (active) onResult(value);
+        })
+        .catch(() => {})
+        .finally(() => {
+          activePreviewFetches = Math.max(0, activePreviewFetches - 1);
+          if (active) onDone();
+          drainPreviewQueue();
+        });
+    },
+    cancelQueued: () => {
+      if (started) return false;
+      const index = previewQueue.indexOf(entry);
+      if (index !== -1) previewQueue.splice(index, 1);
+      return true;
+    },
+    dispose: () => {
+      active = false;
+      if (!started) {
+        const index = previewQueue.indexOf(entry);
+        if (index !== -1) previewQueue.splice(index, 1);
+      }
+    },
+  };
+  previewQueue.push(entry);
+  drainPreviewQueue();
+  return entry;
+}
+
+function isCardActive(element: HTMLElement | null) {
+  return Boolean(element && !element.closest("[inert], [aria-hidden='true'], [hidden]"));
+}
 
 /**
  * Round 19: X-style link cards replace the "Read" button and plain outbound
@@ -23,27 +78,66 @@ export function SourcePreview({ item }: { item: Item }) {
   const { prefs, openWeb, nav } = useApp(),
     ref = useRef<HTMLAnchorElement>(null),
     [meta, setMeta] = useState<Preview>(() => previews.get(item.id) || {}),
+    [loading, setLoading] = useState(false),
     [imageFailed, setImageFailed] = useState(false);
   const url = safeUrl(item.url),
     site = meta.site || domain(url),
     article = meta.kind === "article",
     image = !prefs.compact && !imageFailed ? meta.image : undefined;
   useEffect(() => {
-    if (previews.has(item.id)) return;
+    const existing = previews.get(item.id);
+    if (existing) { setMeta(existing); return; }
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    let handle: ReturnType<typeof enqueuePreview> | null = null;
+    let inViewport = false;
+    const maybeStart = () => {
+      const hit = previews.get(item.id);
+      if (hit) { setMeta(hit); return; }
+      if (handle || !inViewport || !isCardActive(node)) return;
+      setLoading(true);
+      handle = enqueuePreview(
+        item.id,
+        value => setMeta(value),
+        () => { handle = null; setLoading(false); },
+      );
+    };
     const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      observer.disconnect();
-      void read<Preview>(`/api/preview?id=${item.id}`).then(value => {
-        previews.set(item.id, value);
-        setMeta(value);
-      }).catch(() => {});
+      inViewport = entries.some(entry => entry.isIntersecting);
+      if (!inViewport && handle?.cancelQueued()) {
+        handle = null;
+        setLoading(false);
+        return;
+      }
+      if (inViewport) maybeStart();
     }, { rootMargin: "200px" });
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
+    observer.observe(node);
+    const containers = [node.closest(".home-feed-pane"), node.closest(".screen-motion")].filter((el): el is HTMLElement => Boolean(el));
+    const attrObserver = typeof MutationObserver === "function" && containers.length
+      ? new MutationObserver(() => {
+        if (!isCardActive(node)) return;
+        observer.unobserve(node);
+        observer.observe(node);
+        maybeStart();
+      })
+      : null;
+    for (const container of containers) {
+      attrObserver?.observe(container, { attributes: true, attributeFilter: ["inert", "aria-hidden", "hidden"] });
+    }
+    return () => {
+      observer.disconnect();
+      attrObserver?.disconnect();
+      handle?.dispose();
+    };
   }, [item.id]);
   // A long press must reach the browser's context menu / new-tab gesture.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
+  const warmTarget = () => {
+    if (article) void import("@/components/reader");
+    else if (prefs.openLinksInHacx && inAppBrowserContext()) void import("@/components/web-sheet");
+  };
   const onPointerDown = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+    warmTarget();
     press.current.long = false;
     press.current.x = event.clientX;
     press.current.y = event.clientY;
@@ -78,6 +172,7 @@ export function SourcePreview({ item }: { item: Item }) {
   const handlers = {
     onClick,
     onPointerDown,
+    onFocus: warmTarget,
     onPointerMove,
     onPointerUp: cancelLongPress,
     onPointerCancel: cancelLongPress,
@@ -89,16 +184,16 @@ export function SourcePreview({ item }: { item: Item }) {
   if (article) {
     // X article card: no cover banner, just title, 2-line excerpt and site.
     return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
-      <span className="x-card-body">
+      <span key="body" className="x-card-body">
         <strong className="x-card-title">{title}</strong>
         {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
         <span className="x-card-site">{site}</span>
       </span>
     </a>;
   }
-  return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}`} data-kind={article ? "article" : "link"} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
-    {img("x-card-thumb") || <span className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
-    <span className="x-card-body">
+  return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}${loading ? " is-loading" : ""}`} data-kind={article ? "article" : "link"} aria-busy={loading || undefined} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
+    {img("x-card-thumb") || <span key="thumb" className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
+    <span key="body" className="x-card-body">
       <strong className="x-card-title">{title}</strong>
       {title !== site && <span className="x-card-site">{site}</span>}
     </span>

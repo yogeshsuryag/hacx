@@ -11,5 +11,7 @@ declare namespace Cloudflare {
     VAPID_PRIVATE_KEY?: string;
     PUSH_DISPATCH_KEY?: string;
     BUCKET?: R2Bucket;
+    GITHUB_FEEDBACK_TOKEN?: string;
+    GITHUB_FEEDBACK_REPO?: string;
   }
 }

@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="marketing">
         <main className="marketing-main">
           <h1>404: This page could not be found.</h1>
-          <p><a href="/">Back to HacX</a></p>
+          <p><a href="/">Back to hacx</a></p>
         </main>
       </div>
     </>

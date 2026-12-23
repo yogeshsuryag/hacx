@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function openApp(page: Page, url = '/') {
+async function openApp(page: Page, url = '/feed') {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto(url);
   await account;
@@ -39,7 +39,7 @@ test.describe('mobile', () => {
     await page.locator('.mobile-nav button[aria-label="Profile"]').click();
     await expect(page).toHaveURL(/user=fixture/);
     await expect(activeScreen(page).locator('.profile-tabs')).toBeVisible({ timeout: 15000 });
-    await openApp(page, '/?user=other-user');
+    await openApp(page, '/feed?user=other-user');
     await expect(page).toHaveURL(/user=other-user/);
     await page.locator('.mobile-nav button[aria-label="Profile"]').click();
     await expect(page).toHaveURL(/user=fixture/);

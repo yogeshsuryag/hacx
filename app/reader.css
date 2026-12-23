@@ -8,6 +8,7 @@
 .x-article { position: relative; background: var(--bg); padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 .article-view { position: relative; min-height: 60dvh; }
 .article-loading { min-height: 100dvh; background: var(--bg); padding: calc(72px + env(safe-area-inset-top)) 16px 32px; }
+.article-loading:has(> .article-toprow) { padding: 0; }
 .article-skeleton { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .article-skeleton .x-sk-line-title { height: 28px; width: 78%; border-radius: 6px; }
 .article-skeleton .x-sk-line { display: block; height: 14px; width: 100%; border-radius: 4px; background: var(--soft); }

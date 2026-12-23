@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function openApp(page: Page, url = '/') {
+async function openApp(page: Page, url = '/feed') {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
   await page.goto(url);
   await account;
@@ -83,7 +83,7 @@ test('Home tabs fill the 600px desktop column', async ({ page }) => {
 
 test('Profile tabs fill the 600px desktop column', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openApp(page, '/?user=fixture');
+  await openApp(page, '/feed?user=fixture');
   const strip = page.locator('.screen-motion[data-active="true"] .profile-tabs');
   await expect(strip).toBeVisible({ timeout: 15000 });
   await expect(strip).toHaveAttribute('data-fit', 'true');
@@ -142,7 +142,7 @@ test('an old two-tab default migrates once in the browser', async ({ page }) => 
 
 test('Explore tabs fill when they fit and scroll when they do not', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
-  await openApp(page, '/?view=explore');
+  await openApp(page, '/feed?view=explore');
   const topics = page.getByRole('tablist', { name: 'Explore topics' });
   await expect(topics).toBeVisible();
   // Twelve topic labels cannot fit on a phone, so the strip scrolls.
@@ -162,7 +162,7 @@ test('Explore tabs fill when they fit and scroll when they do not', async ({ pag
 
 test('Profile tabs fill 412px without clipping the long Reposts & quotes label', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
-  await openApp(page, '/?user=fixture');
+  await openApp(page, '/feed?user=fixture');
   const strip = page.locator('.screen-motion[data-active="true"] .profile-tabs');
   await expect(strip).toBeVisible({ timeout: 15000 });
   const m = await strip.evaluate((el) => ({

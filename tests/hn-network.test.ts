@@ -160,3 +160,53 @@ test("deleted comment placeholders retain descendants while feeds still filter t
     assert.equal(comments[0].text,undefined);
   } finally { globalThis.fetch = original; }
 });
+
+test("item pages pipeline up to 6 reads without chunk barriers and keep request order", async () => {
+  const original = globalThis.fetch;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const started = Date.now();
+  globalThis.fetch = async input => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    const id = Number(String(input).match(/item\/(\d+)\.json/)?.[1]);
+    // Slow first item must not block items 7-12 behind a wave barrier.
+    await new Promise((resolve) => setTimeout(resolve, id === 90001 ? 110 : 20));
+    inFlight--;
+    return Response.json({ id, type: "story", time: 1 });
+  };
+  try {
+    const ids = Array.from({ length: 12 }, (_, index) => 90001 + index);
+    const items = await getItems(ids, true);
+    assert.deepEqual(items.map((item) => item.id), ids);
+    assert.equal(maxInFlight, 6, `expected Workers concurrency cap of 6, saw ${maxInFlight}`);
+    assert.ok(Date.now() - started < 160, "slow first item must not block the second wave");
+  } finally { globalThis.fetch = original; }
+});
+
+test("thread replies at one depth load together", async () => {
+  const original = globalThis.fetch;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const rootId = 830001;
+  globalThis.fetch = async input => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    inFlight--;
+    const id = Number(String(input).match(/item\/(\d+)\.json/)?.[1]);
+    const kids = id === rootId
+      ? [1, 2, 3, 4, 5, 6].map((n) => rootId + n)
+      : id <= rootId + 6 ? [id * 10, id * 10 + 1] : [];
+    return Response.json({ id, type: id === rootId ? "story" : "comment", time: 1, kids });
+  };
+  try {
+    const started = Date.now();
+    const thread = await getThread(rootId, true);
+    assert.equal(thread?.children.length, 6);
+    assert.equal(thread?.children[0].children.length, 2);
+    assert.equal(thread?.children[5].children[1].item.id, (rootId + 6) * 10 + 1);
+    assert.ok(maxInFlight >= 12, `same-depth replies were fetched ${maxInFlight} at a time`);
+    assert.ok(Date.now() - started < 200, "a depth must not fetch one reply after another");
+  } finally { globalThis.fetch = original; }
+});

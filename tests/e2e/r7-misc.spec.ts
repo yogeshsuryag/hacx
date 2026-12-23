@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function openApp(page: Page) {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await account;
 }
 

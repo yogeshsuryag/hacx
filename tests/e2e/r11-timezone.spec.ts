@@ -31,7 +31,7 @@ async function openProfileWithJoinedDate(page: Page) {
       await route.fulfill({ response, json: body });
     },
   );
-  await page.goto("/?user=fixture");
+  await page.goto("/feed?user=fixture");
   await expect(page.getByRole("tablist", { name: "fixture's activity" })).toBeVisible({ timeout: 15000 });
 }
 
@@ -62,7 +62,7 @@ test("post detail renders time and action group without hydration errors in Asia
   const errors: ConsoleEntry[] = [];
   watchHydrationErrors(page, errors);
 
-  await page.goto("/?post=1000");
+  await page.goto("/feed?post=1000");
   const detail = page.locator(".story-detail").first();
   await expect(detail).toBeVisible({ timeout: 15000 });
 
@@ -102,7 +102,7 @@ test("feed action group keeps bookmark and share together on the right", async (
   watchHydrationErrors(page, errors);
 
   const account = page.waitForResponse(response => new URL(response.url()).pathname === "/api/account");
-  await page.goto("/");
+  await page.goto("/feed");
   await account;
   const row = page.locator(".story:not(.story-detail)").first();
   await expect(row).toBeVisible({ timeout: 15000 });

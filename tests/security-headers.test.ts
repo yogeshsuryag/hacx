@@ -51,7 +51,7 @@ test("in-app browser iframe is sandboxed without top navigation or modals, and s
 });
 
 test("external links in components always use rel=noopener noreferrer", () => {
-  for (const file of ["web-sheet", "stories", "common", "feed", "dialogs", "settings", "source-preview", "reader"]) {
+  for (const file of ["web-sheet", "stories", "common", "feed", "dialogs", "feedback-dialog", "settings", "source-preview", "reader"]) {
     const source = readFileSync(new URL(`../components/${file}.tsx`, import.meta.url), "utf8");
     for (const match of source.matchAll(/target="_blank"[^>]*/g)) assert.match(match[0], /rel="noopener noreferrer"/, `${file}: ${match[0].slice(0, 60)}`);
   }

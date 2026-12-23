@@ -8,7 +8,7 @@ test.describe('phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
   test('a long read gets the article card (no cover; in post detail: title and a 3-line excerpt, X x-article2) and opens the Article view', async ({ page }) => {
-    await page.goto('/?post=1987');
+    await page.goto('/feed?post=1987');
     const card = page.locator('.story-detail .x-card-large');
     await expect(card).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.reader-open')).toHaveCount(0);
@@ -22,7 +22,7 @@ test.describe('phone', () => {
   });
 
   test('any other link gets the compact card (1:1 image, title, domain) and opens the in-app browser', async ({ page }) => {
-    await page.goto('/?post=1988');
+    await page.goto('/feed?post=1988');
     const card = page.locator('.story-detail .x-card-compact');
     await expect(card.locator('img')).toBeVisible({ timeout: 15000 });
     const thumb = (await card.locator('.x-card-thumb').boundingBox())!;
@@ -38,7 +38,7 @@ test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('the compact card opens a new tab; the article card opens the Article view in place', async ({ page }) => {
-    await page.goto('/?post=1988');
+    await page.goto('/feed?post=1988');
     const card = page.locator('.story-detail .x-card-compact');
     await expect(card.locator('.x-card-title')).toHaveText('Frameable fixture page', { timeout: 15000 });
     expect(await card.getAttribute('target')).toBe('_blank');
@@ -46,7 +46,7 @@ test.describe('desktop', () => {
     await card.click();
     await (await popup).close();
     await expect(page.getByRole('dialog', { name: 'In-app browser' })).toHaveCount(0);
-    await page.goto('/?post=1987');
+    await page.goto('/feed?post=1987');
     await page.locator('.story-detail .x-card-large').click({ timeout: 15000 });
     await expect(page.locator('.reader-screen')).toBeVisible();
   });

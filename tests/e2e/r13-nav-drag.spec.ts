@@ -5,7 +5,7 @@ const externalHnRequests: string[] = [];
 
 async function openApp(page: Page) {
   const account = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account');
-  await page.goto('/');
+  await page.goto('/feed');
   await account;
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible({ timeout: 15000 });
 }

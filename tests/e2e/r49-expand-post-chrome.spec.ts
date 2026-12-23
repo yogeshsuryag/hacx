@@ -6,7 +6,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
 async function openHome(page: Page) {
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(300);
 }

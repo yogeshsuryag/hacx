@@ -63,3 +63,31 @@ test("readLink keeps loopback fixture covers on http when https is not allowed",
   const html = page(para(3), `<meta property="og:image" content="/e2e/thumb.svg">`);
   assert.equal(readLink(html, "http://127.0.0.1:4179/e2e/frame-ok", fixtureAllow, "http://127.0.0.1:4179/e2e/frame-ok").preview.image, "http://127.0.0.1:4179/e2e/thumb.svg");
 });
+
+test("readLink extracts JSON-LD and token-based link icons; inspectLink marks 403/challenges transient and caps non-article reads", async () => {
+  const ldHtml = `<html><head><link rel="icon apple-touch-icon" href="/apple.png"><script type="application/ld+json">${JSON.stringify({ "@type": "BlogPosting", headline: "Structured Title", description: "LD summary", author: { name: "Grace" }, image: { url: "https://cdn.example.com/ld.jpg" } })}</script></head><body>${para(1)}</body></html>`;
+  const ldResult = readLink(ldHtml, "https://blog.example.com/ld");
+  assert.equal(ldResult.preview.title, "Structured Title");
+  assert.equal(ldResult.preview.description, "LD summary");
+  assert.equal(ldResult.preview.image, "https://cdn.example.com/ld.jpg");
+
+  const forbidden = await inspectLink(900010, "https://walled.example.com/a", async () => new Response("denied", { status: 403, headers: { "content-type": "text/html" } }));
+  assert.equal(forbidden.transient, true);
+  assert.equal(forbidden.preview.title, undefined);
+
+  const challenge = await inspectLink(900011, "https://cf.example.com/a", async () => new Response("<html><head><title>Just a moment...</title></head><body></body></html>", { status: 200, headers: { "content-type": "text/html" } }));
+  assert.equal(challenge.transient, true);
+  assert.equal(challenge.preview.title, undefined);
+
+  let cancelled = false;
+  const gh = await inspectLink(900012, "https://github.com/org/repo", async () => new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(`<html><head><meta property="og:title" content="Repo"></head><body>`));
+      controller.enqueue(new TextEncoder().encode("x".repeat(3 * 1024 * 1024)));
+    },
+    cancel() { cancelled = true; },
+  }), { headers: { "content-type": "text/html" } }));
+  assert.equal(gh.preview.kind, "link");
+  assert.equal(gh.preview.title, "Repo");
+  assert.equal(cancelled, true);
+});

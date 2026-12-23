@@ -1,7 +1,9 @@
 import { devFixtureBase } from "./hn.ts";
+import { isChallengePage, isHtmlContentType, isImageContentType } from "./proxy.ts";
 import { fetchValidatedResponse, safeReaderURL, type ValidateURL } from "./reader.ts";
 
-export type FrameResult = { url: string; finalUrl: string; frameable: boolean; reason?: string };
+export type FrameKind = "html" | "image" | "other";
+export type FrameResult = { url: string; finalUrl: string; frameable: boolean; reason?: string; kind?: FrameKind };
 export type FrameDecision = { frameable: boolean; reason?: string };
 
 /**
@@ -95,13 +97,27 @@ export async function inspectFrame(
     validate: options.validate || safeReaderURL,
   });
   await response.body?.cancel().catch(() => {});
-  const decision = response.ok
-    ? frameDecision(response.headers, secure(final))
-    : { frameable: false, reason: "unavailable" };
+  const contentType = response.headers.get("content-type");
+  let kind: FrameKind | undefined;
+  let decision: FrameDecision;
+  if (isChallengePage(response)) {
+    decision = { frameable: false, reason: "challenge" };
+  } else if (!response.ok) {
+    decision = { frameable: false, reason: "unavailable" };
+  } else if (isImageContentType(contentType)) {
+    kind = "image";
+    decision = { frameable: false, reason: secure(final) ? "image" : "mixed-content" };
+  } else if (contentType && !isHtmlContentType(contentType)) {
+    kind = "other";
+    decision = { frameable: false, reason: "non-html" };
+  } else {
+    decision = frameDecision(response.headers, secure(final));
+  }
   return {
     url,
     finalUrl: final.href,
     frameable: decision.frameable,
     ...(decision.reason ? { reason: decision.reason } : {}),
+    ...(kind ? { kind } : {}),
   };
 }

@@ -48,7 +48,7 @@ function standaloneInit() {
   };
   type State = {
     __splashSeen?: boolean;
-    __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] };
+    __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] };
     __cls?: number;
   };
   const state = window as unknown as State;
@@ -69,6 +69,7 @@ function standaloneInit() {
       if (state.__splashExit || !splash.classList.contains('hacx-splash-hide')) return;
       const style = getComputedStyle(splash);
       state.__splashExit = {
+        animationName: style.animationName,
         animationDuration: style.animationDuration,
         animationTimingFunction: style.animationTimingFunction,
         transitionDuration: style.transitionDuration,
@@ -77,7 +78,14 @@ function standaloneInit() {
           duration: animation.effect?.getTiming().duration,
           easing: animation.effect?.getTiming().easing,
         })),
+        opacitySamples: [],
       };
+      const sample = () => {
+        if (!splash.isConnected) return;
+        state.__splashExit!.opacitySamples.push(Number(getComputedStyle(splash).opacity));
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
       observer.disconnect();
     });
     observer.observe(splash, { attributes: true, attributeFilter: ['class'] });
@@ -107,7 +115,7 @@ test.afterEach(() => {
 });
 
 test('manifest advertises ROUND4 display, colours and separate icon purposes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/feed');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.display).toBe('standalone');
   expect(manifest.display_override).toEqual(['window-controls-overlay', 'standalone']);
@@ -130,7 +138,7 @@ test('manifest advertises ROUND4 display, colours and separate icon purposes', a
 
 test('synthetic install prompt shows the calm card and Install calls prompt()', async ({ page }) => {
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   const card = page.getByRole('region', { name: 'Install hacx' });
@@ -151,7 +159,7 @@ test('synthetic install prompt shows the calm card and Install calls prompt()', 
 
 test('dismissing the install card persists across a reload', async ({ page }) => {
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   const card = page.getByRole('region', { name: 'Install hacx' });
@@ -174,7 +182,7 @@ test('standalone mode hides the install card even with a live prompt event', asy
         : original(query);
   });
   await page.addInitScript(seedVisit);
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   await dispatchPrompt(page);
   await expect(page.getByRole('region', { name: 'Install hacx' })).toHaveCount(0);
@@ -182,7 +190,7 @@ test('standalone mode hides the install card even with a live prompt event', asy
 
 test('meta theme-color follows the resolved theme, manifest stays dark-first', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/');
+  await page.goto('/feed');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const colors = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(meta => meta.content.toLowerCase()));
   await expect.poll(colors).toEqual(['#ffffff', '#ffffff']);
@@ -194,20 +202,22 @@ test('meta theme-color follows the resolved theme, manifest stays dark-first', a
   expect(manifest.background_color).toBe('#000000');
 });
 
-test('standalone splash hands off with a 150ms opacity fade and no layout shift', async ({ page }) => {
+test('standalone splash hands off with an eased opacity fade and no layout shift', async ({ page }) => {
   await page.addInitScript(standaloneInit);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __splashSeen?: boolean }).__splashSeen)).toBe(true);
   const exit = await page.evaluate(async () => {
-    const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
+    const state = window as unknown as { __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] } };
     for (let i = 0; i < 200; i++) {
-      if (state.__splashExit) return state.__splashExit;
+      if (state.__splashExit && !document.getElementById('hacx-splash')) return state.__splashExit;
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     }
-    return undefined;
+    return state.__splashExit;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
-  expect(exit!.transitionDuration).toContain('0.15s');
+  expect(exit!.animationName).toBe('none');
+  expect(exit!.transitionDuration).toContain('0.24s');
+  expect(exit!.opacitySamples.some(value => value > 0 && value < 1)).toBe(true);
   expect(exit!.animations.filter(animation => (animation as { duration?: unknown }).duration === 400)).toEqual([]);
   await expect(page.locator('#hacx-splash')).toHaveCount(0, { timeout: 3000 });
   expect(await page.evaluate(() => (window as unknown as { __cls?: number }).__cls ?? 1)).toBeLessThan(0.1);
@@ -216,16 +226,17 @@ test('standalone splash hands off with a 150ms opacity fade and no layout shift'
 test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(standaloneInit);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/feed', { waitUntil: 'domcontentloaded' });
   const exit = await page.evaluate(async () => {
-    const state = window as unknown as { __splashExit?: { animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[] } };
+    const state = window as unknown as { __splashExit?: { animationName: string; animationDuration: string; animationTimingFunction: string; transitionDuration: string; transform: string; animations: unknown[]; opacitySamples: number[] } };
     for (let i = 0; i < 200; i++) {
-      if (state.__splashExit) return state.__splashExit;
+      if (state.__splashExit && !document.getElementById('hacx-splash')) return state.__splashExit;
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     }
-    return undefined;
+    return state.__splashExit;
   });
   expect(exit, 'splash exit was not observed').toBeTruthy();
+  expect(exit!.animationName).toBe('none');
   expect(exit!.transitionDuration).toBe('0.15s');
   expect(exit!.transform).toBe('none');
   // The only animation is the opacity transition itself; no zoom/transform.
@@ -234,7 +245,7 @@ test('reduced-motion splash uses a 150ms opacity-only fade', async ({ page }) =>
 });
 
 test('settings shows the Install app row only while a prompt event is available', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/feed');
   await appReady(page);
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
