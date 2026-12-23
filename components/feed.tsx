@@ -671,12 +671,15 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
 export function RightRail({ onLogin }: { onLogin: () => void }) {
   const { nav, user, prefs, openFeedback } = useApp();
   const [q, setQ] = useState(""),
-    [trending, setTrending] = useState<Item[]>([]);
+    [trending, setTrending] = useState<Item[] | null>(null),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    void read<FeedResponse>("/api/hn?feed=top")
-      .then((d) => setTrending(d.items.slice(0, 4)))
-      .catch(() => {});
-  }, []);
+    let live = true;
+    void read<FeedResponse>("/api/hn?feed=top", attempt > 0)
+      .then(({ items }) => { if (live) setTrending(items.slice(0, 4)); })
+      .catch(() => { if (live) setTrending([]); });
+    return () => { live = false; };
+  }, [attempt]);
   return (
     <aside className="right-rail">
       <form
@@ -713,28 +716,26 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
         <div className="rail-card-heading">
           <h2>What&apos;s happening</h2>
         </div>
-        {trending.length ? (
-          trending.slice(0, 4).map((i) => (
+        {trending === null ? (
+          <p className="rail-loading" role="status">Loading…</p>
+        ) : trending.length ? (
+          trending.map((i) => (
             <button
               key={i.id}
               className="trend x-trend-row"
               onClick={() => nav({ screen: "post", id: i.id })}
             >
               <span className="x-trend-copy">
-                <small>{category(i)} · Trending</small>
+                <small>{category(i)}</small>
                 <strong>{plain(i.title)}</strong>
-              </span>
-              <span className="x-trend-more" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                  <circle cx="4" cy="10" r="1.6" />
-                  <circle cx="10" cy="10" r="1.6" />
-                  <circle cx="16" cy="10" r="1.6" />
-                </svg>
               </span>
             </button>
           ))
         ) : (
-          <p className="rail-loading">Loading…</p>
+          <div className="rail-loading" role="status">
+            Stories unavailable
+            <button className="outline" onClick={() => { setTrending(null); setAttempt(n => n + 1); }}>Retry</button>
+          </div>
         )}
         <button
           className="rail-more x-show-more"

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Globe } from "lucide-react";
-import { type Item, domain, safeUrl } from "@/lib/hn";
+import { ArrowUpRight, BookOpen } from "lucide-react";
+import { type Item, domain, plain, safeUrl } from "@/lib/hn";
 import { read } from "@/lib/client";
 import { shouldOpenInApp, inAppBrowserContext } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
@@ -74,7 +74,7 @@ function isCardActive(element: HTMLElement | null) {
  * browser on phones/PWAs, or a new tab on desktop. Modified clicks and long
  * presses always keep the browser's own link behaviour.
  */
-export function SourcePreview({ item }: { item: Item }) {
+export function SourcePreview({ item, detail }: { item: Item; detail: boolean }) {
   const { prefs, openWeb, nav } = useApp(),
     ref = useRef<HTMLAnchorElement>(null),
     [meta, setMeta] = useState<Preview>(() => previews.get(item.id) || {}),
@@ -85,20 +85,21 @@ export function SourcePreview({ item }: { item: Item }) {
     article = meta.kind === "article",
     image = !prefs.compact && !imageFailed ? meta.image : undefined;
   useEffect(() => {
-    const existing = previews.get(item.id);
-    if (existing) { setMeta(existing); return; }
+    // The state initializer already picked up a cache hit. Disconnect both
+    // observers once this card has resolved, including after a tab switch.
+    if (previews.get(item.id) === meta) return;
     const node = ref.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
     let handle: ReturnType<typeof enqueuePreview> | null = null;
     let inViewport = false;
     const maybeStart = () => {
       const hit = previews.get(item.id);
-      if (hit) { setMeta(hit); return; }
+      if (hit) { setMeta(hit); setLoading(false); return; }
       if (handle || !inViewport || !isCardActive(node)) return;
       setLoading(true);
       handle = enqueuePreview(
         item.id,
-        value => setMeta(value),
+        value => { setMeta(value); setLoading(false); },
         () => { handle = null; setLoading(false); },
       );
     };
@@ -129,7 +130,7 @@ export function SourcePreview({ item }: { item: Item }) {
       attrObserver?.disconnect();
       handle?.dispose();
     };
-  }, [item.id]);
+  }, [item.id, meta]);
   // A long press must reach the browser's context menu / new-tab gesture.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
   const warmTarget = () => {
@@ -168,7 +169,13 @@ export function SourcePreview({ item }: { item: Item }) {
     }
   };
   if (!url) return null;
-  const title = meta.title || site;
+  const title = meta.title?.trim() || site;
+  const label = title === site ? site : `${title} · ${site}`;
+  const duplicate = plain(item.title).toLowerCase() === title.toLowerCase();
+  const showTitle = title !== site && (detail || !duplicate);
+  const compact = prefs.compact && !detail;
+  const excerpt = article && !compact && meta.description;
+  const sourceOnly = compact || (!showTitle && !excerpt && (article || !image));
   const handlers = {
     onClick,
     onPointerDown,
@@ -178,24 +185,35 @@ export function SourcePreview({ item }: { item: Item }) {
     onPointerCancel: cancelLongPress,
     onContextMenu: () => { press.current.long = true; cancelLongPress(); },
   };
-  const img = (className: string) => image
-    ? <span className={className}><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
-    : null;
-  if (article) {
-    // X article card: no cover banner, just title, 2-line excerpt and site.
-    return <a ref={ref} className="x-card x-card-large" data-kind="article" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Article: ${title} · ${site}`} {...handlers}>
-      <span key="body" className="x-card-body">
-        <strong className="x-card-title">{title}</strong>
-        {meta.description && <span className="x-card-excerpt">{meta.description}</span>}
+  // Keep one stable link as metadata arrives, including during a touch gesture.
+  const layout = article && !sourceOnly ? "x-card-large" : "x-card-compact";
+  return <a
+    ref={ref}
+    className={`x-card ${layout}${!image && !article ? " is-bare" : ""}${sourceOnly ? " x-card-source" : ""}`}
+    data-kind={article ? "article" : "link"}
+    aria-busy={loading || undefined}
+    href={url}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label={article ? `Article: ${label}` : label}
+    {...handlers}
+  >
+    {sourceOnly ? (
+      <>
+        {article ? <BookOpen size={16} aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}
         <span className="x-card-site">{site}</span>
-      </span>
-    </a>;
-  }
-  return <a ref={ref} className={`x-card x-card-compact${image ? "" : " is-bare"}${loading ? " is-loading" : ""}`} data-kind={article ? "article" : "link"} aria-busy={loading || undefined} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${title} · ${site}`} {...handlers}>
-    {img("x-card-thumb") || <span key="thumb" className="x-card-thumb x-card-glyph" aria-hidden="true"><Globe size={22} /></span>}
-    <span key="body" className="x-card-body">
-      <strong className="x-card-title">{title}</strong>
-      {title !== site && <span className="x-card-site">{site}</span>}
-    </span>
+      </>
+    ) : (
+      <>
+        {!article && image && (
+          <span className="x-card-thumb"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
+        )}
+        <span className="x-card-body">
+          {showTitle && <strong className="x-card-title">{title}</strong>}
+          {excerpt && <span className="x-card-excerpt">{excerpt}</span>}
+          <span className="x-card-site">{site}</span>
+        </span>
+      </>
+    )}
   </a>;
 }
