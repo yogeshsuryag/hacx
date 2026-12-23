@@ -8,7 +8,7 @@ import { ProfileLinks } from "@/components/profile-links";
 import { mediaUrl } from "@/lib/profile-media";
 import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
 import { markHacxUser } from "@/lib/hacx-users";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import { shouldLoadFavorites } from "@/lib/profile-favorites";
 import {
@@ -46,7 +46,7 @@ import { JoinedDate, Timestamp } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { TabPager } from "@/components/tab-pager";
-import { Avatar, Rich, Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Rich, Empty, Loading, Failure, useDismissMenu } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
@@ -77,7 +77,7 @@ function pointsVelocity(item: Item) {
   return (item.score || 0) / ageHours;
 }
 
-function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggleMenu }: {
+function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggleMenu, onClose }: {
   item: Item;
   context?: string;
   bookmarked: boolean;
@@ -85,7 +85,10 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
   onOpen: () => void;
   onBookmark: () => void;
   onToggleMenu: () => void;
+  onClose: () => void;
 }) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismissMenu(menu, onClose, menuRef);
   return (
     <div className="explore-trend-row">
       <button className="explore-trend-hit" onClick={onOpen}>
@@ -93,7 +96,7 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
         <div className="explore-trend-title">{plain(item.title || "Discussion")}</div>
         <div className="explore-trend-meta">{(item.score || 0).toLocaleString()} points · {(item.descendants || item.kids?.length || 0).toLocaleString()} comments</div>
       </button>
-      <div className="explore-trend-menu">
+      <div className="explore-trend-menu" ref={menuRef}>
         <button className="icon-button" aria-label="Trend options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
         {menu && (
           <div className="popover" role="menu">
@@ -107,13 +110,16 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
   );
 }
 
-function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
+function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove, onClose }: {
   target: string;
   menu: boolean;
   onOpen: () => void;
   onToggleMenu: () => void;
   onRemove: () => void;
+  onClose: () => void;
 }) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismissMenu(menu, onClose, menuRef);
   return (
     <div className={`saved-search-row${menu ? " menu-open" : ""}`}>
       <button className="saved-search-hit" onClick={onOpen}>
@@ -121,7 +127,7 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
         <span>{target}</span>
         <ChevronRight size={17} />
       </button>
-      <div className="saved-search-menu">
+      <div className="saved-search-menu" ref={menuRef}>
         <button className="icon-button" aria-label="Search options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
         {menu && (
           <div className="popover" role="menu">
@@ -134,7 +140,7 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove }: {
   );
 }
 
-type ExploreListStatus = { loading: boolean; count: number; total: number };
+type ExploreListStatus = { loading: boolean; count: number; total: number | null };
 
 /**
  * One Explore list (a topic tab, or one result order of a search). Each pager
@@ -167,6 +173,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
     [trendMenu, setTrendMenu] = useState<number | null>(null);
+  const closeTrendMenu = useCallback(() => setTrendMenu(null), []);
   const queryKey = `${trending}|${q}|${type}|${sort}|${period}`;
   const [lastKey, setLastKey] = useState(queryKey);
   if (lastKey !== queryKey) {
@@ -193,7 +200,14 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
         setTotal(trending ? list.length : d.total || 0);
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (!live) return;
+        // Previous results can bridge a pending query, but don't attribute them
+        // to a failed one. A pagination failure keeps the pages already read.
+        if (page === 0) {
+          setItems([]);
+          setPages(0);
+        }
+        setError(e.message);
       })
       .finally(() => {
         if (live) setLoading(false);
@@ -203,8 +217,8 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
     };
   }, [q, trending, type, sort, period, page, attempt]);
   useEffect(() => {
-    if (active) onStatus?.({ loading, count: items.length, total });
-  }, [active, loading, items.length, total, onStatus]);
+    if (active) onStatus?.({ loading, count: items.length, total: error && page === 0 ? null : total });
+  }, [active, loading, items.length, total, error, page, onStatus]);
   const search = Boolean(q) && !browse;
   return (
     <>
@@ -231,9 +245,10 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
               context={tab === "For you" || tab === "Trending" ? undefined : exploreTabContext(tab)}
               bookmarked={saved.some((s) => s.kind === "bookmark" && s.target === String(i.id))}
               menu={trendMenu === i.id}
-              onOpen={() => nav({ screen: "post", id: i.id })}
+              onOpen={() => { setTrendMenu(null); nav({ screen: "post", id: i.id }); }}
               onBookmark={() => { bookmark(i); setTrendMenu(null); }}
               onToggleMenu={() => setTrendMenu((current) => current === i.id ? null : i.id)}
+              onClose={closeTrendMenu}
             />
           ),
         )}
@@ -268,6 +283,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     [filtersOpen, setFiltersOpen] = useState(false),
     [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
     [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null);
+  const closeSavedSearchMenu = useCallback(() => setSavedSearchMenu(null), []);
   const sheet = useMenuSheet(filtersOpen, setFiltersOpen);
   useEffect(() => {
     const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
@@ -363,6 +379,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
               onOpen={() => updateSearchState({ q: s.target, type, sort, period }, false, "For you")}
               onToggleMenu={() => setSavedSearchMenu(current => current === s.target ? null : s.target)}
               onRemove={() => { removeSearch(s.target); setSavedSearchMenu(null); }}
+              onClose={closeSavedSearchMenu}
             />
           ))}
         </section>
@@ -402,7 +419,11 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   return (
     <>
       <div className="explore-screen">
-      <header className="explore-search">
+      <header className="explore-search" onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) || event.relatedTarget === filterTrigger.current) {
+          setFocused(false);
+        }
+      }}>
         <form className="search-field" role="search" onSubmit={submit}>
           <Search size={18} />
           <input
@@ -416,7 +437,6 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
             placeholder="Search hacx"
             value={query}
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
             onChange={(e) => setQuery(e.target.value)}
           />
           {query && (
@@ -433,7 +453,13 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
             </button>
           )}
         </form>
-        {focused && <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={() => { searchInput.current?.blur(); setFocused(false); }}>Cancel</button>}
+        {focused && (
+          <button className="explore-cancel" type="button" onMouseDown={event => event.preventDefault()} onClick={event => {
+            searchInput.current?.blur();
+            setFocused(false);
+            if (event.detail === 0) requestAnimationFrame(() => filterTrigger.current?.focus({ preventScroll: true }));
+          }}>Cancel</button>
+        )}
         <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
       {browsing
@@ -478,7 +504,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
           {!browsing
             ? status.loading
               ? status.count ? `Showing previous results while searching for “${search}”…` : `Searching the archive for “${search}”…`
-              : `${status.total.toLocaleString()} results for “${search}”`
+              : status.total === null ? "" : `${status.total.toLocaleString()} results for “${search}”`
             : ""}
         </span>
         {!browsing && (

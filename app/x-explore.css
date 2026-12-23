@@ -27,6 +27,7 @@
 .explore-search .search-field:focus-within { border: 0; box-shadow: none; }
 .explore-search .search-field input { min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; font-size: 16px; }
 .explore-search .search-field input:focus-visible { outline: none; }
+.explore-search .search-field:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--orange); }
 .explore-search .search-field input::-webkit-search-cancel-button { display: none; }
 .explore-filter-button, .explore-cancel { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 999px; }
 .explore-filter-button:active, .explore-cancel:active { background: var(--hover); }
