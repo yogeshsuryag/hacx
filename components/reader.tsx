@@ -7,6 +7,7 @@ import { rememberedStory } from "@/components/stories";
 import { readingTime } from "@/lib/reading-time";
 import type { ArticleData } from "@/lib/link-preview";
 import { useApp } from "@/components/app-context";
+import { CompareNotes } from "@/components/compare-notes";
 import { PostSheet } from "@/components/post-sheet";
 export { ArticleBar, FollowPill } from "@/components/article-bar";
 
@@ -292,6 +293,9 @@ function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: ()
           {[0, 1, 2, 3, 4].map(i => <b key={i} className={`x-sk-line${i === 2 || i === 4 ? " x-sk-line-short" : ""}`} aria-hidden="true" />)}
         </div>}
         {article && <div className="reader-content" dangerouslySetInnerHTML={{ __html: article.content }} />}
+        {article && item?.type === "story" && !item.dead && !item.deleted && <footer className="reader-end">
+          <CompareNotes story={id} title={plain(item.title) || article.title} />
+        </footer>}
       </article>
     </div>
   );

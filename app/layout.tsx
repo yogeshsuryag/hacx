@@ -29,6 +29,7 @@ import "./r22-ui.css";
 import "./r23-post-open.css";
 import "./r25-nav-slide.css";
 import "./post-sheet.css";
+import "./notes.css";
 import "./start-screen.css";
 import "./hacx-mark.css";
 import "./seo.css";

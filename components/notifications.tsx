@@ -1,4 +1,5 @@
 "use client";
+import { NoteInbox } from "@/components/compare-notes";
 import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
@@ -107,6 +108,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
         </section>
       ) : (
         <>
+          <NoteInbox key={user.id} owner={user.id} active={active} />
           <div className="x-notifications-list" aria-busy={loading}>
             {items.map(item => (
               <article className="notification" data-item-id={item.id} key={item.id}>

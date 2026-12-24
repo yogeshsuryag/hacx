@@ -30,7 +30,7 @@ html[data-theme="dark"] .x-detail { --xd-bg: #000; --xd-text: #e7e9ea; --xd-mute
 .x-detail .story-detail .x-card { margin-top:0; }
 .x-detail .story-detail .detail-timestamp { font-size:14px; line-height:20px; color:var(--xd-muted); margin:4px 0; }
 .x-detail .story-detail .detail-timestamp a { color:inherit; }
-.x-detail .story-detail .story-actions { border-top:1px solid var(--xd-line); border-bottom:1px solid var(--xd-line); margin:0 -16px; padding:var(--s1) var(--s3); min-height:48px; }
+.x-detail .story-detail .story-actions { max-width:none; border-top:1px solid var(--xd-line); border-bottom:1px solid var(--xd-line); margin:0 -16px; padding:var(--s1) var(--s3); min-height:48px; }
 .x-detail .story-detail .story-actions button { color:var(--xd-muted); min-height:44px; }
 /* Match the feed: reply and upvote stay on the left, bookmark and share form
    one fixed group pinned to the right edge of the action row. */

@@ -11,7 +11,8 @@ import { type Item, type ThreadTree, plain } from "@/lib/hn";
 import { FeedResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
-import { Avatar, Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Loading, Failure } from "@/components/common";
+import { CompareNotes } from "@/components/compare-notes";
 import { Story, Comment, Poll, rememberedStory } from "@/components/stories";
 import dynamic from "next/dynamic";
 
@@ -234,7 +235,6 @@ export function Discussion({
             <Story item={item!} detail />
           )}
           {!!item?.parts?.length && <Poll ids={item.parts} />}
-          {/* X (x-article2): "Relevant ⌄" sort on the left, the count on the right. */}
           <div className="section-label">
             <div className="detail-sort">
               <button className="pressable" aria-label="Sort replies" aria-haspopup="menu" aria-expanded={sortMenu} onClick={() => setSortMenu(!sortMenu)}>
@@ -244,7 +244,8 @@ export function Discussion({
                 {[ ["ranked", "HN ranking"], ["new", "Newest"], ["old", "Oldest"] ].map(([value, label]) => <button role="menuitemradio" aria-checked={sort === value} key={value} onClick={() => { setSort(value); setSortMenu(false); }}>{label}</button>)}
               </div>}
             </div>
-            <strong>{(loading ? (item?.descendants ?? data.comments.length) : data.comments.length)} {(loading ? (item?.descendants ?? data.comments.length) : data.comments.length) === 1 ? "reply" : "replies"}</strong>
+            {item?.type === "story" && item.title && !item.dead && !item.deleted && (!embedded || showDock) &&
+              <CompareNotes key={id} story={id} title={plain(item.title)} />}
           </div>
           {loading && !data.comments.length && (item?.descendants ?? 0) > 0 ? (
             <ReplySkeletons />
@@ -252,11 +253,9 @@ export function Discussion({
             [...data.comments]
               .sort((a, b) => sort === "new" ? (b.time || 0) - (a.time || 0) : sort === "old" ? (a.time || 0) - (b.time || 0) : 0)
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
-          ) : (
-            <Empty icon={MessageCircle} title="No replies yet">
-              Be the first to reply.
-            </Empty>
-          )}
+          ) : !error && !loading && !remaining.length && !data.thread?.more ? (
+            <div className="discussion-empty">{item?.descendants ? "No visible replies" : "No replies yet"}</div>
+          ) : null}
           {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
           {(remaining.length > 0 || data.thread?.more) && (
             <button

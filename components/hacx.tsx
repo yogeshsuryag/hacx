@@ -61,6 +61,7 @@ import {
 } from "@/components/discovery";
 import { Notifications } from "@/components/notifications";
 import { loadNotificationPage } from "@/lib/notifications-client";
+import { Exchange } from "@/components/compare-notes";
 import { ScreenCache } from "@/components/screen-cache";
 import { measureTab } from "@/components/tab-indicator";
 import { useNavDrag } from "@/hooks/use-nav-drag";
@@ -147,6 +148,7 @@ export default function Hacx({
     [saved, setSaved] = useState<Saved[]>([]),
     [prefs, setPrefs] = useState<Preferences>(defaults),
     [login, setLogin] = useState(false),
+    [notes, setNotes] = useState<{ story: number; title: string; owner?: string; opener: HTMLElement }>(),
     [feedbackOpen, setFeedbackOpen] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
     [composer, setComposer] = useState<Composer | null>(null),
@@ -1568,6 +1570,7 @@ export default function Hacx({
     goBack,
     openWeb,
     openFeedback,
+    openNotes: ready ? (story, title, opener) => setNotes({ story, title, opener, owner: user?.id }) : undefined,
     notice,
     login: () => { void import("@/components/dialogs"); setLogin(true); },
     bookmark,
@@ -1849,6 +1852,15 @@ export default function Hacx({
             notice(`Welcome, ${u.id}`);
           }}
         />
+      )}
+      {notes && (!notes.owner || notes.owner === user?.id) && (
+        <Exchange key={user?.id || "guest"} owner={user?.id} story={notes.story} title={notes.title}
+          close={() => {
+            setNotes(undefined);
+            requestAnimationFrame(() => {
+              if (!document.querySelector("dialog[open]")) notes.opener.focus({ preventScroll: true });
+            });
+          }} />
       )}
       {shortcuts && <ShortcutsDialog close={() => setShortcuts(false)} />}
       {feedbackOpen && <FeedbackDialog close={() => setFeedbackOpen(false)} />}

@@ -1635,15 +1635,6 @@ kbd {
   flex: 1;
   min-width: 0;
 }
-.notification p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin-top: 10px;
-}
-.notification p > span {
-  font-size: 11px;
-  color: var(--muted);
-}
 .notification .notification-context {
   border-left: 2px solid var(--line);
   padding-left: 9px;
@@ -2654,9 +2645,6 @@ kbd {
   .notification {
     padding: 20px 18px;
     gap: 12px;
-  }
-  .notification p {
-    font-size: 12px;
   }
   .notification > svg:last-child {
     display: none;
