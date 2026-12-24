@@ -3,7 +3,7 @@ import { plain } from "./hn.ts";
 import { devFixtureURL, devFixtureValidator } from "./frame.ts";
 import { limitedHTML } from "./limited-html.ts";
 import { isChallengePage } from "./proxy.ts";
-import { extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
+import { dropMatchingLeadingH1, extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
 import type { PersistentCache } from "./persistent-cache.ts";
 
 /**
@@ -22,7 +22,7 @@ export type LinkPreview = {
   image?: string;
   words?: number;
 };
-export type ArticleData = { title: string; author: string; content: string; url: string; site: string; image?: string; excerpt?: string };
+export type ArticleData = { title: string; author: string; content: string; url: string; site: string; words?: number; image?: string; excerpt?: string };
 /** `transient`: the fetch failed; cache briefly in memory only, never in D1 or at the edge. */
 export type LinkResult = { preview: LinkPreview; article?: ArticleData; transient?: boolean };
 
@@ -163,8 +163,11 @@ export function readLink(html: string, url: string, allowImage: (href: string) =
   const title = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title).slice(0, 300) || undefined;
   const description = plain(m["og:description"] || m.description || m["twitter:description"] || ld.description || "").slice(0, 300) || undefined;
   const preview: LinkPreview = { kind, url, site: host, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), ...(words ? { words } : {}) };
-  const excerpt = description || plain(extracted.content).slice(0, 280);
-  const article = extracted.content ? { title: title || extracted.title || host, author: plain(m.author || m["article:author"] || ld.author || extracted.author || ""), content: extracted.content, url, site: host, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
+  const displayTitle = title || extracted.title || host;
+  // Classify on the full extract, then drop a title-matching leading h1 from the body only.
+  const body = extracted.content ? dropMatchingLeadingH1(extracted.content, displayTitle) : "";
+  const excerpt = description || plain(body || extracted.content).slice(0, 280);
+  const article = body ? { title: displayTitle, author: plain(m.author || m["article:author"] || ld.author || extracted.author || ""), content: body, url, site: host, words, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
   return { preview, ...(article ? { article } : {}) };
 }
 
@@ -181,9 +184,9 @@ const TRANSIENT_TTL_MS = 10 * 60 * 1000;
 /** Test hook: forget the in-memory L1. */
 export function clearLinkCache() { cache.clear(); inFlight.clear(); }
 
-export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache): Promise<LinkResult> {
+export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache, retryTransient = false): Promise<LinkResult> {
   const hit = cache.get(id);
-  if (hit && hit.expires > Date.now()) return hit.value;
+  if (hit && hit.expires > Date.now() && !(retryTransient && hit.value.transient)) return hit.value;
   const pending = inFlight.get(id);
   if (pending) return pending;
   const run = (async () => {

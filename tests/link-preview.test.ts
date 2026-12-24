@@ -64,6 +64,25 @@ test("readLink keeps loopback fixture covers on http when https is not allowed",
   assert.equal(readLink(html, "http://127.0.0.1:4179/e2e/frame-ok", fixtureAllow, "http://127.0.0.1:4179/e2e/frame-ok").preview.image, "http://127.0.0.1:4179/e2e/thumb.svg");
 });
 
+test("readLink drops a leading h1 that matches the display title after classification", () => {
+  const headline = "A long enough duplicate headline for article view";
+  const blocks = Array.from({ length: 8 }, () => para(12)).join("");
+  const html = page(`<h1>${headline}</h1>${blocks}<h2>Section two with a distinct heading</h2>${para(8)}`,
+    `<meta property="og:title" content="${headline}">`);
+  const { preview, article } = readLink(html, "https://blog.example.com/essay");
+  assert.equal(preview.kind, "article");
+  assert.equal(preview.title, headline);
+  assert.ok(article);
+  assert.equal(article!.title, headline);
+  assert.doesNotMatch(article!.content, new RegExp(`^<h1>${headline}</h1>`));
+  assert.match(article!.content, /<h2>Section two with a distinct heading<\/h2>/);
+  assert.ok((preview.words || 0) >= ARTICLE_MIN_WORDS);
+
+  const distinct = readLink(page(`<h1>A different long enough opening heading text</h1>${blocks}`,
+    `<meta property="og:title" content="${headline}">`), "https://blog.example.com/essay");
+  assert.match(distinct.article!.content, /^<h1>A different long enough opening heading text<\/h1>/);
+});
+
 test("readLink extracts JSON-LD and token-based link icons; inspectLink marks 403/challenges transient and caps non-article reads", async () => {
   const ldHtml = `<html><head><link rel="icon apple-touch-icon" href="/apple.png"><script type="application/ld+json">${JSON.stringify({ "@type": "BlogPosting", headline: "Structured Title", description: "LD summary", author: { name: "Grace" }, image: { url: "https://cdn.example.com/ld.jpg" } })}</script></head><body>${para(1)}</body></html>`;
   const ldResult = readLink(ldHtml, "https://blog.example.com/ld");
@@ -90,4 +109,18 @@ test("readLink extracts JSON-LD and token-based link icons; inspectLink marks 40
   assert.equal(gh.preview.kind, "link");
   assert.equal(gh.preview.title, "Repo");
   assert.equal(cancelled, true);
+});
+
+test("a reader retry bypasses a transient preview failure and reuses a successful result", async () => {
+  let calls = 0;
+  const url = "https://paper.example.org/essay";
+  const fetcher = async () => {
+    if (++calls === 1) throw new Error("Temporary failure");
+    return new Response(page(para(12).repeat(6)), { headers: { "content-type": "text/html" } });
+  };
+  assert.equal((await inspectLink(900095, url, fetcher)).transient, true);
+  assert.equal((await inspectLink(900095, url, fetcher)).transient, true);
+  assert.ok((await inspectLink(900095, url, fetcher, undefined, true)).article?.words);
+  assert.ok((await inspectLink(900095, url, fetcher, undefined, true)).article?.words);
+  assert.equal(calls, 2);
 });

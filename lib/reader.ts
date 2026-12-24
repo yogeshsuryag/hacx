@@ -1,3 +1,4 @@
+import { plain } from "./hn.ts";
 import { parseFragment } from "parse5";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -66,6 +67,22 @@ export function sanitizeArticle(html: string, base: string) {
     return ["br", "hr"].includes(name) ? `<${name}>` : `<${name}>${content}</${name}>`;
   };
   return root.childNodes.map(render).join("");
+}
+
+function normalizeHeadline(value: string) {
+  return plain(value.replace(/&nbsp;/gi, " ")).toLowerCase();
+}
+
+/**
+ * Article view already renders the display title as an h1. Drop only a leading
+ * body h1 that repeats that headline; keep distinct or non-leading headings.
+ */
+export function dropMatchingLeadingH1(content: string, title: string) {
+  if (!content || !title) return content;
+  const match = content.match(/^\s*<h1>([\s\S]*?)<\/h1>\s*/i);
+  if (!match) return content;
+  if (normalizeHeadline(match[1]) !== normalizeHeadline(title)) return content;
+  return content.slice(match[0].length);
 }
 
 export function extract(html: string, base: string) {
@@ -160,6 +177,7 @@ export async function fetchArticle(input: string, fetcher: typeof fetch = fetch)
   if (!response.ok) throw new Error("The source could not be loaded.");
   if (!/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")) throw new Error("This source is not an HTML article.");
   const article = extract(await readBody(response), url.href);
-  if (!article.content) throw new Error("No readable article content was found.");
-  return { ...article, url: url.href };
+  const content = dropMatchingLeadingH1(article.content, article.title);
+  if (!content) throw new Error("No readable article content was found.");
+  return { ...article, content, url: url.href };
 }

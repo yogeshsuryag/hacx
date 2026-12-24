@@ -16,11 +16,11 @@ export async function GET(request: Request) {
       const item = await getItem(id);
       const url = safeUrl(item?.url);
       if (!url) throw new Error("This post has no article link.");
-      const { article } = await inspectLink(id, url, fetch, linkStore());
+      const { article } = await inspectLink(id, url, fetch, linkStore(), true);
       if (!article) throw new Error("No readable article content was found.");
       return Response.json(article, { headers: { "Cache-Control": EDGE_LONG } });
     } catch (error) {
-      return Response.json({ error: error instanceof Error ? error.message : "The article could not be loaded." }, { status: 502, headers: { "Cache-Control": "public, max-age=60" } });
+      return Response.json({ error: error instanceof Error ? error.message : "The article could not be loaded." }, { status: 502, headers: { "Cache-Control": "no-store" } });
     }
   });
 }

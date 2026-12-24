@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
+import { dropMatchingLeadingH1, fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
 
 const html = `<!doctype html><html><head><title>Useful story</title></head><body><nav>Navigation stuff</nav><article><h1>A useful article</h1><p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p><script>alert(1)</script><style>body{display:none}</style><p onclick="evil()">${"Unsafe attributes must not survive. ".repeat(2)}<a href="javascript:alert(1)">bad link</a><img src="https://images.example.org/a.jpg" onerror="evil()" alt="Photo"></p></article></body></html>`;
 const response = (body: string, type = "text/html") => new Response(body, { headers: { "content-type": type } });
@@ -66,4 +66,23 @@ test("readBody decodes Content-Type charsets and falls back safely on unknown en
 
   const weird = new Response(new Uint8Array([0x48, 0x69]), { headers: { "content-type": "text/html; charset=nonexistent-encoding" } });
   assert.equal(await readBody(weird), "Hi");
+});
+
+test("drops only a leading h1 that matches the displayed title", async () => {
+  const headline = "A long enough duplicate headline for the reader";
+  const body = `<p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p>`;
+  const match = await fetchArticle("https://example.com/story", async () => response(
+    `<html><head><title>${headline}</title></head><body><article><h1>${headline}</h1>${body}<h1>${headline}</h1><p>${"Trailing section that stays after a later matching heading. ".repeat(2)}</p></article></body></html>`,
+  ));
+  assert.doesNotMatch(match.content, new RegExp(`^<h1>${headline}</h1>`));
+  assert.match(match.content, /Readable article text/);
+  assert.match(match.content, new RegExp(`<h1>${headline}</h1>`), "non-leading matching h1 is kept");
+
+  const distinct = await fetchArticle("https://example.com/story", async () => response(
+    `<html><head><title>${headline}</title></head><body><article><h1>A different long enough section heading here</h1>${body}</article></body></html>`,
+  ));
+  assert.match(distinct.content, /^<h1>A different long enough section heading here<\/h1>/);
+
+  const kept = dropMatchingLeadingH1(`<h2>${headline}</h2>\n<p>Body copy that is long enough to remain.</p>`, headline);
+  assert.match(kept, /^<h2>/, "matching h2 is not treated as a duplicate title");
 });

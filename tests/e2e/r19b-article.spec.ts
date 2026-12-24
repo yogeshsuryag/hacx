@@ -13,7 +13,7 @@ async function openArticle(page: import('@playwright/test').Page) {
   return screen;
 }
 
-test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author row, 16/26.5 body, bottom sheet with Follow', async ({ page }) => {
+test('reader uses a sticky toolbar, one real byline, a readable measure and a docked discussion', async ({ page }) => {
   const screen = await openArticle(page);
   await expect(page.locator('.reader-header, .mobile-topbar')).toHaveCount(0);
   await expect(screen.locator('.article-cover, .article-view img')).toHaveCount(0);
@@ -23,15 +23,17 @@ test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author r
   const title = (await screen.locator('h1').boundingBox())!;
   expect(back.x).toBeLessThan(50);
   expect(back.y + back.height).toBeLessThanOrEqual(title.y);
-  expect(Math.round(back.width)).toBe(36);
+  expect(Math.round(back.width)).toBe(44);
   const h1 = await screen.locator('h1').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight, getComputedStyle(el).fontWeight]);
-  expect(h1).toEqual(['26px', '30px', '700']);
-  await expect(screen.locator('.article-byline').first().locator('.avatar')).toHaveCSS('width', '40px');
-  await expect(screen.locator('.article-byline').first()).toContainText(/@example\.test · \w{3} \d+/);
-  await expect(screen.locator('.article-byline')).toHaveCount(2);
-  await expect(screen.locator('.article-byline').first()).toContainText('Ada Fixture');
+  expect(h1).toEqual(['26px', '30.68px', '700']);
+  const byline = screen.locator('.reader-byline');
+  await expect(byline).toHaveCount(1);
+  await expect(byline).toContainText('Ada Fixture');
+  await expect(byline).not.toContainText('@example.test');
+  await expect(byline.getByRole('link')).toHaveText('example.test');
+  await expect(byline).toContainText('4 min read');
   await expect(screen.locator('.reader-content h2')).toHaveText('Why the measure matters');
-  expect(await screen.locator('.reader-content').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(['16px', '26.5px']);
+  expect(await screen.locator('.reader-content').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(['17px', '28.56px']);
   await expect(page.locator('.mobile-nav')).toBeHidden();
   const peek = screen.locator('.post-sheet');
   await expect(peek.getByRole('button', { name: 'Open post' })).toBeVisible();
@@ -42,9 +44,9 @@ test('x-article2 1:1, no cover: floating round back arrow, 26/30 title, author r
   await expect(screen.locator('.article-visit')).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 1200));
   await page.waitForTimeout(200);
-  // The title scrolls under the top fade; the round back arrow and the bar stay put.
+  await expect(screen.locator('.reader-progress')).toHaveCSS('opacity', '1');
   expect((await screen.locator('h1').boundingBox())!.y).toBeLessThan(-100);
-  expect(Math.round((await screen.getByRole('button', { name: 'Back to post' }).boundingBox())!.y)).toBe(10);
+  expect(Math.round((await screen.getByRole('button', { name: 'Back to post' }).boundingBox())!.y)).toBe(Math.round(back.y));
   const peekBox = (await peek.boundingBox())!;
   expect(peekBox.y).toBeGreaterThan(400);
   expect(peekBox.y).toBeLessThan(915);
@@ -109,4 +111,42 @@ test.describe('desktop', () => {
     expect(box.width).toBeLessThanOrEqual(700);
     await expect(screen.locator('.post-sheet .story-detail')).toBeVisible();
   });
+});
+
+test('reader settings persist and resizing the text keeps the current paragraph in view', async ({ page }) => {
+  const screen = await openArticle(page);
+  const body = screen.locator('.reader-content');
+  await expect(body).toBeVisible();
+  const passage = body.locator('p').nth(4);
+  await passage.evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY));
+  const open = screen.getByRole('button', { name: 'Text settings' });
+  await open.click();
+  await screen.getByRole('button', { name: 'Increase text size' }).click();
+  await screen.getByRole('button', { name: 'Serif' }).click();
+  await expect(body).toHaveCSS('font-size', '19px');
+  await expect(passage).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await page.reload();
+  await expect(body).toHaveCSS('font-size', '19px');
+  await expect(body).toHaveCSS('font-family', /Georgia/);
+});
+
+test('reader can retry a failed load without leaving the post', async ({ page }) => {
+  await page.route('**/api/reader?*', route => route.fulfill({ status: 502, json: { error: 'Article unavailable' } }), { times: 1 });
+  await page.goto('/feed?view=reader&article=1987');
+  const screen = page.locator('.x-article');
+  await expect(screen.getByRole('alert')).toContainText('Article unavailable');
+  await expect(screen.getByRole('link', { name: 'Open source' })).toBeVisible();
+  await screen.getByRole('button', { name: 'Retry' }).click();
+  await expect(screen.locator('.reader-content')).toBeVisible();
+});
+
+test('desktop discussion tray stays within the reader column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const screen = await openArticle(page);
+  const article = (await screen.boundingBox())!;
+  const sheet = (await screen.locator('.post-sheet').boundingBox())!;
+  expect(Math.abs(article.x - sheet.x)).toBeLessThan(1);
+  expect(Math.abs(article.width - sheet.width)).toBeLessThan(1);
 });
