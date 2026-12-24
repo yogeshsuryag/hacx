@@ -149,3 +149,32 @@ export const feedback = sqliteTable(
   },
   (table) => [index("feedback_created_idx").on(table.created)],
 );
+
+// A waiting note and the exchange it becomes share an ID. No public HN writes.
+export const notePairs = sqliteTable(
+  "note_pairs",
+  {
+    id: text("id").primaryKey(),
+    story: integer("story").notNull(),
+    title: text("title").notNull(),
+    firstUser: text("first_user").notNull(),
+    firstNote: text("first_note").notNull(),
+    secondUser: text("second_user"),
+    secondNote: text("second_note"),
+    replies: text("replies").notNull().default("[]"),
+    version: integer("version").notNull().default(0),
+    created: integer("created").notNull(),
+    updated: integer("updated").notNull(),
+  },
+  (t) => [
+    index("note_waiting_idx").on(t.story, t.secondUser, t.created),
+    index("note_first_idx").on(t.firstUser, t.story),
+    index("note_second_idx").on(t.secondUser, t.story),
+  ],
+);
+
+export const noteBlocks = sqliteTable(
+  "note_blocks",
+  { owner: text("owner").notNull(), peer: text("peer").notNull() },
+  (t) => [primaryKey({ columns: [t.owner, t.peer] })],
+);

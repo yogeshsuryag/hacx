@@ -25,7 +25,8 @@ test('reader uses a sticky toolbar, one real byline, a readable measure and a do
   expect(back.y + back.height).toBeLessThanOrEqual(title.y);
   expect(Math.round(back.width)).toBe(44);
   const h1 = await screen.locator('h1').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight, getComputedStyle(el).fontWeight]);
-  expect(h1).toEqual(['26px', '30.68px', '700']);
+  expect([h1[0], h1[2]]).toEqual(['26px', '700']);
+  expect(parseFloat(h1[1])).toBeCloseTo(30.68, 2);
   const byline = screen.locator('.reader-byline');
   await expect(byline).toHaveCount(1);
   await expect(byline).toContainText('Ada Fixture');
@@ -33,7 +34,8 @@ test('reader uses a sticky toolbar, one real byline, a readable measure and a do
   await expect(byline.getByRole('link')).toHaveText('example.test');
   await expect(byline).toContainText('4 min read');
   await expect(screen.locator('.reader-content h2')).toHaveText('Why the measure matters');
-  expect(await screen.locator('.reader-content').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(['17px', '28.56px']);
+  await expect(screen.locator('.reader-content')).toHaveCSS('font-size', '17px');
+  expect(await screen.locator('.reader-content').evaluate(el => parseFloat(getComputedStyle(el).lineHeight))).toBeCloseTo(28.56, 2);
   await expect(page.locator('.mobile-nav')).toBeHidden();
   const peek = screen.locator('.post-sheet');
   await expect(peek.getByRole('button', { name: 'Open post' })).toBeVisible();

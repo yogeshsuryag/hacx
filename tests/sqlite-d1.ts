@@ -17,7 +17,13 @@ export function sqliteD1() {
   }
   const db = { prepare: (query: string) => new Statement(query), async batch(statements: Statement[]) {
     sql.exec("BEGIN");
-    try { const results = []; for (const statement of statements) results.push(await statement.run()); sql.exec("COMMIT"); return results; }
+    try {
+      const results = [];
+      for (const statement of statements)
+        results.push(/^\s*SELECT\b/i.test(statement.query) ? await statement.all() : await statement.run());
+      sql.exec("COMMIT");
+      return results;
+    }
     catch (error) { sql.exec("ROLLBACK"); throw error; }
   } } as unknown as D1Database;
   return { sql, db };
