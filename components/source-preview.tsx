@@ -173,12 +173,14 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   const title = meta.title?.trim() || site;
   const label = title === site ? site : `${title} · ${site}`;
   const headline = plain(item.title).toLowerCase();
-  const showTitle = title !== site && headline !== title.toLowerCase();
   const duration = article && readingTime(meta.words);
   const compact = prefs.compact && !detail;
   const description = meta.description?.trim();
   const excerpt = article && !compact && description &&
     ![headline, title.toLowerCase()].includes(description.toLowerCase()) && description;
+  // Keep the publisher headline in the link's accessible name. In the card
+  // itself the excerpt already sits directly beneath the HN headline.
+  const showTitle = !excerpt && title !== site && headline !== title.toLowerCase();
   const sourceOnly = compact || (!showTitle && !excerpt && (article || !image));
   const source = (
     <span className="x-card-origin">

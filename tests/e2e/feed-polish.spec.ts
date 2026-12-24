@@ -47,3 +47,16 @@ test("a failed trending request offers a working retry", async ({ page }) => {
   await rail.getByRole("button", { name: "Retry" }).click({ timeout: 9000 });
   await expect(rail.locator(".x-trend-row").first()).toBeVisible();
 });
+
+test("a publisher headline variation does not compete with the story and excerpt", async ({ page }) => {
+  await page.route("**/api/preview?id=1987", route => route.fulfill({ json: {
+    kind: "article", site: "example.test", title: "A long read fixture essay | Example",
+    description: "New details about the subject.", words: 880,
+  } }));
+  await page.goto("/feed");
+  const story = page.locator(current + ' .story[data-item-id="1987"]');
+  await expect(story.locator(".story-title")).toHaveText("Long read fixture essay");
+  await expect(story.locator(".x-card-excerpt")).toHaveText("New details about the subject.");
+  await expect(story.locator(".x-card-title")).toHaveCount(0);
+  await expect(story.locator(".x-card")).toHaveAccessibleName(/A long read fixture essay .*Example .*example.test .*4 min read/);
+});
