@@ -76,11 +76,11 @@ test('swiping the bottom sheet up opens the post', async ({ page }) => {
   await expect(page.locator('.screen-motion[data-active="true"] .story-detail')).toBeVisible();
 });
 
-test('post detail: article card has a 3-line white excerpt, no site line; bold count; Relevant row', async ({ page }) => {
+test('post detail: article card has a 3-line excerpt and attribution; bold count; Relevant row', async ({ page }) => {
   await page.goto('/feed?post=1987');
   const card = page.locator('.story-detail .x-card-large');
-  await expect(card.locator('.x-card-title')).toBeVisible({ timeout: 15000 });
-  await expect(card.locator('.x-card-site')).toBeHidden();
+  await expect(card).toBeVisible({ timeout: 15000 });
+  await expect(card.locator('.x-card-site')).toHaveText('example.test');
   await expect(card.locator('.x-card-excerpt')).toHaveCSS('-webkit-line-clamp', '3');
   await expect(card.locator('.x-card-excerpt')).toHaveCSS('font-size', '16px');
   await expect(page.locator('.detail-timestamp b')).toHaveText('128');

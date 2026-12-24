@@ -1,53 +1,63 @@
-/* Round 19: X link cards (spec: x-articles-browser-SPEC.md). */
+/* One anchor throughout metadata loading, image fallback and reader upgrades. */
 .x-card {
   display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
   margin-top: 12px;
   overflow: hidden;
-  border: 1px solid var(--xc-line, #2f3336);
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
   border-radius: 16px;
   color: var(--text);
   text-decoration: none;
-  background: transparent;
   -webkit-tap-highlight-color: transparent;
 }
-:root:not([data-theme="dark"]) .x-card { --xc-line: #cfd9de; }
-@media (hover: hover) and (pointer: fine) { .x-card:hover { background: var(--hover); } }
-.x-card:active { background: var(--hover); }
-.x-card-body { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
-.x-card-title { font-size: 15px; font-weight: 700; line-height: 20px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.x-card-site, .x-card-excerpt { color: var(--muted); font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
-.x-card-site { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.x-card-thumb { position: relative; overflow: hidden; }
-.x-card img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-
-/* Article card (no cover banner): title, 2-line excerpt, site. */
-.x-card-large { flex-direction: column; }
-.x-card-large .x-card-body { padding: 12px; gap: 4px; }
-/* Post detail (x-article2): 3-line white excerpt at 16/21, no site line. */
-.story-detail .x-card-large .x-card-excerpt { color: var(--text); font-size: 16px; line-height: 21px; -webkit-line-clamp: 3; }
-.story-detail .x-card-large .x-card-site { display: none; }
-.x-card-large .x-card-title { font-size: 17px; line-height: 22px; }
-.x-card-excerpt { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-
-/* Compact card: 1:1 image left; title (2 lines) and domain right. */
-.x-card-compact { align-items: stretch; min-height: 64px; border-radius: 12px; }
-.x-card-thumb { flex: 0 0 64px; width: 64px; height: 64px; aspect-ratio: 1; background: var(--soft); border-right: 1px solid var(--xc-line, #2f3336); }
-.x-card-compact .x-card-body { flex: 1; padding: 8px 12px; }
-.x-detail .x-card-compact { min-height: 80px; }
-.x-detail .x-card-compact .x-card-thumb { flex-basis: 80px; width: 80px; height: 80px; }
-
-/* A domain needs one line and a full touch target, even on narrow phones. */
-.story .x-card.x-card-source {
-  min-height: 44px;
-  margin-top: 0;
-  border: 0;
-  align-items: center;
-  gap: var(--s1);
-  color: var(--muted);
+.x-card:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.x-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
 }
-.x-card-source svg { flex: none; }
+.x-card-title, .x-card-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.x-card-title { font-size: 15px; line-height: 20px; font-weight: 600; }
+.x-card-origin {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.x-card-origin svg, .x-card-duration { flex: none; }
+.x-card-site { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.x-card-excerpt { color: var(--text); font-size: 14px; line-height: 20px; }
+.x-card-large { padding: 12px 14px; background: color-mix(in srgb, var(--soft) 48%, transparent); }
+.x-card-large .x-card-body { gap: 6px; }
+.x-card-large .x-card-origin { order: -1; }
+.x-card[data-kind="article"] .x-card-origin svg { color: var(--orange); }
+.story-detail .x-card-large .x-card-excerpt { font-size: 16px; line-height: 23px; -webkit-line-clamp: 3; }
+
+/* Inset thumbnails stay square when text wraps to a second line. */
+.x-card-compact { border-radius: 12px; padding: 9px 12px; gap: 12px; }
+.x-card-compact:has(.x-card-thumb) { padding-left: 9px; }
+.x-card-thumb { flex: none; width: 60px; aspect-ratio: 1; overflow: hidden; border-radius: 7px; background: var(--soft); }
+.x-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.story-detail .x-card-thumb { width: 72px; }
+.story .x-card.x-card-source { margin-top: 0; border: 0; padding: 0; }
+.x-card-source .x-card-origin { font-size: 14px; }
 .story:not(.story-detail) .x-card-source + .story-actions { margin-top: 0; }
+.x-card:active { background: var(--hover); }
 @media (hover: hover) and (pointer: fine) {
-  .x-card-source:hover { background: transparent; }
-  .x-card-source:hover .x-card-site { text-decoration: underline; }
+  .x-card:not(.x-card-source):hover { background: var(--soft); }
+  .x-card:hover .x-card-site { text-decoration: underline; text-underline-offset: 2px; }
 }

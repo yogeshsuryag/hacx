@@ -2,17 +2,48 @@
    translucent gradient slides with transform so nothing triggers layout. */
 
 :root {
-  --x-sk-shimmer: #ffffff80;
+  --x-sk-shimmer: #ffffff66;
 }
 :root[data-theme="dark"] {
-  --x-sk-shimmer: #ffffff12;
+  --x-sk-shimmer: #ffffff0d;
 }
 
+/* Shared skeleton primitives (feed + reader article). */
+.x-sk-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  margin-bottom: 11px;
+}
+
+.x-sk-meta b,
+.x-sk-line {
+  display: block;
+  border-radius: 999px;
+  background: var(--soft);
+}
+
+.x-sk-name { width: 120px; height: 12px; }
+.x-sk-time { width: 30px; height: 12px; }
+
+.x-sk-line {
+  width: 100%;
+  height: 13px;
+  margin-bottom: 9px;
+  border-radius: 6px;
+}
+.x-sk-line-short { width: 85%; }
+
+/* Feed rows follow the real story cell: 12/16 padding, 12px gutter,
+   40px avatar, 20px meta line, 20px title rhythm and a 44px action row.
+   No fake media card and no dot-per-action strip. */
 .x-skeleton-row {
   display: flex;
+  align-items: flex-start;
   gap: 12px;
-  padding: 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
 .x-sk-avatar {
@@ -28,49 +59,51 @@
   min-width: 0;
 }
 
-.x-sk-meta {
-  display: flex;
-  align-items: center;
+.x-skeleton-row .x-sk-meta {
+  height: 20px;
+  margin-bottom: 0;
   gap: 8px;
-  height: 14px;
-  margin-bottom: 11px;
+  padding-right: 24px;
 }
+.x-skeleton-row .x-sk-name { width: 96px; height: 12px; }
+.x-skeleton-row .x-sk-time { width: 44px; height: 12px; }
+.x-skeleton-row:nth-child(2n) .x-sk-name { width: 78px; }
 
-.x-sk-meta b,
-.x-sk-line,
-.x-sk-actions i {
+.x-sk-lines {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 4px;
+}
+.x-skeleton-row .x-sk-line {
+  height: 12px;
+  margin: 4px 0;
+  border-radius: 999px;
+}
+.x-skeleton-row .x-sk-line-short { width: 62%; }
+.x-skeleton-row .x-sk-line-medium { width: 76%; }
+
+.x-sk-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 44px 44px;
+  align-items: center;
+  height: 44px;
+  max-width: 425px;
+  margin: 12px -8px -8px;
+}
+.x-sk-actions b {
   display: block;
+  justify-self: start;
+  height: 12px;
+  margin-left: 8px;
   border-radius: 999px;
   background: var(--soft);
 }
-
-.x-sk-name { width: 120px; height: 12px; }
-.x-sk-handle { width: 90px; height: 12px; }
-.x-sk-time { width: 30px; height: 12px; }
-
-.x-sk-line {
-  width: 100%;
-  height: 13px;
-  margin-bottom: 9px;
-  border-radius: 6px;
-}
-.x-sk-line-short { width: 85%; }
-
-.x-sk-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: 14px;
-  margin-top: 14px;
-}
-.x-sk-actions i { width: 12px; height: 10px; }
-.x-sk-actions i.wide { width: 24px; }
-
-.x-sk-media {
-  aspect-ratio: 16 / 9;
-  margin-top: 14px;
-  border-radius: 16px;
-  background: var(--soft);
+.x-sk-actions .x-sk-action { width: 36px; }
+.x-sk-actions .x-sk-action-vote { width: 32px; }
+.x-sk-actions .x-sk-action-short {
+  width: 18px;
+  margin-left: 0;
+  justify-self: center;
 }
 
 /* The shimmer is one sliding gradient per bar, never a background-position
@@ -78,16 +111,14 @@
 .x-sk-avatar,
 .x-sk-meta b,
 .x-sk-line,
-.x-sk-actions i,
-.x-sk-media {
+.x-sk-actions b {
   position: relative;
   overflow: hidden;
 }
 .x-sk-avatar::after,
 .x-sk-meta b::after,
 .x-sk-line::after,
-.x-sk-actions i::after,
-.x-sk-media::after {
+.x-sk-actions b::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -99,7 +130,7 @@
     transparent
   );
   transform: translateX(-100%);
-  animation: x-skeleton-shimmer 1.4s linear infinite;
+  animation: x-skeleton-shimmer 1.8s ease-in-out infinite;
 }
 @keyframes x-skeleton-shimmer {
   to { transform: translateX(100%); }
@@ -109,8 +140,7 @@
   .x-sk-avatar::after,
   .x-sk-meta b::after,
   .x-sk-line::after,
-  .x-sk-actions i::after,
-  .x-sk-media::after {
+  .x-sk-actions b::after {
     animation: none;
   }
 }

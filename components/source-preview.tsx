@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowUpRight, BookOpen } from "lucide-react";
 import { type Item, domain, plain, safeUrl } from "@/lib/hn";
+import { readingTime } from "@/lib/reading-time";
 import { read } from "@/lib/client";
 import { shouldOpenInApp, inAppBrowserContext } from "@/lib/external-link";
 import { trackSignal } from "@/lib/foryou/client";
@@ -171,11 +172,22 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   if (!url) return null;
   const title = meta.title?.trim() || site;
   const label = title === site ? site : `${title} · ${site}`;
-  const duplicate = plain(item.title).toLowerCase() === title.toLowerCase();
-  const showTitle = title !== site && (detail || !duplicate);
+  const headline = plain(item.title).toLowerCase();
+  const showTitle = title !== site && headline !== title.toLowerCase();
+  const duration = article && readingTime(meta.words);
   const compact = prefs.compact && !detail;
-  const excerpt = article && !compact && meta.description;
+  const description = meta.description?.trim();
+  const excerpt = article && !compact && description &&
+    ![headline, title.toLowerCase()].includes(description.toLowerCase()) && description;
   const sourceOnly = compact || (!showTitle && !excerpt && (article || !image));
+  const source = (
+    <span className="x-card-origin">
+      {article && <BookOpen size={15} aria-hidden="true" />}
+      <span className="x-card-site">{site}</span>
+      {duration && <span className="x-card-duration">· {duration}</span>}
+      {!article && <ArrowUpRight size={15} aria-hidden="true" />}
+    </span>
+  );
   const handlers = {
     onClick,
     onPointerDown,
@@ -195,15 +207,10 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     href={url}
     target="_blank"
     rel="noopener noreferrer"
-    aria-label={article ? `Article: ${label}` : label}
+    aria-label={article ? [`Article: ${label}`, duration].filter(Boolean).join(" · ") : label}
     {...handlers}
   >
-    {sourceOnly ? (
-      <>
-        {article ? <BookOpen size={16} aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}
-        <span className="x-card-site">{site}</span>
-      </>
-    ) : (
+    {sourceOnly ? source : (
       <>
         {!article && image && (
           <span className="x-card-thumb"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
@@ -211,7 +218,7 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
         <span className="x-card-body">
           {showTitle && <strong className="x-card-title">{title}</strong>}
           {excerpt && <span className="x-card-excerpt">{excerpt}</span>}
-          <span className="x-card-site">{site}</span>
+          {source}
         </span>
       </>
     )}

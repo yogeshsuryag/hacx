@@ -176,22 +176,29 @@ export function Loading({
   return (
     <div className="skeletons" aria-label={label} role="status">
       {[1, 2, 3, 4].map((n) => (
-        <div className={`x-skeleton-row${n % 2 ? " with-media" : ""}`} key={n}>
+        <div className="x-skeleton-row" key={n}>
           <i className="x-sk-avatar" aria-hidden="true" />
           <div className="x-sk-body">
             <div className="x-sk-meta" aria-hidden="true">
               <b className="x-sk-name" />
-              <b className="x-sk-handle" />
               <b className="x-sk-time" />
             </div>
-            <b className="x-sk-line" aria-hidden="true" />
-            <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
-            <div className="x-sk-actions" aria-hidden="true">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((dot) => (
-                <i className={dot % 2 ? "wide" : ""} key={dot} />
-              ))}
+            <div className="x-sk-lines" aria-hidden="true">
+              {n % 2 ? (
+                <>
+                  <b className="x-sk-line" />
+                  <b className="x-sk-line x-sk-line-short" />
+                </>
+              ) : (
+                <b className="x-sk-line x-sk-line-medium" />
+              )}
             </div>
-            {n % 2 ? <div className="x-sk-media" aria-hidden="true" /> : null}
+            <div className="x-sk-actions" aria-hidden="true">
+              <b className="x-sk-action" />
+              <b className="x-sk-action x-sk-action-vote" />
+              <b className="x-sk-action x-sk-action-short" />
+              <b className="x-sk-action x-sk-action-short" />
+            </div>
           </div>
         </div>
       ))}

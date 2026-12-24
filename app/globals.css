@@ -101,9 +101,10 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
-.story-meta, .story-meta time, .detail-timestamp, .comment-head, .comment-meta,
-.story-actions, .section-label, .profile-info .muted, .x-notifications-empty p,
-.article-byline-text span {
+.story-meta, .detail-timestamp, .comment-head, .comment-meta, .story-actions, .section-label {
+  font-variant-numeric: tabular-nums;
+}
+.profile-info .muted, .x-notifications-empty p, .article-byline-text span {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
