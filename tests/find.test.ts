@@ -51,7 +51,7 @@ async function profile(db: D1Database, username: string) {
 
 async function list(db: D1Database, values: Record<string, string> = {}) {
   const result = await readFind(db, new URLSearchParams(values));
-  if (!result.profiles) throw new Error("Expected a list response.");
+  if (!("profiles" in result) || !result.profiles) throw new Error("Expected a list response.");
   return { profiles: result.profiles, more: result.more };
 }
 
