@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
 });
 
-test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ page }) => {
+test("spacing tokens and feed cells use consistent spacing at 412x915", async ({ page }) => {
   await openApp(page);
   const first = page.locator(".story:not(.story-detail)").first();
   await expect(first).toBeVisible({ timeout: 15000 });
@@ -54,7 +54,7 @@ test("spacing tokens and feed cells use the Round 4 scale at 412x915", async ({ 
     const style = getComputedStyle(el);
     return { padding: style.padding };
   });
-  expect(cell.padding).toBe("12px 16px");
+  expect(cell.padding).toBe("12px 16px 8px");
 
   const avatar = first.locator(".story-side > .avatar");
   const box = await avatar.boundingBox();
@@ -124,7 +124,7 @@ test("links are X cards: domain-only compact, compact with a 1:1 image, and a te
   await expect(large.locator("img")).toHaveCount(0);
   await expect(large.locator(".x-card-excerpt")).toHaveText("Two lines of excerpt");
   const style = await large.evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, marginTop: getComputedStyle(el).marginTop }));
-  expect(style).toEqual({ radius: "16px", marginTop: "12px" });
+  expect(style).toEqual({ radius: "16px", marginTop: "8px" });
 });
 
 test("action row has four X actions; repost lives in the overflow sheet", async ({ page }) => {
@@ -273,7 +273,7 @@ test("feed avatars are inline marble SVGs with no text and unique ids", async ({
   expect(new Set(ids).size).toBe(ids.length);
 });
 
-test("dark mode at 390x844 keeps the same airy cell spacing", async ({ page }) => {
+test("dark mode at 390x844 keeps the same cell spacing", async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem("hacx-preferences", JSON.stringify({ theme: "dark" })),
   );
@@ -282,7 +282,7 @@ test("dark mode at 390x844 keeps the same airy cell spacing", async ({ page }) =
   const first = page.locator(".story:not(.story-detail)").first();
   await expect(first).toBeVisible({ timeout: 15000 });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px");
+  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px 8px");
   expect(
     await first.locator(".story-side > .avatar").evaluate((el) => {
       const rect = el.getBoundingClientRect();
@@ -303,7 +303,7 @@ test("desktop keeps the same cells without horizontal overflow", async ({ page }
   await openApp(page);
   const first = page.locator(".story:not(.story-detail)").first();
   await expect(first).toBeVisible({ timeout: 15000 });
-  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px");
+  expect(await first.evaluate((el) => getComputedStyle(el).padding)).toBe("12px 16px 8px");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);

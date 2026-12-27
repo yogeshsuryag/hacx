@@ -35,14 +35,14 @@
 }
 .x-sk-line-short { width: 85%; }
 
-/* Feed rows follow the real story cell: 12/16 padding, 12px gutter,
+/* Feed rows follow the real story cell: 12/16/8 padding, 12px gutter,
    40px avatar, 20px meta line, 20px title rhythm and a 44px action row.
    No fake media card and no dot-per-action strip. */
 .x-skeleton-row {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px 16px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
@@ -72,7 +72,7 @@
 .x-sk-lines {
   display: flex;
   flex-direction: column;
-  padding: 8px 0 4px;
+  padding: 2px 0 0;
 }
 .x-skeleton-row .x-sk-line {
   height: 12px;
@@ -88,7 +88,7 @@
   align-items: center;
   height: 44px;
   max-width: 425px;
-  margin: 12px -8px -8px;
+  margin: 0 -8px -8px;
 }
 .x-sk-actions b {
   display: block;

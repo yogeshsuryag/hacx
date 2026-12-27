@@ -1,10 +1,10 @@
-/* X-style feed cells. Spacing uses only the Round 4 scale (4/8/12/16/20/24). */
+/* X-style feed cells. Keep the 12px top inset for the 44px options target. */
 .story:not(.story-detail) {
-  padding: var(--s3) var(--s4);
+  padding: var(--s3) var(--s4) var(--s2);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   contain: content;
   /* One-line post with a domain link, excluding padding and divider. */
-  contain-intrinsic-size: auto 130px;
+  contain-intrinsic-size: auto 114px;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 120ms ease-out;
 }
@@ -74,11 +74,11 @@
 }
 .story:not(.story-detail) .story-title {
   margin: 0;
-  padding: var(--s2) 0 0;
+  padding: 2px 0 0;
   color: var(--text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 20px;
   letter-spacing: -.012em;
   overflow-wrap: anywhere;
 }
@@ -87,7 +87,7 @@
 }
 .story:not(.story-detail) .rich.story-excerpt,
 .story:not(.story-detail) .story-main > .rich {
-  margin: var(--s3) 0 0;
+  margin: var(--s1) 0 0;
   color: var(--text);
   font-size: 15px;
   line-height: 20px;
@@ -100,7 +100,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  margin: var(--s3) 0 0;
+  margin: var(--s1) 0 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 16px;
@@ -117,14 +117,14 @@
 /* A real preview card exists only when there is an og:image. */
 .story:not(.story-detail) .x-card,
 .story:not(.story-detail) .link-card {
-  margin-top: var(--s3);
+  margin-top: var(--s2);
   margin-left: 0;
   margin-right: 0;
 }
 .story:not(.story-detail) .link-card {
   border-radius: 16px;
   border-color: var(--line);
-  margin-top: var(--s3);
+  margin-top: var(--s2);
   background: transparent;
   color: var(--text);
 }
@@ -138,7 +138,7 @@
   line-height: 16px;
 }
 .story:not(.story-detail) .story-actions {
-  margin: var(--s2) calc(-1 * var(--s2)) calc(-1 * var(--s2));
+  margin: 0 calc(-1 * var(--s2)) calc(-1 * var(--s2));
   max-width: 425px;
   color: var(--muted);
 }
