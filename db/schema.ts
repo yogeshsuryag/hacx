@@ -191,3 +191,5 @@ export const noteBlocks = sqliteTable(
   { owner: text("owner").notNull(), peer: text("peer").notNull() },
   (t) => [primaryKey({ columns: [t.owner, t.peer] })],
 );
+
+export * from "./connections";

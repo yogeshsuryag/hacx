@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  acceptConnection, endConnection, getConnection, getConversation,
+  listConnections, readConnection, requestConnection, sendMessage,
+} from "../lib/connections.ts";
+import { sqliteD1 } from "./sqlite-d1.ts";
+
+function setup() {
+  const { sql, db } = sqliteD1();
+  const optIn = (username: string) =>
+    sql.prepare(`INSERT OR REPLACE INTO find_profiles
+      (username, updated, role, company, headline, looking_for, topics, stages, location, url)
+      VALUES (?, ?, 'Builder', 'Acme', 'Building systems', 'Founders', '["AI"]', '["Seed"]', 'SF', 'https://example.com')`)
+      .run(username, Date.now());
+  const blockInNotes = (owner: string, peer: string) =>
+    sql.prepare("INSERT INTO note_blocks (owner, peer) VALUES (?, ?)").run(owner, peer);
+  return { sql, db, optIn, blockInNotes };
+}
+
+test("consent, username limits, idempotency, and pending cap", async () => {
+  const { db, optIn } = setup();
+  const longUser = "user_name-1234567890123456789012"; // 32 chars
+  assert.equal(longUser.length, 32);
+  optIn("bob");
+  optIn(longUser);
+
+  // Initiator need not opt in; recipient must opt in.
+  await assert.rejects(requestConnection(db, "alice", "unlisted", "hi"), /Unable/);
+  await assert.rejects(requestConnection(db, "alice", "alice", "hi"), /Invalid/);
+  await assert.rejects(requestConnection(db, "alice", "a".repeat(33), "hi"), /Invalid/);
+  await assert.rejects(requestConnection(db, "alice", "bad!name", "hi"), /Invalid/);
+  await assert.rejects(requestConnection(db, "alice", "bob", "hi", "not-a-uuid"), /Invalid/);
+  for (const bad of [null, "", "   ", "a".repeat(361)])
+    await assert.rejects(requestConnection(db, "alice", "bob", bad), /360/);
+
+  const reqId = crypto.randomUUID();
+  const sent = await requestConnection(db, "alice", "bob", "  hello bob  ", reqId);
+  assert.equal(sent.id, reqId);
+  assert.equal(sent.peer, "bob");
+  assert.equal(sent.state, "sent");
+  assert.equal(sent.intro, "hello bob");
+  assert.equal(sent.unread, false);
+
+  // Exact retry is idempotent; mismatched retry or reverse duplicate fails.
+  assert.deepEqual(await requestConnection(db, "alice", "bob", "hello bob", reqId), sent);
+  await assert.rejects(requestConnection(db, "alice", "bob", "changed", reqId), /changed/);
+  await assert.rejects(requestConnection(db, "alice", longUser, "hello bob", reqId), /changed/);
+  await assert.rejects(requestConnection(db, "mallory", "bob", "hello bob", reqId), /changed/);
+  optIn("alice");
+  await assert.rejects(requestConnection(db, "bob", "alice", "cross"), /Unable/);
+  await assert.rejects(requestConnection(db, "alice", "bob", "dup"), /Unable/);
+
+  const recv = await getConnection(db, "bob", sent.id);
+  assert.equal(recv?.peer, "alice");
+  assert.equal(recv?.state, "received");
+  assert.equal(recv?.unread, true);
+  assert.equal(await getConnection(db, "mallory", sent.id), null);
+  assert.deepEqual(await listConnections(db, "mallory"), []);
+  await assert.rejects(getConversation(db, "mallory", sent.id), /not found/);
+
+  // 32-char username works and outgoing pending cap is 10.
+  await requestConnection(db, "alice", longUser, "hi 32");
+  for (let i = 0; i < 8; i++) {
+    optIn(`peer${i}`);
+    await requestConnection(db, "alice", `peer${i}`, `intro ${i}`);
+  }
+  optIn("peer_over");
+  await assert.rejects(requestConnection(db, "alice", "peer_over", "one too many"), /limit/);
+});
+
+test("accept, idempotent messaging, pagination, and read cursor", async () => {
+  const { db, optIn } = setup();
+  optIn("bob");
+  const pending = await requestConnection(db, "alice", "bob", "connect?");
+  await assert.rejects(acceptConnection(db, "alice", pending.id), /changed/);
+  await assert.rejects(acceptConnection(db, "mallory", pending.id), /changed/);
+  await assert.rejects(sendMessage(db, "alice", pending.id, "too early", crypto.randomUUID()), /changed/);
+  await assert.rejects(endConnection(db, "alice", pending.id, "disconnect"), /changed/);
+
+  const accepted = await acceptConnection(db, "bob", pending.id);
+  assert.equal(accepted.state, "connected");
+  assert.equal(accepted.unread, false);
+  assert.deepEqual(await acceptConnection(db, "bob", pending.id), accepted);
+  await assert.rejects(acceptConnection(db, "alice", pending.id), /changed/);
+  assert.equal((await getConnection(db, "alice", pending.id))?.unread, true);
+
+  for (const bad of ["", "   ", "m".repeat(2001)])
+    await assert.rejects(sendMessage(db, "alice", pending.id, bad, crypto.randomUUID()), /2000/);
+
+  const m1Id = crypto.randomUUID();
+  const afterM1 = await sendMessage(db, "alice", pending.id, "  first msg  ", m1Id);
+  assert.equal(afterM1.lastText, "first msg");
+  assert.equal(afterM1.unread, false);
+  assert.equal((await getConnection(db, "bob", pending.id))?.unread, true);
+
+  // Stale read cursor preserves unread; current cursor clears it.
+  await assert.rejects(readConnection(db, "bob", pending.id, -1), /Invalid/);
+  assert.equal((await readConnection(db, "bob", pending.id, afterM1.updated - 1)).unread, true);
+  assert.equal((await readConnection(db, "bob", pending.id, afterM1.updated)).unread, false);
+
+  // Send a newer message, then retry m1: must not revert updated or unread.
+  const afterM2 = await sendMessage(db, "bob", pending.id, "second msg", crypto.randomUUID());
+  assert.ok(afterM2.updated > afterM1.updated);
+  assert.deepEqual(await sendMessage(db, "alice", pending.id, "first msg", m1Id), {
+    ...afterM2,
+    peer: "bob",
+    unread: true,
+  });
+  await assert.rejects(sendMessage(db, "alice", pending.id, "tampered", m1Id), /changed/);
+  await assert.rejects(sendMessage(db, "mallory", pending.id, "hi", crypto.randomUUID()), /changed/);
+
+  // Insert 53 more messages (55 total) and verify ascending pages of 50 with before cursor.
+  for (let i = 3; i <= 55; i++)
+    await sendMessage(db, i % 2 ? "alice" : "bob", pending.id, `msg ${i}`, crypto.randomUUID());
+  const page1 = await getConversation(db, "alice", pending.id);
+  assert.equal(page1.messages.length, 50);
+  assert.equal(page1.more, true);
+  assert.equal(page1.messages[0].text, "msg 6");
+  assert.equal(page1.messages[49].text, "msg 55");
+  const page2 = await getConversation(db, "alice", pending.id, page1.messages[0].id);
+  assert.equal(page2.messages.length, 5);
+  assert.equal(page2.more, false);
+  assert.equal(page2.messages[0].text, "first msg");
+  assert.equal(page2.messages[4].text, "msg 5");
+  await assert.rejects(getConversation(db, "alice", pending.id, 0), /Invalid/);
+});
+
+test("withdraw, decline cooldown, disconnect, and bidirectional blocks including note_blocks", async () => {
+  const { db, optIn, blockInNotes } = setup();
+  optIn("alice");
+  optIn("bob");
+  optIn("carol");
+  optIn("dave");
+
+  // Withdraw only by requester while pending.
+  const wReq = await requestConnection(db, "alice", "bob", "hi");
+  await assert.rejects(endConnection(db, "bob", wReq.id, "withdraw"), /changed/);
+  await endConnection(db, "alice", wReq.id, "withdraw");
+  assert.equal(await getConnection(db, "alice", wReq.id), null);
+  await assert.rejects(acceptConnection(db, "bob", wReq.id), /changed/);
+
+  // Decline adds 30-day cooldown for requester->recipient only.
+  const dReq = await requestConnection(db, "alice", "bob", "hi again");
+  await assert.rejects(endConnection(db, "alice", dReq.id, "decline"), /changed/);
+  await endConnection(db, "bob", dReq.id, "decline");
+  await assert.rejects(requestConnection(db, "alice", "bob", "too soon"), /Unable/);
+  const rev = await requestConnection(db, "bob", "alice", "reversed ok");
+  await acceptConnection(db, "alice", rev.id);
+  await sendMessage(db, "alice", rev.id, "hello", crypto.randomUUID());
+  await endConnection(db, "bob", rev.id, "disconnect");
+  assert.equal(await getConnection(db, "alice", rev.id), null);
+
+  // Connection block prevents future requests in either direction.
+  const bReq = await requestConnection(db, "bob", "carol", "hey");
+  await endConnection(db, "carol", bReq.id, "block");
+  await assert.rejects(requestConnection(db, "bob", "carol", "retry"), /Unable/);
+  await assert.rejects(requestConnection(db, "carol", "bob", "reverse"), /Unable/);
+
+  // note_blocks prevents new requests, accepting pending requests, and messaging connected pairs.
+  blockInNotes("dave", "alice");
+  await assert.rejects(requestConnection(db, "alice", "dave", "hi"), /Unable/);
+  await assert.rejects(requestConnection(db, "dave", "alice", "hi"), /Unable/);
+
+  const pendingNoteBlock = await requestConnection(db, "carol", "dave", "before note block");
+  blockInNotes("dave", "carol");
+  await assert.rejects(acceptConnection(db, "dave", pendingNoteBlock.id), /changed/);
+  await assert.rejects(requestConnection(db, "carol", "dave", "before note block", pendingNoteBlock.id), /Unable/);
+
+  optIn("eve");
+  const live = await requestConnection(db, "dave", "eve", "hi eve");
+  await acceptConnection(db, "eve", live.id);
+  blockInNotes("eve", "dave");
+  await assert.rejects(sendMessage(db, "dave", live.id, "blocked", crypto.randomUUID()), /changed/);
+  await assert.rejects(sendMessage(db, "eve", live.id, "blocked", crypto.randomUUID()), /changed/);
+  // Users can still disconnect after a note_blocks entry.
+  await endConnection(db, "dave", live.id, "disconnect");
+  assert.equal(await getConnection(db, "eve", live.id), null);
+});
+
+test("withdrawals cannot bypass the rolling daily introduction limit", async () => {
+  const { db, optIn } = setup();
+  optIn("bob");
+  for (let n = 0; n < 20; n++) {
+    const invite = await requestConnection(db, "alice", "bob", "Intro " + n);
+    await endConnection(db, "alice", invite.id, "withdraw");
+  }
+  await assert.rejects(requestConnection(db, "alice", "bob", "Again"), /limit/);
+});
