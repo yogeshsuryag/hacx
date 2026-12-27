@@ -259,7 +259,7 @@ test("filters and substring search combine with safe parameterized SQL", async (
     assert.deepEqual(await names({ topic: "AI", stage: "Seed", role: "Investor" }), ["bob"]);
     assert.deepEqual(await names({ q: "nonexistent" }), []);
 
-    for (const q of ["alice", "@alice", "@ALI", "ALICE"])
+    for (const q of ["alice", "@alice", "ALI", "ALICE"])
       assert.deepEqual(await names({ q }), ["alice"], q);
     assert.deepEqual(await names({ q: "@bob" }), ["bob"]);
     assert.deepEqual(await names({ q: "acme" }), ["alice"]);
@@ -274,7 +274,7 @@ test("filters and substring search combine with safe parameterized SQL", async (
     assert.deepEqual(await names({ q: "acme", role: "Founder", topic: "AI", stage: "Pre-seed" }), ["alice"]);
     assert.deepEqual(await names({ q: "  acme  " }), ["alice"]);
 
-    for (const q of ["@", "@@alice", "[", '"', "%", "_", "' OR 1=1 --", "AI\"] OR 1=1 --", "alice' --"])
+    for (const q of ["@", "@ALI", "@@alice", "[", '"', "%", "_", "' OR 1=1 --", "AI\"] OR 1=1 --", "alice' --"])
       assert.deepEqual(await names({ q }), [], q);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM find_profiles").get()!.n, 3);
 
