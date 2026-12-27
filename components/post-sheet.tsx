@@ -123,9 +123,9 @@ export function PostSheet({
     const root = threadRef.current?.firstElementChild;
     if (!root || typeof ResizeObserver === "undefined") return;
     let last = "";
-    const observer = new ResizeObserver(() => {
+    const syncDock = () => {
       const actions = threadRef.current?.querySelector<HTMLElement>(".story-detail .story-actions");
-      const key = actions ? `${actions.offsetTop}:${actions.offsetHeight}` : "";
+      const key = `${viewport()}:${actions?.offsetTop}:${actions?.offsetHeight}`;
       if (key === last) return;
       last = key;
       measure();
@@ -133,9 +133,15 @@ export function PostSheet({
       const peekState = (sheet.current?.dataset.peek as PostPeek) || "expanded";
       const offs = offsets();
       apply(peekState === "collapsed" ? offs.collapsed : offs.expanded, false, peekState, false);
-    });
+    };
+    // A rotating phone can shrink the viewport without resizing the thread.
+    const observer = new ResizeObserver(syncDock);
     observer.observe(root);
-    return () => observer.disconnect();
+    window.addEventListener("resize", syncDock);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", syncDock);
+    };
   }, [id, measure]);
 
   const setLockedState = (value: boolean) => {

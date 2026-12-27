@@ -207,6 +207,8 @@
 
 /* Article measure and hierarchy */
 .x-article .reader-article {
+  /* ReaderNavigation already anchors the visible block on reflow. */
+  overflow-anchor: none;
   max-width: 680px;
   margin: 0 auto;
   padding: 24px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left));

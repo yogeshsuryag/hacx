@@ -54,7 +54,6 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
   useEffect(() => {
     if (!open || !active) return;
     const selected = menuRef.current?.querySelector<HTMLElement>('[aria-current="location"]');
-    selected?.focus({ preventScroll: true });
     selected?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
 
@@ -223,7 +222,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
         <Bookmark size={15} aria-hidden="true" /><span>Resume · {saved.percent}%</span>
       </button>
     ) : sections.length > 0 && (
-      <div className="reader-outline" ref={container} onBlur={event => {
+      <div className="reader-outline" ref={container} onKeyDown={onMenuKeyDown} onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onClose();
       }}>
         <button
@@ -239,7 +238,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         {open && (
-          <div ref={menuRef} role="menu" aria-label="Article contents" onKeyDown={onMenuKeyDown}>
+          <div ref={menuRef} role="menu" aria-label="Article contents">
             <button type="button" role="menuitem" aria-current={section < 0 ? "location" : undefined} onClick={() => jump(undefined)}>Beginning</button>
             {sections.map(({ element, label, depth }, i) => (
               <button
