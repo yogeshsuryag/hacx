@@ -111,9 +111,100 @@ test('Notifications reopens both notes, supports a private turn and requires con
   await dialog.getByRole('button', { name: 'Reply', exact: true }).click();
   await expect(dialog).toContainText('What would you try next?');
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  const options = dialog.getByRole('button', { name: 'Exchange options' });
+  await options.click();
+  await page.keyboard.press('Escape');
+  await expect(options).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await options.click();
   await dialog.getByRole('button', { name: 'Block reader' }).click();
   await expect(dialog).toContainText('You won’t be paired again');
   await dialog.getByRole('button', { name: 'Block reader' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(inbox).toHaveCount(0);
+});
+
+test('a new turn preserves earlier reading and the composer fits above the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signedIn(page);
+  const replies = Array.from({ length: 15 }, (_, i) => ({
+    by: i % 2 ? 'other-reader' : 'fixture', text: 'An earlier reply ' + i, at: i + 1,
+  }));
+  await page.route('**/api/social/notes*', route => route.fulfill({ json: {
+    pair: { ...pair, replies, lastBy: replies.at(-1)!.by, version: replies.length + 1 },
+  } }));
+  await page.goto('/feed?post=1987');
+  await page.getByRole('button', { name: 'Compare notes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Compare notes' });
+  const log = dialog.getByRole('log');
+  const distance = () => log.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect.poll(distance).toBeLessThan(2);
+  await log.evaluate(el => { el.scrollTop = 90; });
+  const latest = dialog.getByRole('button', { name: 'Jump to latest' });
+  await expect(latest).toBeVisible();
+  replies.push({ by: 'other-reader', text: 'A new thought', at: 16 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(dialog.getByRole('textbox')).toBeVisible();
+  expect(await log.evaluate(el => el.scrollTop)).toBe(90);
+  await dialog.getByRole('button', { name: 'Exchange options' }).click();
+  await dialog.getByRole('button', { name: 'Leave exchange' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => log.evaluate(el => el.scrollTop)).toBe(90);
+  await latest.click();
+  await expect.poll(distance).toBeLessThan(2);
+  await dialog.getByRole('textbox').fill('What happens next?');
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: 365 });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  const submit = dialog.getByRole('button', { name: 'Reply', exact: true });
+  await expect.poll(() => submit.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(365);
+  await expect.poll(distance).toBeLessThan(2);
+  expect(await log.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(72);
+  expect(await dialog.evaluate(el => el.clientWidth >= el.scrollWidth)).toBeTruthy();
+});
+
+test('a private draft stays in this tab and never follows a different exchange', async ({ page }) => {
+  await signedIn(page);
+  let exchange: NotePair | null = pair;
+  await page.route('**/api/social/notes*', route => route.fulfill({ json: { pair: exchange } }));
+  await page.goto('/feed?post=1987');
+  const open = page.getByRole('button', { name: 'Compare notes' });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Compare notes' });
+  const input = dialog.getByRole('textbox');
+  await input.fill('Private draft for one reader');
+  await page.keyboard.press('Escape');
+  await open.click();
+  await expect(input).toHaveValue('Private draft for one reader');
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('Private draft');
+  exchange = { ...pair, lastBy: 'other-reader', version: 2, replies: [{ by: 'other-reader', text: 'One more thought', at: 2 }] };
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(dialog.getByRole('log')).toContainText('One more thought');
+  await expect(input).toHaveValue('Private draft for one reader');
+  await page.keyboard.press('Escape');
+  exchange = null;
+  await open.click();
+  await expect(input).toHaveValue('');
+  await expect(dialog.getByRole('button', { name: 'Exchange note' })).toBeDisabled();
+});
+
+test('session expiry clears the open exchange and all private draft text', async ({ page }) => {
+  await signedIn(page);
+  let expired = false;
+  await page.route('**/api/social/notes*', route => expired
+    ? route.fulfill({ status: 401, json: { error: 'Sign in to compare notes.' } })
+    : route.fulfill({ json: { pair } }));
+  await page.goto('/feed?post=1987');
+  await page.getByRole('button', { name: 'Compare notes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Compare notes' });
+  await dialog.getByRole('textbox').fill('An unsent reply');
+  expired = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(dialog.getByRole('alert')).toContainText('Sign in');
+  await expect(dialog.getByRole('log')).toHaveCount(0);
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  expired = false;
+  await dialog.getByRole('button', { name: 'Refresh' }).click();
+  await expect(dialog.getByRole('textbox')).toHaveValue('');
 });

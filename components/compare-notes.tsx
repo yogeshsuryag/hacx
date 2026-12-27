@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, Copy, LockKeyhole, MessagesSquare } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ChevronRight, Copy, LockKeyhole, MessagesSquare, MoreHorizontal } from "lucide-react";
 import { api, viewURL } from "@/lib/client";
 import { MAX_TURNS, NOTE_LENGTH, type NotePair, type NoteSummary } from "@/lib/note-exchanges";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { useApp } from "@/components/app-context";
-import { Avatar, Dialog } from "@/components/common";
+import { Avatar, Dialog, useDismissMenu } from "@/components/common";
 
 const endpoint = "/api/social/notes";
 type Story = { story: number; title: string };
@@ -20,38 +21,94 @@ export function CompareNotes({ story, title }: Story) {
   </button>;
 }
 
-export function Exchange({ owner, story, title, close }: Story & { owner?: string; close: () => void }) {
+function ExchangeOptions({ choose }: { choose: (action: "leave" | "block") => void }) {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useDismissMenu(open, () => setOpen(false), menu);
+  return <div className="notes-options" ref={menu} onBlur={event => {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <button className="icon-button" aria-label="Exchange options" aria-expanded={open}
+      onClick={() => setOpen(!open)}><MoreHorizontal size={20} /></button>
+    {open && <div className="notes-options-list">
+      <button onClick={() => choose("leave")}>Leave exchange</button>
+      <button onClick={() => choose("block")}>Block reader</button>
+    </div>}
+  </div>;
+}
+
+type Draft = { id?: string; text: string };
+type Session = { owner?: string; close: () => void };
+
+// Keyed by account in Hacx. Closing the dialog to reread a passage keeps
+// unsent text in this tab only. Switching accounts discards the entire map.
+export function Exchange({ owner, selection, close }: Session & { selection?: Story }) {
+  const [drafts] = useState(() => new Map<number, Draft>());
+  return selection ? <NoteDialog key={selection.story} story={selection.story} title={selection.title}
+    owner={owner} close={close} drafts={drafts} /> : null;
+}
+
+function NoteDialog({ owner, story, title, close, drafts }: Story & Session & { drafts: Map<number, Draft> }) {
   const { login, nav } = useApp();
   const [pair, setPair] = useState<NotePair | null>();
   // Bind unsent text to the exchange it was written for. A partner leaving
   // must never turn a private reply into a new waiting note.
-  const [input, setInput] = useState<{ id?: string; text: string }>({ text: "" });
+  const [input, setInput] = useState<Draft>(() => drafts.get(story) ?? { text: "" });
   const draft = input.id === pair?.id ? input.text : "";
+  function edit(text: string) {
+    const next = { id: pair?.id, text };
+    setInput(next);
+    drafts.delete(story);
+    if (text) drafts.set(story, next);
+    if (drafts.size > 10) drafts.delete(drafts.keys().next().value!);
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState<"leave" | "block">();
-  const request = useRef(0);
+  const request = useRef<symbol | null>(null);
   const history = useRef<HTMLDivElement>(null);
+  // Null follows the newest turn. A number is a deliberate reading position.
+  const position = useRef<number | null>(null);
+  const [readingVersion, setReadingVersion] = useState<number | null>(null);
+  useVisualViewport(true, () => {
+    const field = document.activeElement;
+    if (field?.matches(".notes-compose textarea")) {
+      field.closest("form")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  });
+  const clearPrivateState = useCallback(() => {
+    drafts.clear();
+    setPair(undefined);
+    setInput({ text: "" });
+    position.current = null;
+    setReadingVersion(null);
+  }, [drafts]);
   const refresh = useCallback(() => {
     if (!owner) return;
-    const token = ++request.current;
+    const token = Symbol();
+    request.current = token;
     void api<PairResult>(`${endpoint}?owner=${encodeURIComponent(owner)}&story=${story}`, undefined, true)
       .then(result => {
         if (token !== request.current) return;
+        const saved = drafts.get(story);
+        if (saved && (saved.id !== result.pair?.id || result.pair?.lastBy === owner)) {
+          drafts.delete(story);
+          setInput({ text: "" });
+        }
         setPair(result.pair);
         setError("");
       })
       .catch(reason => {
         if (token !== request.current) return;
-        if (reason.status === 401) setPair(undefined);
+        if (reason.status === 401) clearPrivateState();
         setError(reason.message);
       });
-  }, [owner, story]);
+  }, [owner, story, drafts, clearPrivateState]);
 
   useEffect(() => {
     refresh();
-    return () => { request.current = 0; };
+    return () => { request.current = null; };
   }, [refresh]);
   useEffect(() => {
     window.addEventListener("popstate", close, true);
@@ -65,12 +122,40 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", check); };
   }, [refresh, pair, busy, confirm, error]);
   useLayoutEffect(() => {
-    if (history.current && pair?.replies.length) history.current.scrollTop = history.current.scrollHeight;
-  }, [pair?.replies.length]);
+    const log = history.current;
+    if (!log) return;
+    const restore = () => {
+      // When two notes are first revealed, start at the other reader’s
+      // opening line if the two notes don’t fit together.
+      const firstPeer = log.querySelector<HTMLElement>(".notes-peer");
+      const start = pair?.replies.length ? log.scrollHeight : firstPeer?.offsetTop ?? 0;
+      log.scrollTop = position.current ?? start;
+    };
+    restore();
+    const observer = new ResizeObserver(restore);
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [pair?.id, pair?.version, pair?.replies.length, confirm]);
+
+  function trackPosition() {
+    const log = history.current;
+    if (!log || !pair) return;
+    const pinned = log.scrollHeight - log.clientHeight - log.scrollTop < 40;
+    position.current = pinned ? null : log.scrollTop;
+    setReadingVersion(previous => pinned ? null : previous ?? pair.version);
+  }
+
+  function jumpToLatest() {
+    position.current = null;
+    setReadingVersion(null);
+    const log = history.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }
 
   async function send(action: Action) {
     if (busy || !owner) return;
-    const token = ++request.current;
+    const token = Symbol();
+    request.current = token;
     setBusy(true);
     setError("");
     try {
@@ -78,14 +163,16 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
         owner, story, action, id: pair?.id, version: pair?.version,
         text: action === "join" || action === "reply" ? draft.trim() : undefined,
       }, true);
+      if (drafts.get(story) === input) drafts.delete(story);
       window.dispatchEvent(new Event("hacx-notes-changed"));
       if (token !== request.current) return;
       if (!result.pair) { close(); return; }
+      jumpToLatest();
       setPair(result.pair);
       setInput({ text: "" });
     } catch (reason) {
       if (token === request.current) {
-        if ((reason as { status?: number }).status === 401) setPair(undefined);
+        if ((reason as { status?: number }).status === 401) clearPrivateState();
         setError((reason as Error).message);
       }
     } finally {
@@ -107,7 +194,10 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
   const prompt = peer ? `Reply to @${peer}` : "What stayed with you?";
   return (
     <Dialog label="Compare notes" close={close} className="notes-dialog">
-      <header className="notes-heading"><h2>Compare notes</h2><LockKeyhole size={16} aria-label="Private" /></header>
+      <header className="notes-heading">
+        <h2>Compare notes</h2><LockKeyhole size={16} aria-label="Private" />
+        {peer && !busy && !confirm && <ExchangeOptions choose={setConfirm} />}
+      </header>
       <p className="notes-story">{pair?.title || title}</p>
       {(!owner || pair === null) && <>
         <p className="notes-intro">Trade a private note with one reader of this story. You’ll see each other’s notes and HN names after you both write.</p>
@@ -115,23 +205,30 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
       </>}
       {owner && pair === undefined && !error && <div className="notes-loading" role="status">Checking notes…</div>}
       {pair && !confirm && <>
-        <div ref={history} className="notes-history" role="log" aria-label="Your exchange" tabIndex={0}>
-          <div className="notes-entry">
-            <strong>You</strong>
-            <p dir="auto">{pair.mine}</p>
-          </div>
-          {peer && <div className="notes-entry notes-peer">
-            <button onClick={() => { close(); nav({ screen: "profile", name: peer }); }}>
-              <Avatar name={peer} size={24} />@{peer}<ArrowUpRight size={15} aria-hidden="true" />
-            </button>
-            <p dir="auto">{pair.theirs}</p>
-          </div>}
-          {pair.replies.map((reply, i) =>
-            <div className="notes-entry notes-turn" key={i}>
-              <strong>{reply.by === owner ? "You" : "@" + reply.by}</strong>
-              <p dir="auto">{reply.text}</p>
+        <div className="notes-history-wrap">
+          <div ref={history} onScroll={trackPosition} className="notes-history" role="log" aria-label="Your exchange" tabIndex={0}>
+            <div className="notes-entry">
+              <strong>You</strong>
+              <p dir="auto">{pair.mine}</p>
             </div>
-          )}
+            {peer && <div className="notes-entry notes-peer">
+              <button onClick={() => { close(); nav({ screen: "profile", name: peer }); }}>
+                <Avatar name={peer} size={24} />@{peer}<ArrowUpRight size={15} aria-hidden="true" />
+              </button>
+              <p dir="auto">{pair.theirs}</p>
+            </div>}
+            {pair.replies.map((reply, i) =>
+              <div className="notes-entry notes-turn" key={i}>
+                <strong>{reply.by === owner ? "You" : "@" + reply.by}</strong>
+                <p dir="auto">{reply.text}</p>
+              </div>
+            )}
+          </div>
+          {readingVersion !== null && <button className="notes-latest" aria-label="Jump to latest"
+            onClick={() => { jumpToLatest(); history.current?.focus({ preventScroll: true }); }}>
+            <ArrowDown size={18} aria-hidden />
+            {readingVersion < pair.version && <span>New reply</span>}
+          </button>}
         </div>
         {!peer ? <div className="notes-waiting" role="status">
           <strong>Waiting for another reader</strong>
@@ -146,7 +243,7 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
       {owner && !confirm && (pair === null || canReply) &&
         <form className="notes-compose" onSubmit={e => { e.preventDefault(); void send(pair ? "reply" : "join"); }}>
           <textarea rows={pair ? 2 : 4} placeholder={prompt} aria-label={prompt} maxLength={NOTE_LENGTH}
-            value={draft} readOnly={busy} onChange={e => setInput({ id: pair?.id, text: e.target.value })} />
+            value={draft} readOnly={busy} onChange={e => edit(e.target.value)} />
           <div className="notes-send">
             <span>{draft.length > NOTE_LENGTH - 80 && `${NOTE_LENGTH - draft.length} left`}</span>
             <button className="notes-submit" disabled={!draft.trim() || busy} type="submit">
@@ -154,7 +251,7 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
             </button>
           </div>
         </form>}
-      {pair && (confirm ? <div className="notes-confirm">
+      {pair && confirm && <div className="notes-confirm">
         <h3>{ending}</h3>
         <p>{confirm === "block"
           ? "All your exchanges with this reader will be deleted for both of you. You won’t be paired again."
@@ -165,11 +262,11 @@ export function Exchange({ owner, story, title, close }: Story & { owner?: strin
             {confirm === "block" ? "Block reader" : peer ? "Leave exchange" : "Withdraw note"}
           </button>
         </div>
-      </div> : <div className="notes-actions">
-        {peer ? <button disabled={busy} onClick={() => setConfirm("block")}>Block reader</button> :
-          <button onClick={copyStory}><Copy size={15} aria-hidden="true" />{copied ? "Link copied" : "Copy story link"}</button>}
-        <button disabled={busy} onClick={() => setConfirm("leave")}>{peer ? "Leave exchange" : "Withdraw note"}</button>
-      </div>)}
+      </div>}
+      {pair && !peer && !confirm && <div className="notes-actions">
+        <button onClick={copyStory}><Copy size={15} aria-hidden="true" />{copied ? "Link copied" : "Copy story link"}</button>
+        <button disabled={busy} onClick={() => setConfirm("leave")}>Withdraw note</button>
+      </div>}
     </Dialog>
   );
 }

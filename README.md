@@ -8,17 +8,17 @@ A responsive Hacker News client and installable PWA with an X-inspired social fe
 npm ci
 # Put a random 32-byte hex HN_SESSION_KEY in the ignored .dev.vars file.
 npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_equal_lockjaw.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_massive_colossus.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_tan_mystique.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_shocking_human_cannonball.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_concerned_menace.sql
+# For a fresh local database, apply every migration in order.
+(for migration in drizzle/[0-9]*.sql
+do
+  node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$migration" || exit 1
+done) &&
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 Restart the preview after rebuilding; a running Worker can retain an older generated module manifest.
 
-Apply the migration only once to each database. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret. Key rotation can be staged by setting `HN_SESSION_KEY` to the new random 32-byte hex key and `HN_SESSION_KEY_PREVIOUS` to the old key; cookies and push-device records are re-sealed with the current key as they are read. Remove the previous key after migration; ciphertext sealed with a retired key will no longer decrypt.
+For an existing local database, apply only the SQL files you have yet to run. Compare notes requires `drizzle/0010_compare_notes.sql`. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret. Key rotation can be staged by setting `HN_SESSION_KEY` to the new random 32-byte hex key and `HN_SESSION_KEY_PREVIOUS` to the old key; cookies and push-device records are re-sealed with the current key as they are read. Remove the previous key after migration; ciphertext sealed with a retired key will no longer decrypt.
 
 ## Rate limiting
 
@@ -34,7 +34,7 @@ simple = { limit = 100, period = 60 }
 
 ## Browser journeys
 
-Run `npx playwright install chromium` once, then `npm run test:e2e` (Chromium, 41 journeys). WebKit is optional: install with `npx playwright install webkit` and run with `HACX_E2E_WEBKIT=1 npm run test:e2e`.
+Run `npx playwright install chromium` once, then `npm run test:e2e` (Chromium). WebKit is optional: install with `npx playwright install webkit` and run with `HACX_E2E_WEBKIT=1 npm run test:e2e`.
 
 Both servers bind to loopback and use fixed ports that can be overridden to avoid collisions: `HACX_E2E_FIXTURE_PORT` (default `4179`) for the offline fixture and `HACX_E2E_APP_PORT` (default `5173`) for the dev app. Playwright starts both automatically. The verified Chromium run uses:
 
@@ -47,7 +47,7 @@ Playwright passes `HACX_HN_FIXTURE_URL` into the dev Worker as a binding (shell 
 ## Check
 
 ```sh
-npm test              # 246 unit tests in this checkout
+npm test
 npm run typecheck
 npm run test:http     # running local preview required; HACX_BASE_URL can override the origin
 npm run test:storage  # running local preview required
@@ -78,6 +78,14 @@ npm run test:e2e      # see Browser journeys above
 
 Offline cache storage is optional. Cache read, write, quota, and cleanup failures cannot replace a successful network response; writes run in the service worker's background lifetime. Eviction preserves the launch shell. Previously cached public content remains available during network failures, while account, personal-state, and explicit fresh requests bypass the public cache.
 
+## Reading and private exchanges
+
+Reading mode builds its contents menu from article headings. The reader remembers paragraph positions for up to 40 unfinished articles per account on this device. Finishing an article clears its saved position.
+
+Compare notes pairs two signed-in readers who each write about the same story. They see both notes and usernames only after matching. The exchange supports up to 40 alternating replies. Reopen it from Notifications or the story. Leaving deletes the exchange for both readers. Blocking deletes all exchanges with that reader and prevents future matches.
+
+Hacx stores submitted notes in D1 and never posts them to Hacker News. Up to ten unsent drafts stay in memory in the current tab. Reloading or switching accounts clears them. The tests in `tests/note-exchanges.test.ts` use local SQLite, and `tests/e2e/compare-notes.spec.ts` uses fixture accounts and simulated replies.
+
 ## Account model
 
 HN's official API is read-only. Hacx forwards human-initiated login and account actions through HN's web forms. It never stores passwords. The HN session cookie is encrypted at rest; a random, hashed, HttpOnly cookie identifies the browser session. HN's permission, moderation and posting rules remain authoritative. Rejected writes preserve drafts. Author edits/deletions require upstream state confirmation. Submissions/replies use durable, content-bound publication receipts. A redirect alone never proves a new publication; confirmation checks a new owned record and matching content. Existing article redirects are reported separately. Receipts store a request fingerprint and status, without draft text or HN credentials. Closing the composer preserves its attempt ID; reopening checks the existing attempt rather than sending again. A status check reserves a missing attempt ID as not-sent so a late request cannot subsequently send it. Starting a different attempt after an uncertain result requires an explicit duplicate-risk review. Link and text drafts are separate modes, with inactive content preserved. Older clients must reload before publishing.
@@ -96,7 +104,7 @@ Typography uses a platform UI font stack instead of externally hosted fonts, fol
 
 ## Verification limits
 
-The current checkout passes 246 unit tests (`npm test`), TypeScript typechecking, and a production build, plus 41 Chromium journeys (`npm run test:e2e`) against the offline fixture. The HTTP and storage suites need a running local preview and were not part of that run. Vote reads require the expected account, and client results are fenced by account and session epoch. A synthetic browser fixture verified existing poll selections, confirmed score changes, pending controls, account-specific selection state, error recovery, and keyboard focus after Retry. The fixture forwarded no HN writes; authenticated voting remains unverified.
+An earlier checkout passed 246 unit tests (`npm test`), TypeScript typechecking, and a production build, plus 41 Chromium journeys (`npm run test:e2e`) against the offline fixture. The HTTP and storage suites need a running local preview and were not part of that run. Vote reads require the expected account, and client results are fenced by account and session epoch. A synthetic browser fixture verified existing poll selections, confirmed score changes, pending controls, account-specific selection state, error recovery, and keyboard focus after Retry. The fixture forwarded no HN writes; authenticated voting remains unverified.
 
 `node scripts/test-push-store.mjs` serves an isolated browser harness at `http://127.0.0.1:3204/` for IndexedDB transactions and the module service-worker protocol-version-2 handshake. It uses disposable identities on that test origin, cleans its database/registration/cache, and does not request notification permission or create a push subscription. Harness coverage is not proof of real OS notification delivery. Background implementation and production evidence gaps are summarized in [BACKGROUND_ALERTS.md](BACKGROUND_ALERTS.md).
 

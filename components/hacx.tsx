@@ -995,6 +995,7 @@ export default function Hacx({
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
         if (previous?.id !== d.user?.id) {
+          if (previous) setNotes(undefined);
           // Change libraries in the same render as the owner. Otherwise the
           // persistence effect can write a stale account's data into Guest.
           setSaved(stored(`hacx-library-${d.user?.id || "guest"}`, []));
@@ -1158,7 +1159,7 @@ export default function Hacx({
         sessionEpoch.current++;
         currentUser.current = result.user;
         setUser(result.user); saveLocal("hacx-identity", result.user);
-        setVotes({}); setItemUpdates({}); setComposer(null);
+        setVotes({}); setItemUpdates({}); setComposer(null); setNotes(undefined);
         setPrefs(previous => ({ ...previous, notifications: false }));
         setSaved(stored(`hacx-library-${result.user?.id || "guest"}`, []));
         if (result.user) await sync(result.user);
@@ -1494,6 +1495,7 @@ export default function Hacx({
       void cleanupSuspendedPush(owner, pushRevision).then(() => reconcilePushIdentity(null, pushRevision)).catch(() => {});
       currentUser.current = null;
       setUser(null);
+      setNotes(undefined);
       saveLocal("hacx-identity", null);
       setVotes({});
       setItemUpdates({});
@@ -1860,15 +1862,14 @@ export default function Hacx({
           }}
         />
       )}
-      {notes && (!notes.owner || notes.owner === user?.id) && (
-        <Exchange key={user?.id || "guest"} owner={user?.id} story={notes.story} title={notes.title}
-          close={() => {
-            setNotes(undefined);
-            requestAnimationFrame(() => {
-              if (!document.querySelector("dialog[open]")) notes.opener.focus({ preventScroll: true });
-            });
-          }} />
-      )}
+      <Exchange key={user ? `user:${user.id}` : "guest"} owner={user?.id}
+        selection={notes?.owner && notes.owner !== user?.id ? undefined : notes}
+        close={() => {
+          setNotes(undefined);
+          requestAnimationFrame(() => {
+            if (!document.querySelector("dialog[open]")) notes?.opener.focus({ preventScroll: true });
+          });
+        }} />
       {shortcuts && <ShortcutsDialog close={() => setShortcuts(false)} />}
       {feedbackOpen && <FeedbackDialog close={() => setFeedbackOpen(false)} />}
       <Install onCompose={openComposer} hasDraft={!!composer} username={user?.id || "guest"} />

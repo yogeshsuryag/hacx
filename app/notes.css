@@ -39,7 +39,14 @@
   line-height: 1.45;
   font-size: 15px;
 }
-.notes-dialog .dialog-inner { padding: 0 22px 18px; }
+.notes-dialog .dialog-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 62px);
+  padding: 0 22px 18px;
+}
+.notes-dialog .dialog-inner > :not(.notes-history-wrap) { flex-shrink: 0; }
+.notes-dialog .dialog-inner > .notes-submit { align-self: flex-start; }
 .notes-dialog .dialog-close { width: 44px; height: 44px; top: 6px; left: 8px; }
 .notes-heading {
   height: 56px;
@@ -48,8 +55,32 @@
   align-items: center;
   justify-content: center;
 }
+.notes-dialog .icon-button:focus-visible { outline-offset: -3px; }
+.notes-options { position: absolute; top: 6px; right: 8px; z-index: 1; }
+.notes-options .icon-button { width: 44px; height: 44px; }
+.notes-options-list {
+  position: absolute;
+  right: 4px;
+  top: 44px;
+  width: max-content;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.notes-options-list button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 16px;
+  text-align: left;
+  font-weight: 600;
+}
+.notes-options-list button:focus-visible { outline-offset: -3px; }
+.notes-options-list button:hover { background: var(--hover); }
 .notes-heading h2 { font-size: 17px; font-weight: 700; }
-.notes-heading svg { color: var(--muted); }
+.notes-heading > svg { color: var(--muted); }
 .notes-story {
   font-size: 19px;
   font-weight: 700;
@@ -110,8 +141,34 @@
 .notes-error, .notes-actions .notes-danger { color: #cc2943; }
 :root[data-theme="dark"] :is(.notes-error, .notes-actions .notes-danger) { color: #ff8094; }
 .notes-confirm h3 { font-size: 17px; font-weight: 700; margin: 20px 0 8px; }
-.notes-history {
+.notes-history-wrap {
+  position: relative;
+  display: flex;
+  min-height: 80px;
   max-height: min(38dvh, 360px);
+}
+.notes-latest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  inset: auto 8px 8px auto;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  color: var(--bg);
+  background: var(--text);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+  font-size: 14px;
+}
+.notes-history {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-anchor: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -156,8 +213,24 @@
 @media (max-width: 600px) {
   .notes-inbox { padding-top: calc(58px + env(safe-area-inset-top)); }
   .notes-inbox + .x-notifications-list { padding-top: 0; }
-  .dialog.notes-dialog { width: 100%; margin: auto 0 0; }
-  .notes-dialog .dialog-inner { padding: 0 18px max(18px, env(safe-area-inset-bottom)); }
+  .dialog.notes-dialog { width: 100%; margin: auto 0 0; padding-bottom: 0; }
+  .notes-dialog .dialog-inner {
+    max-height: calc(var(--vv-height, 100dvh) - env(safe-area-inset-top) - 10px);
+    padding: 0 16px max(10px, env(safe-area-inset-bottom));
+  }
+  .notes-heading { height: 50px; }
+  .notes-dialog .dialog-close, .notes-options { top: 3px; }
+  .notes-story { font-size: 18px; margin: 2px 0 10px; }
+  .notes-compose { margin-top: 12px; padding: 10px; }
+  .notes-intro + .notes-compose { margin-top: 0; }
+  .notes-actions { margin-top: 4px; }
+  .notes-dialog:has(textarea:focus) .notes-story {
+    -webkit-line-clamp: 1;
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+  .notes-dialog:has(textarea:focus) .notes-compose { margin-top: 8px; }
+  .notes-compose:focus-within .notes-send { margin-top: 4px; }
 }
 @media (hover: hover) {
   .notes-row:hover { background: var(--hover); }

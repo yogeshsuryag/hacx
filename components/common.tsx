@@ -342,11 +342,12 @@ export function Dialog({
 export function useDismissMenu(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open || !ref.current?.getClientRects().length) return;
+    const behindDialog = () => document.querySelector("dialog[open]") && !ref.current?.closest("dialog[open]");
     const pointer = (event: PointerEvent) => {
-      if (!document.querySelector("dialog[open]") && !ref.current?.contains(event.target as Node)) close();
+      if (!behindDialog() && !ref.current?.contains(event.target as Node)) close();
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (behindDialog()) return;
       if (event.key === "Escape") {
         close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu], button[aria-expanded]")?.focus();
         event.preventDefault();
