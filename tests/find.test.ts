@@ -338,3 +338,10 @@ test("single lookups take precedence over shortlists and directory filters", asy
     sql.close();
   }
 });
+
+test("a shared handle cannot be redirected by mentions or similar names", async () => {
+  const { db } = sqliteD1();
+  await putFind(db, validateFindProfile(listing({ headline: "Meet @bob" }), "bobby"));
+  const result = await readFind(db, params("q=%40bob"));
+  assert.deepEqual(result, { profiles: [], more: false });
+});

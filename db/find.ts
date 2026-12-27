@@ -79,7 +79,11 @@ export async function listFind(db: D1Database, filters: FindFilters) {
   const query = filters.q.trim();
   const term = query.startsWith("@") ? query.slice(1).trim() : query;
   if (query && !term) return { profiles: [], more: false };
-  if (term) {
+  // A shared @handle must never resolve to someone mentioning that person.
+  if (query.startsWith("@")) {
+    where.push("username = ?");
+    values.push(term);
+  } else if (term) {
     where.push(`(instr(lower(username || ' ' || company || ' ' || headline || ' ' || looking_for || ' ' || location || ' ' || url), lower(?)) > 0
       OR EXISTS (SELECT 1 FROM json_each(topics) AS topic WHERE instr(lower(topic.value), lower(?)) > 0)
       OR EXISTS (SELECT 1 FROM json_each(stages) AS stage WHERE instr(lower(stage.value), lower(?)) > 0))`);
