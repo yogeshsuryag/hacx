@@ -3,9 +3,9 @@ import { MarketingPage } from "@/components/marketing";
 import { SITE_ORIGIN, pageMeta } from "@/lib/site";
 
 const PATH = "/connect";
-const TITLE = "hacx Find: Meet founders, builders and investors on Hacker News";
+const TITLE = "Meet founders, builders and investors on hacx Find";
 const DESCRIPTION =
-  "Meet founders, builders and investors on Hacker News with hacx Find. Browse opt-in profiles by topic, role, stage or shared fit and send a private introduction.";
+  "Find founders, builders and investors from the Hacker News community. Browse public profiles by topic and startup stage, then send a private introduction.";
 
 const meta = pageMeta(PATH, TITLE, DESCRIPTION);
 
@@ -15,31 +15,31 @@ const EXAMPLES = [
   { label: "Builder listing", text: "Open to a founding engineer role at a seed-stage AI team." },
   {
     label: "Introduction",
-    text: "Hi — I saw your listing about design partners. I build payment infrastructure and would value 20 minutes to compare notes.",
+    text: "We run 40 test suites on every deploy. Could we try your beta on one of them this week and share the results?",
   },
 ] as const;
 
 const SECTIONS = [
   {
     q: "How does hacx Find work?",
-    a: "Find is hacx’s directory for meeting founders, investors and builders from the Hacker News community. Anyone can browse opt-in public profiles and filter by topic, role, stage or shared fit. Save profiles you want to revisit. Roles are self-reported, and you do not need a story to take part.",
+    a: "Anyone can browse opt-in public profiles and filter by topic, role or startup stage. If you publish a profile, choose Shared topics and stage to see people with an interest in common and compatible stage preferences. Roles are self-reported.",
   },
   {
     q: "Who can publish a listing?",
-    a: "Signed-in Hacker News users can publish, edit or remove their own listing. Choose Founder, Investor or Builder, pick topics and stages, and say what you are building and what you are looking for. Company and website are optional.",
+    a: "Signed-in Hacker News users can publish, edit or remove their own listing. Choose Founder, Investor or Builder, pick your topics and describe what you work on and who you want to meet. Company, stage, location and website are optional.",
   },
   {
     q: "How do private introductions work?",
-    a: "Send a listed profile a private introduction of up to 360 characters. The recipient accepts before either person can message. You can withdraw a pending introduction, decline one you receive, disconnect from the conversation or block someone.",
+    a: "Sign in to send someone a private introduction of up to 360 characters. You can introduce yourself without publishing a profile. The recipient accepts before either person can message. You can withdraw a pending introduction, decline one you receive, disconnect from the conversation or block someone.",
   },
   {
     q: "What are examples of specific asks?",
-    a: "Good listings and introductions say exactly what you want:",
+    a: "A useful introduction suggests a concrete next step.",
     examples: EXAMPLES,
   },
   {
     q: "Is hacx Find part of Hacker News?",
-    a: "No. Find is Hacx-only. Listings and introductions are not posted to Hacker News, and Find is separate from story-based Compare notes.",
+    a: "Find runs on hacx. Profiles and private messages are not posted to Hacker News. Find is separate from story-based Compare notes.",
   },
 ] as const;
 
@@ -86,11 +86,11 @@ export default function ConnectPage() {
     <>
       <SiteHead {...meta} />
       <JsonLd data={connectJsonLd} />
-      <MarketingPage title="Meet founders, builders and investors on Hacker News">
+      <MarketingPage title="Meet founders, builders and investors">
         <p>
-          hacx Find helps people in the Hacker News community meet founders, investors and builders
-          through opt-in public profiles and private introductions.
+          Use hacx Find to meet people from the Hacker News community. Start with a profile, send a private introduction and chat one-to-one if they accept.
         </p>
+        <p><a className="marketing-cta" href="/feed?view=find">Open Find</a></p>
         {SECTIONS.map(section => (
           <section key={section.q}>
             <h2>{section.q}</h2>
@@ -99,14 +99,14 @@ export default function ConnectPage() {
               <ul>
                 {section.examples.map(example => (
                   <li key={example.label}>
-                    <strong>{example.label}:</strong> “{example.text}”
+                    <strong>{example.label}</strong> · “{example.text}”
                   </li>
                 ))}
               </ul>
             )}
           </section>
         ))}
-        <p><a className="marketing-cta" href="/feed?view=find">Open Find</a></p>
+        <p>Read <a href="/privacy">how hacx handles profiles and messages</a>.</p>
         <p className="marketing-fine">Not affiliated with Y Combinator or X.</p>
       </MarketingPage>
     </>

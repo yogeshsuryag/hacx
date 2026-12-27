@@ -32,6 +32,8 @@ export function LandingPage() {
           {" · "}
           <a href="/install">Add to home screen</a>
           {" · "}
+          <a href="/connect">Meet people</a>
+          {" · "}
           <a href="/faq">Full FAQ</a>
         </p>
         <h3>FAQ</h3>

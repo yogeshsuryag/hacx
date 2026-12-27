@@ -37,7 +37,7 @@ test("/connect copy covers Find facts without invented social proof", async () =
   const page = await read("app/connect/page.tsx");
   for (const pattern of [
     /opt-in public profiles/,
-    /filter by topic, role, stage or shared fit/,
+    /filter by topic, role or startup stage/,
     /self-reported/,
     /Signed-in Hacker News users can publish, edit or remove their own listing/,
     /Founder, Investor or Builder/,
