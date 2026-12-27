@@ -278,7 +278,8 @@ test("filters and substring search combine with safe parameterized SQL", async (
       assert.deepEqual(await names({ q }), [], q);
     assert.equal(sql.prepare("SELECT count(*) AS n FROM find_profiles").get()!.n, 3);
 
-    for (const values of [{ role: "Recruiter" }, { role: "founder" }, { topic: "Crypto" }, { topic: "ai" }, { stage: "Series B" }, { stage: "seed" }, { q: "x".repeat(101) }])
+    const invalid: Record<string, string>[] = [{ role: "Recruiter" }, { role: "founder" }, { topic: "Crypto" }, { topic: "ai" }, { stage: "Series B" }, { stage: "seed" }, { q: "x".repeat(101) }];
+    for (const values of invalid)
       await rejectsAsync(() => list(db, values), /Select a valid|Search must be at most/, 400);
     assert.deepEqual(await names({ q: "x".repeat(100) }), []);
     assert.deepEqual(await names({ unknown: "ignored" }), ["bob", "alice", "carol"]);
