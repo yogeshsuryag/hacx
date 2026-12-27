@@ -40,6 +40,7 @@ test("consent, username limits, idempotency, and pending cap", async () => {
   assert.equal(sent.peer, "bob");
   assert.equal(sent.state, "sent");
   assert.equal(sent.intro, "hello bob");
+  assert.equal(sent.startedBy, "alice");
   assert.equal(sent.unread, false);
 
   // Exact retry is idempotent; mismatched retry or reverse duplicate fails.
