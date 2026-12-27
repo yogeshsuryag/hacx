@@ -166,13 +166,16 @@ test('overflow sheet opens in 210ms --ease-emph and closes in 180ms --ease-out',
   expect(out!.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
 });
 
-test('upvote plays the 280ms pop, six-dot burst and 200ms count roll', async ({ page }) => {
+test('upvote animates the heart only after the HN response', async ({ page }) => {
   await authenticateFixture(page);
+  let release!: () => void;
+  const responseGate = new Promise<void>(resolve => { release = resolve; });
   // Answer only the vote write locally — never let a test reach live HN.
   await page.route('**/api/account', async route => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON?.() as { action?: string } | undefined;
       if (body?.action === 'vote') {
+        await responseGate;
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ voted: true, score: 4321 }) });
         return;
       }
@@ -180,25 +183,21 @@ test('upvote plays the 280ms pop, six-dot burst and 200ms count roll', async ({ 
     await route.continue();
   });
   await openApp(page);
-  const upvote = page.getByRole('button', { name: 'Upvote' }).first();
+  const upvote = page.locator('[data-kbd="vote"]').first();
   await startRecording(page);
-  await upvote.click();
+  await Promise.all([
+    page.waitForRequest(request => new URL(request.url()).pathname === '/api/account' && request.method() === 'POST' && request.postDataJSON()?.action === 'vote'),
+    upvote.click(),
+  ]);
   await expect(upvote).toHaveAttribute('aria-pressed', 'true');
-  // The animations start in a React effect after the vote response; poll so a
-  // slow fixture response cannot make the check miss them.
-  await expect.poll(async () => (await recorded(page)).some(a => a.name === 'icon-pop')).toBe(true);
+  await expect(upvote.locator('.vote-heart')).not.toHaveAttribute('data-confirmed', 'true');
+  expect((await recorded(page)).some(a => a.name === 'confirmed-heart')).toBe(false);
+  release();
+  await expect.poll(async () => (await recorded(page)).some(a => a.name === 'confirmed-heart')).toBe(true);
   const anims = await recorded(page);
-  const pop = anims.find(a => a.name === 'icon-pop');
-  expect(pop, `missing icon-pop in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(pop!.duration).toBe(280);
-  expect(pop!.easing).toBe('linear');
-  expect(pop!.keyframes.map(k => k.transform)).toEqual(['scale(1)', 'scale(0.85)', 'scale(1.22)', 'scale(0.96)', 'scale(1)']);
-  const burst = anims.filter(a => a.name === 'pop-burst');
-  expect(burst).toHaveLength(6);
-  burst.forEach(b => expect(b.duration).toBe(300));
-  const roll = anims.find(a => a.name === 'count-in');
-  expect(roll, `missing count-in in ${JSON.stringify(anims.map(a => a.name))}`).toBeTruthy();
-  expect(roll!.duration).toBe(200);
+  expect(anims.find(a => a.name === 'confirmed-heart')?.duration).toBe(320);
+  expect(anims.some(a => a.name === 'pop-burst')).toBe(false);
+  expect(anims.find(a => a.name === 'count-in')?.duration).toBe(200);
 });
 
 test('composer container transform originates at the FAB centre', async ({ page }) => {
