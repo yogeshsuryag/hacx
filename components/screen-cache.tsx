@@ -86,7 +86,7 @@ export function ScreenCache({
   }, [key, outgoing]);
   const last = screens[screens.length - 1];
   let retained = screens;
-  if (screenKey(last) !== screenKey(view) || last.q !== view.q || last.feed !== view.feed || last.type !== view.type || last.sort !== view.sort || last.period !== view.period) {
+  if (screenKey(last) !== screenKey(view) || last.q !== view.q || last.tab !== view.tab || last.feed !== view.feed || last.type !== view.type || last.sort !== view.sort || last.period !== view.period) {
     retained = retainScreens(screens, view);
     setScreens(retained);
   }

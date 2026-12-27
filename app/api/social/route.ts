@@ -141,11 +141,15 @@ export async function POST(req: Request) {
         .run();
     } else {
       if (
-        !["bookmark", "follow", "read", "hidden", "search"].includes(b.kind) ||
+        !["bookmark", "follow", "read", "hidden", "search", "person"].includes(b.kind) ||
         typeof b.target !== "string" ||
         b.target.length > 300
       )
         throw new Error("Invalid library entry.");
+      if (b.kind === "person") {
+        if (!/^[\w-]{1,32}$/.test(b.target) || b.target === s.username) throw new Error("Invalid person.");
+        b.data = {};
+      }
       if (b.kind === "search") {
         b.target = b.target.trim();
         if (!b.target) throw new Error("Invalid search.");

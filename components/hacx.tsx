@@ -1614,6 +1614,13 @@ export default function Hacx({
     login: () => { void import("@/components/dialogs"); setLogin(true); },
     bookmark,
     follow,
+    togglePerson(name: string) {
+      if (!user) return setLogin(true);
+      const list = saved.filter(entry => entry.kind === "person");
+      const existing = list.find(entry => entry.target === name);
+      if (!existing && list.length >= 100) return notice("Remove someone first. You can save up to 100 people.");
+      persist(existing ?? { kind: "person", target: name, data: {}, created: Date.now() }, !!existing);
+    },
     saveSearch,
     removeSearch,
     vote,
@@ -1824,7 +1831,7 @@ export default function Hacx({
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
         <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", find: "Find", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
-        {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
+        {view.screen === "find" ? <div id="find-mobile-tools" /> : view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
         ref={navDrag.ref}
