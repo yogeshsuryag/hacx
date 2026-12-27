@@ -14,6 +14,15 @@ async function shareMeta(
     isPost = Number.isSafeInteger(id) && id > 0;
   let title = SITE_TITLE,
     description = SITE_DESCRIPTION;
+  if (!isPost && p.view === "find") {
+    // Keep member identities and private tab state out of social previews.
+    return {
+      title: "Find founders, builders and investors on hacx",
+      description: "Meet people from the Hacker News community through opt-in profiles and private introductions.",
+      url: canonicalUrl("/connect"),
+      image: OG_IMAGE,
+    };
+  }
   if (isPost) {
     try {
       const post = item !== undefined ? item : await getItem(id);
