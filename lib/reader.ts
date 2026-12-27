@@ -48,13 +48,16 @@ export function sanitizeArticle(html: string, base: string) {
 
 function renderArticle(html: string, base: string, blocksOnly: boolean) {
   const allowed = new Set(["p", "h1", "h2", "h3", "h4", "blockquote", "ul", "ol", "li", "em", "strong", "b", "i", "a", "img", "figure", "figcaption", "pre", "code", "br", "hr"]);
-  const dropped = new Set(["script", "style", "iframe", "object", "svg", "math", "form", "noscript", "nav", "footer", "aside", "template"]);
+  const dropped = new Set(["script", "style", "iframe", "object", "svg", "math", "form", "noscript", "nav", "footer", "aside", "template", "button"]);
   const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const root = parseFragment(html);
   type Node = DefaultTreeAdapterMap["childNode"];
+  const excluded = (node: DefaultTreeAdapterMap["element"]) =>
+    dropped.has(node.tagName) || node.attrs.some(attr =>
+      attr.name === "hidden" || (attr.name === "aria-hidden" && attr.value === "true"));
   const render = (child: Node): string => {
     if ("value" in child) return escape(child.value);
-    if (!("tagName" in child) || dropped.has(child.tagName) || child.attrs.some(attr => attr.name === "hidden")) return "";
+    if (!("tagName" in child) || excluded(child)) return "";
     const { tagName: name, attrs, childNodes } = child;
     const content = childNodes.map(render).join("");
     if (!allowed.has(name)) return content;
@@ -68,6 +71,7 @@ function renderArticle(html: string, base: string, blocksOnly: boolean) {
       const safe = target && safeRelativeReaderURL(target, base);
       if (!safe) return "";
       const alt = attrs.find(attr => attr.name === "alt")?.value || "";
+      if (blocksOnly && !alt.trim() && /\/(?:icons?\/|(?:icon|arrow|chevron|spacer|pixel)[-_.])/i.test(safe.pathname)) return "";
       return `<img src="${safe.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" alt="${escape(alt).replace(/\"/g, "&quot;")}" loading="lazy" referrerpolicy="no-referrer">`;
     }
     return ["br", "hr"].includes(name) ? `<${name}>` : `<${name}>${content}</${name}>`;
@@ -80,7 +84,7 @@ function renderArticle(html: string, base: string, blocksOnly: boolean) {
   let hasBody = false;
   const collect = (nodes: Node[]) => {
     for (const node of nodes) {
-      if (!("tagName" in node) || dropped.has(node.tagName) || node.attrs.some(attr => attr.name === "hidden")) continue;
+      if (!("tagName" in node) || excluded(node)) continue;
       if (!articleBlocks.has(node.tagName)) {
         collect(node.childNodes);
         continue;
@@ -92,7 +96,26 @@ function renderArticle(html: string, base: string, blocksOnly: boolean) {
       blocks.push(block);
     }
   };
-  collect(root.childNodes);
+  // Publishers often put navigation, related stories and whole image grids
+  // inside <article>. Prefer a single marked prose region where available.
+  // Multiple regions may be successive sections, so keep the broader scan.
+  const bodies: Node[][] = [];
+  const findBodies = (nodes: Node[]) => {
+    for (const node of nodes) {
+      if (!("tagName" in node) || excluded(node) || articleBlocks.has(node.tagName)) continue;
+      const marked = node.attrs.some(attr =>
+        (attr.name === "itemprop" && attr.value.split(/\s+/).includes("articleBody")) ||
+        (attr.name === "class" && /(?:^|\s)(?:article-body|article__body|post-content|entry-content)(?:\s|$)/.test(attr.value)));
+      if (marked) bodies.push(node.childNodes);
+      else findBodies(node.childNodes);
+    }
+  };
+  findBodies(root.childNodes);
+  if (bodies.length === 1) collect(bodies[0]);
+  if (!hasBody) {
+    blocks.length = 0;
+    collect(root.childNodes);
+  }
   return hasBody ? blocks.join("\n") : "";
 }
 

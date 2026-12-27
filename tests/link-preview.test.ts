@@ -124,3 +124,13 @@ test("a reader retry bypasses a transient preview failure and reuses a successfu
   assert.ok((await inspectLink(900095, url, fetcher, undefined, true)).article?.words);
   assert.equal(calls, 2);
 });
+
+test("only a verified publisher suffix is removed from a card and its reader headline", () => {
+  const body = "<h1>Field notes</h1><p>Several observations from a day in the mountains.</p>";
+  const result = readLink(page(body, '<meta property="og:title" content="Field notes | Journal"><meta property="og:site_name" content="Journal">'), "https://example.com/story");
+  assert.equal(result.preview.title, "Field notes");
+  assert.equal(result.article?.title, "Field notes");
+  assert.doesNotMatch(result.article!.content, /<h1>/);
+  const distinct = readLink(page(body, '<meta property="og:title" content="Field notes | Part two">'), "https://example.com/story");
+  assert.equal(distinct.preview.title, "Field notes | Part two");
+});

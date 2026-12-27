@@ -28,6 +28,7 @@ export type LinkResult = { preview: LinkPreview; article?: ArticleData; transien
 
 /** A long read has clear main content of at least this many words. */
 export const ARTICLE_MIN_WORDS = 600;
+export const LINK_CACHE_VERSION = 3;
 // Hosts and paths that are apps, code, docs, video or files: always a compact
 // card and the in-app browser, however much text they carry.
 const NON_ARTICLE_HOST = /(^|\.)(github\.com|gitlab\.com|bitbucket\.org|sourcehut\.org|youtube\.com|youtu\.be|vimeo\.com|twitch\.tv|apps\.apple\.com|play\.google\.com|chromewebstore\.google\.com|npmjs\.com|pypi\.org|crates\.io|huggingface\.co|readthedocs\.io|x\.com|twitter\.com|reddit\.com|news\.ycombinator\.com)$/i;
@@ -160,7 +161,12 @@ export function readLink(html: string, url: string, allowImage: (href: string) =
   const blocks = (extracted.content.match(/<(p|h[1-4]|blockquote|pre|figure)>/g) || []).length;
   const kind = classifyLink({ url, words, blocks, ogType: m["og:type"] });
   const image = coverImage(html, m, base, allowImage, ld.image);
-  const title = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title).slice(0, 300) || undefined;
+  const headline = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title);
+  // The source has a dedicated label in both the card and the reader.
+  const suffix = headline.match(/\s+\|\s+([^|]+)$/);
+  const brand = suffix?.[1].toLowerCase();
+  const repeated = brand && (brand === host || brand === plain(m["og:site_name"]).toLowerCase());
+  const title = (suffix && repeated ? headline.slice(0, suffix.index) : headline).slice(0, 300) || undefined;
   const description = plain(m["og:description"] || m.description || m["twitter:description"] || ld.description || "").slice(0, 300) || undefined;
   const preview: LinkPreview = { kind, url, site: host, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), ...(words ? { words } : {}) };
   const displayTitle = title || extracted.title || host;
@@ -198,7 +204,7 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       cache.set(id, { value, expires: Date.now() + ttl });
       return value;
     };
-    const persisted = await store?.get<LinkResult>(id, "link-v2");
+    const persisted = await store?.get<LinkResult>(id, `link-v${LINK_CACHE_VERSION}`);
     if (persisted?.preview) return remember(persisted, LINK_TTL_MS);
     let result: LinkResult;
     try {
@@ -228,7 +234,7 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       result = { preview: { kind: "link", url: source, site: site(source) }, transient: true };
       return remember(result, TRANSIENT_TTL_MS);
     }
-    await store?.put(id, "link-v2", result, LINK_TTL_MS);
+    await store?.put(id, `link-v${LINK_CACHE_VERSION}`, result, LINK_TTL_MS);
     return remember(result, LINK_TTL_MS);
   })().finally(() => inFlight.delete(id));
   inFlight.set(id, run);

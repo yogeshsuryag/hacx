@@ -1,5 +1,5 @@
 import { getItem, safeUrl } from "@/lib/hn";
-import { inspectLink } from "@/lib/link-preview";
+import { inspectLink, LINK_CACHE_VERSION } from "@/lib/link-preview";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { cacheKey, EDGE_LONG, SHORT, withEdgeCache } from "@/lib/edge-cache";
 import { linkStore } from "@/lib/cache-bindings";
@@ -11,7 +11,7 @@ import { linkStore } from "@/lib/cache-bindings";
 export async function GET(req: Request) {
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id < 1) return Response.json({ error: "Invalid post." }, { status: 400 });
-  return withEdgeCache(req, `${cacheKey(req, ["id"])}&v=2`, async () => {
+  return withEdgeCache(req, `${cacheKey(req, ["id"])}&v=${LINK_CACHE_VERSION}`, async () => {
     const limited = await enforceRateLimit(req, "read");
     if (limited) return limited;
     try {

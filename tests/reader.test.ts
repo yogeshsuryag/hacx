@@ -131,3 +131,25 @@ test("reader keeps short article content without importing navigation menus or h
   assert.doesNotMatch(result.content, /Account links|Hidden text|Join now/);
   assert.match(result.content, /<h2>UI<\/h2>\s*<p>Try this.<\/p>/);
 });
+
+test("uses a publisher's marked prose without navigation, recommendations or hidden variants", () => {
+  const body = "<p>A real article with enough detail to fill the first paragraph.</p><h2>Results</h2><p>Short.</p>";
+  for (const marker of ['itemprop="articleBody"', 'class="main article-body"']) {
+    const html = `<article><a><img src="/icon-arrow.svg"></a><h1>Page heading</h1>
+      <div aria-hidden="true"><div ${marker}>Hidden copy</div></div>
+      <div ${marker}>${body}<button>Share</button></div>
+      <section><p>More articles on this topic.</p><img src="/more.jpg"></section></article>`;
+    assert.equal(extract(html, "https://example.com").content, body.replaceAll("><", ">\n<"));
+  }
+});
+
+test("keeps split sections, genuine diagrams and unmarked prose when a body marker is empty", () => {
+  const body = "<p>The first substantial paragraph with more than a few words.</p>";
+  const page = `<article><img src="/icon-arrow-right.svg" alt=""><div class="article-body"></div>
+    ${body}<img src="/diagram.svg" alt="Topology"></article>`;
+  const result = extract(page, "https://example.com").content;
+  assert.match(result, /Topology/);
+  assert.doesNotMatch(result, /arrow-right/);
+  const split = `<article><div class="article-body">${body}</div><div class="article-body"><p>Conclusion</p></div></article>`;
+  assert.match(extract(split, "https://example.com").content, /first substantial[\s\S]*Conclusion/);
+});
