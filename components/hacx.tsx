@@ -1752,7 +1752,7 @@ export default function Hacx({
                   initialItem={initialItem?.id === screen.id ? initialItem : undefined}
                 />
               ) : screen.screen === "reader" ? (
-                <Reader id={screen.id!} />
+                <Reader id={screen.id!} active={active} />
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "profile" ? (

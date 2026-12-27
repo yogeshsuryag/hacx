@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink, RotateCw } from "lucide-react";
 import { api, prefetchDiscussion, read, saveLocal, stored } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
@@ -8,6 +8,7 @@ import { readingTime } from "@/lib/reading-time";
 import type { ArticleData } from "@/lib/link-preview";
 import { useApp } from "@/components/app-context";
 import { CompareNotes } from "@/components/compare-notes";
+import { ReaderNavigation } from "@/components/reader-navigation";
 import { PostSheet } from "@/components/post-sheet";
 export { ArticleBar, FollowPill } from "@/components/article-bar";
 
@@ -175,14 +176,19 @@ function ReaderTypeControl({
   );
 }
 
-function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: () => void }) {
+// Keep the DOM nodes stable for selection, section links and text-size changes.
+// Updating the innerHTML on every account or discussion refresh loses all three.
+const ArticleBody = memo(function ArticleBody({ content }: { content: string }) {
+  return <div className="reader-content" dangerouslySetInnerHTML={{ __html: content }} />;
+});
+
+function ArticleView({ id, active, item, onBack }: { id: number; active: boolean; item?: Item; onBack: () => void }) {
   const [article, setArticle] = useState<Article>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [prefs, setPrefs] = useState(readReaderPrefs);
   const headerRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement>(null);
-  const progressRef = useRef<HTMLSpanElement>(null);
   const anchor = useRef<{ block: Element; offset: number } | null>(null);
 
   // Keep the same passage under the toolbar when the text reflows.
@@ -215,52 +221,6 @@ function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: ()
     return () => { active = false; };
   }, [id, attempt]);
 
-  useEffect(() => {
-    const bar = progressRef.current;
-    const el = articleRef.current;
-    const track = bar?.parentElement;
-    if (!article || !el || !bar || !track) {
-      if (bar) bar.style.transform = "scaleX(0)";
-      if (track) track.style.opacity = "0";
-      return;
-    }
-    let raf = 0;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      const headerH = headerRef.current?.getBoundingClientRect().height || 56;
-      const sheet = el.closest(".x-article")?.querySelector(".post-sheet");
-      const visible = Math.max(0, (sheet?.getBoundingClientRect().top ?? window.innerHeight) - headerH);
-      const total = rect.height - visible;
-      if (total <= 0) {
-        bar.style.transform = "scaleX(0)";
-        track.style.opacity = "0";
-        return;
-      }
-      const value = Math.min(1, Math.max(0, (headerH - rect.top) / total));
-      bar.style.transform = `scaleX(${value.toFixed(4)})`;
-      track.style.opacity = value > 0.002 ? "1" : "0";
-    };
-    const schedule = () => {
-      if (!raf) {
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          update();
-        });
-      }
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
-    observer?.observe(el);
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      observer?.disconnect();
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [article, id, prefs.size, prefs.font]);
-
   const title = article?.title || plain(item?.title);
   const source = safeUrl(article?.url || item?.url);
   const loading = !article && !error;
@@ -270,8 +230,8 @@ function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: ()
         <button type="button" className="article-back" data-back aria-label="Back to post" onClick={onBack}>
           <ArrowLeft size={20} />
         </button>
-        {!error && <ReaderTypeControl prefs={prefs} onChange={updatePrefs} />}
-        <div className="reader-progress" aria-hidden="true"><span ref={progressRef} /></div>
+        {article && <ReaderNavigation id={id} length={article.content.length} active={active} article={articleRef} header={headerRef} />}
+        {article && <ReaderTypeControl prefs={prefs} onChange={updatePrefs} />}
       </div>
       <article className="reader-article" ref={articleRef}>
         {title && <h1>{title}</h1>}
@@ -292,7 +252,7 @@ function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: ()
           {!source && <div className="x-sk-meta" aria-hidden="true"><b className="x-sk-name" /><b className="x-sk-time" /></div>}
           {[0, 1, 2, 3, 4].map(i => <b key={i} className={`x-sk-line${i === 2 || i === 4 ? " x-sk-line-short" : ""}`} aria-hidden="true" />)}
         </div>}
-        {article && <div className="reader-content" dangerouslySetInnerHTML={{ __html: article.content }} />}
+        {article && <ArticleBody content={article.content} />}
         {article && item?.type === "story" && !item.dead && !item.deleted && <footer className="reader-end">
           <CompareNotes story={id} title={plain(item.title) || article.title} />
         </footer>}
@@ -301,7 +261,7 @@ function ArticleView({ id, item, onBack }: { id: number; item?: Item; onBack: ()
   );
 }
 
-export function Reader({ id }: { id?: number }) {
+export function Reader({ id, active = true }: { id?: number; active?: boolean }) {
   const { goBack } = useApp();
   const valid = !!id && Number.isSafeInteger(id) && id > 0;
   const [item, setItem] = useState<Item | undefined>(() => valid ? rememberedStory(id as number) : undefined);
@@ -328,8 +288,8 @@ export function Reader({ id }: { id?: number }) {
   }
   return (
     <section className="reader-screen x-article" aria-label="Article">
-      <ArticleView key={id} item={item?.id === id ? item : undefined} id={id} onBack={() => goBack({ screen: "post", id })} />
-      <PostSheet key={id} id={id} item={item?.id === id ? item : undefined} sourceUrl={item?.id === id ? item.url : undefined} onBack={() => goBack({ screen: "home" })} />
+      <ArticleView key={id} active={active} item={item?.id === id ? item : undefined} id={id} onBack={() => goBack({ screen: "post", id })} />
+      <PostSheet key={`post-${id}`} id={id} item={item?.id === id ? item : undefined} sourceUrl={item?.id === id ? item.url : undefined} onBack={() => goBack({ screen: "home" })} />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dropMatchingLeadingH1, fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
+import { dropMatchingLeadingH1, extract, fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
 
 const html = `<!doctype html><html><head><title>Useful story</title></head><body><nav>Navigation stuff</nav><article><h1>A useful article</h1><p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p><script>alert(1)</script><style>body{display:none}</style><p onclick="evil()">${"Unsafe attributes must not survive. ".repeat(2)}<a href="javascript:alert(1)">bad link</a><img src="https://images.example.org/a.jpg" onerror="evil()" alt="Photo"></p></article></body></html>`;
 const response = (body: string, type = "text/html") => new Response(body, { headers: { "content-type": type } });
@@ -85,4 +85,49 @@ test("drops only a leading h1 that matches the displayed title", async () => {
 
   const kept = dropMatchingLeadingH1(`<h2>${headline}</h2>\n<p>Body copy that is long enough to remain.</p>`, headline);
   assert.match(kept, /^<h2>/, "matching h2 is not treated as a duplicate title");
+});
+
+test("preserves lists, short paragraphs, sections, code and isolated images", () => {
+  const long = "Readable article text, with useful details about the topic at hand.";
+  const html = `<article><h2>Section</h2><p>${long}</p><p>Short.</p><ul><li>Alpha</li><li>Beta <strong>bold</strong></li></ul><ol><li>First</li><li>Second</li></ol><pre><code>const x = 1;\nconsole.log(x);</code></pre><img src="https://images.example.org/solo.jpg" alt="Solo"><figure><img src="https://images.example.org/fig.jpg" alt="Fig"><figcaption>Caption text</figcaption></figure></article>`;
+  const { content } = extract(html, "https://example.com/");
+  assert.match(content, /<h2>Section<\/h2>/);
+  assert.match(content, /<p>Short\.<\/p>/);
+  assert.match(content, /<ul><li>Alpha<\/li><li>Beta <strong>bold<\/strong><\/li><\/ul>/);
+  assert.match(content, /<ol><li>First<\/li><li>Second<\/li><\/ol>/);
+  assert.match(content, /<pre><code>const x = 1;/);
+  assert.match(content, /<img src="https:\/\/images\.example\.org\/solo\.jpg" alt="Solo"/);
+  assert.match(content, /<figure><img src="https:\/\/images\.example\.org\/fig\.jpg"/);
+  assert.match(content, /<figcaption>Caption text<\/figcaption>/);
+});
+
+test("does not duplicate nested blocks inside figure or list items", () => {
+  const long = "Readable article text, with useful details about the topic at hand.";
+  const html = `<article><p>${long}</p><figure><img src="https://images.example.org/a.jpg" alt="A"><figcaption><p>Nested caption paragraph kept once.</p></figcaption></figure><ul><li><p>Nested list paragraph</p></li><li>Plain item</li></ul></article>`;
+  const { content } = extract(html, "https://example.com/");
+  assert.equal([...content.matchAll(/Nested caption paragraph kept once/g)].length, 1);
+  assert.equal([...content.matchAll(/<figure>/g)].length, 1);
+  assert.doesNotMatch(content, /<\/figure>\s*<p>Nested caption/);
+  assert.equal([...content.matchAll(/Nested list paragraph/g)].length, 1);
+  assert.match(content, /<ul><li><p>Nested list paragraph<\/p><\/li><li>Plain item<\/li><\/ul>/);
+});
+
+test("short-only chrome still fails closed while mixed short body is kept", () => {
+  assert.equal(extract("<article><p>Subscribe to continue</p><ul><li>a</li></ul></article>", "https://example.com/").content, "");
+  const mixed = extract(
+    `<article><p>${"Readable article text, with useful details. ".repeat(2)}</p><p>Ok.</p><p><img src="https://images.example.org/wrap.jpg" alt=""></p><img src="https://images.example.org/x.jpg" alt=""></article>`,
+    "https://example.com/",
+  );
+  assert.match(mixed.content, /<p>Ok\.<\/p>/);
+  assert.match(mixed.content, /<img src="https:\/\/images\.example\.org\/wrap\.jpg"/);
+  assert.match(mixed.content, /<img src="https:\/\/images\.example\.org\/x\.jpg"/);
+});
+
+test("reader keeps short article content without importing navigation menus or hidden blocks", () => {
+  const result = extract(`<main><nav><ol><li>Account links</li></ol></nav>
+    <article><p>Here is a complete paragraph about the topic of the article.</p>
+    <section><h2>UI</h2><p>Try this.</p></section>
+    <p hidden>Hidden text</p><form><input><p>Join now</p></form></article></main>`, "https://example.com/");
+  assert.doesNotMatch(result.content, /Account links|Hidden text|Join now/);
+  assert.match(result.content, /<h2>UI<\/h2>\s*<p>Try this.<\/p>/);
 });
