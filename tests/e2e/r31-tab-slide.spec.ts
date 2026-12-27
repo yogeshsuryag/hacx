@@ -109,6 +109,7 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
   await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
   const vh = page.viewportSize()!.height;
+  await sheet.locator('.post-sheet').evaluate(async el => { await Promise.allSettled(el.getAnimations().map(a => a.finished)); });
   const pill = (await sheet.getByRole('button', { name: 'Post your reply' }).boundingBox())!;
   const nav = (await page.locator('.mobile-nav').boundingBox())!;
   expect(pill.y + pill.height).toBeLessThanOrEqual(nav.y + 2);
