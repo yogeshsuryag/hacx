@@ -145,10 +145,10 @@ test("the sort menu clears its row, fits a 320px phone and offers 48px rows", as
 test("leaving a cached post dismisses the sort menu but keeps the chosen order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/feed");
-  const firstStory = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1000"] .story-title`).first();
+  const firstStory = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1987"] .story-title`).first();
   await expect(firstStory).toBeVisible({ timeout: 15000 });
   await firstStory.click();
-  await expect(page).toHaveURL(/post=1000/);
+  await expect(page).toHaveURL(/post=1987/);
   const detail = page.locator(`${activeScreen} .x-detail`);
   await expect(detail).toBeVisible({ timeout: 15000 });
 
@@ -164,14 +164,14 @@ test("leaving a cached post dismisses the sort menu but keeps the chosen order",
   await expect(sortMenu(detail)).toBeVisible();
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(`${activeScreen}[data-screen="home"]`)).toBeVisible();
-  await expect(page.locator('[data-screen="post:1000"]')).toHaveCount(1);
-  await expect(page.locator('[data-screen="post:1000"] .detail-sort .popover:not(.is-exiting)')).toHaveCount(0);
+  await expect(page.locator('[data-screen="post:1987"]')).toHaveCount(1);
+  await expect(page.locator('[data-screen="post:1987"] .detail-sort .popover:not(.is-exiting)')).toHaveCount(0);
 
   // Returning to the cached post restores the chosen order, never the open menu.
-  const story = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1000"] .story-title`).first();
+  const story = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1987"] .story-title`).first();
   await expect(story).toBeVisible();
   await story.click();
-  await expect(page).toHaveURL(/post=1000/);
+  await expect(page).toHaveURL(/post=1987/);
   const restored = page.locator(`${activeScreen} .x-detail`);
   const restoredTrigger = sortTrigger(restored);
   await expect(restoredTrigger).toHaveText("Oldest");
