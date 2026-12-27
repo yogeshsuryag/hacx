@@ -2,6 +2,7 @@ import handler from "vinext/server/fetch-handler";
 import { database } from "../lib/account";
 import { dispatchPushReplies, runScheduledDispatch } from "../lib/push-dispatch";
 import { runWithConnectorBinding } from "../lib/connector-context";
+import { runWithRequestInFlight } from "../lib/request-inflight-context";
 import { configureHnFixture } from "../lib/hn";
 import { withSecurityHeaders } from "../lib/security-headers";
 import { canonicalRedirect } from "../lib/site";
@@ -33,7 +34,7 @@ const worker = {
         },
       };
     }
-    const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    const response = await runWithRequestInFlight(() => runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx)));
     const secured = withSecurityHeaders(response, import.meta.env.DEV, request);
     // Dev Worker (env.dev) only: keep workers.dev out of search indexes.
     if (env.HACX_NOINDEX === "1") {
@@ -43,7 +44,7 @@ const worker = {
   },
   async scheduled(_event: ScheduledEvent, env: AppEnv) {
     try {
-      const result = await runScheduledDispatch(() => dispatchPushReplies(database(), env, env.HACX_ORIGIN || ""));
+      const result = await runWithRequestInFlight(() => runScheduledDispatch(() => dispatchPushReplies(database(), env, env.HACX_ORIGIN || "")));
       console.log(JSON.stringify({ event: "hacx_reply_tick", ...result }));
     } catch {
       console.error(JSON.stringify({ event: "hacx_reply_tick_failed", error: "Reply dispatch could not finish." }));

@@ -1,3 +1,4 @@
+import { requestInFlight } from "./request-inflight.ts";
 import { attributes } from "./hn-forms.ts";
 import { plain } from "./hn.ts";
 import { devFixtureURL, devFixtureValidator } from "./frame.ts";
@@ -178,8 +179,9 @@ export function readLink(html: string, url: string, allowImage: (href: string) =
 }
 
 /** Bounded per-post cache (same shape and TTL as the frame cache). */
-const cache = new Map<number, { value: LinkResult; expires: number }>();
-const inFlight = new Map<number, Promise<LinkResult>>();
+const cache = new Map<number, { value: LinkResult; expires: number; version: number }>();
+let cacheVersion = 0;
+let clearedAtVersion = 0;
 
 // Dev-only stand-ins: the offline fixture serves loopback pages for these ids.
 const devPages: Record<number, string> = { 1987: "/e2e/long-read", 1988: "/e2e/frame-ok", 1989: "/e2e/frame-deny" };
@@ -188,20 +190,24 @@ const LINK_TTL_MS = 6 * 60 * 60 * 1000;
 const TRANSIENT_TTL_MS = 10 * 60 * 1000;
 
 /** Test hook: forget the in-memory L1. */
-export function clearLinkCache() { cache.clear(); inFlight.clear(); }
+export function clearLinkCache() { cache.clear(); requestInFlight().links.clear(); clearedAtVersion = ++cacheVersion; }
 
 export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache, retryTransient = false): Promise<LinkResult> {
+  const inFlight = requestInFlight().links;
   const hit = cache.get(id);
   if (hit && hit.expires > Date.now() && !(retryTransient && hit.value.transient)) return hit.value;
   const pending = inFlight.get(id);
-  if (pending) return pending;
+  if (pending) return pending as Promise<LinkResult>;
+  const version = ++cacheVersion;
   const run = (async () => {
     const devPage = import.meta.env?.DEV === true ? devPages[id] : undefined;
     const fixture = devPage ? devFixtureURL(source, devPage) : undefined;
     const fixtureOrigin = fixture ? new URL(fixture).origin : undefined;
     const remember = (value: LinkResult, ttl: number) => {
-      if (cache.size >= 500) cache.clear();
-      cache.set(id, { value, expires: Date.now() + ttl });
+      if (version > clearedAtVersion && (cache.get(id)?.version ?? 0) <= version) {
+        if (cache.size >= 500) cache.clear();
+        cache.set(id, { value, expires: Date.now() + ttl, version });
+      }
       return value;
     };
     const persisted = await store?.get<LinkResult>(id, `link-v${LINK_CACHE_VERSION}`);
@@ -236,7 +242,7 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
     }
     await store?.put(id, `link-v${LINK_CACHE_VERSION}`, result, LINK_TTL_MS);
     return remember(result, LINK_TTL_MS);
-  })().finally(() => inFlight.delete(id));
+  })().finally(() => { if (inFlight.get(id) === run) inFlight.delete(id); });
   inFlight.set(id, run);
   return run;
 }

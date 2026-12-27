@@ -1,3 +1,5 @@
+import { requestInFlight } from "./request-inflight.ts";
+
 export type Item = {
   id: number;
   type: string;
@@ -92,7 +94,8 @@ export function category(item: Item) {
   if (/chip|hardware|cpu|gpu|raspberry|silicon/.test(t)) return "Hardware";
   return "Programming";
 }
-const cache = new Map<string, { expires: number; data: unknown }>();
+const cache = new Map<string, { expires: number; data: unknown; version: number }>();
+let cacheVersion = 0;
 
 // Local journey tests may redirect public HN reads to a loopback-only fixture.
 export function hnFixtureUrl(url: string, fixture: string | undefined, development: boolean): string {
@@ -121,7 +124,6 @@ export function devFixtureBase(): string | undefined {
 function hnUrl(url: string): string {
   return hnFixtureUrl(url, runtimeFixtureUrl, import.meta.env?.DEV === true);
 }
-const inFlight = new Map<string, Promise<unknown>>();
 function retryDelay(response: Response) {
   const value = response.headers.get("Retry-After");
   if (!value) return 100;
@@ -138,6 +140,7 @@ export async function upstream<T>(
   ttl = 60000,
   fresh = false,
 ): Promise<T> {
+  const inFlight = requestInFlight().upstream;
   const hit = cache.get(url);
   if (!fresh && hit && hit.expires > Date.now()) return hit.data as T;
   if (inFlight.has(url)) {
@@ -145,6 +148,7 @@ export async function upstream<T>(
     await inFlight.get(url)?.catch(() => {});
     if (inFlight.has(url)) return inFlight.get(url) as Promise<T>;
   }
+  const version = ++cacheVersion;
   const task = (async () => {
     let failure = new Error(
       "Hacker News is temporarily unavailable. Try again.",
@@ -176,13 +180,15 @@ export async function upstream<T>(
       } catch {
         continue;
       }
-      if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
-      cache.set(url, { data, expires: Date.now() + ttl });
+      if ((cache.get(url)?.version ?? 0) <= version) {
+        if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
+        cache.set(url, { data, expires: Date.now() + ttl, version });
+      }
       return data as T;
     }
     if (!fresh && hit && hit.expires > Date.now() - 600000) return hit.data as T;
     throw failure;
-  })().finally(() => inFlight.delete(url));
+  })().finally(() => { if (inFlight.get(url) === task) inFlight.delete(url); });
   inFlight.set(url, task);
   return task;
 }
