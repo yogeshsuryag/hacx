@@ -560,6 +560,23 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
 type ProfilePayload = { user: HNUser; items: Item[]; more?: boolean };
 const profileRequest = (who: string) => `/api/hn?action=user&name=${encodeURIComponent(who)}`;
 
+function ProfileFindLink({ name, active }: { name: string; active: boolean }) {
+  const { nav, user } = useApp();
+  const [listed, setListed] = useState<string>();
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    void api<{ profile: { username: string } | null }>("/api/find?user=" + encodeURIComponent(name), undefined, true)
+      .then(({ profile }) => { if (current) setListed(profile?.username); })
+      .catch(() => { if (current) setListed(undefined); });
+    return () => { current = false; };
+  }, [active, name]);
+  if (listed !== name) return null;
+  return <button className="find-profile-link" onClick={() => nav({ screen: "find", q: "@" + name, tab: "people" })}>
+    {user?.id === name ? "My Find profile" : "Open to introductions"}<ChevronRight size={16} />
+  </button>;
+}
+
 export function Profile({ name, active = true }: { name: string; active?: boolean }) {
   const { user, nav, goBack, saved, follow, notice, publication } = useApp();
   const [data, setData] = useState<ProfilePayload | null>(() => cached<ProfilePayload>(profileRequest(name)) ?? null),
@@ -762,6 +779,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
           </p>
           {data?.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
           {custom && <ProfileLinks profile={custom} />}
+          {data && <ProfileFindLink name={name} active={active} />}
         </div>
       </section>
       {error && !data ? (

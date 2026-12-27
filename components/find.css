@@ -100,3 +100,9 @@
 @media (prefers-reduced-motion:reduce) {
   .find-refine, .find-screen button, .find-icon, .find-facets button::before, .find-action::before { transition: none; }
 }
+
+.find-profile-link { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 650; color: var(--text); }
+.find-profile-link:hover { text-decoration: underline; }
+@media (prefers-reduced-motion:no-preference) {
+  .find-profile-link { animation: find-entry 180ms ease-out; }
+}

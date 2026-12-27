@@ -10,6 +10,7 @@ type State = { owner: string; rows?: Connection[]; error?: string };
 export function useConnections(owner: string | undefined, active: boolean) {
   const [state, setState] = useState<State>();
   const generation = useRef(0);
+  const cancel = useCallback(() => { generation.current++; }, []);
   const refresh = useCallback(async () => {
     if (!owner || document.hidden) return;
     const token = ++generation.current;
@@ -36,12 +37,12 @@ export function useConnections(owner: string | undefined, active: boolean) {
     window.addEventListener("online", update);
     document.addEventListener("visibilitychange", update);
     return () => {
-      ++generation.current;
+      cancel();
       window.clearInterval(timer);
       window.removeEventListener("online", update);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [owner, active, refresh]);
+  }, [owner, active, refresh, cancel]);
 
   const change = useCallback((peer: string, connection: Connection | null) => {
     if (!owner) return;

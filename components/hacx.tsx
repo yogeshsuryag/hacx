@@ -220,6 +220,7 @@ export default function Hacx({
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
   webSheetRef.current = webSheet;
+  const [findTools, setFindTools] = useState<HTMLDivElement | null>(null);
   const inbox = useConnections(user?.id, view.screen === "find");
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
@@ -854,7 +855,7 @@ export default function Hacx({
       const remembered = lastFindState.current;
       const state = findState({
         q: v.q === undefined ? remembered.q : v.q,
-        tab: v.tab === undefined ? remembered.tab : v.tab,
+        tab: v.tab === undefined && v.q === undefined ? remembered.tab : v.tab,
       });
       v = { ...v, ...state };
       if (!state.tab) delete v.tab;
@@ -1805,7 +1806,7 @@ export default function Hacx({
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "find" ? (
-                <Find active={active} initialQuery={screen.q || ""} initialTab={screen.tab} inbox={inbox} />
+                <Find active={active} initialQuery={screen.q || ""} initialTab={screen.tab} inbox={inbox} tools={findTools} />
               ) : screen.screen === "profile" ? (
                 screen.name || user ? (
                   <Profile name={screen.name || user!.id} active={active} />
@@ -1831,7 +1832,7 @@ export default function Hacx({
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
         <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", find: "Find", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
-        {view.screen === "find" ? <div id="find-mobile-tools" /> : view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
+        {view.screen === "find" ? <div id="find-mobile-tools" ref={setFindTools} /> : view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
         ref={navDrag.ref}

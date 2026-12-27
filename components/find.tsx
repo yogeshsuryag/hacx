@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Check, ChevronRight, Link2, Mail, PencilLine, Search, Send, Share, SlidersHorizontal, UserRoundPlus, UsersRound, X } from "lucide-react";
 import { useApp } from "@/components/app-context";
@@ -21,7 +21,7 @@ type Tab = typeof tabs[number];
 const labels = { people: "People", saved: "Saved", inbox: "Inbox" };
 const actions = { sent: "Requested", received: "Respond", connected: "Message" };
 type Result = { profiles: FindProfile[]; more: boolean };
-type Props = { active: boolean; initialQuery: string; initialTab?: string; inbox: Inbox };
+type Props = { active: boolean; initialQuery: string; initialTab?: string; inbox: Inbox; tools: HTMLElement | null };
 type Filters = { role: string; topic: string; stage: string; match: boolean };
 const all: Filters = { role: "", topic: "", stage: "", match: false };
 
@@ -30,6 +30,8 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const generation = useRef(0);
+  const fresh = useRef<{ query: string; revision: number; at: number } | null>(null);
+  const cancel = useCallback(() => { generation.current++; }, []);
   const load = useCallback(async (page = 0) => {
     if (query == null) return;
     const token = ++generation.current;
@@ -38,6 +40,7 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
     try {
       const data = await api<Result>("/api/find?" + query + "&page=" + page, undefined, true);
       if (token !== generation.current) return;
+      fresh.current = { query, revision, at: Date.now() };
       setResult(prev => {
         const rows = page && prev?.query === query ? prev.profiles : [];
         const unique = new Map([...rows, ...data.profiles].map(p => [p.username, p]));
@@ -48,18 +51,20 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
     } finally {
       if (token === generation.current) setPending(false);
     }
-  }, [query]);
+  }, [query, revision]);
   useEffect(() => {
     if (!active || query == null) return;
-    const timer = setTimeout(() => void load(), 0);
+    const last = fresh.current;
+    const retained = last && last.query === query && last.revision === revision && Date.now() - last.at < 60000;
+    const timer = retained ? undefined : window.setTimeout(() => void load(), 0);
     const online = () => void load();
     window.addEventListener("online", online);
     return () => {
       clearTimeout(timer);
-      ++generation.current;
+      cancel();
       window.removeEventListener("online", online);
     };
-  }, [active, load, query, revision]);
+  }, [active, load, query, revision, cancel]);
   return { result: query === null ? undefined : result, error, pending, load };
 }
 
@@ -129,7 +134,7 @@ export function Find(props: Props) {
   return <Directory key={user?.id || "guest"} {...props} />;
 }
 
-function Directory({ active, initialQuery, initialTab, inbox }: Props) {
+function Directory({ active, initialQuery, initialTab, inbox, tools }: Props) {
   const { user, nav, notice, login, saved, togglePerson } = useApp();
   const owner = user?.id;
   const tab: Tab = initialTab === "inbox" || initialTab === "saved" ? initialTab : "people";
@@ -141,7 +146,9 @@ function Directory({ active, initialQuery, initialTab, inbox }: Props) {
   const [editor, setEditor] = useState(false);
   const [peer, setPeer] = useState<string>();
   const [revision, setRevision] = useState(0);
-  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [synced, setSynced] = useState(initialQuery);
+  const [drafts] = useState(() => new Map<string, string>());
+  const [ownerLoaded, setOwnerLoaded] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useTabIndicator(strip, tab);
@@ -151,14 +158,15 @@ function Directory({ active, initialQuery, initialTab, inbox }: Props) {
   }, [nav]);
   const choose = (next: Tab) => { if (next !== tab) show(next, search); };
 
-  useLayoutEffect(() => {
-    if (active) setTools(document.getElementById("find-mobile-tools"));
-  }, [active]);
-  useEffect(() => {
-    if (!active) return;
+  if (synced !== initialQuery) {
+    setSynced(initialQuery);
     setSearch(initialQuery);
     if (initialQuery.startsWith("@")) setFilters(all);
-  }, [initialQuery, active]);
+  }
+  if (!active && (peer || editor)) {
+    setPeer(undefined);
+    setEditor(false);
+  }
   useEffect(() => {
     if (!active || search === initialQuery || tab !== "people") return;
     const timer = window.setTimeout(() => show("people", search), 240);
@@ -168,7 +176,7 @@ function Directory({ active, initialQuery, initialTab, inbox }: Props) {
     if (!owner || !active) return;
     let current = true;
     void api<{ profile: FindProfile | null }>("/api/find?user=" + encodeURIComponent(owner), undefined, true)
-      .then(({ profile }) => { if (current) { setMine(profile); setMineError(false); } })
+      .then(({ profile }) => { if (current) { setMine(profile); setMineError(false); setOwnerLoaded(true); } })
       .catch(() => { if (current) setMineError(true); });
     return () => { current = false; };
   }, [active, owner, revision]);
@@ -187,6 +195,7 @@ function Directory({ active, initialQuery, initialTab, inbox }: Props) {
       setRevision(v => v + 1);
       return;
     }
+    if (!ownerLoaded) return notice("Loading your profile…");
     setEditor(true);
   };
   async function share(username?: string) {
@@ -318,6 +327,8 @@ function Directory({ active, initialQuery, initialTab, inbox }: Props) {
         notice(profile ? "Profile published" : "Profile removed");
       }} />}
     {active && peer && owner && <ConnectionDialog key={peer} owner={owner} peer={peer} initial={byPeer.get(peer) ?? null}
+      drafts={drafts} viewProfile={() => { setPeer(undefined); nav({ screen: "profile", name: peer }); }}
+      lookingFor={(tab === "saved" ? shortlist : people).result?.profiles.find(p => p.username === peer)?.lookingFor}
       onChange={next => inbox.change(peer, next)} onClose={() => { setPeer(undefined); void inbox.refresh(); }} />}
   </section>;
 }
