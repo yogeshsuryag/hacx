@@ -33,7 +33,11 @@
 .connection-dialog textarea:focus-visible { outline: none; }
 .connection-intro { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 20px; }
 .connection-to { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; }
-.connection-to > span { color: var(--muted); }
+.connection-to > div { overflow-wrap: anywhere; min-width: 0; }
+.connection-to > div > span, .connection-intro-label { color: var(--muted); }
+.connection-intro-label { font-size: 12px; }
+.connection-head h2 button { min-height: 44px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.connection-head h2 button:hover { text-decoration: underline; }
 .connection-to strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
 .connection-field {
   width: 100%; min-height: 116px; max-height: 40dvh; padding: 14px 16px; resize: none;

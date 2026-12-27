@@ -11,7 +11,7 @@ import "./connection-dialog.css";
 const INTRO_MAX = 360, MESSAGE_MAX = 2000, POLL_MS = 5000;
 type Stage = "intro" | "sent" | "received" | "chat";
 type Control = "accept" | "decline" | "withdraw" | "disconnect" | "block";
-type Outgoing = { requestId: string; text: string; status: "sending" | "sent" | "failed"; settledAt?: number; error?: string };
+type Outgoing = { requestId: string; text: string; status: "sending" | "sent" | "failed"; error?: string };
 type Conversation = { connection: Connection; messages: DirectMessage[]; more: boolean };
 
 const uuid = () => crypto.randomUUID();
@@ -29,11 +29,12 @@ function growField(field: HTMLTextAreaElement) {
   field.style.height = `${Math.min(field.scrollHeight, 128)}px`;
 }
 
-export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
+export function ConnectionDialog({ owner, peer, initial, onChange, onClose, lookingFor, drafts, viewProfile }: {
+  lookingFor?: string; drafts: Map<string, string>; viewProfile: () => void;
   owner: string; peer: string; initial: Connection | null; onChange: (next: Connection | null) => void; onClose: () => void;
 }) {
   const [conn, setConn] = useState<Connection | null>(initial);
-  const [draft, setDraft] = useState(""), [reply, setReply] = useState(""), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
+  const [draft, setDraft] = useState(() => drafts.get(peer) || ""), [reply, setReply] = useState(() => drafts.get(initial?.id ?? "") || ""), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"disconnect" | "block" | null>(null), [menuOpen, setMenuOpen] = useState(false), [outbox, setOutbox] = useState<Outgoing[]>([]);
   const [messages, setMessages] = useState<DirectMessage[]>([]), [more, setMore] = useState(false), [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(""), [olderBusy, setOlderBusy] = useState(false), [olderError, setOlderError] = useState("");
@@ -42,13 +43,26 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
   const connectedId = conn?.state === "connected" ? conn.id : null;
 
   const connRef = useRef(conn), onChangeRef = useRef(onChange), onCloseRef = useRef(onClose), closed = useRef(false), busyRef = useRef<string | null>(null);
-  onChangeRef.current = onChange; onCloseRef.current = onClose;
-  const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), loadSeq = useRef(0), hasLoaded = useRef(false), olderLoaded = useRef(false);
+  useLayoutEffect(() => { onChangeRef.current = onChange; onCloseRef.current = onClose; });
+  const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), loadSeq = useRef(0), olderLoaded = useRef(false);
   const lastId = useRef(0), stick = useRef(true), hadConfirm = useRef(false), anchor = useRef<{ height: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null), logRef = useRef<HTMLDivElement>(null), textareaRef = useRef<HTMLTextAreaElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null), menuRef = useRef<HTMLDivElement>(null);
 
-  const applyConn = useCallback((next: Connection | null) => { connRef.current = next; setConn(next); onChangeRef.current(next); }, []);
+  const applyConn = useCallback((next: Connection | null) => {
+    const prev = connRef.current;
+    if (next && prev?.id === next.id && prev.updated > next.updated) return;
+    if (prev?.state !== next?.state) {
+      setError(""); setConfirm(null); setMenuOpen(false);
+      if (next?.state === "connected") {
+        setMessages([]); setMore(false); setLoaded(false); setLoadError(""); setOlderError(""); setOutbox([]);
+        setAtBottom(true); setMissed(false);
+      }
+    }
+    connRef.current = next;
+    setConn(next);
+    onChangeRef.current(next);
+  }, []);
   const dismiss = useCallback(async () => {
     if (closed.current) return;
     closed.current = true;
@@ -60,7 +74,12 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     dialog?.close();
     onCloseRef.current();
   }, []);
-  const finish = useCallback(() => { applyConn(null); void dismiss(); }, [applyConn, dismiss]);
+  const finish = useCallback(() => {
+    const cur = connRef.current;
+    if (cur) drafts.delete(cur.id);
+    onChangeRef.current(null);
+    void dismiss();
+  }, [drafts, dismiss]);
   function lock(action: string) { if (busyRef.current) return false; busyRef.current = action; setBusy(action); setError(""); return true; }
   function unlock() { busyRef.current = null; setBusy(null); }
 
@@ -75,21 +94,20 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
   }, [owner, applyConn]);
 
   const loadLatest = useCallback((id: string) => {
-    const token = ++loadSeq.current, started = Date.now();
+    const token = ++loadSeq.current;
     return api<Conversation>(`/api/connections?owner=${encodeURIComponent(owner)}&id=${encodeURIComponent(id)}`, undefined, true).then(result => {
       if (closed.current || token !== loadSeq.current) return;
       const cur = connRef.current;
       if (!cur || cur.state !== "connected" || cur.id !== id) return;
-      hasLoaded.current = true;
       // Keep pages already loaded by "Show earlier" when a poll refreshes the latest page.
       const keep = olderLoaded.current, oldest = result.messages[0]?.id ?? Infinity;
       setMessages(cur => keep ? [...cur.filter(m => m.id < oldest), ...result.messages] : result.messages);
       if (!keep) setMore(result.more); setLoaded(true); setLoadError("");
-      const settled = (p: Outgoing) => p.status === "sent" && (p.settledAt ?? 0) <= started;
+      const settled = (p: Outgoing) => p.status === "sent";
       setOutbox(list => list.some(settled) ? list.filter(p => !settled(p)) : list);
       const c = result.connection, observed = c.unread && readThrough.current === c.updated ? { ...c, unread: false } : c;
       if (!same(cur, observed)) applyConn(observed);
-      markRead(c);
+      if (stick.current) markRead(c);
     }).catch((reason: Error) => {
       const cur = connRef.current;
       if (closed.current || token !== loadSeq.current || cur?.id !== id) return;
@@ -116,23 +134,21 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
   useEffect(() => {
     if (connectedId) return;
     const tick = () => { if (document.visibilityState === "visible" && !busyRef.current) void checkList(); };
-    void checkList();
+    const initial = window.setTimeout(tick, 0);
     const timer = window.setInterval(tick, POLL_MS);
     document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+    return () => { clearTimeout(initial); clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [connectedId, checkList]);
 
   // Connected chats reset once on entry, then poll the open conversation while visible.
   useEffect(() => {
     if (!connectedId) return;
-    setMessages([]); setMore(false); setLoaded(false); setLoadError(""); setOlderError(""); setOutbox([]);
-    setAtBottom(true); setMissed(false); setConfirm(null);
-    hasLoaded.current = false; olderLoaded.current = false; stick.current = true; lastId.current = 0; anchor.current = null;
-    void loadLatest(connectedId);
+    olderLoaded.current = false; stick.current = true; lastId.current = 0; anchor.current = null;
     const tick = () => { if (document.visibilityState === "visible" && !closed.current) void loadLatest(connectedId); };
+    const initial = window.setTimeout(tick, 0);
     const timer = window.setInterval(tick, POLL_MS);
     document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+    return () => { clearTimeout(initial); clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [connectedId, loadLatest]);
 
   useEffect(() => {
@@ -152,7 +168,6 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     else if (grew) setMissed(true);
   }, [messages, outbox, owner]);
 
-  useEffect(() => { setError(""); setConfirm(null); setMenuOpen(false); }, [stage]);
 
   useEffect(() => {
     if (confirm) { hadConfirm.current = true; cancelRef.current?.focus({ preventScroll: true }); }
@@ -173,7 +188,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     if (introReq.current?.text !== text) introReq.current = { id: uuid(), text };
     try {
       const result = await api<{ connection: Connection }>("/api/connections", { owner, action: "request", peer, text, requestId: introReq.current.id }, true);
-      if (!closed.current) { introReq.current = null; setDraft(""); applyConn(result.connection); }
+      if (!closed.current) { introReq.current = null; drafts.delete(peer); setDraft(""); applyConn(result.connection); }
     } catch (reason) { if (!closed.current) setError((reason as Error).message); }
     finally { if (!closed.current) unlock(); }
   }
@@ -198,7 +213,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     try {
       const result = await api<{ connection: Connection }>("/api/connections", { owner, action: "send", id: cur.id, text: item.text, requestId: item.requestId }, true);
       if (closed.current) return;
-      patch({ status: "sent", settledAt: Date.now() });
+      patch({ status: "sent" });
       if (result.connection) applyConn(result.connection);
       void loadLatest(cur.id);
     } catch (reason) { if (!closed.current) patch({ status: "failed", error: (reason as Error).message || "Not sent." }); }
@@ -209,7 +224,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     const text = reply.trim();
     if (!text || text.length > MESSAGE_MAX || connRef.current?.state !== "connected" || closed.current) return;
     const item: Outgoing = { requestId: uuid(), text, status: "sending" };
-    stick.current = true; setOutbox(list => [...list, item]); setReply("");
+    stick.current = true; setOutbox(list => [...list, item]); drafts.delete(connRef.current.id); setReply("");
     if (textareaRef.current) { textareaRef.current.style.height = ""; textareaRef.current.focus({ preventScroll: true }); }
     void deliver(item);
   }
@@ -249,7 +264,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
     <Dialog close={() => { if (confirm) setConfirm(null); else if (!busyRef.current) void dismiss(); }} label={label} className={`connection-dialog connection-mode-${stage}`}>
       <div ref={rootRef} className="connection-shell">
         <header className="connection-head">
-          <h2 dir="auto">@{peer}</h2>
+          <h2 dir="auto"><button type="button" onClick={viewProfile} aria-label={`View @${peer}’s profile`}>@{peer}</button></h2>
           <LockKeyhole size={14} aria-label="Private" />
           {stage === "chat" && !confirm && (
             <div className="connection-options" ref={menuRef} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenuOpen(false); }}>
@@ -267,10 +282,10 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
         <div className="connection-body" key={stage}>
           {stage === "intro" && (
             <form className="connection-intro" onSubmit={sendIntro}>
-              <div className="connection-to"><span>To</span><Avatar name={peer} size={40} /><strong dir="auto">@{peer}</strong></div>
+              <div className="connection-to"><Avatar name={peer} size={40} />{lookingFor ? <div dir="auto"><span>Looking for </span>{lookingFor}</div> : <strong dir="auto">@{peer}</strong>}</div>
               <textarea className="connection-field" rows={4} value={draft} maxLength={INTRO_MAX} readOnly={busy === "intro"}
                 placeholder={`Write a personal intro to @${peer}`} aria-label={`Personal intro to @${peer}`} onFocus={reveal}
-                onChange={e => { setDraft(e.target.value); if (error) setError(""); }}
+                onChange={e => { drafts.set(peer, e.target.value); setDraft(e.target.value); if (error) setError(""); }}
                 onKeyDown={e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }} />
               <div className="connection-foot">
                 <span className="connection-count" aria-live="polite">{introLeft <= 80 ? `${introLeft} left` : ""}</span>
@@ -309,12 +324,18 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
               ) : <>
                 <div ref={logRef} className="connection-log" role="log" aria-label={`Chat with @${peer}`} tabIndex={0} onScroll={e => {
                   const log = e.currentTarget, bottom = log.scrollHeight - log.clientHeight - log.scrollTop < 48;
-                  stick.current = bottom; setAtBottom(bottom); if (bottom) setMissed(false);
+                  stick.current = bottom; setAtBottom(bottom); if (bottom) { setMissed(false); markRead(conn); }
                 }}>
                   {more && <div className="connection-older">{olderError
                     ? <><span role="alert">{olderError}</span><button type="button" onClick={() => void loadOlder()}>Try again</button></>
                     : <button type="button" disabled={olderBusy} onClick={() => void loadOlder()}>{olderBusy ? "Loading…" : "Show earlier"}</button>}</div>}
-                  {!messages.length && !outbox.length && <p className="connection-empty">No messages yet</p>}
+                  {!more && <div className={`connection-message ${conn.startedBy === owner ? "is-own" : "is-peer"}`}>
+                    {conn.startedBy !== owner && <Avatar name={peer} size={28} />}
+                    <div className="connection-message-body">
+                      <p className="connection-bubble" dir="auto">{conn.intro}</p>
+                      <span className="connection-intro-label">Introduction</span>
+                    </div>
+                  </div>}
                   {messages.map(message => {
                     const own = message.by === owner;
                     return (
@@ -348,7 +369,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose }: {
               {loaded && (
                 <form className="connection-compose" hidden={!!confirm} onSubmit={submitReply}>
                   <textarea ref={textareaRef} rows={1} value={reply} maxLength={MESSAGE_MAX} enterKeyHint="send" placeholder={`Message @${peer}`} aria-label={`Message @${peer}`}
-                    onChange={e => { setReply(e.target.value); growField(e.currentTarget); }} onKeyDown={onReplyKey} onFocus={reveal} />
+                    onChange={e => { drafts.set(conn.id, e.target.value); setReply(e.target.value); growField(e.currentTarget); }} onKeyDown={onReplyKey} onFocus={reveal} />
                   {replyLeft <= 120 && <span className="connection-count">{replyLeft}</span>}
                   <button type="submit" className="connection-send" aria-label="Send message" disabled={!reply.trim()}><ArrowUp size={20} aria-hidden="true" /></button>
                 </form>
