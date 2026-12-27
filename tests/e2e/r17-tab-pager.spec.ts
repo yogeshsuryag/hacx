@@ -37,13 +37,17 @@ const visiblePanels = (page: Page) => pager(page).evaluate(el => [...el.querySel
 /** Visible panels on each animation frame for `ms` after `act` (tap slides). */
 async function framesDuring(page: Page, act: () => Promise<unknown>, ms = 400, home = false) {
   const recording = page.evaluate(([ms, home]) => new Promise<[string, number][][]>(resolve => {
-    const out: [string, number][][] = []; const t0 = performance.now();
+    const out: [string, number][][] = [];
+    // Exclude Playwright actionability checks and scrolling from the measurement.
+    // Keep every painted frame from the click, even on a busy test host.
+    let t0 = 0;
+    document.addEventListener('click', () => { t0 = performance.now(); }, { capture: true, once: true });
     const tick = () => {
       const el = document.querySelector(`.screen-motion[data-active="true"] ${home ? '.home-feed-pages' : '.tab-pager'}`);
       if (el) out.push([...el.querySelectorAll<HTMLElement>(home ? ':scope > .home-feed-pane' : ':scope > .tab-pager-panel')]
         .filter(p => { const cs = getComputedStyle(p); return cs.display !== 'none' && cs.visibility !== 'hidden'; })
         .map(p => [(p.dataset.tab ?? p.dataset.feed)!, Math.round(p.getBoundingClientRect().x)]));
-      if (performance.now() - t0 < (ms as number)) requestAnimationFrame(tick); else resolve(out);
+      if (!t0 || performance.now() - t0 < (ms as number)) requestAnimationFrame(tick); else resolve(out);
     };
     requestAnimationFrame(tick);
   }), [ms, home] as const);
