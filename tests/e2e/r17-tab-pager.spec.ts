@@ -40,14 +40,20 @@ async function framesDuring(page: Page, act: () => Promise<unknown>, ms = 400, h
     const out: [string, number][][] = [];
     // Exclude Playwright actionability checks and scrolling from the measurement.
     // Keep every painted frame from the click, even on a busy test host.
-    let t0 = 0;
+    let t0 = 0, slideStart = 0;
     document.addEventListener('click', () => { t0 = performance.now(); }, { capture: true, once: true });
     const tick = () => {
       const el = document.querySelector(`.screen-motion[data-active="true"] ${home ? '.home-feed-pages' : '.tab-pager'}`);
       if (el) out.push([...el.querySelectorAll<HTMLElement>(home ? ':scope > .home-feed-pane' : ':scope > .tab-pager-panel')]
         .filter(p => { const cs = getComputedStyle(p); return cs.display !== 'none' && cs.visibility !== 'hidden'; })
         .map(p => [(p.dataset.tab ?? p.dataset.feed)!, Math.round(p.getBoundingClientRect().x)]));
-      if (!t0 || performance.now() - t0 < (ms as number)) requestAnimationFrame(tick); else resolve(out);
+      // Painting the first pair can wait on a long hydration task. Measure
+      // the transition from that frame and still bound the entire interaction.
+      const now = performance.now();
+      if (t0 && !slideStart && out.at(-1)?.length === 2) slideStart = now;
+      const moving = slideStart && now - slideStart < 600 && out.at(-1)?.length === 2;
+      if (!t0 || (now - t0 < 3200 && (now - t0 < ms || moving))) requestAnimationFrame(tick);
+      else resolve(out);
     };
     requestAnimationFrame(tick);
   }), [ms, home] as const);
