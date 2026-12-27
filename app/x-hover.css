@@ -43,18 +43,18 @@
     color: #1d9bf0;
   }
 
-  /* Upvote — orange circle; the roll/count follows the same accent. */
+  /* Upvote — heart; the roll/count follows the same accent. */
   .story:not(.story-detail) .story-actions > button[data-kbd="vote"]:hover > .pop-icon,
   .x-detail .story-detail .story-actions > button[data-kbd="vote"]:hover > .pop-icon,
   .x-detail .comment-actions button[data-kbd="vote"]:hover > .pop-icon {
-    background-color: color-mix(in srgb, var(--orange) 10%, transparent);
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 10%, transparent);
+    background-color: color-mix(in srgb, var(--heart) 10%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--heart) 10%, transparent);
     border-radius: 50%;
-    color: var(--orange);
+    color: var(--heart);
   }
   .story:not(.story-detail) .story-actions > button[data-kbd="vote"]:hover .count-roll,
   .x-detail .story-detail .story-actions > button[data-kbd="vote"]:hover .count-roll {
-    color: var(--orange);
+    color: var(--heart);
   }
 
   /* Bookmark — orange; Share — blue. Both are icon-only in the end group. */

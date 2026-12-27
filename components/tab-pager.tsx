@@ -69,6 +69,8 @@ export function TabPager<K extends string>({
   const previous = useRef(current);
   const scrollByTab = useRef(new Map<K, number>());
   const animations = useRef<Animation[]>([]);
+  const animationGeneration = useRef(0);
+  const interruptGesture = useRef<(() => void) | null>(null);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   const onSelectRef = useRef(onSelect);
@@ -106,6 +108,7 @@ export function TabPager<K extends string>({
   };
 
   const cancelAnimations = () => {
+    animationGeneration.current++;
     animations.current.forEach((animation) => animation.cancel());
     animations.current = [];
   };
@@ -125,6 +128,7 @@ export function TabPager<K extends string>({
   useLayoutEffect(() => {
     const pager = pagerRef.current;
     if (!pager || previous.current === current) return;
+    interruptGesture.current?.();
     const oldTab = previous.current;
     previous.current = current;
     const wasSwipe = committed.current === current;
@@ -165,8 +169,10 @@ export function TabPager<K extends string>({
       ));
     }
     let remaining = animations.current.length;
+    const generation = animationGeneration.current;
     for (const animation of animations.current) {
       animation.addEventListener("finish", () => {
+        if (generation !== animationGeneration.current) return;
         if (--remaining) return;
         // Hide the old panel in the same frame its slide ends; it would
         // otherwise sit at rest under the new panel until React re-renders.
@@ -202,6 +208,13 @@ export function TabPager<K extends string>({
     };
     let drag: Drag | null = null;
     let settle: (() => void) | null = null;
+    let cancelSettle: (() => void) | null = null;
+    const interrupt = () => {
+      drag = null;
+      cancelSettle?.();
+      clearVisuals();
+    };
+    interruptGesture.current = interrupt;
     let suppressClick = false;
     const panel = (pane: Pane) => pager.querySelector<HTMLElement>(`:scope > .tab-pager-panel[data-pane="${pane}"]`);
     const indicator = () => stripRef.current?.querySelector<HTMLElement>(".tab-indicator") ?? null;
@@ -340,6 +353,7 @@ export function TabPager<K extends string>({
         if (done) return;
         done = true;
         settle = null;
+        cancelSettle = null;
         if (commit) {
           // Keep the end positions until the new tab is committed; the layout
           // effect then clears them and restores the tab's scroll before paint.
@@ -358,11 +372,17 @@ export function TabPager<K extends string>({
         }
       };
       settle = end;
+      cancelSettle = () => {
+        done = true;
+        settle = null;
+        cancelSettle = null;
+        moving.forEach((animation) => animation.cancel());
+      };
       if (!moving.length) end();
       else moving[moving.length - 1].addEventListener("finish", end);
     };
     const click = (event: MouseEvent) => {
-      if (!suppressClick) return;
+      if (!suppressClick || event.detail === 0) return;
       suppressClick = false;
       event.preventDefault();
       event.stopPropagation();
@@ -372,8 +392,9 @@ export function TabPager<K extends string>({
     return () => {
       unbind();
       surface.removeEventListener("click", click, true);
-      finishSettle();
-      drag = null;
+      interrupt();
+      if (interruptGesture.current === interrupt) interruptGesture.current = null;
+      cancelAnimations();
     };
   }, [stripRef]);
 

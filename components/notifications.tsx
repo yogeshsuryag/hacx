@@ -2,7 +2,7 @@
 import { NoteInbox } from "@/components/compare-notes";
 import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
+import { Settings, MessageCircle, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
 import { read, viewURL } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
@@ -11,6 +11,7 @@ import { loadNotificationContexts } from "@/lib/notification-context";
 import { useApp } from "@/components/app-context";
 import { Avatar, Loading, Failure } from "@/components/common";
 import { Timestamp } from "@/components/time";
+import { VoteButton } from "@/components/vote-button";
 
 export function Notifications({ active = true }: { active?: boolean }) {
   const { user, nav, login, vote, votes, notice } = useApp();
@@ -124,7 +125,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
                   </button>
                   <div className="notification-actions" aria-label="Reply actions">
                     <button aria-label="Reply" onClick={() => nav({ screen: "post", id: item.parent || item.id })}><MessageCircle size={18} /></button>
-                    <button aria-label={votes[item.id]?.liked ? "Upvoted" : "Upvote"} aria-pressed={!!votes[item.id]?.liked} onClick={() => void vote(item, !!votes[item.id]?.liked)}><ArrowBigUp size={18} fill={votes[item.id]?.liked ? "currentColor" : "none"} /></button>
+                    <VoteButton liked={!!votes[item.id]?.liked} onVote={() => vote(item, !!votes[item.id]?.liked)} />
                     <button aria-label="Share reply" onClick={() => void share(item)}><Share2 size={18} /></button>
                   </div>
                 </div>
