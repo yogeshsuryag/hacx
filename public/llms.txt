@@ -2,7 +2,7 @@
 
 > hacx is a better tech Twitter: Hacker News stories and discussions in a fast X-style feed.
 
-hacx is a free web app at https://hacx.tech. It is made for people who read Hacker News and for people on tech Twitter who want a quieter, familiar feed of high-signal tech stories. It is not a social network: you do not post updates or follow accounts on hacx.
+hacx is a free web app at https://hacx.tech for Hacker News readers and tech Twitter users who want a quieter, X-style feed of tech stories. It is not a public microblogging network or ad feed. Optional private connections happen through Find and story-based Compare notes, both separate from Hacker News.
 
 ## Also not
 
@@ -18,14 +18,25 @@ The official Hacker News site remains https://news.ycombinator.com/
 - Bookmarks, saved on your device and synced when you sign in
 - Notifications
 - Read the article inside the app, with the discussion one swipe away
-- Sign in with your Hacker News account to vote and reply
+- Sign in with your Hacker News account to upvote (heart icon) and reply
+- Find: opt-in Founder, Investor and Builder profiles for direct private introductions
+- Compare notes: optional private story-based exchanges between two signed-in readers
 - Install from the browser as a progressive web app (PWA); no app store
 - Dark theme, no ads
+
+## Find and Compare notes
+
+- [Find](https://hacx.tech/feed?view=find): Anyone can browse opt-in public profiles. Signed-in Hacker News users can publish, edit or remove a listing with a self-reported role (Founder, Investor or Builder), topics, stages, optional company or website, and what they are looking for.
+- Filter by topic, role, stage or shared fit, and save profiles. Private introductions are up to 360 characters; recipients must accept before messages open. Withdraw, decline, disconnect or block at any time.
+- Compare notes is separate and story-based: two signed-in readers write about the same Hacker News story and see notes and usernames only after matching (up to 40 alternating replies). Neither Find nor Compare notes posts to Hacker News.
+- Upvotes use heart icons and represent real Hacker News upvotes.
 
 ## Pages
 
 - [Home](https://hacx.tech/)
 - [About](https://hacx.tech/about)
+- [Connect](https://hacx.tech/connect)
+- [Find](https://hacx.tech/feed?view=find)
 - [FAQ](https://hacx.tech/faq)
 - [Install](https://hacx.tech/install)
 - [Privacy](https://hacx.tech/privacy)

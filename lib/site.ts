@@ -26,7 +26,9 @@ export const FEATURES = [
   "Bookmarks, saved on your device and synced when you sign in",
   "Notifications",
   "Read the article inside the app, with the discussion one swipe away",
-  "Sign in with your Hacker News account to vote and reply",
+  "Sign in with your Hacker News account to upvote (heart icon) and reply",
+  "Find: opt-in Founder, Investor and Builder profiles for direct private introductions",
+  "Compare notes: optional private story-based exchanges between two signed-in readers",
   "Install from the browser as a progressive web app (PWA); no app store",
   "Dark theme, no ads",
 ] as const;
@@ -45,7 +47,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Is hacx a Twitter or X alternative?",
-    a: "For reading tech news, yes. As a social network, no. hacx is built for reading, not for building an audience: you read Hacker News stories and discussion in an X-style feed, and you do not post your own updates or follow accounts the way you do on X. If you are on tech Twitter and tired of the noise, hacx is a quieter feed of tech stories to read alongside it or instead of scrolling it.",
+    a: "For reading tech news, yes; as a public posting network, no. hacx puts Hacker News stories and discussions in an X-style feed with no ads or audience to build. For direct one-to-one introductions with other tech readers, use Find at hacx.tech/feed?view=find.",
   },
   {
     q: "Is it safe to sign in to hacx with my Hacker News account?",
@@ -69,7 +71,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How is hacx different from X?",
-    a: "X is a social network where you post and follow people. hacx is a reading app: the stories and discussion come from Hacker News, where the community votes on what rises, and hacx shows them in a feed that feels like X. There is no ad feed and no need to build an audience.",
+    a: "X is a social network for public posts, followers and ads. hacx shows community-voted Hacker News stories and discussions in a similar layout, with no ad feed. Optional private connections happen through Find or story-based Compare notes.",
   },
   {
     q: "How is hacx different from Bluesky, Mastodon and Threads?",
@@ -81,7 +83,19 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I vote and reply on Hacker News from hacx?",
-    a: "Yes. Sign in with your existing Hacker News account, then you can vote and reply to stories and comments from hacx.",
+    a: "Yes. Sign in with your existing Hacker News account to upvote stories and comments (shown as a heart icon) and reply on Hacker News. Hearts represent real Hacker News upvotes, not a separate hacx counter.",
+  },
+  {
+    q: "What is Find on hacx?",
+    a: "Find is hacx's opt-in directory for direct private introductions, with no story required. Anyone can browse public listings. Signed-in Hacker News users can publish, edit or remove their own profile with a self-reported role (Founder, Investor or Builder), topics, stages, optional company or website, and what they are looking for. Filter by topic, role, stage or shared fit, and save profiles. Find lives on hacx only and never posts to Hacker News. Guide: hacx.tech/connect.",
+  },
+  {
+    q: "How do private introductions work in Find?",
+    a: "Sign in to send a private introduction of up to 360 characters to a listed person. The recipient must accept before messages open. You can withdraw a pending introduction, decline a request, disconnect or block at any time. Members choose their own roles. These are not verified by hacx.",
+  },
+  {
+    q: "How is Find different from Compare notes?",
+    a: "Find lets you reach out to someone directly from their public profile. Compare notes pairs two readers of the same story after both write a note. They can exchange up to 40 alternating replies. Both live only on hacx and never post to Hacker News.",
   },
   {
     q: "Is hacx the Doom game Hacx or HacxGPT?",
