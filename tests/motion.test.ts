@@ -9,11 +9,11 @@ test("screen navigation pushes new screens and pops to retained screens", () => 
   assert.equal(screenDirection("post:2", "post:1", ["home", "post:1", "post:2"]), "pop");
   assert.equal(screenDirection("home", "explore", ["home"]), "nav-next");
   assert.equal(screenDirection("explore", "home", ["home", "explore"]), "nav-prev");
-  assert.equal(screenDirection("home", "profile:alice", ["home"]), "nav-next");
-  assert.equal(screenDirection("profile:alice", "home", ["home", "profile:alice"]), "nav-prev");
+  assert.equal(screenDirection("home", "profile:alice", ["home"]), "push");
+  assert.equal(screenDirection("profile:alice", "home", ["home", "profile:alice"]), "pop");
   assert.equal(screenDirection("explore", "find", ["home", "explore"]), "nav-next");
   assert.equal(screenDirection("find", "explore", ["explore", "find"]), "nav-prev");
-  assert.equal(screenDirection("find", "notifications", ["find"]), "nav-next");
+  assert.equal(screenDirection("find", "notifications", ["find"]), "nav-prev");
   assert.equal(screenDirection("explore", "bookmarks", ["home", "explore"]), "nav-next");
   assert.equal(screenDirection("notifications", "explore", ["explore", "notifications"]), "nav-prev");
   assert.equal(screenDirection("profile:alice", "post:1", ["profile:alice"]), "push");
@@ -22,12 +22,12 @@ test("screen navigation pushes new screens and pops to retained screens", () => 
   assert.equal(screenDirection("home", "home", ["home"]), "neutral");
 });
 
-test("nav island order is Home, Search, Find, Notifications, Bookmarks, Profile", () => {
-  assert.deepEqual(NAV_ISLAND, ["home", "explore", "find", "notifications", "bookmarks", "profile"]);
+test("nav island order is Home, Search, Notifications, Bookmarks, Find", () => {
+  assert.deepEqual(NAV_ISLAND, ["home", "explore", "notifications", "bookmarks", "find"]);
   assert.equal(navIslandIndex("explore"), 1);
-  assert.equal(navIslandIndex("find"), 2);
-  assert.equal(navIslandIndex("notifications"), 3);
-  assert.equal(navIslandIndex("profile:alice"), 5);
+  assert.equal(navIslandIndex("find"), 4);
+  assert.equal(navIslandIndex("notifications"), 2);
+  assert.equal(navIslandIndex("profile:alice"), -1);
 });
 
 test("screen durations are 260ms push (r22), 200ms back, 50ms same-screen, 280ms nav island slide", () => {

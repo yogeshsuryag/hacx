@@ -19,10 +19,11 @@ const activeScreen = (page: Page) => page.locator('.screen-motion[data-active="t
 test.describe('mobile', () => {
   test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
-  test('signed out, the Profile tab shows a sign-in prompt and never another user', async ({ page }) => {
+  test('signed out, the account drawer shows a sign-in prompt and never another user', async ({ page }) => {
     const names = userRequests(page);
     await openApp(page);
-    await page.locator('.mobile-nav button[aria-label="Profile"]').click();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.locator(".side-drawer").getByRole("button", { name: /profile/i }).click();
     const panel = activeScreen(page).locator('.signed-out-profile');
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('heading', { name: /not signed in/i })).toBeVisible();
@@ -32,16 +33,19 @@ test.describe('mobile', () => {
     await expect(page.getByRole('dialog', { name: 'Sign in to Hacx' })).toBeVisible();
   });
 
-  test('signed in, the Profile tab opens your own profile, even from someone else’s', async ({ page }) => {
+  test('signed in, the account drawer opens your own profile, even from someone else’s', async ({ page }) => {
     await signIn(page);
     const names = userRequests(page);
     await openApp(page);
-    await page.locator('.mobile-nav button[aria-label="Profile"]').click();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.locator(".side-drawer").getByRole("button", { name: /profile/i }).click();
     await expect(page).toHaveURL(/user=fixture/);
     await expect(activeScreen(page).locator('.profile-tabs')).toBeVisible({ timeout: 15000 });
     await openApp(page, '/feed?user=other-user');
     await expect(page).toHaveURL(/user=other-user/);
-    await page.locator('.mobile-nav button[aria-label="Profile"]').click();
+    await page.locator('.mobile-nav').getByRole("button", { name: "Home" }).click();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.locator(".side-drawer").getByRole("button", { name: /profile/i }).click();
     await expect(page).toHaveURL(/user=fixture/);
     expect(names).not.toContain('dang');
   });

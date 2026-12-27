@@ -39,7 +39,7 @@
        44px is the comfortable minimum touch target (six slots fit at 320px).
        vw keeps the maths independent of the element a percentage resolves
        against, so no layout reads. */
-    --nav-slot: max(44px, calc((100vw - 40px) / var(--nav-count, 6)));
+    --nav-slot: max(44px, calc((100vw - 40px) / var(--nav-count, 5)));
     --nav-i: 0;
     --nav-me: 0;
     --nav-center: calc(4px + (var(--nav-i) + .5) * var(--nav-slot));

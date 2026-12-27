@@ -5,7 +5,7 @@ import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
 import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
-import { navIslandIndex } from "@/lib/motion";
+import { NAV_ISLAND, navIslandIndex } from "@/lib/motion";
 import { FEED_PATH, START_SEEN_KEY, exploreSearchState, findState, homeFeed, profileDestination, rememberHomeFeed, rememberStartSeen, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
@@ -18,7 +18,7 @@ import {
   Bell,
   Bookmark,
   UserRound,
-  UsersRound,
+  MessagesSquare,
   MoreHorizontal,
   Plus,
   X,
@@ -1631,13 +1631,14 @@ export default function Hacx({
   const links = [
     { id: "home", label: "Home", icon: Home },
     { id: "explore", label: "Explore", icon: Search },
-    { id: "find", label: "Find", icon: UsersRound },
+    { id: "find", label: "Find", icon: MessagesSquare },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "profile", label: "Profile", icon: UserRound },
   ];
   const unread = inbox.unread;
-  const activeIndex = Math.max(0, links.findIndex(({ id }) => id === view.screen));
+  const mobileLinks = NAV_ISLAND.map(tab => links.find(link => link.id === tab)!);
+  const activeIndex = Math.max(0, navIslandIndex(view.screen));
   // One navigation path for a tap and for a committed drag. A collapsed pill is
   // still a single icon: the first tap only expands it.
   const selectTab = useCallback((id: string) => {
@@ -1645,12 +1646,12 @@ export default function Hacx({
       expandChrome();
       return;
     }
-    const destination = id === "profile" ? profileDestination(user) : { screen: id };
+    const destination = { screen: id };
     // The island floats over an open Post sheet (Browser or Article). A tab tap
     // there must leave the sheet and still slide like a normal tab switch.
-    const tabIndex = links.findIndex(link => link.id === id);
+    const tabIndex = navIslandIndex(id);
     if (webSheetRef.current) {
-      if (view.screen === id && id !== "profile") { closeWeb(); return; }
+      if (view.screen === id) { closeWeb(); return; }
       webSheetClosing.current = false;
       setWebSheet(null);
       if (navIslandIndex(view.screen) === -1) forceNextScreenDirection(tabIndex >= activeIndex ? "nav-next" : "nav-prev");
@@ -1662,17 +1663,13 @@ export default function Hacx({
       nav(destination);
       return;
     }
-    // Tapping Profile while viewing someone else must go to your own profile,
-    // not merely scroll the other person's profile to the top.
-    const onOwnProfile = id === "profile" && view.screen === "profile" &&
-      (user ? view.name === user.id : !view.name);
-    if (view.screen === id && (id !== "profile" || onOwnProfile)) {
+    if (view.screen === id) {
       const atTop = window.scrollY <= 2;
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (atTop && (id === "home" || id === "notifications")) dispatchEvent(new CustomEvent("hacx-refresh-feed", { detail: { feed } }));
     } else nav(destination);
-  }, [activeIndex, closeWeb, expandChrome, feed, nav, user, view.name, view.screen]);
-  const navDrag = useNavDrag({ ids: links.map(({ id }) => id), activeIndex, onSelect: selectTab });
+  }, [activeIndex, closeWeb, expandChrome, feed, nav, view.screen]);
+  const navDrag = useNavDrag({ ids: mobileLinks.map(({ id }) => id), activeIndex, onSelect: selectTab });
   const previousNavIndex = useRef(activeIndex);
   const navDir = activeIndex >= previousNavIndex.current ? "next" : "prev";
   const navMoved = useRef(false);
@@ -1697,7 +1694,7 @@ export default function Hacx({
             {links.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                aria-label={id === "find" && unread ? "Find, unread" : label}
+                aria-label={label} aria-description={id === "find" && unread ? "Unread introductions" : undefined}
                 aria-current={view.screen === id ? "page" : undefined}
                 className={`nav-item ${view.screen === id ? "active" : ""}`}
                 onClick={() => nav(id === "profile" ? profileDestination(user) : { screen: id })}
@@ -1843,14 +1840,14 @@ export default function Hacx({
         className="mobile-nav"
         aria-label="Mobile navigation"
         data-nav-dir={navMoved.current ? navDir : undefined}
-        style={{ "--nav-i": activeIndex, "--nav-count": links.length } as CSSProperties}
+        style={{ "--nav-i": activeIndex, "--nav-count": mobileLinks.length } as CSSProperties}
       >
         <span className="nav-indicator" aria-hidden="true">
           <span className="nav-indicator-fill" key={activeIndex} />
         </span>
-        {links.map(({ id, label, icon: Icon }, index) => {
+        {mobileLinks.map(({ id, label, icon: Icon }, index) => {
           const current = view.screen === id;
-          // Post/settings/about/reader park the pill on Home (activeIndex 0).
+          // Profile/post/settings/about/reader park the pill on Home (activeIndex 0).
           // Use is-parked for the filled Home look so .active — and nav-icon-pop —
           // only attach on a real tab.
           const parked = index === activeIndex && !current;
@@ -1858,7 +1855,8 @@ export default function Hacx({
             <button
               key={id}
               style={{ "--nav-me": index } as CSSProperties}
-              aria-label={id === "explore" ? "Search" : id === "find" && unread ? "Find, unread" : label}
+              aria-label={id === "explore" ? "Search" : label}
+              aria-description={id === "find" && unread ? "Unread introductions" : undefined}
               aria-current={current ? "page" : undefined}
               className={current ? "active" : parked ? "is-parked" : ""}
               onClick={() => selectTab(id)}

@@ -144,7 +144,7 @@ test("swipe velocity uses only the last 80ms of movement samples", () => {
 });
 
 test("Find is a bottom-nav root in island order", () => {
-  assert.deepEqual(ROOT_SCREENS, ["home", "explore", "find", "notifications", "bookmarks"]);
+  assert.deepEqual(ROOT_SCREENS, ["home", "explore", "notifications", "bookmarks", "find"]);
   assert.equal(isRootScreen("find"), true);
   assert.equal(isRootScreen("post"), false);
 });

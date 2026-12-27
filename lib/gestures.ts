@@ -1,3 +1,5 @@
+import { NAV_ISLAND } from "./motion.ts";
+
 export type Point = { x: number; y: number; time: number };
 export type Swipe = { start: Point; current: Point };
 export type PullRefresh = { startX: number; startY: number; distance: number };
@@ -110,5 +112,5 @@ export function updateScrollChrome(hidden: boolean, previousY: number, y: number
 }
 
 /** Bottom-nav roots: no back swipe; every other screen is pushed (X). */
-export const ROOT_SCREENS: readonly string[] = ["home", "explore", "find", "notifications", "bookmarks"];
+export const ROOT_SCREENS: readonly string[] = NAV_ISLAND;
 export const isRootScreen = (screen: string | undefined) => !!screen && ROOT_SCREENS.includes(screen);

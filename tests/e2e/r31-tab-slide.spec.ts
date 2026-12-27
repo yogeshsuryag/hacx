@@ -113,7 +113,7 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
   expect(pill.y + pill.height).toBeLessThanOrEqual(nav.y + 2);
   expect(pill.y + pill.height).toBeGreaterThan(nav.y - 40);
   expect(nav.y + nav.height).toBeLessThanOrEqual(vh);
-  for (const label of ['Home', 'Search', 'Find', 'Notifications', 'Bookmarks', 'Profile']) {
+  for (const label of ['Home', 'Search', 'Notifications', 'Bookmarks', 'Find']) {
     await expect(page.locator('.mobile-nav').getByRole('button', { name: label, exact: true })).toHaveCSS('opacity', '1');
   }
 });
