@@ -53,7 +53,9 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
 
   useEffect(() => {
     if (!open || !active) return;
-    menuRef.current?.querySelector<HTMLElement>('[aria-current="location"]')?.scrollIntoView({ block: "nearest" });
+    const selected = menuRef.current?.querySelector<HTMLElement>('[aria-current="location"]');
+    selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
 
   useEffect(() => {
@@ -99,11 +101,11 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
         readAnchor = { block: elBlock, fraction: 0, gap: rect.top - top };
       }
     };
-    function measure(scrolling: boolean, resized: boolean) {
+    function measure(scrolling: boolean) {
       if (!el || !bar || !body || !el.getClientRects().length || sheet?.dataset.peek === "open") return;
       const top = header.current?.offsetHeight || 52;
       const width = el.clientWidth;
-      const widthChanged = resized && lastWidth > 0 && Math.abs(width - lastWidth) >= 2;
+      const widthChanged = width > 0 && lastWidth > 0 && Math.abs(width - lastWidth) >= 2;
       if (widthChanged) {
         lastWidth = width;
         if (readAnchor && readAnchor.block.isConnected && window.scrollY > 0) {
@@ -136,7 +138,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
         previous = current;
         setSection(current);
       }
-      if (!widthChanged && (scrolling || window.scrollY <= 0)) {
+      if (!widthChanged && (scrolling || !readAnchor || window.scrollY <= 0)) {
         captureAnchor(reading ? blockEl : undefined, top);
       }
       if (widthChanged || !scrolling || !reading || total <= 0) return;
@@ -149,26 +151,23 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
       timer = window.setTimeout(flush, 400);
     }
     let scrolled = false;
-    let resized = false;
     const schedule = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const didScroll = scrolled;
-        const didResize = resized;
         scrolled = false;
-        resized = false;
-        measure(didScroll, didResize);
+        measure(didScroll);
       });
     };
     const onScroll = () => { scrolled = true; schedule(); };
-    const onResize = () => { resized = true; schedule(); };
+    const onResize = schedule;
     const init = requestAnimationFrame(() => {
       setSections(headings);
       offered = !!start && window.scrollY < 8;
       setSaved(offered ? start : undefined);
       onCloseAllRef.current();
-      measure(false, false);
+      measure(false);
     });
     const observer = new ResizeObserver(onResize);
     observer.observe(el);

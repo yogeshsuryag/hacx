@@ -149,6 +149,7 @@ test("resizing the viewport keeps the current paragraph in view and opening the 
   await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await expect.poll(async () => (await heading.boundingBox())!.y).toBeLessThan(120);
 
+  await expect(article.getByRole("button", { name: /Article contents/ })).toHaveAccessibleName(/Images and tall media/);
   await page.setViewportSize({ width: 320, height: 720 });
   await expect.poll(async () => {
     const box = await heading.boundingBox();
