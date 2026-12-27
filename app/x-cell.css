@@ -175,10 +175,6 @@
   width: 18px;
   height: 18px;
 }
-.story:not(.story-detail) .story-actions > button.liked,
-.story:not(.story-detail) .story-actions-end > button.liked {
-  color: var(--orange) !important;
-}
 .story:not(.story-detail) .story-actions > button.bookmarked,
 .story:not(.story-detail) .story-actions-end > button.bookmarked {
   color: var(--orange);
