@@ -133,6 +133,22 @@ test.describe('mobile 412px touch', () => {
     await expect.poll(() => visiblePanels(page)).toEqual([['For you', 0]]);
   });
 
+  test('a tab selection interrupts a settling swipe', async ({ page }) => {
+    await page.goto('/feed?view=explore');
+    const topics = page.getByRole('tablist', { name: 'Explore topics' });
+    await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
+    await expect(pager(page).locator('[data-pane="next"]')).toHaveCount(1);
+    const cdp = await page.context().newCDPSession(page);
+    await touchDrag(page, cdp, 360, 80, 600);
+    // Keyboard activation produces a detail-zero click. It must work even
+    // while the drag's pointer-click suppression and settle are pending.
+    await topics.getByRole('tab', { name: 'Ask' }).evaluate((tab: HTMLElement) => tab.click());
+    await expect(topics.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(700);
+    await expect(topics.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => visiblePanels(page)).toEqual([['Ask', 0]]);
+  });
+
   test('a vertical drag on Explore scrolls and never pages', async ({ page }) => {
     await page.goto('/feed?view=explore');
     await expect(page.locator('.explore-results .explore-trend-row').first()).toBeVisible({ timeout: 15000 });
