@@ -1,0 +1,109 @@
+import type { FindProfile } from "../lib/find.ts";
+
+type Row = {
+  username: string;
+  role: FindProfile["role"];
+  company: string;
+  headline: string;
+  looking_for: string;
+  topics: string;
+  stages: string;
+  location: string;
+  url: string;
+  updated: number;
+};
+
+const PAGE_SIZE = 24;
+const profile = (row: Row): FindProfile => ({
+  username: row.username,
+  role: row.role,
+  company: row.company,
+  headline: row.headline,
+  lookingFor: row.looking_for,
+  topics: JSON.parse(row.topics),
+  stages: JSON.parse(row.stages),
+  location: row.location,
+  url: row.url,
+  updated: row.updated,
+});
+
+export async function findOne(db: D1Database, username: string) {
+  const row = await db.prepare("SELECT * FROM find_profiles WHERE username = ?").bind(username).first<Row>();
+  return row ? profile(row) : null;
+}
+
+export async function putFind(db: D1Database, p: FindProfile) {
+  await db
+    .prepare(
+      `INSERT INTO find_profiles (username, role, company, headline, looking_for, topics, stages, location, url, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET role=excluded.role, company=excluded.company,
+      headline=excluded.headline, looking_for=excluded.looking_for, topics=excluded.topics, stages=excluded.stages,
+      location=excluded.location, url=excluded.url, updated=excluded.updated`,
+    )
+    .bind(
+      p.username,
+      p.role,
+      p.company,
+      p.headline,
+      p.lookingFor,
+      JSON.stringify(p.topics),
+      JSON.stringify(p.stages),
+      p.location,
+      p.url,
+      p.updated,
+    )
+    .run();
+}
+
+export async function deleteFind(db: D1Database, username: string) {
+  await db.prepare("DELETE FROM find_profiles WHERE username = ?").bind(username).run();
+}
+
+export type FindFilters = { role: string; topic: string; stage: string; q: string; page: number };
+
+export async function listFind(db: D1Database, filters: FindFilters) {
+  const where: string[] = [];
+  const values: (string | number)[] = [];
+  if (filters.role) {
+    where.push("role = ?");
+    values.push(filters.role);
+  }
+  if (filters.topic) {
+    where.push("EXISTS (SELECT 1 FROM json_each(topics) AS topic WHERE topic.value = ?)");
+    values.push(filters.topic);
+  }
+  if (filters.stage) {
+    where.push("EXISTS (SELECT 1 FROM json_each(stages) AS stage WHERE stage.value = ?)");
+    values.push(filters.stage);
+  }
+  const query = filters.q.trim();
+  const term = query.startsWith("@") ? query.slice(1).trim() : query;
+  if (query && !term) return { profiles: [], more: false };
+  if (term) {
+    where.push(`(instr(lower(username || ' ' || company || ' ' || headline || ' ' || looking_for || ' ' || location || ' ' || url), lower(?)) > 0
+      OR EXISTS (SELECT 1 FROM json_each(topics) AS topic WHERE instr(lower(topic.value), lower(?)) > 0)
+      OR EXISTS (SELECT 1 FROM json_each(stages) AS stage WHERE instr(lower(stage.value), lower(?)) > 0))`);
+    values.push(term, term, term);
+  }
+  const page = Number.isSafeInteger(filters.page) && filters.page > 0 ? filters.page : 0;
+  const result = await db
+    .prepare(
+      `SELECT * FROM find_profiles ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+      ORDER BY updated DESC, username ASC LIMIT ${PAGE_SIZE + 1} OFFSET ?`,
+    )
+    .bind(...values, page * PAGE_SIZE)
+    .all<Row>();
+  return { profiles: result.results.slice(0, PAGE_SIZE).map(profile), more: result.results.length > PAGE_SIZE };
+}
+
+export async function findMany(db: D1Database, usernames: string[]) {
+  if (!usernames.length) return [];
+  const result = await db
+    .prepare(
+      `SELECT * FROM find_profiles WHERE username IN (${usernames.map(() => "?").join(",")})
+      ORDER BY updated DESC, username ASC`,
+    )
+    .bind(...usernames)
+    .all<Row>();
+  return result.results.map(profile);
+}
