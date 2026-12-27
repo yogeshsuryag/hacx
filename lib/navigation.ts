@@ -3,10 +3,13 @@ export type FeedName = typeof homeFeeds[number];
 export const exploreTypes = ["story", "comment"] as const;
 export const exploreSorts = ["relevance", "new"] as const;
 export const explorePeriods = ["all", "day", "week", "year"] as const;
+export const findTabs = ["saved", "inbox"] as const;
 export type ExploreType = typeof exploreTypes[number];
 export type ExploreSort = typeof exploreSorts[number];
 export type ExplorePeriod = typeof explorePeriods[number];
+export type FindTab = typeof findTabs[number];
 export type ExploreSearchState = { q: string; type: ExploreType; sort: ExploreSort; period: ExplorePeriod };
+export type FindState = { q: string; tab?: FindTab };
 export type View = { screen: string; id?: number; name?: string; q?: string; feed?: FeedName; type?: ExploreType; sort?: ExploreSort; period?: ExplorePeriod; tab?: string };
 
 export const FEED_PATH = "/feed";
@@ -29,6 +32,18 @@ export function exploreSearchState(view: Partial<ExploreSearchState> = {}): Expl
 
 export function homeFeed(value: unknown): FeedName | undefined {
   return homeFeeds.find((feed) => feed === value);
+}
+
+export function findTab(value: unknown): FindTab | undefined {
+  return findTabs.find((tab) => tab === value);
+}
+
+export function findState(view: { q?: string; tab?: string } = {}): FindState {
+  const tab = findTab(view.tab);
+  return {
+    q: typeof view.q === "string" ? view.q : "",
+    ...(tab ? { tab } : {}),
+  };
 }
 
 export function legacyFeedRedirect(params: Record<string, string | string[] | undefined>): string | null {
@@ -75,6 +90,9 @@ export function viewFromURL(search = location.search): View {
     Object.assign(view, state);
     const tab = p.get("tab");
     if (tab && exploreTabPattern.test(tab)) view.tab = tab;
+  } else if (screen === "find") {
+    const tab = findTab(p.get("tab"));
+    if (tab) view.tab = tab;
   }
   return view;
 }
@@ -110,6 +128,9 @@ export function viewURL(view: View) {
     if (state.sort !== "relevance") p.set("sort", state.sort);
     if (state.period !== "all") p.set("period", state.period);
     if (view.tab && exploreTabPattern.test(view.tab)) p.set("tab", view.tab);
+  } else if (view.screen === "find") {
+    const tab = findTab(view.tab);
+    if (tab) p.set("tab", tab);
   }
   return p.size ? `${FEED_PATH}?${p}` : FEED_PATH;
 }

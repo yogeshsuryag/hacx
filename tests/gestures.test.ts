@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { ROOT_SCREENS, edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 import { bindTouchGesture } from "../lib/touch-gesture.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
@@ -141,6 +141,12 @@ test("swipe velocity uses only the last 80ms of movement samples", () => {
   assert.ok(Math.abs(swipeVelocity(samples, 200) - 0.5) < 0.001, "20px over the last 40ms");
   assert.equal(swipeVelocity([], 0), 0);
   assert.equal(swipeVelocity([{ x: 10, t: 100 }], 100), 0);
+});
+
+test("Find is a bottom-nav root in island order", () => {
+  assert.deepEqual(ROOT_SCREENS, ["home", "explore", "find", "notifications", "bookmarks"]);
+  assert.equal(isRootScreen("find"), true);
+  assert.equal(isRootScreen("post"), false);
 });
 
 test("scroll chrome uses direction hysteresis and stays visible at top", () => {
