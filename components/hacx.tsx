@@ -164,6 +164,7 @@ export default function Hacx({
       (Event & { prompt: () => Promise<void> }) | null
     >(null),
     [installHelp, setInstallHelp] = useState(false),
+    [accountChecked, setAccountChecked] = useState(false),
     [ready, setReady] = useState(false),
     [votes, setVotes] = useState<
       Record<number, { liked: boolean; score?: number }>
@@ -1017,6 +1018,7 @@ export default function Hacx({
         if (sessionEpoch.current !== epoch) return;
         currentUser.current = d.user;
         setUser(d.user);
+        setAccountChecked(true);
         saveLocal("hacx-identity", d.user);
         if (previous?.id !== d.user?.id) {
           if (previous) {
@@ -1031,7 +1033,7 @@ export default function Hacx({
         }
         if (d.user) await sync(d.user);
       })()
-      .catch(() => {});
+      .catch(() => setAccountChecked(true));
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = "manual";
     const applyPop = (event: PopStateEvent) => {
@@ -1803,7 +1805,7 @@ export default function Hacx({
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
               ) : screen.screen === "find" ? (
-                <Find active={active} initialQuery={screen.q || ""} initialTab={screen.tab} inbox={inbox} tools={findTools} />
+                <Find active={active} initialQuery={screen.q || ""} initialTab={screen.tab} inbox={inbox} tools={findTools} accountChecked={accountChecked} />
               ) : screen.screen === "profile" ? (
                 screen.name || user ? (
                   <Profile name={screen.name || user!.id} active={active} />

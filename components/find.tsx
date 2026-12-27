@@ -21,7 +21,7 @@ type Tab = typeof tabs[number];
 const labels = { people: "People", saved: "Saved", inbox: "Inbox" };
 const actions = { sent: "Requested", received: "Respond", connected: "Message" };
 type Result = { profiles: FindProfile[]; more: boolean };
-type Props = { active: boolean; initialQuery: string; initialTab?: string; inbox: Inbox; tools: HTMLElement | null };
+type Props = { active: boolean; initialQuery: string; initialTab?: string; inbox: Inbox; tools: HTMLElement | null; accountChecked: boolean };
 type Filters = { role: string; topic: string; stage: string; match: boolean };
 const all: Filters = { role: "", topic: "", stage: "", match: false };
 
@@ -134,7 +134,7 @@ export function Find(props: Props) {
   return <Directory key={user?.id || "guest"} {...props} />;
 }
 
-function Directory({ active, initialQuery, initialTab, inbox, tools }: Props) {
+function Directory({ active, initialQuery, initialTab, inbox, tools, accountChecked }: Props) {
   const { user, nav, notice, login, saved, togglePerson } = useApp();
   const owner = user?.id;
   const tab: Tab = initialTab === "inbox" || initialTab === "saved" ? initialTab : "people";
@@ -188,14 +188,15 @@ function Directory({ active, initialQuery, initialTab, inbox, tools }: Props) {
   const people = useDirectory(params.toString(), active && tab === "people", revision);
   const shortlist = useDirectory(savedNames.length ? "users=" + savedNames.join(",") : null, active && tab === "saved", revision);
   const byPeer = new Map(inbox.rows?.map(row => [row.peer, row]));
+  const checking = !accountChecked || !!(owner && !ownerLoaded && !mineError);
   const edit = () => {
+    if (checking) return;
     if (!owner) return login();
     if (mineError) {
       notice("Couldn’t load your profile. Retrying…");
       setRevision(v => v + 1);
       return;
     }
-    if (!ownerLoaded) return notice("Loading your profile…");
     setEditor(true);
   };
   async function share(username?: string) {
@@ -252,14 +253,14 @@ function Directory({ active, initialQuery, initialTab, inbox, tools }: Props) {
     {inbox.rows?.map(row => <MailRow key={row.id} row={row} open={() => intro(row.peer)} />)}
     {!inbox.error && (inbox.rows ? !inbox.rows.length && empty("No introductions yet", "Find people", () => choose("people"), Send) : loading)}
   </>;
-  const editorAction = <button className="find-icon" aria-label={mine ? "Edit Find profile" : "Join Find"} onClick={edit}>
+  const editorAction = <button className="find-icon" disabled={checking} aria-label={mine ? "Edit Find profile" : "Join Find"} onClick={edit}>
     {mine ? <PencilLine size={19} /> : <UserRoundPlus size={21} />}
   </button>;
 
   return <section className="find-screen" aria-label="Find">
     <header className="find-head">
       <h1>Find</h1>
-      <button className="find-action is-outline" onClick={edit}>{mine ? "Edit profile" : "Join Find"}</button>
+      <button className="find-action is-outline" disabled={checking} onClick={edit}>{mine ? "Edit profile" : "Join Find"}</button>
     </header>
     {active && tools && createPortal(editorAction, tools)}
     <div className="feed-tabs find-tabs" role="tablist" aria-label="Find" ref={strip}
