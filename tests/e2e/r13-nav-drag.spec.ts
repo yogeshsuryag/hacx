@@ -69,17 +69,18 @@ test('drag from Home to Bookmarks previews the lens and commits on release', asy
     const from = await centre(navButton(page, 'Home'));
     const to = await centre(navButton(page, 'Bookmarks'));
     const slot = (await centre(navButton(page, 'Search'))).x - from.x;
+    const targetSlot = Math.round((to.x - from.x) / slot);
 
     await touch(cdp, 'touchStart', from.x, from.y);
     await moveSlowly(page, cdp, from, from.x + (to.x - from.x) / 2, 8);
     await expect(page.locator('.mobile-nav')).toHaveClass(/nav-dragging/);
     const mid = await indicatorX(page);
-    expect(mid, `indicator at ${mid} midway between ${0} and ${3 * slot}`).toBeGreaterThan(4);
-    expect(mid).toBeLessThan(3 * slot - 4);
+    expect(mid, `indicator at ${mid} midway between ${0} and ${targetSlot * slot}`).toBeGreaterThan(4);
+    expect(mid).toBeLessThan(targetSlot * slot - 4);
 
     await moveSlowly(page, cdp, from, to.x, 8);
     await expect(navButton(page, 'Bookmarks')).toHaveAttribute('data-preview', '');
-    expect(await indicatorX(page)).toBeGreaterThan(2.5 * slot);
+    expect(await indicatorX(page)).toBeGreaterThan((targetSlot - 0.5) * slot);
 
     await touch(cdp, 'touchEnd', to.x, to.y);
     await expect(navButton(page, 'Bookmarks')).toHaveAttribute('aria-current', 'page', { timeout: 5000 });

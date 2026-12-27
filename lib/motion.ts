@@ -1,7 +1,7 @@
 export type ScreenDirection = "push" | "pop" | "neutral" | "nav-next" | "nav-prev";
 
-/** Bottom navigation island, left to right: Home, Search, Notifications, Bookmarks, Profile. */
-export const NAV_ISLAND = ["home", "explore", "notifications", "bookmarks", "profile"] as const;
+/** Bottom navigation island, left to right: Home, Search, Find, Notifications, Bookmarks, Profile. */
+export const NAV_ISLAND = ["home", "explore", "find", "notifications", "bookmarks", "profile"] as const;
 
 export function navIslandIndex(key: string): number {
   const tab = key.startsWith("profile:") ? "profile" : key;

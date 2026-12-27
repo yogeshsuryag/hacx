@@ -6,7 +6,7 @@ import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, mo
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
 import { navIslandIndex } from "@/lib/motion";
-import { FEED_PATH, START_SEEN_KEY, exploreSearchState, homeFeed, profileDestination, rememberHomeFeed, rememberStartSeen, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
+import { FEED_PATH, START_SEEN_KEY, exploreSearchState, findState, homeFeed, profileDestination, rememberHomeFeed, rememberStartSeen, rememberedHomeFeed, type FeedName } from "@/lib/navigation";
 import { postIdFromLocation } from "@/lib/hn-forms";
 import { normalizePreferences } from "@/lib/preferences";
 import { capturePushRevision, reconcilePushIdentity, suspendDevicePush, cleanupSuspendedPush, backgroundPushActive, deliverForegroundReplies } from "@/lib/push-client";
@@ -18,6 +18,7 @@ import {
   Bell,
   Bookmark,
   UserRound,
+  UsersRound,
   MoreHorizontal,
   Plus,
   X,
@@ -60,6 +61,8 @@ import {
   Library,
 } from "@/components/discovery";
 import { Notifications } from "@/components/notifications";
+import { Find } from "@/components/find";
+import { useConnections } from "@/hooks/use-connections";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { Exchange } from "@/components/compare-notes";
 import { ScreenCache } from "@/components/screen-cache";
@@ -175,6 +178,7 @@ export default function Hacx({
     currentView = useRef(view),
     lastSearch = useRef(initialView.q || ""),
     lastExploreState = useRef(exploreSearchState(initialView)),
+    lastFindState = useRef(findState(initialView.screen === "find" ? initialView : {})),
     lastHomeFeed = useRef(initialFeed),
     main = useRef<HTMLElement>(null),
     accountMenuRef = useRef<HTMLDivElement>(null),
@@ -216,6 +220,7 @@ export default function Hacx({
   currentUser.current = user;
   drawerOpenRef.current = drawerOpen;
   webSheetRef.current = webSheet;
+  const inbox = useConnections(user?.id, view.screen === "find");
   useDismissMenu(menu, () => setMenu(false), accountMenuRef);
   useDismissMenu(moreOpen, () => setMoreOpen(false), moreMenuRef);
   // The mobile topbar is unmounted on detail screens and remounted on Back as a
@@ -845,6 +850,16 @@ export default function Hacx({
       lastSearch.current = state.q;
       lastExploreState.current = state;
     }
+    if (v.screen === "find") {
+      const remembered = lastFindState.current;
+      const state = findState({
+        q: v.q === undefined ? remembered.q : v.q,
+        tab: v.tab === undefined ? remembered.tab : v.tab,
+      });
+      v = { ...v, ...state };
+      if (!state.tab) delete v.tab;
+      lastFindState.current = state;
+    }
     if (currentEntry.current) {
       const pos = captureScroll(main.current);
       // Entry key is used by pop/back; view URL is used when the same tab is
@@ -895,6 +910,12 @@ export default function Hacx({
       lastSearch.current = state.q;
       lastExploreState.current = state;
     }
+    if (v.screen === "find") {
+      const state = findState(v);
+      delete v.tab;
+      Object.assign(v, state);
+      lastFindState.current = state;
+    }
     currentView.current = v;
     setView(v);
     requestAnimationFrame(() => {
@@ -926,6 +947,7 @@ export default function Hacx({
     else if (
       view.screen === "home" ||
       view.screen === "explore" ||
+      view.screen === "find" ||
       view.screen === "notifications" ||
       view.screen === "bookmarks" ||
       view.screen === "profile"
@@ -966,6 +988,7 @@ export default function Hacx({
     } else if (wantsLogin) {
       history.replaceState(stampEntry(history.state, entry?.index || 0, entry?.key), "", viewURL(initial));
     }
+    if (initial.screen === "find") lastFindState.current = findState(initial);
     setView(initial);
     currentView.current = initial;
     requestAnimationFrame(() => restoreScroll(main.current, positions.current[currentEntry.current?.key || ""]));
@@ -995,7 +1018,12 @@ export default function Hacx({
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
         if (previous?.id !== d.user?.id) {
-          if (previous) setNotes(undefined);
+          if (previous) {
+            setNotes(undefined);
+            // Find's inbox is account-private: never resume a previous
+            // account's remembered Find tab or query.
+            lastFindState.current = findState();
+          }
           // Change libraries in the same render as the owner. Otherwise the
           // persistence effect can write a stale account's data into Guest.
           setSaved(stored(`hacx-library-${d.user?.id || "guest"}`, []));
@@ -1158,6 +1186,7 @@ export default function Hacx({
         if (disposed || request !== id || sessionEpoch.current !== epoch || result.user?.id === currentUser.current?.id) return;
         sessionEpoch.current++;
         currentUser.current = result.user;
+        lastFindState.current = findState();
         setUser(result.user); saveLocal("hacx-identity", result.user);
         setVotes({}); setItemUpdates({}); setComposer(null); setNotes(undefined);
         setPrefs(previous => ({ ...previous, notifications: false }));
@@ -1494,6 +1523,7 @@ export default function Hacx({
       await api("/api/account", { action: "logout", owner });
       void cleanupSuspendedPush(owner, pushRevision).then(() => reconcilePushIdentity(null, pushRevision)).catch(() => {});
       currentUser.current = null;
+      lastFindState.current = findState();
       setUser(null);
       setNotes(undefined);
       saveLocal("hacx-identity", null);
@@ -1593,10 +1623,12 @@ export default function Hacx({
   const links = [
     { id: "home", label: "Home", icon: Home },
     { id: "explore", label: "Explore", icon: Search },
+    { id: "find", label: "Find", icon: UsersRound },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "profile", label: "Profile", icon: UserRound },
   ];
+  const unread = inbox.unread;
   const activeIndex = Math.max(0, links.findIndex(({ id }) => id === view.screen));
   // One navigation path for a tap and for a committed drag. A collapsed pill is
   // still a single icon: the first tap only expands it.
@@ -1657,7 +1689,7 @@ export default function Hacx({
             {links.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                aria-label={label}
+                aria-label={id === "find" && unread ? "Find, unread" : label}
                 aria-current={view.screen === id ? "page" : undefined}
                 className={`nav-item ${view.screen === id ? "active" : ""}`}
                 onClick={() => nav(id === "profile" ? profileDestination(user) : { screen: id })}
@@ -1672,6 +1704,7 @@ export default function Hacx({
                   strokeWidth={view.screen === id ? 2.3 : 1.8}
                 />
                 <span>{label}</span>
+                {id === "find" && unread && <i className="nav-unread" aria-hidden="true" />}
               </button>
             ))}
             <button
@@ -1764,6 +1797,8 @@ export default function Hacx({
                 <Reader id={screen.id!} active={active} />
               ) : screen.screen === "explore" ? (
                 <Explore initialQuery={screen.q || ""} initialTab={screen.tab} initialType={screen.type} initialSort={screen.sort} initialPeriod={screen.period} active={active} focusToken={focusExplore.current} />
+              ) : screen.screen === "find" ? (
+                <Find active={active} initialQuery={screen.q || ""} initialTab={screen.tab} inbox={inbox} />
               ) : screen.screen === "profile" ? (
                 screen.name || user ? (
                   <Profile name={screen.name || user!.id} active={active} />
@@ -1784,11 +1819,11 @@ export default function Hacx({
         </main>
         <RightRail onLogin={() => setLogin(true)} />
       </div>
-      {["home", "explore", "notifications", "bookmarks"].includes(view.screen) && <div className={`mobile-topbar ${view.screen === "home" ? "mobile-topbar-home" : ""}`}>
+      {["home", "explore", "find", "notifications", "bookmarks"].includes(view.screen) && <div className={`mobile-topbar ${view.screen === "home" ? "mobile-topbar-home" : ""}`}>
         <button ref={drawerTrigger} className="mobile-avatar-trigger" aria-label="Open navigation menu" onClick={() => setDrawerOpen(true)}>
           {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
         </button>
-        <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
+        <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", find: "Find", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
         {view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
@@ -1800,7 +1835,7 @@ export default function Hacx({
         className="mobile-nav"
         aria-label="Mobile navigation"
         data-nav-dir={navMoved.current ? navDir : undefined}
-        style={{ "--nav-i": activeIndex } as CSSProperties}
+        style={{ "--nav-i": activeIndex, "--nav-count": links.length } as CSSProperties}
       >
         <span className="nav-indicator" aria-hidden="true">
           <span className="nav-indicator-fill" key={activeIndex} />
@@ -1815,7 +1850,7 @@ export default function Hacx({
             <button
               key={id}
               style={{ "--nav-me": index } as CSSProperties}
-              aria-label={id === "explore" ? "Search" : label}
+              aria-label={id === "explore" ? "Search" : id === "find" && unread ? "Find, unread" : label}
               aria-current={current ? "page" : undefined}
               className={current ? "active" : parked ? "is-parked" : ""}
               onClick={() => selectTab(id)}
@@ -1825,6 +1860,7 @@ export default function Hacx({
             >
               <span className="nav-ico-outline" aria-hidden="true"><Icon size={26} fill="none" strokeWidth={1.75} /></span>
               <span className="nav-ico-fill" aria-hidden="true"><Icon size={26} fill="currentColor" strokeWidth={2.25} /></span>
+              {id === "find" && unread && <i className="nav-unread" aria-hidden="true" />}
             </button>
           );
         })}
@@ -1846,7 +1882,10 @@ export default function Hacx({
             sessionEpoch.current++;
             const changedOwner = currentUser.current?.id !== u.id;
             currentUser.current = u;
-            if (changedOwner) setVotes({});
+            if (changedOwner) {
+              lastFindState.current = findState();
+              setVotes({});
+            }
             setItemUpdates({});
             setUser(u);
             setSaved(stored(`hacx-library-${u.id}`, []));

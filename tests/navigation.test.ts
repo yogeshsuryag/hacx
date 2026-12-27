@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeFeed, homeFeeds, legacyFeedRedirect, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
+import { findState, findTab, findTabs, homeFeed, homeFeeds, legacyFeedRedirect, viewFromURL, viewFromSearchParams, viewURL, rememberHomeFeed, rememberedHomeFeed } from "../lib/navigation.ts";
 
 test("every Home feed has a canonical reloadable URL", () => {
   for (const feed of homeFeeds) {
@@ -43,6 +43,34 @@ test("Explore tab round-trips in the URL and rejects invalid tabs", () => {
   assert.equal(viewFromURL("?view=explore&tab=../admin").tab, undefined);
   assert.equal(viewFromURL("?view=explore").tab, undefined);
   assert.equal(viewURL({ screen: "home", tab: "ai-ml" }), "/feed");
+});
+
+test("Find preserves q and only accepts the saved and inbox tabs", () => {
+  assert.deepEqual(findTabs, ["saved", "inbox"]);
+  assert.equal(findTab("saved"), "saved");
+  assert.equal(findTab("inbox"), "inbox");
+  assert.equal(findTab("everything"), undefined);
+  const query = "C++ / Rust & Go";
+  for (const tab of findTabs) {
+    const view = { screen: "find", q: query, tab };
+    const url = viewURL(view);
+    assert.equal(url, `/feed?view=find&q=C%2B%2B+%2F+Rust+%26+Go&tab=${tab}`);
+    assert.deepEqual(viewFromURL(url), { screen: "find", q: query, feed: undefined, tab });
+    assert.deepEqual(viewFromSearchParams({ view: "find", q: query, tab }), { screen: "find", q: query, feed: undefined, tab });
+  }
+  assert.equal(viewURL({ screen: "find", q: query }), "/feed?view=find&q=C%2B%2B+%2F+Rust+%26+Go");
+  assert.deepEqual(viewFromURL("/feed?view=find&q=sqlite"), { screen: "find", q: "sqlite", feed: undefined });
+  assert.deepEqual(viewFromURL("?view=find&tab=../admin"), { screen: "find", q: "", feed: undefined });
+  assert.deepEqual(viewFromURL("?view=find&tab=all"), { screen: "find", q: "", feed: undefined });
+  assert.equal(viewURL({ screen: "find", tab: "all" }), "/feed?view=find");
+  assert.equal(viewURL({ screen: "explore", tab: "inbox" }), "/feed?view=explore&tab=inbox");
+  assert.equal(viewURL({ screen: "home", tab: "inbox" }), "/feed");
+});
+
+test("Find state retains q and validates the tab", () => {
+  assert.deepEqual(findState(), { q: "" });
+  assert.deepEqual(findState({ q: "sqlite", tab: "inbox" }), { q: "sqlite", tab: "inbox" });
+  assert.deepEqual(findState({ q: "sqlite", tab: "bad" }), { q: "sqlite" });
 });
 
 test("server search params initialize direct Explore links and reload state", () => {
