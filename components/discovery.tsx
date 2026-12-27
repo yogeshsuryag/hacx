@@ -38,6 +38,7 @@ import {
   HacxPost,
   api,
   cached,
+  prefetchProfile,
   read,
   saveLocal,
   invalidatePublicReads,
@@ -86,6 +87,11 @@ function exploreTabQuery(tab: string) {
 
 function exploreTabContext(tab: string) {
   return tab === "Ask" || tab === "Show" ? `Trending in ${exploreTabQuery(tab)}` : `Trending in ${tab}`;
+}
+
+/** The handle when an Explore query is one @name in the HN user endpoint's form. */
+function exploreProfileHandle(query: string) {
+  return /^@([\w-]{1,32})$/.exec(query.trim())?.[1] ?? "";
 }
 
 function pointsVelocity(item: Item) {
@@ -343,6 +349,9 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   }, [filtersOpen]);
   const topicSearch = Boolean(search && !["For you", "Trending"].includes(exploreTab));
   const browsing = !search || topicSearch;
+  // Follow the handle being typed, not only a submitted query, so the direct
+  // profile row is discoverable before Enter runs a normal search.
+  const profileHandle = exploreProfileHandle(query);
   // Only one of these strips is mounted at a time; passing null while it is
   // away also remeasures when the other strip replaces it.
   useTabIndicator(topicTabs, browsing ? exploreTab : null, { reveal: true, fitKey: exploreTabs.join(",") });
@@ -473,6 +482,21 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         )}
         <button ref={filterTrigger} className="explore-filter-button" type="button" aria-label="Search filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><Settings size={20} /></button>
       </header>
+      {profileHandle && (
+        <div className="explore-profile-lookup">
+          <button
+            type="button"
+            className="explore-profile-hit"
+            aria-label={`Go to @${profileHandle} on Hacker News`}
+            onPointerDown={() => prefetchProfile(profileHandle)}
+            onClick={() => nav({ screen: "profile", name: profileHandle })}
+          >
+            <UserRound size={18} aria-hidden="true" />
+            <span className="explore-profile-label">Go to <strong>@{profileHandle}</strong></span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {browsing
         ? strip(topicTabs, "", "Explore topics", exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>))
         : strip(resultTabs, " explore-result-tabs", "Search result order", exploreResultTabs.map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => selectOrder(tab.value)}><span className="tab-label">{tab.label}</span></button>))}
