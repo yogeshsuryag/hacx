@@ -80,11 +80,11 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     ref = useRef<HTMLAnchorElement>(null),
     [meta, setMeta] = useState<Preview>(() => previews.get(item.id) || {}),
     [loading, setLoading] = useState(false),
-    [imageFailed, setImageFailed] = useState(false);
+    [failedImage, setFailedImage] = useState<string>();
   const url = safeUrl(item.url),
     site = meta.site || domain(url),
     article = meta.kind === "article",
-    image = !prefs.compact && !imageFailed ? meta.image : undefined;
+    image = !prefs.compact && failedImage !== meta.image ? meta.image : undefined;
   useEffect(() => {
     // The state initializer already picked up a cache hit. Disconnect both
     // observers once this card has resolved, including after a tab switch.
@@ -134,6 +134,10 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   }, [item.id, meta]);
   // A long press must reach the browser's context menu / new-tab gesture.
   const press = useRef({ long: false, timer: 0, x: 0, y: 0 });
+  useEffect(() => {
+    const gesture = press.current;
+    return () => window.clearTimeout(gesture.timer);
+  }, []);
   const warmTarget = () => {
     if (article) void import("@/components/reader");
     else if (prefs.openLinksInHacx && inAppBrowserContext()) void import("@/components/web-sheet");
@@ -143,8 +147,8 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     press.current.long = false;
     press.current.x = event.clientX;
     press.current.y = event.clientY;
-    if (event.pointerType !== "touch") return;
     window.clearTimeout(press.current.timer);
+    if (event.pointerType !== "touch") return;
     press.current.timer = window.setTimeout(() => { press.current.long = true; }, 500);
   };
   const cancelLongPress = () => window.clearTimeout(press.current.timer);
@@ -153,10 +157,15 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   };
   const onClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     event.stopPropagation();
-    trackSignal(item, "open_link");
     const long = press.current.long;
     press.current.long = false;
-    if (long) return;
+    // Preserve the native context menu, but suppress its trailing touch click.
+    // Keyboard activation (detail zero) must still work after a context menu.
+    if (long && event.detail > 0) {
+      event.preventDefault();
+      return;
+    }
+    trackSignal(item, "open_link");
     if (article) {
       // The Article view works everywhere; only modified clicks stay native.
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -215,7 +224,7 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     {sourceOnly ? source : (
       <>
         {!article && image && (
-          <span className="x-card-thumb"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></span>
+          <span className="x-card-thumb"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedImage(image)} /></span>
         )}
         <span className="x-card-body">
           {showTitle && <strong className="x-card-title">{title}</strong>}

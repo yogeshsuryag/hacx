@@ -14,6 +14,7 @@ import { shouldLoadFavorites } from "@/lib/profile-favorites";
 import {
   Search,
   Bookmark,
+  History,
   ArrowLeft,
   ArrowUpRight,
   MessageCircle,
@@ -53,6 +54,21 @@ import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 const libraryTabKeys = ["bookmark", "read"];
 const profileTabKeys = ["posts", "replies", "favorites", "hacx"];
 const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
+
+function navigateTabs(event: React.KeyboardEvent<HTMLDivElement>) {
+  const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const index = tabs.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  const destinations: Record<string, number> = {
+    ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+    Home: 0, End: tabs.length - 1,
+  };
+  const target = tabs[destinations[event.key]];
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
+  target.click();
+}
 
 function exploreTabSlug(tab: string) {
   return tab.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -406,12 +422,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
   }
   const strip = (ref: React.RefObject<HTMLDivElement | null>, extra: string, label: string, buttons: React.ReactNode) => (
-    <div ref={ref} className={`feed-tabs explore-tabs${extra}`} role="tablist" aria-label={label} onKeyDown={event => {
-      const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-      const index = tabs.indexOf(event.target as HTMLButtonElement);
-      const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-      if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-    }}>
+    <div ref={ref} className={`feed-tabs explore-tabs${extra}`} role="tablist" aria-label={label} onKeyDown={navigateTabs}>
       {buttons}
       <span className="tab-indicator" aria-hidden="true" />
     </div>
@@ -547,6 +558,20 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [custom, setCustom] = useState<PublicProfile | null>(null),
     [editing, setEditing] = useState(false);
   const profileTabs = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useDismissMenu(active && profileMenu, () => setProfileMenu(false), menuRef);
+  async function shareProfile() {
+    setProfileMenu(false);
+    try {
+      if (navigator.share) await navigator.share({ title: name, url: location.href });
+      else {
+        await navigator.clipboard.writeText(location.href);
+        notice("Profile link copied");
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) notice("Couldn’t share the profile. Copy the address from your browser.");
+    }
+  }
   // The activity strip mounts with the posts, after the optimistic shell, so
   // its first render is not the one the layout effect saw. Re-measure then.
   useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
@@ -689,11 +714,13 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
           <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
           <div className="x-profile-tools">
             <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
-            <div className="x-profile-menu-wrap">
+            <div className="x-profile-menu-wrap" ref={menuRef} onBlur={event => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setProfileMenu(false);
+            }}>
               <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={21} /></button>
               {profileMenu && <div className="x-profile-menu">
                 <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={16} /></a>
-                <button onClick={() => { setProfileMenu(false); if (navigator.share) void navigator.share({ title: name, url: location.href }).catch(() => {}); else void navigator.clipboard?.writeText(location.href); }}>Share profile <Share2 size={16} /></button>
+                <button onClick={shareProfile}>Share profile <Share2 size={16} /></button>
               </div>}
             </div>
           </div>
@@ -719,12 +746,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <Loading label={`Loading posts by ${name}`} />
       ) : (
         <>
-          <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={event => {
-            const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-            const index = tabs.indexOf(event.target as HTMLButtonElement);
-            const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-            if (next >= 0) { event.preventDefault(); tabs[next].focus(); tabs[next].click(); }
-          }}>
+          <div ref={profileTabs} className="feed-tabs profile-tabs" role="tablist" aria-label={`${name}'s activity`} onKeyDown={navigateTabs}>
             {profileTabKeys.map((t) => (
               <button
                 className={tab === t ? "active" : ""}
@@ -863,16 +885,17 @@ export function Library() {
     [filter, setFilter] = useState("");
   const libraryTabs = useRef<HTMLDivElement>(null);
   useTabIndicator(libraryTabs, tab);
+  const search = useRef<HTMLInputElement>(null);
+  const query = filter.trim().toLowerCase();
+  const clear = () => {
+    setFilter("");
+    search.current?.focus({ preventScroll: true });
+  };
   const itemsFor = (kind: string) => saved
-    .filter((s) => s.kind === kind)
-    .map((s) => s.data as Item)
-    .filter(
-      (i) =>
-        i?.id &&
-        plain(i.title || i.text || "")
-          .toLowerCase()
-          .includes(filter.toLowerCase()),
-    );
+    .filter(s => s.kind === kind)
+    .map(s => s.data as Item)
+    .filter(item => item?.id && (!query ||
+      [plain(item.title), plain(item.text), item.by, item.url].some(value => value?.toLowerCase().includes(query))));
   return (
     <>
       <header className="page-header">
@@ -880,7 +903,7 @@ export function Library() {
           <h1>Your library</h1>
         </div>
       </header>
-      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library">
+      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library" onKeyDown={navigateTabs}>
         <button
           role="tab"
           aria-selected={tab === "bookmark"}
@@ -907,12 +930,19 @@ export function Library() {
           <input
             type="search"
             enterKeyHint="done"
+            ref={search}
             aria-label="Search your library"
-            placeholder="Find something you saved"
+            placeholder={tab === "bookmark" ? "Search bookmarks" : "Search reading history"}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+            onKeyDown={event => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape" && filter) { event.preventDefault(); clear(); }
+            }}
           />
+          {filter && <button type="button" aria-label="Clear library search" className="library-clear" onClick={clear}>
+            <X size={17} aria-hidden />
+          </button>}
         </div>
       </div>
       <TabPager
@@ -926,9 +956,9 @@ export function Library() {
             items.map((i) => <Story key={i.id} item={i} />)
           ) : (
             <Empty
-              icon={Bookmark}
-              title={kind === "bookmark" ? "No bookmarks yet" : "No reading history"}
-              action={
+              icon={query ? Search : kind === "bookmark" ? Bookmark : History}
+              title={query ? "No matches" : kind === "bookmark" ? "No bookmarks yet" : "No reading history"}
+              action={query ? <button className="outline" onClick={clear}>Clear search</button> :
                 <button className="primary" onClick={() => nav({ screen: "home" })}>
                   Discover stories
                 </button>

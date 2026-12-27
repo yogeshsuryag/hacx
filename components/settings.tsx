@@ -60,9 +60,17 @@ export function PreferencesScreen({
       <section className="settings-section">
         <div className="setting-title">
           <Sparkles size={20} />
-          <div>
-            <h2>Your topics</h2>
-          </div>
+          <h2>Your topics</h2>
+          <button
+            className="reset-topics"
+            onClick={() => {
+              if (!window.confirm("Reset For You? Hacx forgets what you’ve read and hidden. Your followed topics stay.")) return;
+              resetForYou();
+              notice("For you was reset");
+            }}
+          >
+            Reset For You
+          </button>
         </div>
         <div className="interest-grid">
           {topics.map((t) => (
@@ -78,22 +86,11 @@ export function PreferencesScreen({
                 })
               }
             >
-              <Hash size={16} />
+              {prefs.interests.includes(t) ? <Check size={16} aria-hidden /> : <Hash size={16} aria-hidden />}
               {t}
-              {prefs.interests.includes(t) && <Check size={15} />}
             </button>
           ))}
         </div>
-        <button
-          className="danger-link"
-          onClick={() => {
-            if (!window.confirm("Reset For You? Hacx forgets what you’ve read and hidden. Your followed topics stay.")) return;
-            resetForYou();
-            notice("For you was reset");
-          }}
-        >
-          Reset For You
-        </button>
       </section>
       <section className="settings-section">
         <div className="setting-title">
@@ -112,6 +109,7 @@ export function PreferencesScreen({
             return (
               <button
                 key={id as string}
+                aria-pressed={prefs.theme === id}
                 className={prefs.theme === id ? "selected" : ""}
                 onClick={() => update({ theme: id as Preferences["theme"] })}
               >

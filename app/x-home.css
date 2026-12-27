@@ -219,18 +219,19 @@
   border-color: var(--text);
   color: var(--bg);
 }
-.danger-link {
-  align-self: flex-start;
-  min-height: 40px;
-  margin-top: 12px;
-  padding: 0 4px;
+.setting-title:has(.reset-topics) { align-items: center; margin-block: -10px 8px; }
+.setting-title:has(.reset-topics) > svg { margin-top: 0; }
+.reset-topics {
+  min-height: 44px;
+  margin-left: auto;
+  padding-left: 8px;
   background: transparent;
-  color: #d32f3d;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 600;
 }
 @media (hover: hover) and (pointer: fine) {
-  .danger-link:hover { text-decoration: underline; }
+  .reset-topics:hover { text-decoration: underline; }
 }
 /* One-time hint for the optional Ask / Show / Jobs tabs: an in-flow row at the
    top of the For you list, above the first post; scrolls away with the feed. */

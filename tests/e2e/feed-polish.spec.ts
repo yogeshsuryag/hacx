@@ -60,3 +60,17 @@ test("a publisher headline variation does not compete with the story and excerpt
   await expect(story.locator(".x-card-title")).toHaveCount(0);
   await expect(story.locator(".x-card")).toHaveAccessibleName(/A long read fixture essay .*Example .*example.test .*4 min read/);
 });
+
+test("a context menu suppresses the trailing touch click but allows keyboard activation", async ({ page }) => {
+  await page.goto("/feed?post=1987");
+  const card = page.locator(".story-detail .x-card-large");
+  await expect(card).toBeVisible();
+  await card.dispatchEvent("contextmenu");
+  expect(await card.evaluate(el => el.dispatchEvent(new MouseEvent("click", {
+    bubbles: true, cancelable: true, detail: 1,
+  })))).toBe(false);
+  await expect(page).toHaveURL(/post=1987/);
+  await card.dispatchEvent("contextmenu");
+  await card.press("Enter");
+  await expect(page.locator(".reader-screen")).toBeVisible();
+});

@@ -2,7 +2,6 @@
   /* Hacker News has no banners: this is the default Hacx banner. */
   position: relative;
   height: clamp(110px, 33.333vw, 130px);
-  overflow: hidden;
   background-color: #ef622d;
   background-image: repeating-linear-gradient(135deg, transparent 0 18px, #ffffff12 19px 20px);
 }
@@ -32,6 +31,9 @@
   background: #0009;
   backdrop-filter: blur(8px);
 }
+.x-profile-tools .x-profile-round { position: relative; }
+.x-profile-round::after { content: ""; position: absolute; inset: -4px; }
+.x-profile-back::after { inset: -6px; }
 .x-profile-round:hover { background: #000b; }
 .x-profile-back { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; width: 32px; height: 32px; }
 .x-profile-tools { position: absolute; top: max(6px, env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; }
@@ -39,12 +41,12 @@
 .x-profile-menu { position: absolute; z-index: 20; top: 42px; right: 0; width: max-content; min-width: 210px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow); }
 .x-profile-menu a, .x-profile-menu button { display: flex; width: 100%; min-height: 48px; padding: 0 var(--s4); align-items: center; justify-content: space-between; gap: 20px; text-align: left; font-weight: 600; }
 .x-profile-menu a:hover, .x-profile-menu button:hover { background: var(--hover); }
-.profile-info { padding: 0 var(--s4) var(--s4); }
+.profile-info { padding: 0 var(--s4) var(--s2); }
 .profile-top { margin-top: -42px; margin-bottom: 8px; min-height: 80px; }
 .profile-top .avatar { font-size: 27px; }
 .profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-weight: 700; }
 .profile-info h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -.35px; }
-.profile-info > .muted { margin: 0 0 10px; font-size: 15px; }
+.profile-info > .muted { margin: 0 0 4px; font-size: 15px; }
 .x-profile-bio { margin: 8px 0 10px; line-height: 20px; overflow-wrap: anywhere; font-weight: 400; }
 .profile-facts { margin: 8px 0 0; gap: 16px; font-size: 14px; }
 .profile-facts > span { gap: 5px; }
@@ -104,3 +106,11 @@
 .profile-media-actions button, .profile-media-actions label { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; }
 .profile-media-actions input { display: none; }
 .profile-media-actions label { flex-direction: row; gap: 0; font-size: 13px; }
+
+/* Leave room for all four labels before falling back to horizontal scrolling. */
+@media (max-width: 440px) {
+  .profile-tabs > [role="tab"] { padding-inline: clamp(4px, calc(12.5vw - 37px), 16px); }
+}
+@media (max-width: 359px) {
+  .profile-tabs > [role="tab"] { font-size: 14px; }
+}

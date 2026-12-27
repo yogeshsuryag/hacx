@@ -254,11 +254,11 @@ export function Toggle({
   busy?: boolean;
 }) {
   return (
-    <div className="setting-row">
-      <div>
+    <label className="setting-row">
+      <span>
         <strong>{title}</strong>
-        {description && <p>{description}</p>}
-      </div>
+        {description && <small>{description}</small>}
+      </span>
       <button
         type="button"
         role="switch"
@@ -271,7 +271,7 @@ export function Toggle({
       >
         <span />
       </button>
-    </div>
+    </label>
   );
 }
 
@@ -348,7 +348,7 @@ export function useDismissMenu(open: boolean, close: () => void, ref: React.RefO
     const keyboard = (event: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") {
-        close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+        close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu], button[aria-expanded]")?.focus();
         event.preventDefault();
         return;
       }

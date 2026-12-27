@@ -413,7 +413,7 @@ export function Story({
           {item.text && (
             <Rich html={item.text} className={detail ? "" : "story-excerpt"} />
           )}
-          {url && <SourcePreview item={item} detail={detail} />}
+          {url && <SourcePreview key={item.id} item={item} detail={detail} />}
           {detail && (
             <div className="detail-timestamp">
               <DetailTime time={item.time} />

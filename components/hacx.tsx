@@ -994,10 +994,12 @@ export default function Hacx({
         currentUser.current = d.user;
         setUser(d.user);
         saveLocal("hacx-identity", d.user);
-        if (d.user) {
-          setSaved(stored(`hacx-library-${d.user.id}`, []));
-          await sync(d.user);
+        if (previous?.id !== d.user?.id) {
+          // Change libraries in the same render as the owner. Otherwise the
+          // persistence effect can write a stale account's data into Guest.
+          setSaved(stored(`hacx-library-${d.user?.id || "guest"}`, []));
         }
+        if (d.user) await sync(d.user);
       })()
       .catch(() => {});
     const previousRestoration = history.scrollRestoration;
@@ -1352,19 +1354,24 @@ export default function Hacx({
     [persist],
   );
   function bookmark(i: Item) {
-    const remove = savedRef.current.some(
-      (s) => s.kind === "bookmark" && s.target === String(i.id),
-    );
-    if (!remove) track("bookmark");
-    persist(
-      { kind: "bookmark", target: String(i.id), data: i, created: Date.now() },
-      remove,
-    );
-    // Saving is optimistic and the bookmark icon already shows it: no success toast.
-    // Removing keeps its Undo toast.
-    if (remove)
-      notice("Bookmark removed", { label: "Undo", undo: () => setSaved(current => current.some(s => s.kind === "bookmark" && s.target === String(i.id)) ? current : [...current, { kind: "bookmark", target: String(i.id), data: i, created: Date.now() }]) });
-    if (!remove) void read(`/api/hn?action=item&id=${i.id}`).catch(() => {});
+    const target = String(i.id);
+    const isBookmark = (entry: Saved) => entry.kind === "bookmark" && entry.target === target;
+    const existing = savedRef.current.find(isBookmark);
+    if (!existing) {
+      track("bookmark");
+      persist({ kind: "bookmark", target, data: i, created: Date.now() });
+      void read(`/api/hn?action=item&id=${i.id}`).catch(() => {});
+      return;
+    }
+    persist(existing, true);
+    const epoch = sessionEpoch.current;
+    notice("Bookmark removed", {
+      label: "Undo",
+      undo: () => {
+        if (currentUser.current?.id !== user?.id || sessionEpoch.current !== epoch) return;
+        if (!savedRef.current.some(isBookmark)) persist(existing);
+      },
+    });
   }
   function follow(name: string) {
     const remove = saved.some((s) => s.kind === "follow" && s.target === name);
