@@ -18,17 +18,17 @@ export default function AboutPage() {
         </p>
         <h2>What does “a better tech Twitter” mean?</h2>
         <p>
-          It means a better way to follow tech news, not a new social network. The stories and discussion come from Hacker News, where the community votes on what rises. hacx presents them in a feed that feels like X, so there is nothing new to learn. You read, bookmark and reply to Hacker News. You do not build an audience, and there is no ad feed.
+          It means a quieter way to follow tech news, not a public microblogging network. Hacker News supplies the community-voted stories and comments; hacx presents them in an X-style layout with no ad feed. Optional private connections happen through <a href="/feed?view=find">Find</a> (no story needed) or story-based Compare notes.
         </p>
         <h2>What can you do in hacx?</h2>
         <ul>{FEATURES.map(item => <li key={item}>{item}</li>)}</ul>
         <h2>How does hacx relate to Hacker News?</h2>
         <p>
-          Stories and comments come from Hacker News. Voting and replies use your own Hacker News account. The official site stays at <a href="https://news.ycombinator.com/">news.ycombinator.com</a>, and its guidelines apply to what you post there.
+          Stories and comments come from Hacker News. Upvotes (shown as heart icons) and replies write to Hacker News through your own account. Find and Compare notes live on hacx only and never post to Hacker News. The official site stays at <a href="https://news.ycombinator.com/">news.ycombinator.com</a>, and its guidelines apply to what you post there.
         </p>
         <h2>What hacx is not</h2>
         <ul>
-          <li>Not a social network: it is not a place to post updates or build a following.</li>
+          <li>Not a public posting network: no status-update timeline, follower feed or ads. Find roles are self-reported.</li>
           <li>Not the 1997 Doom total conversion called Hacx, and not HacxGPT.</li>
         </ul>
         <h2>How do I install it?</h2>
@@ -36,6 +36,8 @@ export default function AboutPage() {
           hacx is a web app. Open hacx.tech in Safari on iPhone or Chrome on Android and add it to your home screen. There is no app-store listing. Step by step: <a href="/install">install guide</a>.
         </p>
         <p>
+          <a href="/connect">Connect</a>
+          {" · "}
           <a href="/faq">FAQ</a>
           {" · "}
           <a href="/install">Install</a>
@@ -43,6 +45,8 @@ export default function AboutPage() {
           <a href="/privacy">Privacy</a>
           {" · "}
           <a href="/feed">Open the feed</a>
+          {" · "}
+          <a href="/feed?view=find">Find</a>
         </p>
         <p className="marketing-fine">Not affiliated with Y Combinator or X.</p>
       </MarketingPage>
