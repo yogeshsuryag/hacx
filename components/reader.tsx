@@ -221,7 +221,10 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
 
   const toggleContents = useCallback(() => setOpenMenu(cur => cur === "contents" ? null : "contents"), []);
   const closeContents = useCallback(() => setOpenMenu(cur => cur === "contents" ? null : cur), []);
-  const toggleSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : "settings"), []);
+  const toggleSettings = () => {
+    if (openMenu !== "settings") capturePassage();
+    setOpenMenu(openMenu === "settings" ? null : "settings");
+  };
   const closeSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : cur), []);
   const closeAllMenus = useCallback(() => setOpenMenu(null), []);
 
@@ -229,8 +232,26 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
     if (!active) setOpenMenu(null);
   }, [active]);
 
+  useEffect(() => {
+    if (openMenu !== "settings") return;
+    const clear = () => { anchor.current = null; };
+    const keyboard = (e: KeyboardEvent) => {
+      if (["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(e.key)) clear();
+    };
+    window.addEventListener("wheel", clear, { passive: true });
+    window.addEventListener("touchmove", clear, { passive: true });
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      window.removeEventListener("wheel", clear);
+      window.removeEventListener("touchmove", clear);
+      window.removeEventListener("keydown", keyboard);
+      clear();
+    };
+  }, [openMenu]);
+
   // Keep the same passage under the toolbar when the text reflows.
-  const updatePrefs = (next: ReaderPrefs) => {
+  const capturePassage = () => {
+    anchor.current = null;
     const top = headerRef.current?.getBoundingClientRect().bottom || 0;
     const blocks = articleRef.current?.querySelectorAll(".reader-content > *");
     const block = blocks && Array.from(blocks).find(el => el.getBoundingClientRect().bottom > top);
@@ -242,13 +263,17 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
         anchor.current = { block, fraction: 0, gap: rect.top - top };
       }
     }
+  };
+  const updatePrefs = (next: ReaderPrefs) => {
+    // Moving focus inside the sticky settings panel can scroll the page.
+    // Anchor to the text visible when the panel opened.
+    if (!anchor.current) capturePassage();
     setPrefs(next);
     saveLocal(READER_PREFS_KEY, next);
   };
   useLayoutEffect(() => {
     const saved = anchor.current;
     if (!saved || !saved.block.isConnected) return;
-    anchor.current = null;
     const rect = saved.block.getBoundingClientRect();
     const targetTop = headerRef.current?.getBoundingClientRect().bottom || 0;
     const delta = rect.top + saved.fraction * rect.height - saved.gap - targetTop;
