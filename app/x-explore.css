@@ -88,3 +88,35 @@
   color: var(--muted);
 }
 .explore-search .library-clear:hover { color: var(--text); }
+
+/* One quiet row for a single @handle typed in Explore; no avatar or claimed identity. */
+.explore-profile-lookup { border-bottom: .5px solid var(--line); }
+.explore-profile-hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.explore-profile-hit > svg { flex: 0 0 auto; color: var(--muted); }
+.explore-profile-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.explore-profile-label strong { font-weight: 700; }
+.explore-profile-hit:active { background: var(--hover); }
+.explore-profile-hit:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .explore-profile-hit:hover { background: var(--hover); }
+}

@@ -6,6 +6,19 @@ import {
   index,
   blob,
 } from "drizzle-orm/sqlite-core";
+export const findProfiles = sqliteTable("find_profiles", {
+  username: text("username").primaryKey(),
+  role: text("role").notNull(),
+  company: text("company").notNull().default(""),
+  headline: text("headline").notNull(),
+  lookingFor: text("looking_for").notNull(),
+  topics: text("topics").notNull().default("[]"),
+  stages: text("stages").notNull().default("[]"),
+  location: text("location").notNull().default(""),
+  url: text("url").notNull().default(""),
+  updated: integer("updated").notNull(),
+}, t => [index("find_profiles_updated_idx").on(t.updated)]);
+
 export const sessions = sqliteTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
   username: text("username").notNull(),
@@ -178,3 +191,5 @@ export const noteBlocks = sqliteTable(
   { owner: text("owner").notNull(), peer: text("peer").notNull() },
   (t) => [primaryKey({ columns: [t.owner, t.peer] })],
 );
+
+export * from "./connections";

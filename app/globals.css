@@ -22,6 +22,7 @@
   --hover: #f7f9f9;
   --orange: #ef622d;
   --tab-underline: var(--orange);
+  --heart: #ca205b;
   --orange-soft: #fff2eb;
   --panel: #ffffff;
   --shadow: 0 12px 48px #14231913;
@@ -43,6 +44,7 @@
   --hover: #16181c;
   --orange: #ef622d;
   --tab-underline: var(--orange);
+  --heart: #ff6796;
   --orange-soft: #302218;
   --panel: #000000;
   --shadow: 0 12px 48px #0005;
@@ -758,9 +760,8 @@ select {
 }
 /* r13btn: the action tint now lives on the icon only (x-hover.css, pointer
    devices), so the whole 44px hit box stays transparent on hover. */
-.story-actions > button.liked,
-.liked {
-  color: #e85c61 !important;
+.vote-button.liked {
+  color: var(--heart) !important;
 }
 .story-actions > button.bookmarked {
   color: var(--orange);
