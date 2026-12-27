@@ -1,9 +1,10 @@
 "use client";
 import { type ReactNode, type Ref, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowBigUp, Bookmark, MessageCircle, MoreVertical, Share, UserPlus } from "lucide-react";
+import { Bookmark, MessageCircle, MoreVertical, Share, UserPlus } from "lucide-react";
 import { plain, type Item } from "@/lib/hn";
 import { useApp } from "@/components/app-context";
 import { Avatar } from "@/components/common";
+import { VoteButton } from "./vote-button";
 
 /** X Follow pill: white, person-plus icon; "Following" once followed. */
 export function FollowPill({ name }: { name: string }) {
@@ -71,7 +72,7 @@ export function ArticleBar({
     {title ? <p className="article-bar-title">{title}</p> : null}
     <div className="article-bar-actions">
     <BarButton label="Replies" onClick={onOpenPost}><MessageCircle size={19} /><span>{item?.descendants ?? 0}</span></BarButton>
-    <BarButton label={liked ? "Remove upvote" : "Upvote"} active={liked} onClick={() => { if (item) void vote(item, liked); }}><ArrowBigUp size={20} /><span>{score}</span></BarButton>
+    <VoteButton liked={liked} disabled={!item} size={20} className="article-bar-button" onVote={() => item ? vote(item, liked) : Promise.resolve(false)}><span>{score}</span></VoteButton>
     <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={19} /></BarButton>
     <BarButton label="Share" onClick={() => void share()}><Share size={19} /></BarButton>
     </div>

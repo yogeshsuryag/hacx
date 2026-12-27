@@ -1,0 +1,38 @@
+/* HN upvotes use the same heart and confirmation feedback in every surface. */
+.vote-button.liked,
+.story:not(.story-detail) .story-actions > button.vote-button.liked,
+.post-sheet .article-bar-button.vote-button.liked,
+.article-bar .article-bar-button.vote-button.liked,
+.notification-actions button.vote-button[aria-pressed="true"] {
+  color: #e45279 !important;
+}
+
+.vote-heart[data-confirmed] > svg {
+  animation: confirmed-heart 320ms cubic-bezier(.2, .75, .3, 1);
+}
+
+@keyframes confirmed-heart {
+  0% { transform: scale(1); }
+  32% { transform: scale(1.26); }
+  65% { transform: scale(.94); }
+  100% { transform: scale(1); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .story:not(.story-detail) .story-actions > button.vote-button[data-kbd="vote"]:hover > .vote-heart,
+  .x-detail .story-detail .story-actions > button.vote-button[data-kbd="vote"]:hover > .vote-heart,
+  .x-detail .comment-actions button.vote-button[data-kbd="vote"]:hover > .vote-heart {
+    color: #e45279;
+    background-color: rgb(228 82 121 / 10%);
+    box-shadow: 0 0 0 8px rgb(228 82 121 / 10%);
+  }
+
+  .story:not(.story-detail) .story-actions > button.vote-button:hover .count-roll,
+  .x-detail .story-detail .story-actions > button.vote-button:hover .count-roll {
+    color: #e45279;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-heart[data-confirmed] > svg { animation: none; }
+}

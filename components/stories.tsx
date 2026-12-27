@@ -3,7 +3,8 @@ import { HacxName } from "@/components/hacx-name";
 import { AuthorActions } from "./author-actions";
 import { DetailTime, Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { VoteButton } from "./vote-button";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -12,7 +13,6 @@ import {
   ArrowUpRight,
   MessageCircle,
   Repeat2,
-  ArrowBigUp,
   Share2,
   Check,
   ExternalLink,
@@ -170,28 +170,17 @@ export function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
   return { closing, close, pointerClosed, toggle, show };
 }
 
-const POP_BURST_ANGLES = [0, 60, 120, 180, 240, 300];
-
-function PopIcon({ on, burst = false, children }: { on: boolean; burst?: boolean; children: ReactNode }) {
+function PopIcon({ on, children }: { on: boolean; children: ReactNode }) {
   const [pop, setPop] = useState(false);
   const wasOn = useRef(on);
   useEffect(() => {
-    // Pop only when the state turns ON; un-toggling stays calm.
     if (on && !wasOn.current) setPop(true);
     wasOn.current = on;
   }, [on]);
-  // Ignore animationend from the burst dots (they bubble); only the wrapper's
-  // own 280ms pop clears the flag.
-  return (
-    <span className="pop-icon" data-pop={pop || undefined} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setPop(false); }}>
-      {children}
-      {burst && (
-        <span className="pop-burst" aria-hidden="true">
-          {POP_BURST_ANGLES.map((angle) => <i key={angle} style={{ "--a": `${angle}deg` } as CSSProperties} />)}
-        </span>
-      )}
-    </span>
-  );
+  return <span className="pop-icon" data-pop={pop || undefined}
+    onAnimationEnd={event => { if (event.target === event.currentTarget) setPop(false); }}>
+    {children}
+  </span>;
 }
 
 /* Count roll: only a genuine value change triggers the 200ms translate/opacity
@@ -231,8 +220,7 @@ export function Story({
   const { nav, saved, bookmark, vote, compose, notice, votes, itemUpdates } = useApp();
   const item = displayedItem(original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
-  const [voting, setVoting] = useState(false),
-    [more, setMore] = useState(false);
+  const [more, setMore] = useState(false);
   const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -257,11 +245,9 @@ export function Story({
     />
   );
   async function like() {
-    if (voting) return;
-    setVoting(true);
     const succeeded = await vote(item, liked);
     if (succeeded && !liked) trackSignal(item, "upvote");
-    setVoting(false);
+    return succeeded;
   }
   async function share() {
     const url = `${location.origin}${viewURL({ screen: "post", id: item.id })}`;
@@ -428,21 +414,9 @@ export function Story({
               <MessageCircle size={19} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
             </button>
-            <button
-              className={liked ? "liked" : ""}
-              disabled={voting}
-              aria-pressed={liked}
-              aria-label={liked ? "Upvoted" : "Upvote"}
-              data-kbd="vote"
-              onClick={() => void like()}
-            >
-              {/* Keep PopIcon mounted while the vote is in flight: unmounting it
-                  for the spinner loses the false->true transition and the pop. */}
-              <PopIcon on={liked} burst>
-                {voting ? <LoaderCircle size={18} className="spin" /> : <ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} />}
-              </PopIcon>
+            <VoteButton liked={liked} keyboard onVote={like}>
               <CountRoll value={votes[item.id]?.score ?? item.score ?? 0} />
-            </button>
+            </VoteButton>
             <div className="story-actions-end">
               <button
                 className={isSaved ? "bookmarked" : ""}
@@ -645,7 +619,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
             <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
-            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><PopIcon on={liked} burst><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon></button>
+            <VoteButton liked={liked} keyboard onVote={() => vote(item, liked)} />
             <button aria-label="Share reply" onClick={async () => { const url = new URL(viewURL({ screen: "post", id: item.id }), location.origin).href; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); notice("Copied to clipboard"); } } catch (error) { if ((error as DOMException).name !== "AbortError") notice((error as Error).message || "Could not share reply"); } }}><Share2 size={18} /></button>
             <button aria-label="More reply options" onClick={menu.show}><MoreHorizontal size={18} /></button>
           </div>}
