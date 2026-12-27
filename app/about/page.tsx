@@ -28,7 +28,7 @@ export default function AboutPage() {
         </p>
         <h2>What hacx is not</h2>
         <ul>
-          <li>Not a public posting network: no status-update timeline, follower feed or ads. Find roles are self-reported.</li>
+          <li>Members choose their own roles on Find. Check a profile before sharing sensitive details.</li>
           <li>Not the 1997 Doom total conversion called Hacx, and not HacxGPT.</li>
         </ul>
         <h2>How do I install it?</h2>

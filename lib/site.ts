@@ -87,15 +87,15 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What is Find on hacx?",
-    a: "Find (hacx.tech/feed?view=find) is hacx's opt-in directory for direct private introductions, with no story required. Anyone can browse public listings. Signed-in Hacker News users can publish, edit or remove their own profile with a self-reported role (Founder, Investor or Builder), topics, stages, optional company or website, and what they are looking for. Filter by topic, role, stage or shared fit, and save profiles. Find lives on hacx only and never posts to Hacker News. Guide: hacx.tech/connect.",
+    a: "Find is hacx's opt-in directory for direct private introductions, with no story required. Anyone can browse public listings. Signed-in Hacker News users can publish, edit or remove their own profile with a self-reported role (Founder, Investor or Builder), topics, stages, optional company or website, and what they are looking for. Filter by topic, role, stage or shared fit, and save profiles. Find lives on hacx only and never posts to Hacker News. Guide: hacx.tech/connect.",
   },
   {
     q: "How do private introductions work in Find?",
-    a: "Send a private introduction up to 360 characters to any listed profile. The recipient must accept before messages open. You can withdraw a pending introduction, decline a request, disconnect or block at any time. Roles are self-reported, not verified by hacx.",
+    a: "Sign in to send a private introduction of up to 360 characters to a listed person. The recipient must accept before messages open. You can withdraw a pending introduction, decline a request, disconnect or block at any time. Members choose their own roles. These are not verified by hacx.",
   },
   {
     q: "How is Find different from Compare notes?",
-    a: "Compare notes pairs two signed-in readers who each write about the same Hacker News story; notes and usernames appear only after matching, with up to 40 alternating replies. Find requires no story and uses opt-in public profiles for direct private introductions. Both live only on hacx and never post to Hacker News.",
+    a: "Find lets you reach out to someone directly from their public profile. Compare notes pairs two readers of the same story after both write a note. They can exchange up to 40 alternating replies. Both live only on hacx and never post to Hacker News.",
   },
   {
     q: "Is hacx the Doom game Hacx or HacxGPT?",
