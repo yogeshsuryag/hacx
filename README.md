@@ -18,7 +18,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Restart the preview after rebuilding; a running Worker can retain an older generated module manifest.
 
-For an existing local database, apply only the SQL files you have yet to run. Compare notes requires `drizzle/0010_compare_notes.sql`. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret. Key rotation can be staged by setting `HN_SESSION_KEY` to the new random 32-byte hex key and `HN_SESSION_KEY_PREVIOUS` to the old key; cookies and push-device records are re-sealed with the current key as they are read. Remove the previous key after migration; ciphertext sealed with a retired key will no longer decrypt.
+For an existing local database, apply only the SQL files you have yet to run. Compare notes requires `drizzle/0010_compare_notes.sql`. Find uses `drizzle/0011_find_profiles.sql` and `drizzle/0012_connections.sql` in that order. Subsequent schema changes require a new Drizzle migration. Hosted Sites deployments apply their own migrations. Production needs the same key configured as a server-side Sites secret. Key rotation can be staged by setting `HN_SESSION_KEY` to the new random 32-byte hex key and `HN_SESSION_KEY_PREVIOUS` to the old key; cookies and push-device records are re-sealed with the current key as they are read. Remove the previous key after migration; ciphertext sealed with a retired key will no longer decrypt.
 
 ## Rate limiting
 
@@ -120,3 +120,9 @@ Two deployment paths are supported. Neither is performed by this repository auto
 
 - **ChatGPT Sites** (this checkout's default build): `.openai/hosting.json` binds the checkout to its private Sites project. Preserve the project ID. Use the Sites skill's source workflow to push the exact checked source, package it, save a version and deploy. `npm run build` targets this path. Do not put secrets in the hosting manifest or Git.
 - **Your own Cloudflare account:** follow [docs/HOSTING.md](docs/HOSTING.md). Create the D1 database and copy its UUID into `wrangler.app.jsonc` (keep the binding name `DB`), apply migrations with `npx wrangler d1 migrations apply DB --remote --config wrangler.app.jsonc`, then build with `HACX_TARGET=cloudflare HACX_D1_DATABASE_ID='<D1 UUID>' npm run build` (this skips the Sites plugins and `.openai/hosting.json`). Set secrets with `wrangler secret put` from stdin and never place values in Git, arguments or logs. Run `npx wrangler deploy --dry-run --config wrangler.app.jsonc` before the real deploy. The app Worker serves `workers.dev` initially; set `HACX_ORIGIN` to its exact HTTPS URL for Cron push deliveries and metadata, then enable `PUSH_ENABLED` only after the origin is verified. The app Worker's Cron replaces the retired separate `scheduler/` Worker; do not deploy both.
+
+## Find and introductions
+
+Open `/feed?view=find`. The public directory starts empty. An exact `q=%40username` opens a listing, and `tab=inbox` and `tab=saved` show account-specific views. Publishing a listing is independent of following, profile edits and HN activity. Introductions are limited to ten pending and twenty per rolling day per sender.
+
+Exercise both sides with `node --test tests/find.test.ts tests/connections.test.ts` and `npm run test:e2e -- find.spec --workers=1`. Find journeys use disposable SQLite data, fixture authentication and local browser routes. Never publish fake profiles or send real introductions for verification.

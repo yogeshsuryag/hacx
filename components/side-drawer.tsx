@@ -117,7 +117,9 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, feedb
       <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={21} /></button>
       <div className="drawer-account">{user ? <><Avatar name={user.id} size={40} /><strong>{user.id}</strong><span>@{user.id}</span></> : <button className="drawer-sign-in" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={() => { close(); login(); }}><LogIn size={20} />Sign in</button>}</div>
       <nav aria-label="Account menu">
-        <button onPointerDown={() => { if (!user) void import("@/components/dialogs"); }} onClick={() => user ? go({ screen: "profile", name: user.id }) : (close(), login())}><UserRound />Profile</button>
+        <button onClick={() => go({ screen: "profile", name: user?.id })}>
+          <UserRound />{user ? "View my profile" : "Profile"}
+        </button>
         <button onClick={() => go({ screen: "bookmarks" })}><Bookmark />Bookmarks</button>
         <button onPointerDown={() => { void import("@/components/settings"); }} onClick={() => go({ screen: "settings" })}><Settings />Settings</button>
         <button onPointerDown={() => { void import("@/components/settings"); }} onClick={() => go({ screen: "about" })}><Info />About</button>

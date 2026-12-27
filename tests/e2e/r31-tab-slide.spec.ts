@@ -70,7 +70,7 @@ test('a tab tap from the Article Post sheet slides like a tab switch', async ({ 
   await page.goto('/feed?view=reader&article=1988');
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toBeVisible({ timeout: 15000 });
-  await page.waitForTimeout(600);
+  await expect(postSheet.locator('.story-detail .story-actions')).toBeInViewport({ ratio: 0.98 });
   const box = (await postSheet.boundingBox())!;
   await drag(page, [206, box.y + 20], [206, 60]);
   await expect(postSheet).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
@@ -85,6 +85,7 @@ test('the docked Post sheet shows only the author row and the stats row', async 
   await page.waitForTimeout(800);
   const vh = page.viewportSize()!.height;
   const actions = postSheet.locator('.story-detail .story-actions');
+  await expect(actions).toBeInViewport({ ratio: 0.98 });
   const box = (await actions.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(vh + 1);
   await expect(postSheet.locator('.story-detail .story-meta .author')).toBeInViewport();
@@ -113,7 +114,7 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
   expect(pill.y + pill.height).toBeLessThanOrEqual(nav.y + 2);
   expect(pill.y + pill.height).toBeGreaterThan(nav.y - 40);
   expect(nav.y + nav.height).toBeLessThanOrEqual(vh);
-  for (const label of ['Home', 'Search', 'Notifications', 'Bookmarks', 'Profile']) {
+  for (const label of ['Home', 'Search', 'Notifications', 'Bookmarks', 'Find']) {
     await expect(page.locator('.mobile-nav').getByRole('button', { name: label, exact: true })).toHaveCSS('opacity', '1');
   }
 });
@@ -145,14 +146,14 @@ test('the focused post’s body spans the full width under the avatar row', asyn
   expect(feedTitle.x).toBeGreaterThan(feedAvatar.x + feedAvatar.width - 2);
 });
 
-test('the Post sheet keeps light text on its dark surface in light theme', async ({ page }) => {
+test('the article discussion follows the reader’s light theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => document.documentElement.dataset.theme = 'light');
   await page.goto('/feed?view=reader&article=1988');
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toBeVisible({ timeout: 15000 });
-  await expect(postSheet).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(postSheet).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   const color = await postSheet.locator('.story-detail .story-meta .author').evaluate(el => getComputedStyle(el).color);
   const rgb = color.match(/\d+/g)!.slice(0, 3).map(Number);
-  expect(rgb[0] + rgb[1] + rgb[2]).toBeGreaterThan(400);
+  expect(rgb[0] + rgb[1] + rgb[2]).toBeLessThan(330);
 });

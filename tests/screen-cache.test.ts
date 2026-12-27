@@ -22,6 +22,13 @@ test("search routes update one retained tab and unknown routes share About", () 
   assert.equal(screenKey({ screen: "unrecognized" }), "about");
 });
 
+test("Find is a retained navigation tab with its own key", () => {
+  assert.equal(screenKey({ screen: "find" }), "find");
+  const views = retainScreens([{ screen: "home" }, { screen: "find", q: "old", tab: "saved" }], { screen: "find", q: "new", tab: "inbox" });
+  assert.deepEqual(views.map(screenKey), ["home", "find"]);
+  assert.deepEqual(views[1], { screen: "find", q: "new", tab: "inbox" });
+});
+
 
 test("scroll anchors ignore hidden copies of a story in other feed tabs", () => {
   const priorWindow = Object.getOwnPropertyDescriptor(globalThis, "window");

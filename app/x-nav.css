@@ -1,4 +1,23 @@
 .mobile-topbar { display: none; }
+/* Find inbox indicator: a small pulse beside the Find icon. The label carries
+   the unread state for assistive tech; the dot is decorative. */
+.nav-item { position: relative; }
+.nav-unread {
+  position: absolute;
+  top: 10px;
+  left: 30px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange, #ef622d);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+  animation: nav-unread-pulse 1.8s var(--ease-in-out, ease-in-out) infinite;
+}
+@keyframes nav-unread-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.72); opacity: .6; }
+}
 @media (max-width: 600px) {
   .mobile-topbar { display: grid; }
   .mobile-topbar { position: fixed; z-index: 29; top: 0; left: 0; right: 0; height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); border-bottom: .5px solid var(--line); }
@@ -16,9 +35,11 @@
   .main-column { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
   /* Floating bottom nav: a stadium pill, pinned 16px above the safe area. */
   .mobile-nav {
-    /* Five equal slots across the fixed pill. vw keeps the maths independent of
-       the element a percentage would resolve against, so no layout reads. */
-    --nav-slot: calc((100vw - 40px) / 5);
+    /* Equal slots across the fixed pill, set from the rendered tab count.
+       44px is the comfortable minimum touch target (six slots fit at 320px).
+       vw keeps the maths independent of the element a percentage resolves
+       against, so no layout reads. */
+    --nav-slot: max(44px, calc((100vw - 40px) / var(--nav-count, 5)));
     --nav-i: 0;
     --nav-me: 0;
     --nav-center: calc(4px + (var(--nav-i) + .5) * var(--nav-slot));
@@ -140,7 +161,7 @@
     z-index: 1;
     flex: 1 1 0;
     width: 100%;
-    min-width: 0;
+    min-width: 44px;
     height: 100%;
     min-height: 0;
     display: grid;
@@ -253,6 +274,12 @@
     transition: transform var(--dur-chrome) var(--ease-emph), opacity 90ms var(--ease-out), color 100ms ease;
   }
   .mobile-nav button:active { background: none; transform: none; }
+  .mobile-nav .nav-unread {
+    top: 12px;
+    left: calc(50% + 8px);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .92);
+  }
+  :root[data-theme="dark"] .mobile-nav .nav-unread { box-shadow: 0 0 0 2px #0a0a0a; }
   /* FAB: solid black circle just above the nav, white label in dark mode. */
   button.mobile-compose {
     position: fixed;
@@ -316,7 +343,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mobile-nav, .mobile-nav::before, .nav-indicator, .nav-indicator-fill, .mobile-nav button,
   .nav-ico-outline, .nav-ico-fill, button.mobile-compose,
-  button.mobile-compose.fab-hidden { animation: none !important; }
+  button.mobile-compose.fab-hidden, .nav-unread { animation: none !important; }
 }
 
 /* Round 18b: scroll chrome on phones (X). Every tab squeezes to the left

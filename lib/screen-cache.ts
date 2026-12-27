@@ -3,7 +3,7 @@ import type { View } from "./client.ts";
 export function screenKey(view: View): string {
   if (view.screen === "post" || view.screen === "reader") return `${view.screen}:${view.id}`;
   if (view.screen === "profile") return `profile:${view.name || ""}`;
-  return ["home", "explore", "bookmarks", "notifications", "settings"].includes(view.screen)
+  return ["home", "explore", "find", "bookmarks", "notifications", "settings"].includes(view.screen)
     ? view.screen
     : "about";
 }
