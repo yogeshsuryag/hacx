@@ -1,5 +1,5 @@
 "use client";
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink, RotateCw } from "lucide-react";
 import { api, prefetchDiscussion, read, saveLocal, stored } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
@@ -67,26 +67,37 @@ function Byline({ author, url, site, words }: Partial<Article>) {
 
 function ReaderTypeControl({
   prefs,
+  open,
+  active,
+  onToggle,
+  onClose,
   onChange,
 }: {
   prefs: ReaderPrefs;
+  open: boolean;
+  active: boolean;
+  onToggle: () => void;
+  onClose: () => void;
   onChange: (next: ReaderPrefs) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const sizeIndex = READER_SIZES.indexOf(prefs.size);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !active) return;
+    const behindDialog = () => !!document.querySelector("dialog[open]") && !wrapRef.current?.closest("dialog[open]");
     const onPointerDown = (event: PointerEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!behindDialog() && !wrapRef.current?.contains(event.target as Node)) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (behindDialog()) return;
       if (event.key === "Escape") {
         event.stopPropagation();
-        setOpen(false);
+        event.preventDefault();
+        onClose();
         triggerRef.current?.focus();
       }
     };
@@ -96,15 +107,27 @@ function ReaderTypeControl({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open]);
+  }, [open, active, onClose]);
 
-  const stepSize = (delta: -1 | 1) => {
-    const nextSize = READER_SIZES[sizeIndex + delta];
-    if (nextSize) onChange({ ...prefs, size: nextSize });
+  const stepSize = (delta: -1 | 1, button: HTMLButtonElement) => {
+    const nextIndex = sizeIndex + delta;
+    const nextSize = READER_SIZES[nextIndex];
+    if (!nextSize) return;
+    const hitsEdge = nextIndex <= 0 || nextIndex >= READER_SIZES.length - 1;
+    onChange({ ...prefs, size: nextSize });
+    if (hitsEdge && document.activeElement === button) {
+      requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
+    }
   };
 
   return (
-    <div className="reader-aa-wrap" ref={wrapRef} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div
+      className="reader-aa-wrap"
+      ref={wrapRef}
+      onBlur={e => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) onClose();
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -114,13 +137,15 @@ function ReaderTypeControl({
         aria-controls={panelId}
         aria-haspopup="dialog"
         data-open={open || undefined}
-        onClick={() => setOpen(value => !value)}
+        onClick={onToggle}
       >
         <span aria-hidden="true">Aa</span>
       </button>
       {open && (
         <div
+          ref={panelRef}
           id={panelId}
+          tabIndex={-1}
           className="reader-aa-popover"
           role="dialog"
           aria-label="Text settings"
@@ -131,23 +156,25 @@ function ReaderTypeControl({
               className="reader-aa-step"
               aria-label="Decrease text size"
               disabled={sizeIndex <= 0}
-              onClick={() => stepSize(-1)}
+              onClick={event => stepSize(-1, event.currentTarget)}
             >
               <span className="reader-aa-glyph-sm" aria-hidden="true">A</span>
             </button>
             <span
               className="reader-aa-value"
+              role="status"
               aria-live="polite"
-              aria-label={`Text size ${SIZE_NAMES[prefs.size]}`}
+              aria-atomic="true"
             >
-              {SIZE_LABELS[prefs.size]}
+              <span aria-hidden="true">{SIZE_LABELS[prefs.size]}</span>
+              <span className="sr-only">{`Text size ${SIZE_NAMES[prefs.size]}`}</span>
             </span>
             <button
               type="button"
               className="reader-aa-step"
               aria-label="Increase text size"
               disabled={sizeIndex >= READER_SIZES.length - 1}
-              onClick={() => stepSize(1)}
+              onClick={event => stepSize(1, event.currentTarget)}
             >
               <span className="reader-aa-glyph-lg" aria-hidden="true">A</span>
             </button>
@@ -187,28 +214,45 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [prefs, setPrefs] = useState(readReaderPrefs);
+  const [openMenu, setOpenMenu] = useState<"contents" | "settings" | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement>(null);
-  const anchor = useRef<{ block: Element; offset: number } | null>(null);
+  const anchor = useRef<{ block: Element; fraction: number; gap: number } | null>(null);
+
+  const toggleContents = useCallback(() => setOpenMenu(cur => cur === "contents" ? null : "contents"), []);
+  const closeContents = useCallback(() => setOpenMenu(cur => cur === "contents" ? null : cur), []);
+  const toggleSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : "settings"), []);
+  const closeSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : cur), []);
+  const closeAllMenus = useCallback(() => setOpenMenu(null), []);
+
+  useEffect(() => {
+    if (!active) setOpenMenu(null);
+  }, [active]);
 
   // Keep the same passage under the toolbar when the text reflows.
   const updatePrefs = (next: ReaderPrefs) => {
     const top = headerRef.current?.getBoundingClientRect().bottom || 0;
     const blocks = articleRef.current?.querySelectorAll(".reader-content > *");
     const block = blocks && Array.from(blocks).find(el => el.getBoundingClientRect().bottom > top);
-    if (block && block.getBoundingClientRect().top <= top) {
+    if (block) {
       const rect = block.getBoundingClientRect();
-      anchor.current = { block, offset: (top - rect.top) / rect.height };
+      if (rect.top <= top && rect.height > 0) {
+        anchor.current = { block, fraction: (top - rect.top) / rect.height, gap: 0 };
+      } else if (window.scrollY > 0 && rect.top < window.innerHeight) {
+        anchor.current = { block, fraction: 0, gap: rect.top - top };
+      }
     }
     setPrefs(next);
     saveLocal(READER_PREFS_KEY, next);
   };
   useLayoutEffect(() => {
     const saved = anchor.current;
-    if (!saved) return;
+    if (!saved || !saved.block.isConnected) return;
     anchor.current = null;
     const rect = saved.block.getBoundingClientRect();
-    window.scrollBy({ top: rect.top + saved.offset * rect.height - (headerRef.current?.getBoundingClientRect().bottom || 0), behavior: "instant" });
+    const targetTop = headerRef.current?.getBoundingClientRect().bottom || 0;
+    const delta = rect.top + saved.fraction * rect.height - saved.gap - targetTop;
+    if (Math.abs(delta) > 0.5) window.scrollBy({ top: delta, behavior: "instant" });
   }, [prefs]);
 
   useEffect(() => {
@@ -230,8 +274,29 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
         <button type="button" className="article-back" data-back aria-label="Back to post" onClick={onBack}>
           <ArrowLeft size={20} />
         </button>
-        {article && <ReaderNavigation id={id} length={article.content.length} active={active} article={articleRef} header={headerRef} />}
-        {article && <ReaderTypeControl prefs={prefs} onChange={updatePrefs} />}
+        {article && (
+          <ReaderNavigation
+            id={id}
+            length={article.content.length}
+            active={active}
+            article={articleRef}
+            header={headerRef}
+            open={openMenu === "contents"}
+            onToggle={toggleContents}
+            onClose={closeContents}
+            onCloseAll={closeAllMenus}
+          />
+        )}
+        {article && (
+          <ReaderTypeControl
+            prefs={prefs}
+            open={openMenu === "settings"}
+            active={active}
+            onToggle={toggleSettings}
+            onClose={closeSettings}
+            onChange={updatePrefs}
+          />
+        )}
       </div>
       <article className="reader-article" ref={articleRef}>
         {title && <h1>{title}</h1>}
