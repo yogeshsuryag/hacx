@@ -8,6 +8,7 @@ const sortMenu = (scope: Page | Locator) =>
 
 async function openThread(page: Page, id: number) {
   await page.goto(`/feed?post=${id}`);
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "1");
   await expect(page.locator(`${activeScreen} .story-detail`)).toBeVisible({ timeout: 15000 });
   await expect(sortTrigger(page)).toBeVisible();
 }
@@ -143,7 +144,7 @@ test("the sort menu clears its row, fits a 320px phone and offers 48px rows", as
 test("leaving a cached post dismisses the sort menu but keeps the chosen order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/feed");
-  const firstStory = page.locator(`${activeScreen} .story-title`).first();
+  const firstStory = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1000"] .story-title`).first();
   await expect(firstStory).toBeVisible({ timeout: 15000 });
   await firstStory.click();
   await expect(page).toHaveURL(/post=1000/);
@@ -166,7 +167,7 @@ test("leaving a cached post dismisses the sort menu but keeps the chosen order",
   await expect(page.locator('[data-screen="post:1000"] .detail-sort .popover:not(.is-exiting)')).toHaveCount(0);
 
   // Returning to the cached post restores the chosen order, never the open menu.
-  const story = page.locator(`${activeScreen} .story-title`).first();
+  const story = page.locator(`${activeScreen} [data-pane="current"] [data-item-id="1000"] .story-title`).first();
   await expect(story).toBeVisible();
   await story.click();
   await expect(page).toHaveURL(/post=1000/);
