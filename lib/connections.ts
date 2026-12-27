@@ -2,6 +2,7 @@ export type Connection = {
   id: string;
   peer: string;
   state: "sent" | "received" | "connected";
+  startedBy: string;
   intro: string;
   updated: number;
   unread: boolean;
@@ -35,7 +36,7 @@ const notBlocked = (a: string, b: string) =>
    AND NOT EXISTS (SELECT 1 FROM note_blocks WHERE (owner = ${a} AND peer = ${b}) OR (owner = ${b} AND peer = ${a}))`;
 const select = `SELECT c.id, CASE WHEN c.requester = ?1 THEN c.recipient ELSE c.requester END AS peer,
  CASE WHEN c.state = 'connected' THEN 'connected' WHEN c.requester = ?1 THEN 'sent' ELSE 'received' END AS state,
- c.intro, c.updated, CASE WHEN c.requester = ?1 THEN c.requester_unread ELSE c.recipient_unread END AS unread,
+ c.requester AS startedBy, c.intro, c.updated, CASE WHEN c.requester = ?1 THEN c.requester_unread ELSE c.recipient_unread END AS unread,
  (SELECT text FROM connection_messages m WHERE m.connection_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastText FROM connections c`;
 type Row = Omit<Connection, "unread"> & { unread: number };
 const asConnection = (r: Row): Connection => ({ ...r, unread: !!r.unread });
