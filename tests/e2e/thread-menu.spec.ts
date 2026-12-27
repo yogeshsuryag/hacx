@@ -117,6 +117,7 @@ test("the sort menu clears its row, fits a 320px phone and offers 48px rows", as
   await trigger.click();
   const menu = sortMenu(page);
   await expect(menu).toBeVisible();
+  await menu.evaluate(async el => { await Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)); });
   const menuBox = await menu.boundingBox();
   expect(menuBox).toBeTruthy();
   if (!menuBox) return;
