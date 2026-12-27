@@ -56,7 +56,11 @@ test('a tab tap from the Browser Post sheet closes it and slides the tab in', as
   await card.click();
   const sheet = page.getByRole('dialog', { name: 'In-app browser' });
   await expect(sheet).toBeVisible();
-  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  const handle = sheet.getByRole('button', { name: 'Open post' });
+  // The browser sheet is already visible while its entrance transform runs.
+  // Start the CDP drag only once the handle can actually receive a pointer.
+  await handle.click({ trial: true });
+  const box = (await handle.boundingBox())!;
   await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)]);
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
   const sample = await tapTabAndSample(page, 'Search');
@@ -71,6 +75,7 @@ test('a tab tap from the Article Post sheet slides like a tab switch', async ({ 
   const postSheet = page.locator('.screen-motion[data-active="true"] .post-sheet');
   await expect(postSheet).toBeVisible({ timeout: 15000 });
   await expect(postSheet.locator('.story-detail .story-actions')).toBeInViewport({ ratio: 0.98 });
+  await postSheet.getByRole('button', { name: 'Open post' }).click({ trial: true });
   const box = (await postSheet.boundingBox())!;
   await drag(page, [206, box.y + 20], [206, 60]);
   await expect(postSheet).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
@@ -104,11 +109,16 @@ test('after swiping the Browser Post sheet up, the reply pill and nav island sit
   await card.click();
   const sheet = page.getByRole('dialog', { name: 'In-app browser' });
   await expect(sheet).toBeVisible();
-  const box = (await sheet.getByRole('button', { name: 'Open post' }).boundingBox())!;
+  const handle = sheet.getByRole('button', { name: 'Open post' });
+  // The browser sheet is already visible while its entrance transform runs.
+  // Start the CDP drag only once the handle can actually receive a pointer.
+  await handle.click({ trial: true });
+  const box = (await handle.boundingBox())!;
   await drag(page, [206, box.y + 10], [206, Math.max(40, box.y - 280)]);
   await expect(sheet.locator('.post-sheet')).toHaveAttribute('data-peek', 'open', { timeout: 8000 });
   await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
   const vh = page.viewportSize()!.height;
+  await sheet.locator('.post-sheet').evaluate(async el => { await Promise.allSettled(el.getAnimations().map(a => a.finished)); });
   const pill = (await sheet.getByRole('button', { name: 'Post your reply' }).boundingBox())!;
   const nav = (await page.locator('.mobile-nav').boundingBox())!;
   expect(pill.y + pill.height).toBeLessThanOrEqual(nav.y + 2);
