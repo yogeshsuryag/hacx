@@ -51,8 +51,8 @@ async function profile(db: D1Database, username: string) {
 
 async function list(db: D1Database, values: Record<string, string> = {}) {
   const result = await readFind(db, new URLSearchParams(values));
-  if (!("profiles" in result)) throw new Error("Expected a list response.");
-  return result;
+  if (!result.profiles) throw new Error("Expected a list response.");
+  return { profiles: result.profiles, more: result.more };
 }
 
 test("validation trims, bounds and whitelists only explicit public listing fields", () => {
@@ -345,4 +345,19 @@ test("a shared handle cannot be redirected by mentions or similar names", async 
   await putFind(db, validateFindProfile(listing({ headline: "Meet @bob" }), "bobby"));
   const result = await readFind(db, params("q=%40bob"));
   assert.deepEqual(result, { profiles: [], more: false });
+});
+
+test("match requires an actual shared focus and compatible stage, excluding yourself", async () => {
+  const { db } = sqliteD1();
+  await seed(db, "founder", 8);
+  await seed(db, "later", 7, { role: "Investor", stages: ["Growth"] });
+  await seed(db, "right", 6, { role: "Investor", stages: ["Seed", "Series A"] });
+  await seed(db, "any", 5, { role: "Builder", stages: [] });
+  await seed(db, "other", 4, { role: "Builder", topics: ["Health"] });
+  const names = async (match: string, role = "") =>
+    (await list(db, {match, role})).profiles.map(p => p.username);
+  assert.deepEqual(await names("founder"), ["right", "any"]);
+  assert.deepEqual(await names("founder", "Investor"), ["right"]);
+  assert.deepEqual(await names("missing"), []);
+  await assert.rejects(names("bad!"));
 });

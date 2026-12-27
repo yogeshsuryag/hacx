@@ -59,11 +59,21 @@ export async function deleteFind(db: D1Database, username: string) {
   await db.prepare("DELETE FROM find_profiles WHERE username = ?").bind(username).run();
 }
 
-export type FindFilters = { role: string; topic: string; stage: string; q: string; page: number };
+export type FindFilters = { match?: string; role: string; topic: string; stage: string; q: string; page: number };
 
 export async function listFind(db: D1Database, filters: FindFilters) {
   const where: string[] = [];
   const values: (string | number)[] = [];
+  if (filters.match) {
+    // A real overlap, never an inferred similarity score. No stage preference
+    // on either side means that only their chosen topics need to intersect.
+    where.push(`EXISTS (SELECT 1 FROM find_profiles mine
+      WHERE mine.username = ? AND mine.username <> find_profiles.username
+      AND EXISTS (SELECT 1 FROM json_each(mine.topics) a JOIN json_each(find_profiles.topics) b ON a.value = b.value)
+      AND (mine.stages = '[]' OR find_profiles.stages = '[]' OR
+        EXISTS (SELECT 1 FROM json_each(mine.stages) a JOIN json_each(find_profiles.stages) b ON a.value = b.value)))`);
+    values.push(filters.match);
+  }
   if (filters.role) {
     where.push("role = ?");
     values.push(filters.role);

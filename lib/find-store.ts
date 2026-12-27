@@ -39,6 +39,8 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
       throw new FindError("Enter valid usernames.", 400);
     return { kind: "many", usernames };
   }
+  const match = params.get("match");
+  if (match !== null && !validFindUsername(match)) throw new FindError("Enter a valid username.");
   const q = (params.get("q") ?? "").trim();
   if (q.length > MAX_QUERY) throw new FindError(`Search must be at most ${MAX_QUERY} characters.`, 400);
   const rawPage = params.get("page");
@@ -51,6 +53,7 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
   return {
     kind: "list",
     filters: {
+      ...(match ? { match } : {}),
       role: choice(params.get("role"), FIND_ROLES, "role"),
       topic: choice(params.get("topic"), FIND_TOPICS, "topic"),
       stage: choice(params.get("stage"), FIND_STAGES, "stage"),
