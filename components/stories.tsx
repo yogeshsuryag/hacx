@@ -20,9 +20,11 @@ import {
   Trash2,
   LoaderCircle,
   EyeOff,
+  CircleHelp,
+  VolumeX,
   ThumbsUp,
 } from "lucide-react";
-import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, plain, safeUrl, domain } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
@@ -240,11 +242,14 @@ function CountRoll({ value }: { value: number }) {
 export function Story({
   item: original,
   detail = false,
+  reason,
+  muteSource,
   trackDwell = false,
 }: {
   item: Item;
   detail?: boolean;
   reason?: string;
+  muteSource?: (url: string) => void;
   trackDwell?: boolean;
 }) {
   const { nav, saved, bookmark, vote, compose, notice, votes, itemUpdates } = useApp();
@@ -381,6 +386,16 @@ export function Story({
                       Show more like this
                     </button>
                   </>}
+                  {trackDwell && <button role="menuitem" onClick={() => {
+                    menu.close();
+                    notice(reason || "Popular on Hacker News, selected for variety.", {
+                      label: "Topics", undo: () => nav({ screen: "settings" }),
+                    });
+                  }}><CircleHelp size={16} />Why this post?</button>}
+                  {url && muteSource && <button role="menuitem" onClick={() => {
+                    menu.close();
+                    muteSource(url);
+                  }}><VolumeX size={16} /><span className="story-mute-label">Mute {domain(url)}</span></button>}
                   <ItemAccountActions item={item} close={menu.close} />
                   <button
                     role="menuitem"

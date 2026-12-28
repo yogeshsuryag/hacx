@@ -233,7 +233,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
           aria-expanded={open}
           onClick={onToggle}
         >
-          {section < 0 && <List size={17} aria-hidden="true" />}
+          <List className={section < 0 ? undefined : "reader-section-icon"} size={17} aria-hidden="true" />
           <span>{currentLabel || "Contents"}</span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>

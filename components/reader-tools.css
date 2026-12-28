@@ -1,0 +1,13 @@
+.x-article .article-toprow { gap: clamp(1px, 1vw, 8px); }
+.x-article .article-toprow .article-back { margin-inline-end: auto; }
+.x-article .article-toprow > .reader-outline,
+.x-article .article-toprow > .reader-jump { flex: 0 1 auto; min-width: 44px; }
+.x-article .reader-section-icon { display: none; }
+.x-article .article-toprow .reader-jump { max-width: 100%; min-height: 44px; }
+.x-article .article-toprow .reader-jump span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+@media (max-width: 440px) {
+  .x-article .article-toprow .reader-jump { justify-content: center; padding: 0; width: 44px; }
+  .x-article .article-toprow .reader-jump span,
+  .x-article .article-toprow .reader-jump svg + span + svg { display: none; }
+  .x-article .article-toprow .reader-jump svg:first-child { display: block; }
+}
