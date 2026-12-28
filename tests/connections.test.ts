@@ -266,3 +266,56 @@ test("requestConnection reports conflict when a concurrent receipt mismatches", 
   } as unknown as D1Database;
   await assert.rejects(requestConnection(wrapped, "alice", "bob", "hello", reqId), /changed/);
 });
+
+test("getConversation returns requestId only to the author for retry reconciliation", async () => {
+  const { db, optIn } = setup();
+  optIn("bob");
+  const conn = await requestConnection(db, "alice", "bob", "hi");
+  await acceptConnection(db, "bob", conn.id);
+
+  const aliceReq = crypto.randomUUID().toUpperCase();
+  const aliceCanonical = aliceReq.toLowerCase();
+  const bobReq = crypto.randomUUID();
+
+  // Simulate a lost response after the server persisted Alice's message.
+  await sendMessage(db, "alice", conn.id, "did this land?", aliceReq);
+  const reconciled = await getConversation(db, "alice", conn.id);
+  const found = reconciled.messages.find(m => m.by === "alice" && m.requestId === aliceCanonical);
+  assert.ok(found);
+  assert.equal(found.text, "did this land?");
+
+  // Retrying with the same requestId stays deduplicated and preserves the message receipt.
+  await sendMessage(db, "alice", conn.id, "did this land?", aliceCanonical);
+  await sendMessage(db, "bob", conn.id, "yes, got it", bobReq);
+
+  const aliceView = await getConversation(db, "alice", conn.id);
+  assert.equal(aliceView.messages.length, 2);
+  assert.equal(aliceView.messages[0].id, found.id);
+  assert.equal(aliceView.messages[0].at, found.at);
+  assert.equal(aliceView.messages[0].requestId, aliceCanonical);
+  assert.equal("requestId" in aliceView.messages[1], false);
+  assert.equal(aliceView.messages[1].requestId, undefined);
+
+  const bobView = await getConversation(db, "bob", conn.id);
+  assert.equal(bobView.messages.length, 2);
+  assert.equal("requestId" in bobView.messages[0], false);
+  assert.equal(bobView.messages[0].requestId, undefined);
+  assert.equal(bobView.messages[1].requestId, bobReq);
+
+  // Older cursor pages keep the same author-only requestId boundary.
+  for (let i = 0; i < 50; i++)
+    await sendMessage(db, i % 2 ? "alice" : "bob", conn.id, `later ${i}`, crypto.randomUUID());
+  const latestForBob = await getConversation(db, "bob", conn.id);
+  assert.equal(latestForBob.more, true);
+  for (const m of latestForBob.messages) {
+    if (m.by === "bob") assert.equal(typeof m.requestId, "string");
+    else assert.equal("requestId" in m, false);
+  }
+  const olderForBob = await getConversation(db, "bob", conn.id, latestForBob.messages[0].id);
+  assert.equal(olderForBob.messages.length, 2);
+  assert.equal("requestId" in olderForBob.messages[0], false);
+  assert.equal(olderForBob.messages[1].requestId, bobReq);
+  const olderForAlice = await getConversation(db, "alice", conn.id, latestForBob.messages[0].id);
+  assert.equal(olderForAlice.messages[0].requestId, aliceCanonical);
+  assert.equal("requestId" in olderForAlice.messages[1], false);
+});
