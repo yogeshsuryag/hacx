@@ -21,7 +21,7 @@ function setup() {
   const optIn = (username: string) =>
     sql
       .prepare(
-        `INSERT OR REPLACE INTO find_profiles
+        `INSERT OR IGNORE INTO find_profiles
          (username, updated, role, company, headline, looking_for, topics, stages, location, url)
          VALUES (?, ?, 'Builder', 'Acme', 'Building systems', 'Founders', '["AI"]', '["Seed"]', 'SF', 'https://example.com')`,
       )
