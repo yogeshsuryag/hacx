@@ -309,7 +309,11 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     const onWindowCancel = (event: PointerEvent) => cancelDrag(event.pointerId);
     const onBlur = () => cancelDrag();
     const nav = ref.current;
-    const onLostCapture = (event: PointerEvent) => cancelDrag(event.pointerId);
+    const onLostCapture = (event: PointerEvent) => {
+      // Moving implicit touch capture from a button to the island also emits
+      // a bubbling loss on the button. Only the island losing capture ends a drag.
+      if (event.target === nav) cancelDrag(event.pointerId);
+    };
     window.addEventListener("pointerup", onWindowUp);
     window.addEventListener("pointercancel", onWindowCancel);
     window.addEventListener("blur", onBlur);
