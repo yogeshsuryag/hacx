@@ -30,7 +30,7 @@ export const AUTHOR_GAP = 3;
 export const DOMAIN_REPEAT_DECAY = 0.82;
 export const AUTHOR_REPEAT_DECAY = 0.85;
 export const TOPIC_REPEAT_DECAY = 0.96;
-/** Floors so cumulative repeat decay never suppresses high-signal stories completely. */
+/** Floor so cumulative repeat decay (per signal or combined source) never suppresses high-signal stories completely. */
 export const MIN_REPEAT_FACTOR = 0.45;
 export const MIN_TOPIC_REPEAT_FACTOR = 0.75;
 /** Fewer learned events than this and no followed topics = cold start. */
@@ -139,13 +139,16 @@ function authorOf(item: Pick<Item, "by">): string {
 /** Ranks the whole candidate list. Hidden ("Not interested") items are removed. */
 export function rankForYou(candidates: Item[], profile: AffinityProfile, options: RankOptions): RankedItem[] {
   const { now, seed, exploration = EXPLORATION } = options;
-  const maxTopicRun = Math.max(1, Math.floor(options.maxTopicRun ?? MAX_TOPIC_RUN));
-  const domainGap = Math.max(0, Math.floor(options.domainGap ?? DOMAIN_GAP));
-  const authorGap = Math.max(0, Math.floor(options.authorGap ?? AUTHOR_GAP));
+  const intOpt = (value: number | undefined, fallback: number, min: number): number =>
+    value !== undefined && Number.isFinite(value) ? Math.max(min, Math.floor(value)) : fallback;
+  const maxTopicRun = intOpt(options.maxTopicRun, MAX_TOPIC_RUN, 1);
+  const domainGap = intOpt(options.domainGap, DOMAIN_GAP, 0);
+  const authorGap = intOpt(options.authorGap, AUTHOR_GAP, 0);
   const cold = isColdStart(profile);
   const pool = candidates.filter(item => !profile.hidden.has(item.id));
   const raws = pool.map(item => rawQuality(item, now));
-  const maxRaw = Math.max(1e-12, ...raws);
+  let maxRaw = 1e-12;
+  for (const raw of raws) if (raw > maxRaw) maxRaw = raw;
   const scored: RankedItem[] = pool.map((item, index) => {
     const quality = Math.sqrt(raws[index] / maxRaw);
     const topic = primaryTopic(item), domain = domainOf(item.url);
@@ -179,7 +182,7 @@ export function rankForYou(candidates: Item[], profile: AffinityProfile, options
     const author = authorById.get(entry.item.id) || "";
     const df = entry.domain ? repeatFactor(domainCounts.get(entry.domain) ?? 0, DOMAIN_REPEAT_DECAY) : 1;
     const af = author ? repeatFactor(authorCounts.get(author) ?? 0, AUTHOR_REPEAT_DECAY) : 1;
-    return df * af;
+    return Math.max(MIN_REPEAT_FACTOR, df * af);
   };
   const effectiveScore = (entry: RankedItem): number => {
     if (cold) return entry.score;

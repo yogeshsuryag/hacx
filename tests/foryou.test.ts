@@ -265,6 +265,49 @@ test("standout high-score story still beats weaker repeat-free item once gap pas
   assert.equal(ranked[4].item.title, "Second major release");
   assert.equal(ranked[4].item.score, 480);
 });
+test("combined domain and author repeat decay respects MIN_REPEAT_FACTOR", () => {
+  let store = emptyStore();
+  for (let i = 0; i < 6; i++) store = recordSignal(store, story(`CSS layout ${i}`, `https://css${i}.example`), "upvote", NOW - i * 3_600_000);
+  const pool = [
+    ...Array.from({ length: 4 }, (_, i) => story(`Rust release ${i}`, `https://alice.example/${i}`, 500, 2, 20, { by: "alice" })),
+    ...Array.from({ length: 10 }, (_, i) => story(
+      i % 2 === 0 ? `Telescope result ${i}` : `RISC-V benchmark ${i}`,
+      `https://other${i}.example/${i}`,
+      80,
+      2,
+      20,
+      { by: `author${i}` },
+    )),
+  ];
+  const ranked = rankForYou(pool, buildProfile(store, [], NOW), { now: NOW, seed: 1, exploration: 0 });
+  for (const idx of [0, 4, 8, 12]) assert.equal(ranked[idx].domain, "alice.example");
+  assert.equal(ranked[12].item.score, 500);
+});
+test("text posts without domains still space repeated authors deterministically", () => {
+  const pool = [
+    story("Ask HN: One", undefined, 100, 3, 20, { by: "alice" }),
+    story("Ask HN: Two", undefined, 99, 3, 20, { by: "Alice" }),
+    story("Ask HN: Three", undefined, 90, 3, 20, { by: "bob" }),
+    story("Ask HN: Four", undefined, 89, 3, 20, { by: "carol" }),
+  ];
+  const profile = buildProfile(emptyStore(), [], NOW);
+  const a = rankForYou(pool, profile, { now: NOW, seed: 1, exploration: 0 });
+  const b = rankForYou(pool, profile, { now: NOW, seed: 1, exploration: 0 });
+  assert.deepEqual(a.map(r => r.item.id), b.map(r => r.item.id));
+  assert.deepEqual(a.slice(0, 3).map(r => r.item.by?.toLowerCase()), ["alice", "bob", "carol"]);
+  assert.equal(a[3].item.by?.toLowerCase(), "alice");
+});
+test("non-finite diversity options fall back to defaults", () => {
+  const pool = [
+    story("Alpha one", "https://alpha.example/1", 100, 2, 20, { by: "a" }),
+    story("Alpha two", "https://alpha.example/2", 99, 2, 20, { by: "b" }),
+    story("Beta one", "https://beta.example/1", 90, 2, 20, { by: "c" }),
+  ];
+  const ranked = rankForYou(pool, buildProfile(emptyStore(), [], NOW), {
+    now: NOW, seed: 1, exploration: 0, domainGap: Number.NaN, authorGap: Number.POSITIVE_INFINITY, maxTopicRun: Number.NaN,
+  });
+  assert.deepEqual(ranked.map(r => r.domain), ["alpha.example", "beta.example", "alpha.example"]);
+});
 
 // ---------- source ----------
 test("loadForYouPage pools live feeds, dedupes across pages and survives a failed feed", async () => {
