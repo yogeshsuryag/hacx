@@ -8,7 +8,7 @@ export type Connection = {
   unread: boolean;
   lastText?: string | null;
 };
-export type DirectMessage = { id: number; by: string; text: string; at: number };
+export type DirectMessage = { id: number; by: string; text: string; at: number; requestId?: string };
 export class ConnectionError extends Error {
   status: number;
   constructor(message: string, status = 409) {
@@ -41,6 +41,9 @@ const select = `SELECT c.id, CASE WHEN c.requester = ?1 THEN c.recipient ELSE c.
  (SELECT text FROM connection_messages m WHERE m.connection_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastText FROM connections c`;
 type Row = Omit<Connection, "unread"> & { unread: number };
 const asConnection = (r: Row): Connection => ({ ...r, unread: !!r.unread });
+type MessageRow = Omit<DirectMessage, "requestId"> & { requestId: string | null };
+const asMessage = ({ id, by, text, at, requestId }: MessageRow): DirectMessage =>
+  requestId ? { id, by, text, at, requestId } : { id, by, text, at };
 async function isBlocked(db: D1Database, a: string, b: string) {
   const row = await db.prepare(`SELECT 1 AS hit WHERE NOT (${notBlocked("?1", "?2")})`).bind(a, b).first();
   return !!row;
@@ -62,8 +65,8 @@ export async function getConversation(db: D1Database, owner: string, id: string,
   const normalized = canonicalId(id);
   const connection = await getConnection(db, owner, normalized);
   if (!connection) throw new ConnectionError("Connection not found.", 404);
-  const rows = await db.prepare(`SELECT m.id, m.author AS "by", m.text, m.at FROM connection_messages m JOIN connections c ON c.id = m.connection_id WHERE ${member} AND c.id = ?2 AND m.id < ?3 AND ${notBlocked("c.requester", "c.recipient")} ORDER BY m.id DESC LIMIT 51`).bind(owner, normalized, before ?? Number.MAX_SAFE_INTEGER).all<DirectMessage>();
-  return { connection, messages: rows.results.slice(0, 50).reverse(), more: rows.results.length > 50 };
+  const rows = await db.prepare(`SELECT m.id, m.author AS "by", m.text, m.at, CASE WHEN m.author = ?1 THEN m.request_id END AS requestId FROM connection_messages m JOIN connections c ON c.id = m.connection_id WHERE ${member} AND c.id = ?2 AND m.id < ?3 AND ${notBlocked("c.requester", "c.recipient")} ORDER BY m.id DESC LIMIT 51`).bind(owner, normalized, before ?? Number.MAX_SAFE_INTEGER).all<MessageRow>();
+  return { connection, messages: rows.results.slice(0, 50).reverse().map(asMessage), more: rows.results.length > 50 };
 }
 async function digest(s: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
