@@ -26,7 +26,7 @@ import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
-import { HacxPost, api, prefetchDiscussion, read, displayedItem } from "@/lib/client";
+import { HacxPost, api, prefetchDiscussion, read, displayedItem, type Saved } from "@/lib/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
@@ -37,6 +37,36 @@ import { viewURL } from "@/lib/client";
 const seenStories = new Map<number, Item>();
 export function rememberedStory(id: number) {
   return seenStories.get(id);
+}
+
+type SavedIndex = {
+  bookmarked: Set<string>;
+  hidden: Set<string>;
+  read: Set<string>;
+  followed: string[];
+  followedSet: Set<string>;
+};
+const savedIndexes = new WeakMap<readonly Saved[], SavedIndex>();
+export function savedLookup(saved: readonly Saved[]): SavedIndex {
+  const cached = savedIndexes.get(saved);
+  if (cached) return cached;
+  const bookmarked = new Set<string>();
+  const hidden = new Set<string>();
+  const read = new Set<string>();
+  const followed: string[] = [];
+  const followedSet = new Set<string>();
+  for (const entry of saved) {
+    if (entry.kind === "bookmark") bookmarked.add(entry.target);
+    else if (entry.kind === "hidden") hidden.add(entry.target);
+    else if (entry.kind === "read") read.add(entry.target);
+    else if (entry.kind === "follow" && !followedSet.has(entry.target)) {
+      followedSet.add(entry.target);
+      followed.push(entry.target);
+    }
+  }
+  const index = { bookmarked, hidden, read, followed, followedSet };
+  savedIndexes.set(saved, index);
+  return index;
 }
 
 export function MenuPopover({ close, closing, children, role = "menu", label, className, modal }: {
@@ -226,9 +256,7 @@ export function Story({
   const cardRef = useRef<HTMLElement>(null);
   useForYouDwell(cardRef, item, trackDwell && !detail);
   useDismissMenu(more, menu.close, menuRef);
-  const isSaved = saved.some(
-    (s) => s.kind === "bookmark" && s.target === String(item.id),
-  );
+  const isSaved = savedLookup(saved).bookmarked.has(String(item.id));
   const open = () => {
     trackSignal(item, "open_post");
     nav({ screen: "post", id: item.id });
