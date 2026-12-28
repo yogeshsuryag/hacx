@@ -180,6 +180,7 @@ test("Bookmarks reopens offline articles and jumps to private highlights at 320p
   await expect(reader.getByRole("button", {name:/Highlights.*1/})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.goto("/feed");
+  await expect(page.locator(".home-feed-pane[data-pane=current] article.story").first()).toBeVisible();
   await page.locator(".mobile-nav").getByRole("button", {name:"Bookmarks"}).click();
   const library = page.locator(".reading-library");
   await library.getByRole("tab", {name:"Offline"}).click();
