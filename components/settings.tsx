@@ -1,4 +1,5 @@
 "use client";
+import { MutedDomains } from "@/components/muted-domains";
 import {
   ArrowLeft,
   Bookmark,
@@ -91,6 +92,7 @@ export function PreferencesScreen({
             </button>
           ))}
         </div>
+        <MutedDomains owner={user?.id} />
       </section>
       <section className="settings-section">
         <div className="setting-title">
