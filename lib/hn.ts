@@ -67,15 +67,69 @@ export function parseAlgoliaObjectId(value: unknown): number | null {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
+function isPositiveSafeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+const HN_ITEM_TYPES = new Set<HNItemType>([
+  "job",
+  "story",
+  "comment",
+  "poll",
+  "pollopt",
+]);
+function isHNItemType(value: unknown): value is HNItemType {
+  return typeof value === "string" && HN_ITEM_TYPES.has(value as HNItemType);
+}
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+function isOptionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === "boolean";
+}
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isFinite(value));
+}
+function isOptionalPositiveId(value: unknown): boolean {
+  return value === undefined || isPositiveSafeInteger(value);
+}
+function isOptionalPositiveIdArray(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every(isPositiveSafeInteger));
+}
+function isHNItem(data: unknown, expectedId: number): data is Item {
+  if (!data || typeof data !== "object") return false;
+  const value = data as Record<string, unknown>;
+  return (
+    isPositiveSafeInteger(value.id) &&
+    value.id === expectedId &&
+    isHNItemType(value.type) &&
+    typeof value.time === "number" &&
+    Number.isFinite(value.time) &&
+    isOptionalString(value.by) &&
+    isOptionalString(value.title) &&
+    isOptionalString(value.text) &&
+    isOptionalString(value.url) &&
+    isOptionalFiniteNumber(value.score) &&
+    isOptionalFiniteNumber(value.descendants) &&
+    isOptionalPositiveIdArray(value.kids) &&
+    isOptionalPositiveId(value.parent) &&
+    isOptionalBoolean(value.deleted) &&
+    isOptionalBoolean(value.dead) &&
+    isOptionalPositiveIdArray(value.parts) &&
+    isOptionalPositiveId(value.poll)
+  );
+}
 export function isAlgoliaSearchResponse(data: unknown): data is AlgoliaSearchResponse {
   if (!data || typeof data !== "object") return false;
   const value = data as Record<string, unknown>;
   return (
     Array.isArray(value.hits) &&
-    typeof value.nbHits === "number" &&
-    Number.isFinite(value.nbHits) &&
-    typeof value.nbPages === "number" &&
-    Number.isFinite(value.nbPages)
+    isNonNegativeSafeInteger(value.nbHits) &&
+    isNonNegativeSafeInteger(value.nbPages) &&
+    (value.page === undefined || isNonNegativeSafeInteger(value.page)) &&
+    (value.hitsPerPage === undefined || isNonNegativeSafeInteger(value.hitsPerPage))
   );
 }
 export function isHNUser(data: unknown): data is HNUser {
@@ -87,7 +141,10 @@ export function isHNUser(data: unknown): data is HNUser {
     typeof value.created === "number" &&
     Number.isFinite(value.created) &&
     typeof value.karma === "number" &&
-    Number.isFinite(value.karma)
+    Number.isFinite(value.karma) &&
+    isOptionalString(value.about) &&
+    isOptionalPositiveIdArray(value.submitted) &&
+    (value.delay === undefined || isNonNegativeSafeInteger(value.delay))
   );
 }
 export const topics = [
@@ -265,12 +322,17 @@ export async function upstream<T>(
   inFlight.set(url, task);
   return task;
 }
-export const getItem = (id: number, fresh = false) =>
-  upstream<Item | null>(
-    `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
-    60000,
-    fresh,
-  );
+export async function getItem(id: number, fresh = false): Promise<Item | null> {
+  if (!isPositiveSafeInteger(id)) return null;
+  const url = `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
+  const data = await upstream<unknown>(url, 60000, fresh);
+  if (data === null) return null;
+  if (!isHNItem(data, id)) {
+    forgetUpstream(url);
+    throw new Error("Hacker News is temporarily unavailable. Try again.");
+  }
+  return data;
+}
 export type ThreadNode = { item: Item; children: ThreadNode[]; more?: string };
 export type ThreadTree = { item: Item; children: ThreadNode[]; more?: string };
 
