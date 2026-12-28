@@ -5,11 +5,27 @@ import { ChevronDown, CircleAlert } from "lucide-react";
 import { Dialog } from "@/components/common";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { api } from "@/lib/client";
-import { FIND_ROLES, FIND_STAGES, FIND_TOPICS, validateFindProfile, type FindProfile } from "@/lib/find";
+import { FIND_LINK_MAX_LENGTH, FIND_ROLES, FIND_STAGES, FIND_TOPICS, validateFindProfile, type FindProfile } from "@/lib/find";
 import "./find-editor.css";
 
-type Draft = Omit<FindProfile, "username" | "updated">;
-const blank: Draft = { role: "Builder", company: "", headline: "", lookingFor: "", topics: [], stages: [], location: "", url: "" };
+type Draft = Omit<FindProfile, "username" | "updated"> & {
+  githubUrl: string;
+  portfolioUrl: string;
+  productUrl: string;
+};
+const toDraft = (p: FindProfile | null): Draft => ({
+  role: p?.role ?? "Builder",
+  company: p?.company ?? "",
+  headline: p?.headline ?? "",
+  lookingFor: p?.lookingFor ?? "",
+  topics: p?.topics ?? [],
+  stages: p?.stages ?? [],
+  location: p?.location ?? "",
+  url: p?.url ?? "",
+  githubUrl: p?.githubUrl ?? "",
+  portfolioUrl: p?.portfolioUrl ?? "",
+  productUrl: p?.productUrl ?? "",
+});
 const prompts = {
   Builder: ["What are you working on?", "Collaborators, feedback, a team…"],
   Founder: ["What are you building?", "Investors, design partners, a co-founder…"],
@@ -20,7 +36,8 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
   owner: string; initial: FindProfile | null;
   onSaved: (profile: FindProfile | null) => void; onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(initial ?? blank);
+  const [base] = useState<Draft>(() => toDraft(initial));
+  const [draft, setDraft] = useState<Draft>(base);
   const [confirm, setConfirm] = useState<"remove" | "discard" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +65,7 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
   function close() {
     if (busy) return;
     if (confirm) return setConfirm(null);
-    if (JSON.stringify(draft) !== JSON.stringify(initial ?? blank)) return setConfirm("discard");
+    if (JSON.stringify(draft) !== JSON.stringify(base)) return setConfirm("discard");
     void finish(onClose);
   }
 
@@ -105,11 +122,14 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
         </label>
         {choices("topics", "Topics", FIND_TOPICS)}
         {choices("stages", "Stages", FIND_STAGES)}
-        <details open={!!(initial?.company || initial?.url || initial?.location)}>
-          <summary>Company, location and link <ChevronDown size={18} /></summary>
+        <details open={!!(initial?.company || initial?.url || initial?.location || initial?.githubUrl || initial?.portfolioUrl || initial?.productUrl)}>
+          <summary>Company, location and links <ChevronDown size={18} /></summary>
           <label>Company<input maxLength={64} autoComplete="organization" value={draft.company} onChange={e => patch({ company: e.target.value })} /></label>
           <label>Location<input maxLength={64} value={draft.location} onChange={e => patch({ location: e.target.value })} /></label>
-          <label>Website<input type="url" maxLength={300} autoCapitalize="none" placeholder="https://" value={draft.url} onChange={e => patch({ url: e.target.value })} /></label>
+          <label>Website<input type="url" maxLength={FIND_LINK_MAX_LENGTH} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url" placeholder="https://" value={draft.url} onChange={e => patch({ url: e.target.value })} /></label>
+          <label>GitHub<input type="url" maxLength={FIND_LINK_MAX_LENGTH} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url" placeholder="https://github.com/..." value={draft.githubUrl} onChange={e => patch({ githubUrl: e.target.value })} /></label>
+          <label>Portfolio<input type="url" maxLength={FIND_LINK_MAX_LENGTH} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url" placeholder="https://" value={draft.portfolioUrl} onChange={e => patch({ portfolioUrl: e.target.value })} /></label>
+          <label>Shipped product<input type="url" maxLength={FIND_LINK_MAX_LENGTH} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url" placeholder="https://" value={draft.productUrl} onChange={e => patch({ productUrl: e.target.value })} /></label>
         </details>
       </fieldset>
       <footer>
