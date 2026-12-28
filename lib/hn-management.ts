@@ -30,10 +30,10 @@ export async function managementState(owner: string, id: number, edit: boolean, 
   const editable = edit ? managementForm(await page(links.edit!, deps), id, "edit").editable : undefined;
   return { canEdit: Boolean(links.edit), canDelete: Boolean(links.delete), editable };
 }
-export type ManagementCommand = {
+export type ManagementCommand<Fields = EditableFields> = {
   action: "edit" | "delete";
-  fields?: EditableFields;
-  original?: EditableFields;
+  fields?: Fields;
+  original?: Fields;
   confirmed?: boolean;
 };
 function equal(first: string, second: string) {
@@ -61,7 +61,7 @@ function editFields(value: unknown): EditableFields {
   if (!Object.keys(fields).length) throw new ManagementError("No changes to save.");
   return fields;
 }
-export async function updateOwnItem(owner: string, id: number, command: ManagementCommand, deps: Dependencies): Promise<Item> {
+export async function updateOwnItem(owner: string, id: number, command: ManagementCommand<unknown>, deps: Dependencies): Promise<Item> {
   if (command.action === "delete" && command.confirmed !== true)
     throw new ManagementError("Confirm deletion before continuing.");
   const fields = command.action === "edit" ? editFields(command.fields) : undefined;

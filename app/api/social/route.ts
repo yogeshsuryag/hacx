@@ -121,7 +121,7 @@ export async function POST(req: Request) {
         .run();
     } else if (b.action === "quote" || b.action === "repost") {
       if (
-        !Number.isSafeInteger(b.id) ||
+        typeof b.id !== "number" || !Number.isSafeInteger(b.id) ||
         b.id < 1 ||
         typeof b.text !== "string" ||
         b.text.length > 5000
@@ -141,7 +141,7 @@ export async function POST(req: Request) {
         .run();
     } else {
       if (
-        !["bookmark", "follow", "read", "hidden", "search", "person"].includes(b.kind) ||
+        typeof b.kind !== "string" || !["bookmark", "follow", "read", "hidden", "search", "person"].includes(b.kind) ||
         typeof b.target !== "string" ||
         b.target.length > 300
       )

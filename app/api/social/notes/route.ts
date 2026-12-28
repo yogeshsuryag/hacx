@@ -8,8 +8,8 @@ function failure(error: unknown) {
   if (error instanceof NotesError) return apiError(error, error.status);
   return apiError(new Error("Notes are unavailable. Please try again."), 503);
 }
-function storyId(id: number) {
-  if (!Number.isSafeInteger(id) || id < 1) throw new NotesError("Invalid story.", 400);
+function storyId(id: unknown) {
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) throw new NotesError("Invalid story.", 400);
   return id;
 }
 async function viewer(req: Request, owner: unknown) {
@@ -49,9 +49,9 @@ export async function POST(req: Request) {
         throw new NotesError("This story is unavailable.", 404);
       return json({ pair: await joinNotes(db, owner, story, plain(item.title).slice(0, 300), message) });
     }
-    if (typeof id !== "string" || id.length !== 36 || !Number.isSafeInteger(version) || version < 0)
+    if (typeof id !== "string" || id.length !== 36 || typeof version !== "number" || !Number.isSafeInteger(version) || version < 0)
       throw new NotesError("Invalid exchange.", 400);
-    if (action === "reply") return json({ pair: await replyToNote(db, owner, { id, version }, text) });
+    if (action === "reply") return json({ pair: await replyToNote(db, owner, { id, version }, noteText(text)) });
     if (action === "leave" || action === "block") {
       await endNotes(db, owner, { id, version }, action === "block");
       return json({ pair: null });

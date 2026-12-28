@@ -81,7 +81,7 @@ export async function discardUnreadBody(req: Request) {
 export async function readBody(
   req: Request,
   limit: number,
-): Promise<Record<string, any>> {
+): Promise<Record<string, unknown>> {
   const reader = req.body?.getReader();
   if (!reader) throw new Error("Empty request.");
   const chunks: Uint8Array[] = [];
