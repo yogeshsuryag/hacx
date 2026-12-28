@@ -8,6 +8,7 @@ import {
   isAlgoliaSearchResponse,
   isHNUser,
   parseAlgoliaObjectId,
+  upstream,
   type HNUser,
 } from "../lib/hn.ts";
 
@@ -204,6 +205,59 @@ test("getItem validates Firebase item payloads, allows null and tombstones, and 
     assert.deepEqual(await getItem(20), { id: 20, type: "job", time: 1700000004 });
   } finally {
     for (const id of [1, 10, 11, 12, 13, 20]) forgetUpstream(itemUrl(id));
+    globalThis.fetch = original;
+  }
+});
+
+test("getItem normalizes deleted and dead records missing time to 0 without mutating cache", async () => {
+  const original = globalThis.fetch;
+  const itemUrl = (id: number) => `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
+  const mockJson = (payload: unknown) => {
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => payload,
+      }) as Response;
+  };
+  try {
+    const rawDeleted = Object.freeze({ id: 30, type: "comment", deleted: true, kids: [31] });
+    forgetUpstream(itemUrl(30));
+    mockJson(rawDeleted);
+    assert.deepEqual(await getItem(30), { id: 30, type: "comment", deleted: true, kids: [31], time: 0 });
+    assert.equal("time" in rawDeleted, false);
+    const cachedDeleted = await upstream<Record<string, unknown>>(itemUrl(30));
+    assert.equal(cachedDeleted, rawDeleted);
+    assert.equal("time" in cachedDeleted, false);
+    assert.deepEqual(await getItem(30), { id: 30, type: "comment", deleted: true, kids: [31], time: 0 });
+
+    const rawDead = Object.freeze({ id: 31, type: "comment", dead: true, kids: [32] });
+    forgetUpstream(itemUrl(31));
+    mockJson(rawDead);
+    assert.deepEqual(await getItem(31), { id: 31, type: "comment", dead: true, kids: [32], time: 0 });
+    assert.equal("time" in (await upstream<Record<string, unknown>>(itemUrl(31))), false);
+
+    const rawDeletedStory = Object.freeze({ id: 32, type: "story", deleted: true });
+    forgetUpstream(itemUrl(32));
+    mockJson(rawDeletedStory);
+    assert.deepEqual(await getItem(32), { id: 32, type: "story", deleted: true, time: 0 });
+
+    for (const bad of [
+      { id: 33, type: "comment" },
+      { id: 33, type: "comment", deleted: false },
+      { id: 33, type: "comment", dead: false },
+      { id: 33, type: "comment", deleted: true, time: null },
+      { id: 33, type: "comment", deleted: true, time: "1700000000" },
+      { id: 33, type: "comment", dead: true, time: NaN },
+      { id: 33, type: "comment", dead: true, time: Infinity },
+    ]) {
+      forgetUpstream(itemUrl(33));
+      mockJson(bad);
+      await assert.rejects(() => getItem(33), /temporarily unavailable/);
+    }
+  } finally {
+    for (const id of [30, 31, 32, 33]) forgetUpstream(itemUrl(id));
     globalThis.fetch = original;
   }
 });
