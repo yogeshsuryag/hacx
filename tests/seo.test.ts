@@ -97,5 +97,5 @@ test("public marketing copy has no unofficial wording", async () => {
   assert.match(about, /<p className="marketing-fine">Not affiliated with Y Combinator or X\.<\/p>/);
   assert.equal([...about.matchAll(/affiliated with/gi)].length, 1);
   const seoCss = await readFile(new URL("app/seo.css", root), "utf8");
-  assert.doesNotMatch(seoCss, /seo-landing|clip:\s*rect/);
+  assert.doesNotMatch(seoCss, /seo-landing|landing-details|clip:\s*rect/);
 });

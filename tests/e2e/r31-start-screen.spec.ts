@@ -26,7 +26,20 @@ test('landing page matches the Hacx welcome layout and enters /feed on Continue 
   const guest = landing.getByRole('link', { name: 'Continue without account' });
   await expect(guest).toHaveAttribute('href', '/feed');
   await expect(landing).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-  await expect(landing.locator('.landing-details')).toBeVisible();
+  await expect(landing.locator('.landing-details')).toHaveCount(0);
+  const footer = landing.locator('.start-footer');
+  await expect(footer.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about');
+  await expect(footer.getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
+  await expect(footer.getByRole('link', { name: 'Blog' })).toHaveAttribute('href', '/blog');
+  await expect(footer.getByRole('link', { name: 'Connect' })).toHaveAttribute('href', '/connect');
+  const endsAtFooter = await landing.evaluate((el) => {
+    const stage = el.lastElementChild;
+    const dock = stage?.lastElementChild;
+    return stage?.classList.contains('landing-hero-stage') === true
+      && dock?.classList.contains('start-dock') === true
+      && dock.lastElementChild?.classList.contains('start-footer') === true;
+  });
+  expect(endsAtFooter).toBe(true);
 
   await expect(page.locator('html[data-hydrated="1"]')).toBeAttached({ timeout: 20000 });
   await page.screenshot({ path: test.info().outputPath('landing.png') });
