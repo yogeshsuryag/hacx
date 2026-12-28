@@ -12,6 +12,8 @@ import { ReaderHighlights } from "@/components/reader-highlights";
 import { ReaderNarration } from "@/components/reader-narration";
 import { SaveOfflineButton } from "@/components/offline-reading";
 import { getOfflineArticle } from "@/lib/offline-reading";
+import { takePendingHighlight } from "@/lib/pending-highlight";
+import { jumpToHighlight } from "@/lib/reader-highlights";
 import "./reader-tools.css";
 import { ReaderNavigation } from "@/components/reader-navigation";
 import { PostSheet } from "@/components/post-sheet";
@@ -215,7 +217,7 @@ const ArticleBody = memo(function ArticleBody({ content }: { content: string }) 
 });
 
 function ArticleView({ id, active, item, onBack }: { id: number; active: boolean; item?: Item; onBack: () => void }) {
-  const { user } = useApp();
+  const { user, notice } = useApp();
   const [article, setArticle] = useState<Article>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -308,6 +310,19 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
     });
     return () => { current = false; };
   }, [id, attempt]);
+
+  useEffect(() => {
+    if (!article || !active) return;
+    const frame = requestAnimationFrame(() => {
+      const body = articleRef.current?.querySelector<HTMLElement>(".reader-content");
+      if (!body) return;
+      const passage = takePendingHighlight(id, user?.id);
+      if (!passage) return;
+      const found = jumpToHighlight(body, passage, headerRef.current?.getBoundingClientRect().bottom);
+      if (found === "missing") notice("This passage has changed. Open Highlights to read your copy.");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, article, id, notice, user?.id]);
 
   const title = article?.title || plain(item?.title);
   const source = safeUrl(article?.url || item?.url);

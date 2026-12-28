@@ -30,7 +30,8 @@ import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
 import { HacxPost, api, prefetchDiscussion, read, displayedItem, type Saved } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Avatar, Rich, useDismissMenu } from "@/components/common";
+import "./recommendations.css";
+import { Avatar, Dialog, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
@@ -256,6 +257,7 @@ export function Story({
   const item = displayedItem(original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
   const [more, setMore] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -388,9 +390,7 @@ export function Story({
                   </>}
                   {trackDwell && <button role="menuitem" onClick={() => {
                     menu.close();
-                    notice(reason || "Popular on Hacker News, selected for variety.", {
-                      label: "Topics", undo: () => nav({ screen: "settings" }),
-                    });
+                    setExplaining(true);
                   }}><CircleHelp size={16} />Why this post?</button>}
                   {url && muteSource && <button role="menuitem" onClick={() => {
                     menu.close();
@@ -479,6 +479,15 @@ export function Story({
           </div>
         </div>
       </div>
+      {explaining && <Dialog label="Why this post?" className="feed-explanation" close={() => setExplaining(false)}>
+        <h2>Why this post?</h2>
+        <p>{reason === "Something different" ? "A different topic from your usual reading." : reason || "A recent Hacker News story picked using points, replies and age."}</p>
+        <p>For You uses your followed topics and reading activity on this device. We mix in other sources and authors.</p>
+        <div>
+          <button type="button" onClick={() => { setExplaining(false); nav({screen: "settings"}); }}>Manage topics</button>
+          <button type="button" onClick={() => setExplaining(false)}>Done</button>
+        </div>
+      </Dialog>}
     </article>
   );
 }

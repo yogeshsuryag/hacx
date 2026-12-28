@@ -1,6 +1,6 @@
 "use client";
 import { CatchUpFeed } from "@/components/catch-up";
-import { useMutedDomains } from "@/components/muted-domains";
+import { normalizeMutedDomain, useMutedDomains } from "@/lib/muted-domains";
 import { Activity, useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo, useSyncExternalStore, Fragment } from "react";
 import {
   Search,
@@ -365,7 +365,7 @@ function Feed({
   const { prefs, saved, nav, user, publication, notice } = useApp();
   const mutes = useMutedDomains(user?.id);
   const muteSource = (url: string) => {
-    const name = new URL(url).hostname.replace(/^www\./, "");
+    const name = normalizeMutedDomain(url);
     if (!mutes.mute(url)) return notice("Couldn’t mute this site. Try again.");
     notice(`Muted ${name} in For You`, { label: "Undo", undo: () => mutes.unmute(name) });
   };
