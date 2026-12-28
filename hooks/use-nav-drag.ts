@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 type Options = {
   /** Tab ids in slot order, matching the buttons inside the nav. */
@@ -92,9 +92,12 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
   const selectedIndex = useRef(activeIndex);
   const suppressClick = useRef<(() => void) | null>(null);
   const idsRef = useRef(ids);
-  idsRef.current = ids;
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+
+  useLayoutEffect(() => {
+    idsRef.current = ids;
+    onSelectRef.current = onSelect;
+  }, [ids, onSelect]);
 
   useEffect(() => {
     if (!drag.current && !settle.current) selectedIndex.current = activeIndex;
