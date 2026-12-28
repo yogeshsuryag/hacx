@@ -469,25 +469,32 @@ export function Story({
 }
 
 function ItemAccountActions({ item, close }: { item: Item; close: () => void }) {
-  const { user, notice } = useApp();
+  const { user } = useApp();
+  if (!user || item.deleted) return null;
+  return <ItemAccountActionsInner key={`${user.id}:${item.id}`} userId={user.id} item={item} close={close} />;
+}
+
+function ItemAccountActionsInner({ userId, item, close }: { userId: string; item: Item; close: () => void }) {
+  const { notice } = useApp();
   const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState("");
   useEffect(() => {
     if (!confirm) return;
     const timer = setTimeout(() => setConfirm(""), 4000);
     return () => clearTimeout(timer);
   }, [confirm]);
-  const current = useRef({ owner: user?.id || "", epoch: 0 }), pending = useRef(false);
-  if (current.current.owner !== (user?.id || "")) current.current = { owner: user?.id || "", epoch: current.current.epoch + 1 };
+  const current = useRef<VoteSession>({ owner: "", epoch: 0 }), pending = useRef(false);
   useEffect(() => {
-    if (!user || item.deleted) { setActions({}); return; }
     let active = true;
-    setActions({});
-    void api<{ actions: Record<string, string> }>(`/api/account/actions?owner=${encodeURIComponent(user.id)}&id=${item.id}`)
-      .then(result => { if (active && current.current.owner === user.id) setActions(result.actions); })
+    const session = { owner: userId, epoch: current.current.epoch + 1 };
+    current.current = session;
+    void api<{ actions: Record<string, string> }>(`/api/account/actions?owner=${encodeURIComponent(userId)}&id=${item.id}`)
+      .then(result => { if (active && current.current.owner === userId) setActions(result.actions); })
       .catch(() => {});
-    return () => { active = false; current.current.epoch++; };
-  }, [user?.id, item.id, item.deleted]);
-  if (!user || item.deleted) return null;
+    return () => {
+      active = false;
+      current.current = { owner: "", epoch: session.epoch + 1 };
+    };
+  }, [userId, item.id]);
   const path = (action: string) => Object.values(actions).find(href => { try { return new URL(href).pathname === action; } catch { return false; } });
   const entries = [
     ["favorite", "/fave", "/unfave", "Favorite", "Remove favorite"],
@@ -569,19 +576,24 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     return () => observer.disconnect();
   }, [children.length]);
   const lastPublication = useRef(publication);
-  const loaded = useRef({ children, requested });
-  loaded.current = { children, requested };
+  const originalRef = useRef(original);
+  const hasRequested = useRef(requested.length > 0);
+  useEffect(() => {
+    originalRef.current = original;
+    hasRequested.current = requested.length > 0;
+  }, [original, requested.length]);
   useDismissMenu(more, menu.close, menuRef);
   useEffect(() => {
     if (lastPublication.current === publication) return;
     lastPublication.current = publication;
     if (detail || publicationParent !== original.id) return;
+    const source = originalRef.current;
     let active = true;
     void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${original.id}`, true)
       .then(result => {
         if (!active) return;
-        setFresh({ source: original, item: result.item });
-        if (loaded.current.requested.length) {
+        setFresh({ source, item: result.item });
+        if (hasRequested.current) {
           setChildren(previous => mergeRetainedItems(previous, result.comments));
           setRequested(previous => [...new Set([...previous, ...(result.item.kids || []).slice(0, result.loaded ?? 30)])]);
         }
@@ -683,15 +695,22 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
 
 export function Poll({ ids }: { ids: number[] }) {
   const { vote, votes, user } = useApp();
-  const [items, setItems] = useState<Item[]>([]),
+  const [result, setResult] = useState<{ key: string; items: Item[]; error: string }>({
+    key: "",
+    items: [],
+    error: "",
+  }),
     [busy, setBusy] = useState<string[]>([]),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
     [reload, setReload] = useState(0);
   const pending = useRef(new Set<string>());
   const firstChoice = useRef<HTMLButtonElement>(null), retryFocus = useRef(false);
   const owner = user?.id || "guest";
   const idsKey = ids.join(",");
+  const requestKey = `${idsKey}:${reload}`;
+  const isCurrent = result.key === requestKey;
+  const items = idsKey && isCurrent ? result.items : [];
+  const error = idsKey && isCurrent ? result.error : "";
+  const loading = Boolean(idsKey) && !isCurrent;
   useLayoutEffect(() => {
     if (loading || error || !retryFocus.current) return;
     retryFocus.current = false;
@@ -699,28 +718,17 @@ export function Poll({ ids }: { ids: number[] }) {
       firstChoice.current.focus({ preventScroll: true });
   }, [loading, error]);
   useEffect(() => {
+    if (!idsKey) return;
     let active = true;
-    const optionIds = idsKey;
-    setItems([]);
-    setLoading(true);
-    setError("");
-    if (!optionIds) {
-      setLoading(false);
-      return () => { active = false; };
-    }
-    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${optionIds}`)
+    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${idsKey}`)
       .then((d) => {
-        if (!active) return;
-        setItems(d.items);
+        if (active) setResult({ key: requestKey, items: d.items, error: "" });
       })
       .catch((e) => {
-        if (active) setError((e as Error).message || "Could not load poll options");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setResult({ key: requestKey, items: [], error: (e as Error).message || "Could not load poll options" });
       });
     return () => { active = false; };
-  }, [idsKey, reload]);
+  }, [idsKey, requestKey]);
   const scores = items.map((item) => votes[item.id]?.score ?? item.score ?? 0);
   const total = scores.reduce((sum, score) => sum + score, 0);
   async function choose(item: Item) {
