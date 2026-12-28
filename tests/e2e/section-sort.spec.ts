@@ -1,352 +1,279 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 
 const BLOCKED_HN_HOSTS = new Set(["news.ycombinator.com", "hacker-news.firebaseio.com", "hn.algolia.com"]);
 const ALL_HOME_TABS = ["foryou", "new", "top", "ask", "show", "job"];
 const PAGE_SIZE = 24;
 
-type MockItem = {
-  id: number;
-  type: "story" | "job";
-  by: string;
-  title: string;
-  text?: string;
-  url?: string;
-  score: number;
-  descendants: number;
-  time: number;
-  kids: number[];
-};
-
 type SectionFeed = "show" | "ask" | "job";
-
-type SectionConfig = {
-  feed: SectionFeed;
-  tabLabel: "Show" | "Ask" | "Jobs";
-  groupName: "Sort Show" | "Sort Ask" | "Sort Jobs";
-  baseId: number;
-  baseTime: number;
-  prefix: string;
-  type: "story" | "job";
-  withUrl: boolean;
+type MockItem = {
+  id: number; type: "story" | "job"; by: string; title: string;
+  text?: string; url?: string; score: number; descendants: number; time: number; kids: number[];
+};
+type Section = {
+  feed: SectionFeed; tab: "Show" | "Ask" | "Jobs"; group: "Sort Show" | "Sort Ask" | "Sort Jobs";
+  pages: MockItem[][]; byId: Map<number, MockItem>; hnIds: number[]; topPrefix: number[]; winnerId: number;
 };
 
-type SectionDataset = SectionConfig & {
-  items: MockItem[];
-  pages: MockItem[][];
-  byId: Map<number, MockItem>;
-  hnIds: number[];
-  topPrefix: number[];
-  winnerId: number;
-};
+const compareTop = (a: MockItem, b: MockItem) => (b.score - a.score) || (b.time - a.time) || (b.id - a.id);
 
-const SECTION_CONFIGS: SectionConfig[] = [
-  { feed: "show", tabLabel: "Show", groupName: "Sort Show", baseId: 71000, baseTime: 1712000000, prefix: "Show HN", type: "story", withUrl: true },
-  { feed: "ask", tabLabel: "Ask", groupName: "Sort Ask", baseId: 72000, baseTime: 1712100000, prefix: "Ask HN", type: "story", withUrl: false },
-  { feed: "job", tabLabel: "Jobs", groupName: "Sort Jobs", baseId: 73000, baseTime: 1712200000, prefix: "Jobs", type: "job", withUrl: true },
-];
-
-function compareTop(a: MockItem, b: MockItem): number {
-  return (b.score - a.score) || (b.time - a.time) || (b.id - a.id);
-}
-
-function buildSection(config: SectionConfig): SectionDataset {
-  const makeItem = (id: number, title: string, score: number, time: number): MockItem => ({
-    id,
-    type: config.type,
-    by: "fixture",
-    title: `${config.prefix}: ${title}`,
-    score,
-    descendants: config.type === "job" ? 0 : 2,
-    time,
-    kids: [],
-    ...(config.withUrl ? { url: `https://example.test/${config.feed}/${id}` } : { text: "<p>Fixture section item.</p>" }),
+function buildSection(feed: SectionFeed, tab: Section["tab"], group: Section["group"], baseId: number, baseTime: number, prefix: string): Section {
+  const isJob = feed === "job";
+  const item = (id: number, title: string, score: number, time: number): MockItem => ({
+    id, type: isJob ? "job" : "story", by: "fixture", title: `${prefix}: ${title}`, score,
+    descendants: isJob ? 0 : 2, time, kids: [],
+    ...(feed === "ask" ? { text: "<p>Fixture section item.</p>" } : { url: `https://example.test/${feed}/${id}` }),
   });
-
-  const items = Array.from({ length: 28 }, (_, i) =>
-    makeItem(config.baseId + 100 + i, `Item ${i + 1}`, 40 - i, config.baseTime - 1000 - i),
-  );
-
-  const newerSameScoreLowId = config.baseId + 210;
-  const olderSameScoreHighId = config.baseId + 290;
-  const sameTimeLowId = config.baseId + 310;
-  const sameTimeHighId = config.baseId + 320;
-  const page0HighId = config.baseId + 400;
-  const winnerId = config.baseId + 999;
-
-  // Tie-break fixtures live on page 0 out of score order; winner sits on page 2 with an older timestamp.
-  items[2] = makeItem(newerSameScoreLowId, "Tie score newer time", 150, config.baseTime + 100);
-  items[7] = makeItem(olderSameScoreHighId, "Tie score older time", 150, config.baseTime + 50);
-  items[11] = makeItem(sameTimeLowId, "Tie time lower id", 120, config.baseTime + 20);
-  items[16] = makeItem(sameTimeHighId, "Tie time higher id", 120, config.baseTime + 20);
-  items[19] = makeItem(page0HighId, "Page 1 high score", 200, config.baseTime);
-  items[25] = makeItem(winnerId, "Page 2 winner", 999, config.baseTime - 50);
-
-  const pages = [items.slice(0, PAGE_SIZE), items.slice(PAGE_SIZE)];
-  const byId = new Map(items.map((item) => [item.id, item]));
-  const topPrefix = [winnerId, page0HighId, newerSameScoreLowId, olderSameScoreHighId, sameTimeHighId, sameTimeLowId];
-
+  const items = Array.from({ length: 28 }, (_, i) => item(baseId + 100 + i, `Item ${i + 1}`, 40 - i, baseTime - 1000 - i));
+  const [tieNew, tieOld, sameLow, sameHigh, page0High, winnerId] = [
+    baseId + 210, baseId + 290, baseId + 310, baseId + 320, baseId + 400, baseId + 999,
+  ];
+  // Tie-breaks sit out of order on page 0; winner sits on page 1 with an older timestamp.
+  items[2] = item(tieNew, "Tie score newer time", 150, baseTime + 100);
+  items[7] = item(tieOld, "Tie score older time", 150, baseTime + 50);
+  items[11] = item(sameLow, "Tie time lower id", 120, baseTime + 20);
+  items[16] = item(sameHigh, "Tie time higher id", 120, baseTime + 20);
+  items[19] = item(page0High, "Page 1 high score", 200, baseTime);
+  items[25] = item(winnerId, "Page 2 winner", 999, baseTime - 50);
   return {
-    ...config,
-    items,
-    pages,
-    byId,
-    hnIds: items.map((item) => item.id),
-    topPrefix,
-    winnerId,
+    feed, tab, group, pages: [items.slice(0, PAGE_SIZE), items.slice(PAGE_SIZE)],
+    byId: new Map(items.map((x) => [x.id, x])), hnIds: items.map((x) => x.id),
+    topPrefix: [winnerId, page0High, tieNew, tieOld, sameHigh, sameLow], winnerId,
   };
 }
 
-const DATASETS = new Map<SectionFeed, SectionDataset>(
-  SECTION_CONFIGS.map((config) => [config.feed, buildSection(config)]),
-);
-
+const SECTIONS: Section[] = [
+  buildSection("show", "Show", "Sort Show", 71000, 1712000000, "Show HN"),
+  buildSection("ask", "Ask", "Sort Ask", 72000, 1712100000, "Ask HN"),
+  buildSection("job", "Jobs", "Sort Jobs", 73000, 1712200000, "Jobs"),
+];
+const DATASETS = new Map(SECTIONS.map((s) => [s.feed, s]));
 const activeScreen = (page: Page) => page.locator('.screen-motion[data-active="true"]');
-const activePane = (page: Page, feed?: string) =>
-  activeScreen(page).locator(`.home-feed-pane[data-pane="current"]${feed ? `[data-feed="${feed}"]` : ""}`);
+const activePane = (page: Page, feed: SectionFeed) => activeScreen(page).locator(`.home-feed-pane[data-pane="current"][data-feed="${feed}"]`);
 const homeTabs = (page: Page) => activeScreen(page).locator(".home-feed-tabs").last();
-const sortGroup = (page: Page, section: SectionDataset) =>
-  activeScreen(page).getByRole("group", { name: section.groupName, exact: true });
+const sortGroup = (page: Page, s: Section) => activeScreen(page).getByRole("group", { name: s.group, exact: true });
+const sortBtn = (group: Locator, name: "HN order" | "Top") => group.getByRole("button", { name, exact: true });
+const isFeedReq = (url: URL, feed: string, pageNum?: string) =>
+  url.pathname === "/api/hn" && url.searchParams.get("feed") === feed && (pageNum === undefined || url.searchParams.get("page") === pageNum);
+const fulfillPage = (route: Route, s: Section, pageIndex: number) => route.fulfill({
+  status: 200, contentType: "application/json", headers: { "cache-control": "no-store" },
+  body: JSON.stringify({ items: s.pages[pageIndex] ?? [], more: pageIndex < s.pages.length - 1 }),
+});
+const storyIds = (pane: Locator) => pane.locator("article.story[data-item-id]")
+  .evaluateAll((nodes) => nodes.map((n) => Number((n as HTMLElement).dataset.itemId)).filter(Number.isFinite));
 
 async function seedOptionalTabs(page: Page) {
   await page.addInitScript((tabs) => {
-    try {
-      if (!localStorage.getItem("hacx-home-tabs")) {
-        localStorage.setItem("hacx-home-tabs", JSON.stringify(tabs));
-      }
-    } catch {
-      // Ignore storage errors in restricted contexts.
-    }
+    try { if (!localStorage.getItem("hacx-home-tabs")) localStorage.setItem("hacx-home-tabs", JSON.stringify(tabs)); }
+    catch { /* Restricted storage context. */ }
   }, ALL_HOME_TABS);
 }
 
-async function openUrl(page: Page, url: string) {
-  const account = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account");
-  await page.goto(url);
+async function openWithAccount(page: Page, url?: string) {
+  const account = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/account");
+  await (url ? page.goto(url) : page.reload());
   await account;
 }
 
-async function reloadPage(page: Page) {
-  const account = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account");
-  await page.reload();
-  await account;
-}
-
-async function storyIds(pane: Locator): Promise<number[]> {
-  return pane.locator("article.story[data-item-id]").evaluateAll((nodes) =>
-    nodes.map((node) => Number((node as HTMLElement).dataset.itemId)).filter(Number.isFinite),
-  );
-}
-
-async function expectSortControls(group: Locator, pressed: "HN order" | "Top") {
+async function expectSort(group: Locator, pressed: "HN order" | "Top") {
   await expect(group).toBeVisible();
-  const buttons = group.locator("button");
-  await expect(buttons).toHaveCount(2);
-  await expect(buttons).toHaveText(["HN order", "Top"]);
-  await expect(group.getByRole("button", { name: "HN order", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    pressed === "HN order" ? "true" : "false",
-  );
-  await expect(group.getByRole("button", { name: "Top", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    pressed === "Top" ? "true" : "false",
-  );
+  await expect(group.locator("button")).toHaveText(["HN order", "Top"]);
+  await expect(sortBtn(group, "HN order")).toHaveAttribute("aria-pressed", String(pressed === "HN order"));
+  await expect(sortBtn(group, "Top")).toHaveAttribute("aria-pressed", String(pressed === "Top"));
 }
 
-async function expectHnOrder(pane: Locator, section: SectionDataset) {
-  await expect(pane.locator(`article.story[data-item-id="${section.hnIds[0]}"]`)).toBeVisible({ timeout: 15000 });
+async function expectHnOrder(pane: Locator, s: Section) {
+  await expect(pane.locator(`article.story[data-item-id="${s.hnIds[0]}"]`)).toBeVisible({ timeout: 15000 });
   await expect.poll(async () => {
     const ids = await storyIds(pane);
-    return ids.length >= PAGE_SIZE && ids.every((id, index) => id === section.hnIds[index]);
+    return ids.length >= PAGE_SIZE && ids.every((id, i) => id === s.hnIds[i]);
   }).toBe(true);
 }
 
-async function expectTopOrder(pane: Locator, section: SectionDataset) {
-  await expect(pane.locator(`article.story[data-item-id="${section.winnerId}"]`)).toBeVisible({ timeout: 15000 });
-  await expect.poll(() => storyIds(pane).then((ids) => ids.slice(0, section.topPrefix.length))).toEqual(section.topPrefix);
+async function expectTopOrder(pane: Locator, s: Section) {
+  await expect(pane.locator(`article.story[data-item-id="${s.winnerId}"]`)).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => storyIds(pane).then((ids) => ids.slice(0, s.topPrefix.length))).toEqual(s.topPrefix);
   const ids = await storyIds(pane);
   expect(ids.length).toBeGreaterThanOrEqual(PAGE_SIZE);
-  for (let i = 1; i < ids.length; i++) {
-    const prev = section.byId.get(ids[i - 1]);
-    const curr = section.byId.get(ids[i]);
-    expect(prev, `unknown item id ${ids[i - 1]}`).toBeDefined();
-    expect(curr, `unknown item id ${ids[i]}`).toBeDefined();
-    expect(compareTop(prev!, curr!), `${prev!.id} should precede ${curr!.id}`).toBeLessThanOrEqual(0);
-  }
+  for (let i = 1; i < ids.length; i++) expect(compareTop(s.byId.get(ids[i - 1])!, s.byId.get(ids[i])!)).toBeLessThanOrEqual(0);
 }
 
-async function switchHomeTab(page: Page, name: string) {
+async function switchTab(page: Page, name: string) {
   const tab = homeTabs(page).getByRole("tab", { name, exact: true });
   await tab.scrollIntoViewIfNeeded();
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-async function expectTouchTarget(locator: Locator, maxRight: number, min = 44) {
-  const box = await locator.boundingBox();
-  expect(box).toBeTruthy();
-  expect(box!.width).toBeGreaterThanOrEqual(min);
-  expect(box!.height).toBeGreaterThanOrEqual(min);
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(maxRight + 0.5);
+async function expectMobileFit(page: Page, group: Locator, maxRight = 390, min = 44) {
+  for (const name of ["HN order", "Top"] as const) {
+    const box = await sortBtn(group, name).boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.width).toBeGreaterThanOrEqual(min);
+    expect(box!.height).toBeGreaterThanOrEqual(min);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(maxRight + 0.5);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/*", async (route) => {
+  await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (BLOCKED_HN_HOSTS.has(url.hostname)) {
-      await route.abort("blockedbyclient");
-      return;
-    }
-    if (url.pathname === "/api/hn" && url.searchParams.has("feed")) {
-      const feed = url.searchParams.get("feed") as SectionFeed;
-      const dataset = DATASETS.get(feed);
-      if (dataset && route.request().method() === "GET") {
-        const pageIndex = Math.max(0, Number(url.searchParams.get("page") ?? "0") || 0);
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          headers: { "cache-control": "no-store" },
-          body: JSON.stringify({
-            items: dataset.pages[pageIndex] ?? [],
-            more: pageIndex < dataset.pages.length - 1,
-          }),
-        });
-        return;
-      }
-    }
-    await route.continue();
+    if (BLOCKED_HN_HOSTS.has(url.hostname)) return route.abort("blockedbyclient");
+    const dataset = url.pathname === "/api/hn" && route.request().method() === "GET"
+      ? DATASETS.get(url.searchParams.get("feed") as SectionFeed) : undefined;
+    if (dataset) return fulfillPage(route, dataset, Math.max(0, Number(url.searchParams.get("page") ?? "0") || 0));
+    return route.continue();
   });
 });
 
-for (const config of SECTION_CONFIGS) {
-  test(`${config.tabLabel} deep link defaults to HN order, sorts Top across page 2, and restores HN order`, async ({ page }) => {
-    const section = DATASETS.get(config.feed)!;
+for (const section of SECTIONS) {
+  test(`${section.tab} deep link defaults to HN order, sorts Top across page 2, and restores HN order`, async ({ page }) => {
     const writes: string[] = [];
     page.on("request", (req) => {
-      if (new URL(req.url()).pathname === "/api/hn" && req.method() !== "GET") {
-        writes.push(`${req.method()} ${req.url()}`);
-      }
+      if (new URL(req.url()).pathname === "/api/hn" && req.method() !== "GET") writes.push(`${req.method()} ${req.url()}`);
     });
-
-    await openUrl(page, `/feed?feed=${section.feed}`);
+    await openWithAccount(page, `/feed?feed=${section.feed}`);
     const pane = activePane(page, section.feed);
     const group = sortGroup(page, section);
 
-    await expectSortControls(group, "HN order");
+    await expectSort(group, "HN order");
     await expectHnOrder(pane, section);
-
-    await group.getByRole("button", { name: "Top", exact: true }).click();
-    await expectSortControls(group, "Top");
+    await sortBtn(group, "Top").click();
+    await expectSort(group, "Top");
     await expectTopOrder(pane, section);
-
-    await group.getByRole("button", { name: "HN order", exact: true }).click();
-    await expectSortControls(group, "HN order");
+    await sortBtn(group, "HN order").click();
+    await expectSort(group, "HN order");
     await expectHnOrder(pane, section);
-
     expect(writes).toEqual([]);
   });
 }
 
 test("Sort state stays independent across Show, Ask, and Jobs through tab switches and reload, and absent on other tabs", async ({ page }) => {
   await seedOptionalTabs(page);
-  const show = DATASETS.get("show")!;
-  const ask = DATASETS.get("ask")!;
-  const job = DATASETS.get("job")!;
-
-  await openUrl(page, "/feed");
+  const [show, ask, job] = SECTIONS;
+  const noSort = () => expect(activeScreen(page).getByRole("group", { name: /^Sort (Show|Ask|Jobs)$/ })).toHaveCount(0);
+  const check = async (s: Section, order: "HN order" | "Top") => {
+    await switchTab(page, s.tab);
+    await expectSort(sortGroup(page, s), order);
+    await (order === "Top" ? expectTopOrder : expectHnOrder)(activePane(page, s.feed), s);
+  };
+  await openWithAccount(page, "/feed");
   await expect(homeTabs(page).getByRole("tab")).toHaveText(["For you", "Latest", "Top", "Ask", "Show", "Jobs"]);
-
-  for (const unrelated of ["For you", "New", "Top"]) {
-    await switchHomeTab(page, unrelated);
-    await expect(activeScreen(page).getByRole("group", { name: /^Sort (Show|Ask|Jobs)$/ })).toHaveCount(0);
-  }
-
-  await switchHomeTab(page, "Show");
-  await expectSortControls(sortGroup(page, show), "HN order");
-  await expectHnOrder(activePane(page, "show"), show);
-  await sortGroup(page, show).getByRole("button", { name: "Top", exact: true }).click();
+  for (const name of ["For you", "New", "Top"]) { await switchTab(page, name); await noSort(); }
+  await check(show, "HN order");
+  await sortBtn(sortGroup(page, show), "Top").click();
   await expectTopOrder(activePane(page, "show"), show);
-
-  await switchHomeTab(page, "Ask");
-  await expectSortControls(sortGroup(page, ask), "HN order");
-  await expectHnOrder(activePane(page, "ask"), ask);
-
-  await switchHomeTab(page, "Jobs");
-  await expectSortControls(sortGroup(page, job), "HN order");
-  await expectHnOrder(activePane(page, "job"), job);
-  await sortGroup(page, job).getByRole("button", { name: "Top", exact: true }).click();
+  await check(ask, "HN order");
+  await check(job, "HN order");
+  await sortBtn(sortGroup(page, job), "Top").click();
   await expectTopOrder(activePane(page, "job"), job);
-
-  await switchHomeTab(page, "Show");
-  await expectSortControls(sortGroup(page, show), "Top");
-  await expectTopOrder(activePane(page, "show"), show);
-
-  await switchHomeTab(page, "Ask");
-  await expectSortControls(sortGroup(page, ask), "HN order");
-  await expectHnOrder(activePane(page, "ask"), ask);
-
-  await switchHomeTab(page, "For you");
-  await expect(activeScreen(page).getByRole("group", { name: /^Sort (Show|Ask|Jobs)$/ })).toHaveCount(0);
-
-  await reloadPage(page);
-
-  await switchHomeTab(page, "Show");
-  await expectSortControls(sortGroup(page, show), "Top");
-  await expectTopOrder(activePane(page, "show"), show);
-
-  await switchHomeTab(page, "Ask");
-  await expectSortControls(sortGroup(page, ask), "HN order");
-  await expectHnOrder(activePane(page, "ask"), ask);
-
-  await switchHomeTab(page, "Jobs");
-  await expectSortControls(sortGroup(page, job), "Top");
-  await expectTopOrder(activePane(page, "job"), job);
-
-  await switchHomeTab(page, "New");
-  await expect(activeScreen(page).getByRole("group", { name: /^Sort (Show|Ask|Jobs)$/ })).toHaveCount(0);
+  await check(show, "Top");
+  await check(ask, "HN order");
+  await switchTab(page, "For you"); await noSort();
+  await openWithAccount(page);
+  await check(show, "Top"); await check(ask, "HN order"); await check(job, "Top");
+  await switchTab(page, "New"); await noSort();
 });
 
 test("Mobile viewport, 44px touch targets, reduced motion, and keyboard toggle work cleanly", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await seedOptionalTabs(page);
-
-  const show = DATASETS.get("show")!;
-  const ask = DATASETS.get("ask")!;
-  const job = DATASETS.get("job")!;
-
-  await openUrl(page, "/feed?feed=show");
-  const showGroup = sortGroup(page, show);
-  const showPane = activePane(page, "show");
-  await expectSortControls(showGroup, "HN order");
-  await expectHnOrder(showPane, show);
-
-  const hnButton = showGroup.getByRole("button", { name: "HN order", exact: true });
-  const topButton = showGroup.getByRole("button", { name: "Top", exact: true });
-  await expectTouchTarget(hnButton, 390);
-  await expectTouchTarget(topButton, 390);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-  await hnButton.focus();
-  await expect(hnButton).toBeFocused();
+  const [show, ask, job] = SECTIONS;
+  await openWithAccount(page, "/feed?feed=show");
+  const group = sortGroup(page, show), pane = activePane(page, "show");
+  const [hnBtn, topBtn] = [sortBtn(group, "HN order"), sortBtn(group, "Top")];
+  await expectSort(group, "HN order");
+  await expectHnOrder(pane, show);
+  await expectMobileFit(page, group);
+  await hnBtn.focus();
   await page.keyboard.press("Tab");
-  await expect(topButton).toBeFocused();
+  await expect(topBtn).toBeFocused();
   await page.keyboard.press("Enter");
-  await expectSortControls(showGroup, "Top");
-  await expectTopOrder(showPane, show);
-
+  await expectSort(group, "Top");
+  await expectTopOrder(pane, show);
   await page.keyboard.press("Shift+Tab");
-  await expect(hnButton).toBeFocused();
+  await expect(hnBtn).toBeFocused();
   await page.keyboard.press("Space");
-  await expectSortControls(showGroup, "HN order");
-  await expectHnOrder(showPane, show);
-
-  for (const section of [ask, job]) {
-    await switchHomeTab(page, section.tabLabel);
-    const group = sortGroup(page, section);
-    await expectSortControls(group, "HN order");
-    await expectTouchTarget(group.getByRole("button", { name: "HN order", exact: true }), 390);
-    await expectTouchTarget(group.getByRole("button", { name: "Top", exact: true }), 390);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectSort(group, "HN order");
+  await expectHnOrder(pane, show);
+  for (const s of [ask, job]) {
+    await switchTab(page, s.tab);
+    await expectSort(sortGroup(page, s), "HN order");
+    await expectMobileFit(page, sortGroup(page, s));
   }
+});
+
+test("Interrupted Top scan held on page 1 reverts to HN order immediately and stays intact after release", async ({ page }) => {
+  const show = DATASETS.get("show")!;
+  let markStarted!: () => void, releasePage1!: () => void;
+  const page1Started = new Promise<void>((r) => { markStarted = r; });
+  const page1Gate = new Promise<void>((r) => { releasePage1 = r; });
+
+  await page.route("**/api/hn?*", async (route) => {
+    if (!isFeedReq(new URL(route.request().url()), "show", "1")) return route.fallback();
+    markStarted();
+    await page1Gate;
+    return fulfillPage(route, show, 1);
+  });
+
+  try {
+    await openWithAccount(page, "/feed?feed=show");
+    const pane = activePane(page, "show"), group = sortGroup(page, show), status = group.locator("..").getByRole("status");
+    await expectHnOrder(pane, show);
+
+    await sortBtn(group, "Top").click();
+    await page1Started;
+    await expectSort(group, "Top");
+    await expect(status).toBeVisible();
+    await expectHnOrder(pane, show);
+
+    await sortBtn(group, "HN order").click();
+    await expectSort(group, "HN order");
+    await expect(status).toHaveCount(0);
+    await expectHnOrder(pane, show);
+
+    const page1Done = page.waitForResponse((res) => isFeedReq(new URL(res.url()), "show", "1") && res.status() === 200);
+    releasePage1();
+    await page1Done;
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await expectSort(group, "HN order");
+    await expectHnOrder(pane, show);
+  } finally {
+    releasePage1();
+  }
+});
+
+test("Next-page error while switching keeps old rows and Retry feed refreshes page 0 into Top order", async ({ page }) => {
+  const show = DATASETS.get("show")!;
+  let page1Attempts = 0;
+  await page.route("**/api/hn?*", (route) => {
+    if (!isFeedReq(new URL(route.request().url()), "show", "1")) return route.fallback();
+    if (++page1Attempts === 1) {
+      return route.fulfill({
+        status: 500, contentType: "application/json", headers: { "cache-control": "no-store" },
+        body: JSON.stringify({ error: "Upstream unavailable" }),
+      });
+    }
+    return fulfillPage(route, show, 1);
+  });
+
+  await openWithAccount(page, "/feed?feed=show");
+  const pane = activePane(page, "show"), group = sortGroup(page, show);
+  await expectHnOrder(pane, show);
+
+  await sortBtn(group, "Top").click();
+  await expect(pane.getByText("Couldn’t change the order", { exact: true })).toBeVisible();
+  const retry = pane.getByRole("button", { name: "Retry feed", exact: true });
+  await expect(retry).toBeVisible();
+  await expectHnOrder(pane, show);
+
+  const retryPage0 = page.waitForResponse((res) => isFeedReq(new URL(res.url()), "show", "0") && new URL(res.url()).searchParams.get("refresh") === "1");
+  await retry.click();
+  expect((await retryPage0).status()).toBe(200);
+  await expectSort(group, "Top");
+  await expectTopOrder(pane, show);
+  await expect(pane.getByText("Couldn’t change the order", { exact: true })).toHaveCount(0);
+  expect(page1Attempts).toBe(2);
 });
