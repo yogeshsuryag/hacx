@@ -26,7 +26,7 @@ type Drag = {
   lastMoveT: number;
 };
 
-type Settle = { finish: () => void };
+type Settle = { finish: () => void; cancel: () => void };
 
 const SLOP = 8;
 const FLICK = 0.5; // px per ms
@@ -91,21 +91,32 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
   const settle = useRef<Settle | null>(null);
   const selectedIndex = useRef(activeIndex);
   const suppressClick = useRef<(() => void) | null>(null);
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
 
   useEffect(() => {
     if (!drag.current && !settle.current) selectedIndex.current = activeIndex;
   }, [activeIndex]);
-
-  useEffect(() => () => {
-    settle.current?.finish();
-    suppressClick.current?.();
-  }, []);
 
   const setPreview = useCallback((nav: HTMLElement, index: number) => {
     tabButtons(nav).forEach((button, i) => {
       if (i === index) button.setAttribute("data-preview", "");
       else button.removeAttribute("data-preview");
     });
+  }, []);
+
+  const clearDrag = useCallback((nav: HTMLElement) => {
+    nav.classList.remove("nav-dragging");
+    nav.style.removeProperty("--nav-drag-x");
+    nav.style.removeProperty("--nav-drag-stretch");
+    setPreview(nav, -1);
+  }, [setPreview]);
+
+  useEffect(() => () => {
+    settle.current?.cancel();
+    suppressClick.current?.();
   }, []);
 
   // A native capture listener on the nav runs before React's delegated onClick
@@ -197,13 +208,13 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     }
   }, [ids.length, setPreview]);
 
-  const onPointerUp = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+  const finishDrag = useCallback((pointerId: number) => {
     const state = drag.current;
-    if (!state || event.pointerId !== state.pointerId) return;
+    if (!state || pointerId !== state.pointerId) return;
     drag.current = null;
     const nav = ref.current;
     if (!nav) return;
-    try { nav.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+    try { nav.releasePointerCapture(pointerId); } catch { /* already released */ }
     const dragging = nav.classList.contains("nav-dragging");
     if (!dragging) {
       // A vertical swipe can still synthesize a click; do not let it tap a tab.
@@ -215,10 +226,11 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     // Use the speed of the last movement, not a zero-delta sample from the
     // release itself, which would dilute a quick flick. A pause before release
     // means the finger was no longer moving and carries no extra slot.
+    const currentIds = idsRef.current;
     const velocity = performance.now() - state.lastMoveT > RELEASE_IDLE_MS ? 0 : state.velocity;
-    let target = clamp(Math.round(state.x / state.slot), 0, ids.length - 1);
+    let target = clamp(Math.round(state.x / state.slot), 0, currentIds.length - 1);
     if (Math.abs(velocity) > FLICK) {
-      target = clamp(target + (velocity > 0 ? 1 : -1), 0, ids.length - 1);
+      target = clamp(target + (velocity > 0 ? 1 : -1), 0, currentIds.length - 1);
     }
     const from = state.x;
     const to = target * state.slot;
@@ -231,46 +243,81 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     nav.style.setProperty("--nav-drag-stretch", "0");
 
     let animation: Animation | null = null;
-    const finish = () => {
+    let raf = 0;
+    const cleanup = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
       animation?.cancel();
       animation = null;
       settle.current = null;
-      const changed = target !== selectedIndex.current;
-      selectedIndex.current = target;
-      if (changed) onSelect(ids[target]);
       nav.classList.remove("nav-settling");
       nav.style.removeProperty("--nav-drag-x");
       nav.style.removeProperty("--nav-drag-stretch");
       setPreview(nav, -1);
     };
-    const current = { finish };
+    const finish = () => {
+      cleanup();
+      const changed = target !== selectedIndex.current;
+      selectedIndex.current = target;
+      if (changed) onSelectRef.current(currentIds[target]);
+    };
+    const cancel = () => {
+      cleanup();
+    };
+    const current: Settle = { finish, cancel };
     settle.current = current;
     const finishIfCurrent = () => {
+      raf = 0;
       if (settle.current === current) current.finish();
     };
 
     if (reducedMotion() || !indicator) {
-      requestAnimationFrame(finishIfCurrent);
+      raf = requestAnimationFrame(finishIfCurrent);
       return;
     }
     animation = indicator.animate(
       [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
       { duration: SETTLE_MS, easing: SETTLE_EASE, fill: "forwards" },
     );
-    animation.onfinish = () => requestAnimationFrame(finishIfCurrent);
-  }, [armClickSuppression, ids, onSelect, setPreview]);
+    animation.onfinish = () => { raf = requestAnimationFrame(finishIfCurrent); };
+    animation.oncancel = finishIfCurrent;
+  }, [armClickSuppression, setPreview]);
 
-  const onPointerCancel = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+  const cancelDrag = useCallback((pointerId?: number) => {
     const state = drag.current;
-    if (!state || event.pointerId !== state.pointerId) return;
+    if (!state || (pointerId !== undefined && pointerId !== state.pointerId)) return;
     drag.current = null;
     const nav = ref.current;
-    if (!nav || !nav.classList.contains("nav-dragging")) return;
-    nav.classList.remove("nav-dragging");
-    nav.style.removeProperty("--nav-drag-x");
-    nav.style.removeProperty("--nav-drag-stretch");
-    setPreview(nav, -1);
-  }, [setPreview]);
+    if (!nav) return;
+    try { nav.releasePointerCapture(state.pointerId); } catch { /* already released */ }
+    if (!nav.classList.contains("nav-dragging")) return;
+    clearDrag(nav);
+  }, [clearDrag]);
+
+  const onPointerUp = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    finishDrag(event.pointerId);
+  }, [finishDrag]);
+
+  const onPointerCancel = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    cancelDrag(event.pointerId);
+  }, [cancelDrag]);
+
+  useEffect(() => {
+    const onWindowUp = (event: PointerEvent) => finishDrag(event.pointerId);
+    const onWindowCancel = (event: PointerEvent) => cancelDrag(event.pointerId);
+    const onBlur = () => cancelDrag();
+    const nav = ref.current;
+    const onLostCapture = (event: PointerEvent) => cancelDrag(event.pointerId);
+    window.addEventListener("pointerup", onWindowUp);
+    window.addEventListener("pointercancel", onWindowCancel);
+    window.addEventListener("blur", onBlur);
+    nav?.addEventListener("lostpointercapture", onLostCapture);
+    return () => {
+      window.removeEventListener("pointerup", onWindowUp);
+      window.removeEventListener("pointercancel", onWindowCancel);
+      window.removeEventListener("blur", onBlur);
+      nav?.removeEventListener("lostpointercapture", onLostCapture);
+    };
+  }, [cancelDrag, finishDrag]);
 
   return { ref, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 }

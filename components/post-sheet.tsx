@@ -29,7 +29,10 @@ export function PostSheet({
   const topbarRef = useRef<HTMLDivElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
-  const drag = useRef<{ id: number; startY: number; origin: number; lastY: number; lastT: number; v: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; startY: number; origin: number; originPeek: PostPeek; lastY: number; lastT: number; v: number; moved: boolean } | null>(null);
+  const suppressHandleClick = useRef(false);
+  const suppressTimer = useRef(0);
+  const prevId = useRef(id);
   const yRef = useRef(0);
   const peekHeights = useRef({ collapsed: 72, expanded: 220 });
   const lockedRef = useRef(false);
@@ -37,6 +40,8 @@ export function PostSheet({
   const [peek, setPeek] = useState<PostPeek>("expanded");
   const [locked, setLocked] = useState(false);
   const [progress, setProgress] = useState(0);
+  const onMetricsRef = useRef(onMetrics);
+  onMetricsRef.current = onMetrics;
   const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const viewport = () => window.innerHeight;
@@ -60,7 +65,7 @@ export function PostSheet({
     const layer = sheet.current?.parentElement;
     layer?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
     (layer?.closest(".web-sheet") as HTMLElement | null)?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
-    onMetrics?.({ y, peek: next, peekHeight, progress: value, locked: isLocked });
+    onMetricsRef.current?.({ y, peek: next, peekHeight, progress: value, locked: isLocked });
   };
 
   const classify = (y: number): PostPeek => {
@@ -108,6 +113,12 @@ export function PostSheet({
 
   useLayoutEffect(() => {
     measure();
+    if (prevId.current !== id) {
+      prevId.current = id;
+      drag.current = null;
+    } else if (drag.current) {
+      return;
+    }
     if (peekNow.current === "open") return;
     const peekState = (sheet.current?.dataset.peek as PostPeek) || "expanded";
     const offs = offsets();
@@ -153,21 +164,38 @@ export function PostSheet({
     }
   };
 
-  const settleTo = (next: PostPeek) => {
+  const settleTo = (next: PostPeek, nextLocked?: boolean) => {
     const offs = offsets();
     const y = next === "open" ? offs.open : next === "collapsed" ? offs.collapsed : offs.expanded;
     if (next !== "open") {
       const thread = threadRef.current;
       if (thread) thread.scrollTop = 0;
       setLockedState(false);
+    } else if (nextLocked !== undefined) {
+      setLockedState(nextLocked);
     }
     setPeek(next);
     peekNow.current = next;
-    apply(y, !reduced(), next, next === "open" ? lockedRef.current : false);
+    apply(y, !reduced(), next, next === "open" ? (nextLocked ?? lockedRef.current) : false);
+  };
+
+  const clearHandleSuppression = () => {
+    if (suppressTimer.current) { window.clearTimeout(suppressTimer.current); suppressTimer.current = 0; }
+    suppressHandleClick.current = false;
+  };
+
+  const armHandleSuppression = () => {
+    clearHandleSuppression();
+    suppressHandleClick.current = true;
+    suppressTimer.current = window.setTimeout(() => {
+      suppressTimer.current = 0;
+      suppressHandleClick.current = false;
+    }, 350);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || drag.current) return;
+    clearHandleSuppression();
     const target = event.target as Element;
     // Only the sheet itself (handle / peek / open thread at the top) may start a drag.
     if (!sheet.current?.contains(target)) return;
@@ -175,10 +203,13 @@ export function PostSheet({
       if (target.closest("button, a, [role=menu], [role=menuitem]") && !target.closest(".article-bar-handle")) return;
       if ((threadRef.current?.scrollTop || 0) > 4) return;
     }
-    drag.current = { id: event.pointerId, startY: event.clientY, origin: yRef.current, lastY: event.clientY, lastT: event.timeStamp, v: 0, moved: false };
+    drag.current = { id: event.pointerId, startY: event.clientY, origin: yRef.current, originPeek: peekNow.current, lastY: event.clientY, lastT: event.timeStamp, v: 0, moved: false };
   };
 
   useEffect(() => {
+    const restoreOrigin = (originPeek: PostPeek) => {
+      settleTo(originPeek, originPeek === "open" ? (threadRef.current?.scrollTop || 0) > 4 : false);
+    };
     const track = (event: PointerEvent) => {
       const state = drag.current;
       const node = sheet.current;
@@ -188,10 +219,12 @@ export function PostSheet({
         state.moved = true;
         if (lockedRef.current && dy > 0) setLockedState(false);
       }
-      const dt = Math.max(1, event.timeStamp - state.lastT);
-      state.v = (event.clientY - state.lastY) / dt;
-      state.lastY = event.clientY;
-      state.lastT = event.timeStamp;
+      if (event.clientY !== state.lastY || event.timeStamp - state.lastT > 16) {
+        const dt = Math.max(1, event.timeStamp - state.lastT);
+        state.v = (event.clientY - state.lastY) / dt;
+        state.lastY = event.clientY;
+        state.lastT = event.timeStamp;
+      }
       if (!state.moved) return;
       const { collapsed } = offsets();
       const y = Math.min(collapsed, Math.max(0, state.origin + dy));
@@ -203,7 +236,12 @@ export function PostSheet({
       const state = drag.current;
       if (!state || state.id !== event.pointerId) return;
       drag.current = null;
-      if (!state.moved || Math.abs(yRef.current - state.origin) < 10) return;
+      if (!state.moved) return;
+      armHandleSuppression();
+      if (Math.abs(yRef.current - state.origin) < 10) {
+        restoreOrigin(state.originPeek);
+        return;
+      }
       const y = yRef.current;
       const { open, expanded, collapsed } = offsets();
       const midOpen = Math.max(open + (expanded - open) * 0.55, expanded - 120);
@@ -215,6 +253,14 @@ export function PostSheet({
       else if (y >= midCollapse || (state.v > 0.35 && y > expanded)) settleTo("collapsed");
       else settleTo("expanded");
     };
+    const cancel = (pointerId?: number) => {
+      const state = drag.current;
+      if (!state || (pointerId !== undefined && state.id !== pointerId)) return;
+      drag.current = null;
+      if (state.moved) restoreOrigin(state.originPeek);
+    };
+    const onPointerCancel = (event: PointerEvent) => cancel(event.pointerId);
+    const onBlur = () => cancel();
     const touchMove = (event: TouchEvent) => {
       if (!drag.current) return;
       const touch = event.touches[0];
@@ -223,24 +269,28 @@ export function PostSheet({
       track({ pointerId: drag.current.id, timeStamp: event.timeStamp, clientY: touch.clientY } as PointerEvent);
     };
     const touchEnd = (event: TouchEvent) => {
-      if (!drag.current) return;
+      if (!drag.current || event.touches.length > 0) return;
       const touch = event.changedTouches[0];
       const clientY = touch ? touch.clientY : drag.current.lastY;
       release({ pointerId: drag.current.id, timeStamp: event.timeStamp, clientY } as PointerEvent);
     };
+    const touchCancel = () => cancel();
     window.addEventListener("pointermove", track);
     window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
+    window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("touchmove", touchMove, { passive: false });
     window.addEventListener("touchend", touchEnd);
-    window.addEventListener("touchcancel", touchEnd);
+    window.addEventListener("touchcancel", touchCancel);
+    window.addEventListener("blur", onBlur);
     return () => {
+      clearHandleSuppression();
       window.removeEventListener("pointermove", track);
       window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("touchmove", touchMove);
       window.removeEventListener("touchend", touchEnd);
-      window.removeEventListener("touchcancel", touchEnd);
+      window.removeEventListener("touchcancel", touchCancel);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
@@ -280,7 +330,14 @@ export function PostSheet({
           type="button"
           className="article-bar-handle"
           aria-label="Open post"
-          onClick={() => settleTo("open")}
+          onClick={(event) => {
+            if (suppressHandleClick.current && event.detail !== 0) {
+              clearHandleSuppression();
+              return;
+            }
+            clearHandleSuppression();
+            settleTo("open");
+          }}
         >
           <span />
         </button>
