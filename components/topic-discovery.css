@@ -1,0 +1,395 @@
+/* Explore topic discovery strip wrapper, trigger button, picker sheet, and inline follow control. */
+
+.explore-topics-bar {
+  position: sticky;
+  top: var(--desk-explore-h, 66px);
+  z-index: 14;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 53px;
+  min-height: 53px;
+  border-bottom: 1px solid var(--line);
+  background: var(--desk-chrome-bg, color-mix(in srgb, var(--bg) 90%, transparent));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.explore-topics-bar > .explore-tabs {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  border-bottom: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (max-width: 600px) {
+  .explore-topics-bar {
+    top: calc(54px + env(safe-area-inset-top));
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+  }
+}
+
+.topic-discovery-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-left: .5px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-tab, 150ms) var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.topic-discovery-trigger[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.topic-discovery-trigger:active {
+  transform: scale(.92);
+  transition-duration: var(--dur-tab, 150ms), var(--dur-press, 90ms);
+}
+
+.topic-discovery-trigger:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topic-discovery-trigger:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+.topic-discovery-dot {
+  position: absolute;
+  top: 13px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--bg);
+  border-radius: 999px;
+  background: var(--orange);
+  pointer-events: none;
+}
+
+/* Picker dialog: bottom sheet on mobile (via MenuPopover), anchored popover on desktop. */
+.popover.menu-sheet.topic-discovery-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+}
+
+.topic-discovery-sheet-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 601px) {
+  .menu-sheet-backdrop:has(+ .topic-discovery-sheet) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: transparent;
+  }
+
+  .popover.menu-sheet.topic-discovery-sheet {
+    position: fixed;
+    top: var(--topic-sheet-top, 118px);
+    right: var(--topic-sheet-right, 16px);
+    bottom: auto;
+    left: auto;
+    z-index: 40;
+    width: min(320px, calc(100vw - 32px));
+    max-height: min(72dvh, 480px);
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel, var(--bg));
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
+    transform-origin: top right;
+  }
+
+  :root[data-theme="dark"] .popover.menu-sheet.topic-discovery-sheet {
+    background: #16181c;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .5);
+  }
+
+  .popover.menu-sheet.topic-discovery-sheet.is-closing {
+    opacity: 0;
+    transform: scale(.96);
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+    animation: none;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 601px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .popover.menu-sheet.topic-discovery-sheet {
+    background: #16181c;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .5);
+  }
+}
+
+.topic-discovery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 6px 0;
+}
+
+.topic-discovery-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topic-discovery-title-group strong {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.topic-discovery-count {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.topic-discovery-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.topic-discovery-close:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topic-discovery-close:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+.topic-discovery-list {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.topic-discovery-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.topic-discovery-browse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.topic-discovery-browse > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.topic-discovery-browse > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topic-discovery-browse[aria-current="true"] {
+  font-weight: 700;
+}
+
+.topic-discovery-browse[aria-current="true"] > svg {
+  color: var(--orange);
+}
+
+.topic-discovery-browse:active {
+  background: var(--hover);
+  transform: scale(.985);
+  transition-duration: 140ms, var(--dur-press, 90ms);
+}
+
+.topic-discovery-browse:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topic-discovery-browse:hover {
+    background: var(--hover);
+  }
+}
+
+/* Follow/Following buttons keep a compact X-style 34px pill inside a full 44px tap target. */
+.topic-discovery-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.topic-discovery-follow:focus-visible {
+  outline: none;
+}
+
+.topic-discovery-follow:focus-visible .topic-discovery-pill {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.topic-discovery-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-width: 96px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.topic-discovery-follow[aria-pressed="true"] .topic-discovery-pill {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.topic-discovery-follow:active .topic-discovery-pill {
+  transform: scale(.96);
+  transition-duration: 150ms, 150ms, 150ms, var(--dur-press, 90ms);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topic-discovery-follow:not([aria-pressed="true"]):hover .topic-discovery-pill {
+    background: var(--hover);
+  }
+}
+
+/* Inline follow toggle rendered on active topic tabs inside Explore. */
+.topic-discovery-inline {
+  padding: 4px 16px;
+}
+
+.topic-discovery-inline .topic-discovery-pill {
+  min-width: 0;
+}
+
+.topic-discovery-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topic-discovery-trigger,
+  .topic-discovery-browse,
+  .topic-discovery-pill {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+
+  .topic-discovery-trigger:active,
+  .topic-discovery-browse:active,
+  .topic-discovery-follow:active .topic-discovery-pill {
+    transform: none;
+    opacity: .78;
+  }
+
+  .popover.menu-sheet.topic-discovery-sheet.is-closing {
+    transform: none;
+    transition: opacity 120ms ease;
+  }
+}
