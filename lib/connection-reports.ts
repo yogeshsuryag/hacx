@@ -79,6 +79,11 @@ export async function submitConnectionReport(
   const from = p.kind === "message"
     ? "FROM connections c JOIN connection_messages m ON m.connection_id = c.id AND m.id = ?8"
     : "FROM connections c";
+  const kindGuard = p.kind === "intro"
+    ? "AND c.recipient = ?3"
+    : p.kind === "message"
+      ? "AND c.state = 'connected' AND m.author = CASE WHEN c.requester = ?3 THEN c.recipient ELSE c.requester END"
+      : "";
   const msgCols = p.kind === "message"
     ? `m.id, 'message', substr(m.text, 1, ${REPORT_EXCERPT_MAX})`
     : p.kind === "intro" ? `NULL, 'intro', substr(c.intro, 1, ${REPORT_EXCERPT_MAX})` : "NULL, NULL, NULL";
@@ -87,17 +92,25 @@ export async function submitConnectionReport(
   const result = await db.prepare(`INSERT OR IGNORE INTO connection_reports
       (id, connection_id, reporter, reported_user, reason, details, message_id, message_kind, message_excerpt, fingerprint, created)
       SELECT ?1, c.id, ?3, CASE WHEN c.requester = ?3 THEN c.recipient ELSE c.requester END, ?4, ?5, ${msgCols}, ?6, ?7 ${from}
-      WHERE c.id = ?2 AND (c.requester = ?3 OR c.recipient = ?3)
+      WHERE c.id = ?2 AND (c.requester = ?3 OR c.recipient = ?3) ${kindGuard}
         AND (SELECT count(*) FROM connection_reports WHERE reporter = ?3 AND created > ?7 - ${DAY_MS}) < ${REPORTS_PER_DAY}
         AND (SELECT count(*) FROM connection_reports WHERE reporter = ?3 AND connection_id = ?2 AND created > ?7 - ${DAY_MS}) < ${REPORTS_PER_CONNECTION_DAY}
         AND NOT EXISTS (SELECT 1 FROM connection_reports WHERE id = ?1)`).bind(...args).run();
   const saved = await db.prepare(byId).bind(p.requestId).first<ReportRow>();
   if (saved) return check(saved);
   if (!result.meta.changes) {
-    if (!await db.prepare("SELECT id FROM connections WHERE id = ?1 AND (requester = ?2 OR recipient = ?2)").bind(p.connectionId, owner).first())
-      throw new ConnectionError("Connection not found.", 404);
-    if (p.kind === "message" && !await db.prepare("SELECT id FROM connection_messages WHERE connection_id = ?1 AND id = ?2").bind(p.connectionId, p.messageId).first())
-      throw new ConnectionError("Selected message not found.", 404);
+    const conn = await db.prepare("SELECT requester, recipient, state FROM connections WHERE id = ?1 AND (requester = ?2 OR recipient = ?2)")
+      .bind(p.connectionId, owner).first<{ requester: string; recipient: string; state: string }>();
+    if (!conn) throw new ConnectionError("Connection not found.", 404);
+    if (p.kind === "intro" && conn.recipient !== owner)
+      throw new ConnectionError("You can only include an incoming introduction.", 400);
+    if (p.kind === "message") {
+      if (conn.state !== "connected") throw new ConnectionError("Selected message not found.", 404);
+      const msg = await db.prepare("SELECT author FROM connection_messages WHERE connection_id = ?1 AND id = ?2")
+        .bind(p.connectionId, p.messageId).first<{ author: string }>();
+      if (!msg) throw new ConnectionError("Selected message not found.", 404);
+      if (msg.author === owner) throw new ConnectionError("You can only include an incoming message.", 400);
+    }
     const capped = await db.prepare(`SELECT 1 WHERE
       (SELECT count(*) FROM connection_reports WHERE reporter = ?1 AND created > ?3) >= ${REPORTS_PER_DAY}
       OR (SELECT count(*) FROM connection_reports WHERE reporter = ?1 AND connection_id = ?2 AND created > ?3) >= ${REPORTS_PER_CONNECTION_DAY}`)
