@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ChevronDown, List, Bookmark } from "lucide-react";
 import { saveLocal, stored } from "@/lib/client";
 import { useDismissMenu } from "@/components/common";
@@ -48,7 +48,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
   const menuRef = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLSpanElement>(null);
   const onCloseAllRef = useRef(onCloseAll);
-  onCloseAllRef.current = onCloseAll;
+  useLayoutEffect(() => { onCloseAllRef.current = onCloseAll; }, [onCloseAll]);
   useDismissMenu(open && active, onClose, container);
 
   useEffect(() => {
@@ -233,7 +233,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
           aria-expanded={open}
           onClick={onToggle}
         >
-          {section < 0 && <List size={17} aria-hidden="true" />}
+          <List className={section < 0 ? undefined : "reader-section-icon"} size={17} aria-hidden="true" />
           <span>{currentLabel || "Contents"}</span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>

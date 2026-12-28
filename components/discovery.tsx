@@ -6,18 +6,16 @@ import dynamic from "next/dynamic";
 const ProfileEditor = dynamic(() => import("@/components/profile-editor").then((m) => m.ProfileEditor));
 import { ProfileLinks } from "@/components/profile-links";
 import { mediaUrl } from "@/lib/profile-media";
-import { emptyProfile, websiteLabel, type PublicProfile } from "@/lib/profile";
+import { emptyProfile, type PublicProfile } from "@/lib/profile";
 import { markHacxUser } from "@/lib/hacx-users";
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { mergeRetainedItems, refreshRetainedItems, remainingIds } from "@/lib/retained-items";
 import { shouldLoadFavorites } from "@/lib/profile-favorites";
 import {
   Search,
   Bookmark,
-  History,
   ArrowLeft,
   ArrowUpRight,
-  MessageCircle,
   Repeat2,
   Plus,
   X,
@@ -25,7 +23,6 @@ import {
   ChevronRight,
   ChevronDown,
   PenLine,
-  CalendarDays,
   MoreHorizontal,
   Share2,
   Settings,
@@ -50,6 +47,7 @@ import { useTabIndicator } from "@/components/tab-indicator";
 import { TabPager } from "@/components/tab-pager";
 import { Avatar, Rich, Empty, Loading, Failure, useDismissMenu } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
+import { TopicDiscovery, TopicFollowToggle } from "@/components/topic-discovery";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
 const libraryTabKeys = ["bookmark", "read"];
@@ -191,8 +189,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
     [page, setPage] = useState(0),
     [pages, setPages] = useState(0),
     [total, setTotal] = useState(0),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
+    [settled, setSettled] = useState({ key: "", error: "" }),
     [attempt, setAttempt] = useState(0),
     [trendMenu, setTrendMenu] = useState<number | null>(null);
   const closeTrendMenu = useCallback(() => setTrendMenu(null), []);
@@ -202,11 +199,13 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
     setLastKey(queryKey);
     setPage(0);
     setTrendMenu(null);
+    setSettled({ key: "", error: "" });
   }
+  const requestKey = `${queryKey}|${page}|${attempt}`;
+  const loading = settled.key !== requestKey;
+  const error = settled.key === requestKey ? settled.error : "";
   useEffect(() => {
     let live = true;
-    setLoading(true);
-    setError("");
     void read<FeedResponse>(
       trending
         ? "/api/hn?feed=best"
@@ -220,6 +219,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
         setItems((prev) => (page === 0 ? list : [...prev, ...list]));
         setPages(trending ? 0 : d.pages || 0);
         setTotal(trending ? list.length : d.total || 0);
+        setSettled({ key: requestKey, error: "" });
       })
       .catch((e) => {
         if (!live) return;
@@ -229,15 +229,12 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
           setItems([]);
           setPages(0);
         }
-        setError(e.message);
-      })
-      .finally(() => {
-        if (live) setLoading(false);
+        setSettled({ key: requestKey, error: e.message });
       });
     return () => {
       live = false;
     };
-  }, [q, trending, type, sort, period, page, attempt]);
+  }, [q, trending, type, sort, period, page, attempt, requestKey]);
   useEffect(() => {
     if (active) onStatus?.({ loading, count: items.length, total: error && page === 0 ? null : total });
   }, [active, loading, items.length, total, error, page, onStatus]);
@@ -293,30 +290,37 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   const { nav, saved, saveSearch, removeSearch, prefs, update } = useApp();
   const searchInput = useRef<HTMLInputElement>(null), filterTrigger = useRef<HTMLButtonElement>(null), filterClose = useRef<HTMLButtonElement>(null), hadFiltersOpen = useRef(false);
   const topicTabs = useRef<HTMLDivElement>(null), resultTabs = useRef<HTMLDivElement>(null);
-  const previousQuery = useRef(initialQuery);
   const lastFocusToken = useRef(0);
-  const [query, setQuery] = useState(initialQuery),
-    [search, setSearch] = useState(initialQuery),
-    [type, setType] = useState<ExploreSearchState["type"]>(initialType || "story"),
-    [sort, setSort] = useState<ExploreSearchState["sort"]>(initialSort || "relevance"),
-    [period, setPeriod] = useState<ExploreSearchState["period"]>(initialPeriod || "all"),
+  const propState = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
+  const propTab = exploreTabFromSlug(initialTab);
+  const [query, setQuery] = useState(propState.q),
+    [search, setSearch] = useState(propState.q),
+    [type, setType] = useState<ExploreSearchState["type"]>(propState.type),
+    [sort, setSort] = useState<ExploreSearchState["sort"]>(propState.sort),
+    [period, setPeriod] = useState<ExploreSearchState["period"]>(propState.period),
     [status, setStatus] = useState<ExploreListStatus>({ loading: true, count: 0, total: 0 }),
     [focused, setFocused] = useState(false),
     [filtersOpen, setFiltersOpen] = useState(false),
-    [exploreTab, setExploreTab] = useState(() => exploreTabFromSlug(initialTab)),
-    [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null);
+    [exploreTab, setExploreTab] = useState(propTab),
+    [savedSearchMenu, setSavedSearchMenu] = useState<string | null>(null),
+    [syncedProps, setSyncedProps] = useState({ ...propState, tab: propTab });
   const closeSavedSearchMenu = useCallback(() => setSavedSearchMenu(null), []);
   const sheet = useMenuSheet(filtersOpen, setFiltersOpen);
-  useEffect(() => {
-    const state = exploreSearchState({ q: initialQuery, type: initialType, sort: initialSort, period: initialPeriod });
-    if (previousQuery.current !== state.q) setQuery(state.q);
-    previousQuery.current = state.q;
-    setSearch(state.q);
-    setType(state.type);
-    setSort(state.sort);
-    setPeriod(state.period);
-    setExploreTab(exploreTabFromSlug(initialTab));
-  }, [initialQuery, initialTab, initialType, initialSort, initialPeriod]);
+  if (
+    syncedProps.q !== propState.q ||
+    syncedProps.type !== propState.type ||
+    syncedProps.sort !== propState.sort ||
+    syncedProps.period !== propState.period ||
+    syncedProps.tab !== propTab
+  ) {
+    setSyncedProps({ ...propState, tab: propTab });
+    if (syncedProps.q !== propState.q) setQuery(propState.q);
+    setSearch(propState.q);
+    setType(propState.type);
+    setSort(propState.sort);
+    setPeriod(propState.period);
+    setExploreTab(propTab);
+  }
   // The "/" shortcut focuses Explore's own input, but only once this screen is
   // active. ScreenCache keeps inactive screens inert/hidden, and WebKit drops
   // focus() inside such a subtree. Waiting for the active render (then a frame)
@@ -360,6 +364,13 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
     updateSearchState({ q, type, sort, period }, false, tab);
   };
+  const toggleTopicFollow = useCallback((topic: string) => {
+    update({
+      interests: prefs.interests.includes(topic)
+        ? prefs.interests.filter((i) => i !== topic)
+        : [...prefs.interests, topic],
+    });
+  }, [prefs.interests, update]);
   const selectOrder = (value: ExploreSearchState["sort"]) => updateSearchState({ q: search, type, sort: value, period }, true);
   const focusSearch = () => searchInput.current?.focus();
   const savedSearches = saved.filter((s) => s.kind === "search");
@@ -378,19 +389,11 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
       onEmptyAction={focusSearch}
     >
       {topics.includes(tab) && (
-        <div className="topic-pills explore-topic-follow">
-          <button
-            aria-pressed={prefs.interests.includes(tab)}
-            className={prefs.interests.includes(tab) ? "selected" : ""}
-            onClick={() => update({
-              interests: prefs.interests.includes(tab)
-                ? prefs.interests.filter((i) => i !== tab)
-                : [...prefs.interests, tab],
-            })}
-          >
-            {prefs.interests.includes(tab) ? "Following" : "Follow"} {tab}
-          </button>
-        </div>
+        <TopicFollowToggle
+          topic={tab}
+          followed={prefs.interests.includes(tab)}
+          onToggle={toggleTopicFollow}
+        />
       )}
       {/* Saved searches live on For you only, so exactly one panel owns them. */}
       {tab === "For you" && savedSearches.length > 0 && (
@@ -430,12 +433,6 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     e.preventDefault();
     updateSearchState({ q: query.trim(), type, sort, period }, false, "For you");
   }
-  const strip = (ref: React.RefObject<HTMLDivElement | null>, extra: string, label: string, buttons: React.ReactNode) => (
-    <div ref={ref} className={`feed-tabs explore-tabs${extra}`} role="tablist" aria-label={label} onKeyDown={navigateTabs}>
-      {buttons}
-      <span className="tab-indicator" aria-hidden="true" />
-    </div>
-  );
   return (
     <>
       <div className="explore-screen">
@@ -498,8 +495,27 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         </div>
       )}
       {browsing
-        ? strip(topicTabs, "", "Explore topics", exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>))
-        : strip(resultTabs, " explore-result-tabs", "Search result order", exploreResultTabs.map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => selectOrder(tab.value)}><span className="tab-label">{tab.label}</span></button>))}
+        ? (
+          <div className="explore-topics-bar">
+            <div ref={topicTabs} className="feed-tabs explore-tabs" role="tablist" aria-label="Explore topics" onKeyDown={navigateTabs}>
+              {exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>)}
+              <span className="tab-indicator" aria-hidden="true" />
+            </div>
+            <TopicDiscovery
+              activeTab={exploreTab}
+              followed={prefs.interests}
+              active={active}
+              onSelectTopic={selectTopic}
+              onToggleFollow={toggleTopicFollow}
+            />
+          </div>
+        )
+        : (
+          <div ref={resultTabs} className="feed-tabs explore-tabs explore-result-tabs" role="tablist" aria-label="Search result order" onKeyDown={navigateTabs}>
+            {exploreResultTabs.map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => selectOrder(tab.value)}><span className="tab-label">{tab.label}</span></button>)}
+            <span className="tab-indicator" aria-hidden="true" />
+          </div>
+        )}
       {filtersOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" modal label="Search filters" className="explore-filter-sheet">
         <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={sheet.close}><X size={20} /></button></div>
         <div className="search-controls">
@@ -597,7 +613,9 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [profileScrolled, setProfileScrolled] = useState(false),
     [profileMenu, setProfileMenu] = useState(false),
     [custom, setCustom] = useState<PublicProfile | null>(null),
-    [editing, setEditing] = useState(false);
+    [editing, setEditing] = useState(false),
+    [profileNow, setProfileNow] = useState(() => Date.now()),
+    [profileKey, setProfileKey] = useState({ name, attempt });
   const profileTabs = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useDismissMenu(active && profileMenu, () => setProfileMenu(false), menuRef);
@@ -618,11 +636,12 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   useTabIndicator(profileTabs, tab, { reveal: true, fitKey: data ? "ready" : "loading" });
   const loaded = useRef({ data, social });
   const lastPublication = useRef(publication);
-  loaded.current = { data, social };
-  useEffect(() => {
-    let active = true;
-    const url = profileRequest(name);
-    const hit = attempt === 0 ? cached<ProfilePayload>(url) : undefined;
+  useLayoutEffect(() => {
+    loaded.current = { data, social };
+  }, [data, social]);
+  if (profileKey.name !== name || profileKey.attempt !== attempt) {
+    setProfileKey({ name, attempt });
+    const hit = attempt === 0 ? cached<ProfilePayload>(profileRequest(name)) : undefined;
     if (hit) {
       setData(hit);
       setRequested((hit.user.submitted || []).slice(0, 24));
@@ -634,11 +653,21 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
       setPendingSocial([]);
       setError("");
     } else setError("");
+    setFavorites([]);
+    setFavoritesPage(0);
+    setFavoritesMore(false);
+    setFavoritesError("");
+    setFavoritesLoaded(false);
+  }
+  useEffect(() => {
+    let active = true;
+    const url = profileRequest(name);
     void read<ProfilePayload>(url, attempt > 0)
       .then((d) => {
         if (active) {
           setData(d);
           setRequested((d.user.submitted || []).slice(0, 24));
+          setProfileNow(Date.now());
           setError("");
         }
       })
@@ -648,11 +677,6 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     return () => {
       active = false;
     };
-  }, [name, attempt]);
-  useEffect(() => {
-    let active = true;
-    setFavorites([]); setFavoritesPage(0); setFavoritesMore(false); setFavoritesError(""); setFavoritesLoaded(false);
-    return () => { active = false; };
   }, [name, attempt]);
   useEffect(() => {
     // Load as soon as Favorites is the current tab or its neighbour, so its
@@ -729,9 +753,13 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   }, [name, active]);
   const following = saved.some((s) => s.kind === "follow" && s.target === name),
     own = user?.id === name;
+  const [customKey, setCustomKey] = useState({ name, own });
+  if (customKey.name !== name || customKey.own !== own) {
+    setCustomKey({ name, own });
+    setCustom(null);
+  }
   useEffect(() => {
     let active = true;
-    setCustom(null);
     void api<{ profile: PublicProfile }>(`/api/profile?user=${encodeURIComponent(name)}`, undefined, own)
       .then((d) => { if (active) { setCustom(d.profile); if (d.profile.is_hacx) markHacxUser(name, d.profile.avatar_v); } })
       .catch(() => {});
@@ -775,7 +803,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
           <p className="muted profile-handle">
             <span className="profile-handle-text"><HacxName username={name}>@{name}</HacxName></span>
             {data && <span>· <strong>{data.user.karma.toLocaleString()}</strong> karma</span>}
-            {data && data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= Date.now() && <span>· Joined <JoinedDate time={data.user.created} /></span>}
+            {data && data.user.created * 1000 >= Date.UTC(2007, 0, 1) && data.user.created * 1000 <= profileNow && <span>· Joined <JoinedDate time={data.user.created} /></span>}
           </p>
           {data?.user.about && <div className="x-profile-bio"><Rich html={data.user.about} /></div>}
           {custom && <ProfileLinks profile={custom} />}
@@ -921,94 +949,8 @@ export function SignedOutProfile() {
   );
 }
 
+import { ReadingLibrary } from "@/components/reading-library";
+
 export function Library() {
-  const { saved, nav } = useApp();
-  const [tab, setTab] = useState("bookmark"),
-    [filter, setFilter] = useState("");
-  const libraryTabs = useRef<HTMLDivElement>(null);
-  useTabIndicator(libraryTabs, tab);
-  const search = useRef<HTMLInputElement>(null);
-  const query = filter.trim().toLowerCase();
-  const clear = () => {
-    setFilter("");
-    search.current?.focus({ preventScroll: true });
-  };
-  const itemsFor = (kind: string) => saved
-    .filter(s => s.kind === kind)
-    .map(s => s.data as Item)
-    .filter(item => item?.id && (!query ||
-      [plain(item.title), plain(item.text), item.by, item.url].some(value => value?.toLowerCase().includes(query))));
-  return (
-    <>
-      <header className="page-header">
-        <div>
-          <h1>Your library</h1>
-        </div>
-      </header>
-      <div ref={libraryTabs} className="feed-tabs" role="tablist" aria-label="Library" onKeyDown={navigateTabs}>
-        <button
-          role="tab"
-          aria-selected={tab === "bookmark"}
-          tabIndex={tab === "bookmark" ? 0 : -1}
-          className={tab === "bookmark" ? "active" : ""}
-          onClick={() => setTab("bookmark")}
-        >
-          <span className="tab-label">Bookmarks</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === "read"}
-          tabIndex={tab === "read" ? 0 : -1}
-          className={tab === "read" ? "active" : ""}
-          onClick={() => setTab("read")}
-        >
-          <span className="tab-label">Reading history</span>
-        </button>
-        <span className="tab-indicator" aria-hidden="true" />
-      </div>
-      <div className="explore-search">
-        <div className="search-field">
-          <Search size={18} />
-          <input
-            type="search"
-            enterKeyHint="done"
-            ref={search}
-            aria-label="Search your library"
-            placeholder={tab === "bookmark" ? "Search bookmarks" : "Search reading history"}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={event => {
-              if (event.key === "Enter") event.currentTarget.blur();
-              if (event.key === "Escape" && filter) { event.preventDefault(); clear(); }
-            }}
-          />
-          {filter && <button type="button" aria-label="Clear library search" className="library-clear" onClick={clear}>
-            <X size={17} aria-hidden />
-          </button>}
-        </div>
-      </div>
-      <TabPager
-        tabs={libraryTabKeys}
-        current={tab}
-        onSelect={setTab}
-        stripRef={libraryTabs}
-        render={(kind) => {
-          const items = itemsFor(kind);
-          return items.length ? (
-            items.map((i) => <Story key={i.id} item={i} />)
-          ) : (
-            <Empty
-              icon={query ? Search : kind === "bookmark" ? Bookmark : History}
-              title={query ? "No matches" : kind === "bookmark" ? "No bookmarks yet" : "No reading history"}
-              action={query ? <button className="outline" onClick={clear}>Clear search</button> :
-                <button className="primary" onClick={() => nav({ screen: "home" })}>
-                  Discover stories
-                </button>
-              }
-            />
-          );
-        }}
-      />
-    </>
-  );
+  return <ReadingLibrary />;
 }

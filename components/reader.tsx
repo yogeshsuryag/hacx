@@ -8,6 +8,13 @@ import { readingTime } from "@/lib/reading-time";
 import type { ArticleData } from "@/lib/link-preview";
 import { useApp } from "@/components/app-context";
 import { CompareNotes } from "@/components/compare-notes";
+import { ReaderHighlights } from "@/components/reader-highlights";
+import { ReaderNarration } from "@/components/reader-narration";
+import { SaveOfflineButton } from "@/components/offline-reading";
+import { getOfflineArticle } from "@/lib/offline-reading";
+import { takePendingHighlight } from "@/lib/pending-highlight";
+import { jumpToHighlight } from "@/lib/reader-highlights";
+import "./reader-tools.css";
 import { ReaderNavigation } from "@/components/reader-navigation";
 import { PostSheet } from "@/components/post-sheet";
 export { ArticleBar, FollowPill } from "@/components/article-bar";
@@ -210,6 +217,7 @@ const ArticleBody = memo(function ArticleBody({ content }: { content: string }) 
 });
 
 function ArticleView({ id, active, item, onBack }: { id: number; active: boolean; item?: Item; onBack: () => void }) {
+  const { user, notice } = useApp();
   const [article, setArticle] = useState<Article>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -228,9 +236,7 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
   const closeSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : cur), []);
   const closeAllMenus = useCallback(() => setOpenMenu(null), []);
 
-  useEffect(() => {
-    if (!active) setOpenMenu(null);
-  }, [active]);
+  if (!active && openMenu !== null) setOpenMenu(null);
 
   useEffect(() => {
     if (openMenu !== "settings") return;
@@ -281,14 +287,40 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
   }, [prefs]);
 
   useEffect(() => {
-    let active = true;
-    void api<Article>(`/api/reader?id=${id}`, undefined, attempt > 0).then(value => {
-      if (active) setArticle(value);
+    let current = true;
+    async function load() {
+      if (!navigator.onLine) {
+        const saved = getOfflineArticle(id);
+        if (saved) return saved;
+      }
+      try {
+        return await api<Article>(`/api/reader?id=${id}`, undefined, attempt > 0);
+      } catch (reason) {
+        const saved = getOfflineArticle(id);
+        if (saved) return saved;
+        throw reason;
+      }
+    }
+    void load().then(value => {
+      if (current) setArticle(value);
     }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : "The article could not be loaded.");
+      if (current) setError(reason instanceof Error ? reason.message : "The article could not be loaded.");
     });
-    return () => { active = false; };
+    return () => { current = false; };
   }, [id, attempt]);
+
+  useEffect(() => {
+    if (!article || !active) return;
+    const frame = requestAnimationFrame(() => {
+      const body = articleRef.current?.querySelector<HTMLElement>(".reader-content");
+      if (!body) return;
+      const passage = takePendingHighlight(id, user?.id);
+      if (!passage) return;
+      const found = jumpToHighlight(body, passage, headerRef.current?.getBoundingClientRect().bottom);
+      if (found === "missing") notice("This passage has changed. Open Highlights to read your copy.");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, article, id, notice, user?.id]);
 
   const title = article?.title || plain(item?.title);
   const source = safeUrl(article?.url || item?.url);
@@ -312,6 +344,12 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
             onCloseAll={closeAllMenus}
           />
         )}
+        {article && <>
+          <ReaderNarration article={articleRef} active={active} />
+          <SaveOfflineButton id={id} article={article} compact />
+          <ReaderHighlights key={user?.id ?? "guest"} storyId={id} title={title} url={source || undefined}
+            author={article.author} owner={user?.id} articleRef={articleRef} headerRef={headerRef} active={active} />
+        </>}
         {article && (
           <ReaderTypeControl
             prefs={prefs}

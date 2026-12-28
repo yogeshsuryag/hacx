@@ -1,4 +1,6 @@
 "use client";
+import { CatchUpFeed } from "@/components/catch-up";
+import { normalizeMutedDomain, useMutedDomains } from "@/lib/muted-domains";
 import { Activity, useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo, useSyncExternalStore, Fragment } from "react";
 import {
   Search,
@@ -360,7 +362,13 @@ function Feed({
   active: boolean;
   initialItems?: Item[];
 }) {
-  const { prefs, saved, nav, user, publication } = useApp();
+  const { prefs, saved, nav, user, publication, notice } = useApp();
+  const mutes = useMutedDomains(user?.id);
+  const muteSource = (url: string) => {
+    const name = normalizeMutedDomain(url);
+    if (!mutes.mute(url)) return notice("Couldn’t mute this site. Try again.");
+    notice(`Muted ${name} in For You`, { label: "Undo", undo: () => mutes.unmute(name) });
+  };
   const [data, setData] = useState<Item[]>(initialItems),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -542,8 +550,9 @@ function Feed({
   }, [feed]);
   const items = data.filter((i) => {
     const id = String(i.id);
-    return !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
+    return (feed !== "foryou" || !mutes.hidden(i.url)) && !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
   });
+  const allMuted = feed === "foryou" && data.length > 0 && data.every(i => mutes.hidden(i.url));
   return (
     <>
       {newCount > 0 && (
@@ -557,7 +566,10 @@ function Feed({
         </button>
       )}
       <>
-          {feed === "foryou" && <TabsHint />}
+          {feed === "foryou" && <>
+            <TabsHint />
+            <CatchUpFeed key={user?.id ?? "guest"} items={items} active={active} owner={user?.id} />
+          </>}
           {feed === "following" &&
             social.map((p) => (
               <SocialPost
@@ -577,6 +589,7 @@ function Feed({
                   item={i}
                   reason={feed === "foryou" ? reasons[i.id] : undefined}
                   trackDwell={feed === "foryou"}
+                  muteSource={feed === "foryou" ? muteSource : undefined}
                 />
               )}
               {/* X-style inline module after the fifth post: it appears after
@@ -610,9 +623,10 @@ function Feed({
           {!loading && !error && !items.length && !social.length && (
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}
-              title={feed === "following" ? "No stories from people you follow" : "No stories in this feed"}
-              action={
-                <button
+              title={allMuted ? "All sites on this page are muted" : feed === "following" ? "No stories from people you follow" : "No stories in this feed"}
+              action={allMuted ? (
+                <button className="primary" onClick={() => nav({ screen: "settings" })}>Manage muted sites</button>
+              ) : <button
                   className="primary"
                   onClick={() => nav({ screen: "explore" })}
                 >
