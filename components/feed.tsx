@@ -27,7 +27,7 @@ import { TopicPicker } from "@/components/topic-picker";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { TAB_PAGE_MS } from "@/components/tab-pager";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
+import { Story, Comment, SocialPost, MenuPopover, useMenuSheet, savedLookup } from "@/components/stories";
 
 // Activity suspends a hidden feed's effects, so a For you change made on another
 // screen must be remembered until the feed is revealed again.
@@ -274,12 +274,10 @@ function Feed({
     try { dismissed = localStorage.getItem("hacx-topic-picker-dismissed") === "1"; } catch { /* private mode */ }
     setTopicPickerDismissed(dismissed);
   }, []);
-  const followed = [
-    ...new Set([
-      ...saved.filter((s) => s.kind === "follow").map((s) => s.target),
-      ...(user ? [user.id] : []),
-    ]),
-  ];
+  const savedIndex = savedLookup(saved);
+  const followed = user && !savedIndex.followedSet.has(user.id)
+    ? [...savedIndex.followed, user.id]
+    : savedIndex.followed;
   const lastPublication = useRef(publication),
     content = useRef({ data, social }),
     lastLoad = useRef<{ key: string; time: number } | null>(null);
@@ -435,12 +433,10 @@ function Feed({
     addEventListener("hacx-refresh-feed", refresh);
     return () => removeEventListener("hacx-refresh-feed", refresh);
   }, [feed]);
-  const items = data.filter(
-    (i) =>
-      !saved.some((s) => s.kind === "hidden" && s.target === String(i.id)) &&
-      (!prefs.hideRead ||
-        !saved.some((s) => s.kind === "read" && s.target === String(i.id))),
-  );
+  const items = data.filter((i) => {
+    const id = String(i.id);
+    return !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
+  });
   return (
     <>
       {newCount > 0 && (
@@ -670,18 +666,42 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
 
 export function RightRail({ onLogin }: { onLogin: () => void }) {
   const { nav, user, prefs, openFeedback } = useApp();
+  const railRef = useRef<HTMLElement>(null);
   const [q, setQ] = useState(""),
     [trending, setTrending] = useState<Item[] | null>(null),
-    [attempt, setAttempt] = useState(0);
+    [attempt, setAttempt] = useState(0),
+    [shouldLoad, setShouldLoad] = useState(false);
+  // Skip trending fetches while the rail is hidden (display: none below 1000px).
   useEffect(() => {
+    if (shouldLoad) return;
+    const node = railRef.current;
+    if (!node || typeof ResizeObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+    if (node.getBoundingClientRect().width > 0) {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      if (entries.some((entry) => entry.contentRect.width > 0)) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+  useEffect(() => {
+    if (!shouldLoad) return;
     let live = true;
     void read<FeedResponse>("/api/hn?feed=top", attempt > 0)
       .then(({ items }) => { if (live) setTrending(items.slice(0, 4)); })
       .catch(() => { if (live) setTrending([]); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [shouldLoad, attempt]);
   return (
-    <aside className="right-rail">
+    <aside ref={railRef} className="right-rail">
       <form
         className="rail-search search-field"
         onSubmit={(e) => {
