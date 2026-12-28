@@ -21,6 +21,8 @@ import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, to
 import { dismissTabsHint, readTabsHint, TABS_HINT_DONE } from "@/lib/tabs-hint";
 import { FeedResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
+import { FeedSort, useSectionOrder } from "@/components/feed-sort";
+import { isTopSortableSection, type SectionOrder } from "@/lib/top-feed";
 import { FORYOU_CHANGED, isHiddenForYou } from "@/lib/foryou/client";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
@@ -363,6 +365,11 @@ function Feed({
   initialItems?: Item[];
 }) {
   const { prefs, saved, nav, user, publication, notice } = useApp();
+  const sortable = isTopSortableSection(feed);
+  const [preference, changeOrder] = useSectionOrder(feed);
+  const order = preference ?? "default";
+  // Jobs with equal scores are ranked using the reader's selected topics.
+  const sortKey = feed === "job" && order === "top" ? JSON.stringify(prefs.interests) : order;
   const mutes = useMutedDomains(user?.id);
   const muteSource = (url: string) => {
     const name = normalizeMutedDomain(url);
@@ -375,6 +382,8 @@ function Feed({
     [page, setPage] = useState(0),
     [more, setMore] = useState(true),
     [refresh, setRefresh] = useState(0),
+    [settledOrder, setSettledOrder] = useState<SectionOrder>("default"),
+    [lastSort, setLastSort] = useState(sortKey),
     [newCount, setNewCount] = useState(0),
     [newAuthors, setNewAuthors] = useState<string[]>([]),
     [social, setSocial] = useState<HacxPost[]>([]),
@@ -390,6 +399,17 @@ function Feed({
   if (wasActive !== active) {
     setWasActive(active);
     if (!active && frozenInterests !== null) setFrozenInterests(null);
+  }
+  // A new ordering starts from page zero. Keep the existing rows usable
+  // until their replacements arrive, including on errors and rapid toggles.
+  if (lastSort !== sortKey) {
+    setLastSort(sortKey);
+    setPage(0);
+    setRefresh(0);
+    setNewCount(0);
+    setNewAuthors([]);
+    setError("");
+    setLoading(true);
   }
   // Read after hydration so a dismissed prompt cannot mismatch the server HTML.
   const topicPickerDismissed = useSyncExternalStore(
@@ -415,24 +435,41 @@ function Feed({
     lastLoad = useRef<{ key: string; time: number } | null>(null);
   const sentinel = useRef<HTMLDivElement>(null),
     requestedPage = useRef(-1),
-    loadInFlight = useRef(false);
+    loadInFlight = useRef(false),
+    pendingRefresh = useRef(false);
+  // Never prefetch all nine pages for an adjacent pane or during hydration.
+  const shouldLoad = !sortable || (preference !== null && (order !== "top" || active));
   useLayoutEffect(() => {
     content.current = { data, social };
     interestsRef.current = stableInterests;
   }, [data, social, stableInterests]);
+  useLayoutEffect(() => { requestedPage.current = -1; }, [sortKey]);
   useEffect(() => {
-    const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey]);
+    if (!shouldLoad) return;
+    const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey, order]);
     const last = lastLoad.current;
-    // Activity replays effects on reveal; keep recent loaded pages immediately usable.
-    if (canReuseFeed(last, key)) return;
+    // Activity replays effects on reveal. Default revalidates after 60s when online;
+    // Top keeps its snapshot pagination stable until the user explicitly refreshes.
+    const reuse = order === "top" ? last?.key === key : canReuseFeed(last, key);
+    if (reuse) {
+      setLoading(false);
+      setError("");
+      setSettledOrder(order);
+      if (pendingRefresh.current && page === 0) {
+        pendingRefresh.current = false;
+        dispatchEvent(new CustomEvent("hacx-feed-refreshed", { detail: { feed } }));
+      }
+      return;
+    }
     const revalidating = last?.key === key;
-    let active = true;
+    const forceFresh = revalidating || (refresh > 0 && (order !== "top" || page === 0));
+    let live = true;
     loadInFlight.current = true;
     setLoading(!revalidating);
     setError("");
-    void loadHomeFeed(feed, revalidating ? 0 : page, interestsRef.current, JSON.parse(followedKey), refresh > 0 || revalidating)
+    void loadHomeFeed(feed, revalidating ? 0 : page, interestsRef.current, JSON.parse(followedKey), forceFresh, order)
       .then((d) => {
-        if (!active) return;
+        if (!live) return;
         lastLoad.current = { key, time: Date.now() };
         if (revalidating) {
           setSocial(prev => refreshRetainedItems(prev, d.posts || []));
@@ -445,26 +482,29 @@ function Feed({
           setData(prev => page === 0 ? d.items : mergeRetainedItems(prev, d.items));
           setMore(Boolean(d.more));
         }
+        setSettledOrder(order);
         if (feed === "foryou") {
           const nextReasons = d.reasons || {};
           setReasons(prev => page === 0 && !revalidating ? { ...nextReasons } : { ...prev, ...nextReasons });
         }
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (live) setError(e instanceof Error ? e.message : String(e));
       })
       .finally(() => {
-        if (active) {
-          loadInFlight.current = false;
-          setLoading(false);
+        if (!live) return;
+        loadInFlight.current = false;
+        setLoading(false);
+        if (pendingRefresh.current && page === 0) {
+          pendingRefresh.current = false;
+          dispatchEvent(new CustomEvent("hacx-feed-refreshed", { detail: { feed } }));
         }
-        if (refresh > 0 && page === 0) dispatchEvent(new CustomEvent("hacx-feed-refreshed", { detail: { feed } }));
       });
     return () => {
-      active = false;
+      live = false;
       loadInFlight.current = false;
     };
-  }, [feed, page, refresh, effectiveInterestsKey, followedKey]);
+  }, [feed, page, refresh, effectiveInterestsKey, followedKey, order, shouldLoad]);
   // For you changes (not interested / show more / undo) are local and
   // immediate, but only for the post they target: hidden posts drop out (the
   // card has already collapsed itself), an undone post returns to its slot, and
@@ -515,11 +555,11 @@ function Feed({
     return () => observer.disconnect();
   }, [active, loading, error, more, page, data.length, social.length]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || order === "top" || order !== settledOrder) return;
     let mounted = true;
     const check = () => {
       if (!navigator.onLine) return;
-      void loadHomeFeed(feed, 0, stableInterests, JSON.parse(followedKey), true).then(fresh => {
+      void loadHomeFeed(feed, 0, stableInterests, JSON.parse(followedKey), true, "default").then(fresh => {
         if (!mounted) return;
         lastPublication.current = publication;
         const next = countNew(fresh, content.current);
@@ -532,27 +572,37 @@ function Feed({
     if (lastPublication.current !== publication) check();
     const timer = setInterval(check, 120000);
     return () => { mounted = false; clearInterval(timer); };
-  }, [active, publication, feed, stableInterests, followedKey]);
+  }, [active, order, settledOrder, publication, feed, stableInterests, followedKey]);
   const refreshNewPosts = () => {
+    pendingRefresh.current = true;
     requestedPage.current = -1;
     setPage(0);
     setRefresh((x) => x + 1);
+    setError("");
     setNewCount(0);
     setNewAuthors([]);
     window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
+  const retryLoad = () => {
+    setError("");
+    setRefresh((x) => x + 1);
+  };
   useEffect(() => {
+    if (!active) return;
     const refresh = (event: Event) => {
       if ((event as CustomEvent<{ feed?: string }>).detail?.feed === feed) refreshNewPosts();
     };
     addEventListener("hacx-refresh-feed", refresh);
     return () => removeEventListener("hacx-refresh-feed", refresh);
-  }, [feed]);
+  }, [active, feed]);
   const items = data.filter((i) => {
     const id = String(i.id);
     return (feed !== "foryou" || !mutes.hidden(i.url)) && !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
   });
   const allMuted = feed === "foryou" && data.length > 0 && data.every(i => mutes.hidden(i.url));
+  const hasRows = items.length > 0 || social.length > 0;
+  const switchingOrder = sortable && order !== settledOrder && loading && !error;
+  const sortError = sortable && !!error && order !== settledOrder && hasRows;
   return (
     <>
       {newCount > 0 && (
@@ -564,6 +614,18 @@ function Feed({
           {newAuthors.length > 0 && <span className="home-new-posts-avatars" aria-hidden="true">{newAuthors.map(name => <Avatar key={name} name={name} size={20} />)}</span>}
           <span>{newCount} new {newCount === 1 ? "story" : "stories"}</span>
         </button>
+      )}
+      {sortable && (
+        <FeedSort
+          feed={feed}
+          order={order}
+          onChange={changeOrder}
+          hasInterests={prefs.interests.length > 0}
+          busy={switchingOrder}
+        />
+      )}
+      {sortError && (
+        <Failure title="Couldn’t change the order" retryLabel="Retry feed" message={error} retry={retryLoad} />
       )}
       <>
           {feed === "foryou" && <>
@@ -605,7 +667,7 @@ function Feed({
                 />}
             </Fragment>
           ))}
-          {error && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={() => setRefresh((x) => x + 1)} />}
+          {error && !sortError && <Failure title="Couldn’t refresh this feed" retryLabel="Retry feed" message={error} retry={retryLoad} />}
           {loading && !(items.length || social.length) && (
             <Loading label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"} />
           )}
@@ -617,7 +679,7 @@ function Feed({
               label={feed === "following" ? "Loading followed stories" : "Loading Hacker News stories"}
               inline
               feed
-              loading={loading}
+              loading={loading && !switchingOrder}
             />
           )}
           {!loading && !error && !items.length && !social.length && (

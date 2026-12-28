@@ -147,6 +147,7 @@ async function read(req: Request) {
       result = {
         items: await itemsById(ids.slice(page * 24, (page + 1) * 24)),
         more: ids.length > (page + 1) * 24,
+        pages: Math.ceil(ids.length / 24),
       };
     }
     return Response.json(result, {
