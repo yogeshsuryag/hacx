@@ -88,9 +88,9 @@ export async function deleteFind(db: D1Database, username: string) {
   await db.prepare("DELETE FROM find_profiles WHERE username = ?").bind(username).run();
 }
 
-export type FindFilters = { match?: string; role: string; topic: string; stage: string; q: string; page: number };
+export type FindFilters = { match?: string; role: string; topic: string; stage: string; intent?: string; q: string; page: number };
 
-export async function listFind(db: D1Database, filters: FindFilters) {
+export async function listFind(db: D1Database, filters: FindFilters, now = Date.now()) {
   const where: string[] = [];
   const values: (string | number)[] = [];
   if (filters.match) {
@@ -114,6 +114,16 @@ export async function listFind(db: D1Database, filters: FindFilters) {
   if (filters.stage) {
     where.push("EXISTS (SELECT 1 FROM json_each(stages) AS stage WHERE stage.value = ?)");
     values.push(filters.stage);
+  }
+  if (filters.intent) {
+    where.push(`EXISTS (SELECT 1 FROM find_signals s
+      WHERE s.username = find_profiles.username AND s.expires_at > ?
+      AND CASE WHEN json_valid(s.intentions) THEN
+        CASE WHEN json_type(s.intentions) = 'array' THEN
+          EXISTS (SELECT 1 FROM json_each(s.intentions) AS intent WHERE intent.type = 'text' AND intent.value = ?)
+        ELSE 0 END
+      ELSE 0 END)`);
+    values.push(now, filters.intent);
   }
   const query = filters.q.trim();
   const term = query.startsWith("@") ? query.slice(1).trim() : query;
