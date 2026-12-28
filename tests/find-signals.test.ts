@@ -52,7 +52,7 @@ async function readOne(db: D1Database, username: string, now: number) {
 
 async function readMany(db: D1Database, usernames: string[], now: number) {
   const res = await readFindSignals(db, new URLSearchParams({ users: usernames.join(",") }), now);
-  if (!("signals" in res)) throw new Error("Expected signal list.");
+  if (!res.signals) throw new Error("Expected signal list.");
   return res.signals;
 }
 
