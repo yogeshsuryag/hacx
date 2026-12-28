@@ -111,14 +111,15 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     [failedImage, setFailedImage] = useState<string>();
   const meta = metaState.id === item.id ? metaState.value : (previews.get(item.id) || EMPTY_PREVIEW);
   const loading = loadingId === item.id;
+  const compact = prefs.compact && !detail;
   const url = safeUrl(item.url),
     site = meta.site?.trim() || domain(url),
     article = meta.kind === "article",
-    candidateImage = !prefs.compact ? meta.image?.trim() || undefined : undefined,
+    candidateImage = !compact ? meta.image?.trim() || undefined : undefined,
     image = candidateImage && failedImage !== candidateImage && !failedImages.has(candidateImage) ? candidateImage : undefined;
   useEffect(() => {
     const img = imgRef.current;
-    if (!image || !img || !img.complete || !img.currentSrc || img.getAttribute("src") !== image) return;
+    if (!image || !img || !img.complete || img.getAttribute("src") !== image) return;
     if (isBrokenImage(img, image)) {
       recordFailedImage(image);
       setFailedImage(image);
@@ -223,7 +224,6 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   const label = title === site ? site : `${title} · ${site}`;
   const headline = plain(item.title).toLowerCase();
   const duration = article && readingTime(meta.words);
-  const compact = prefs.compact && !detail;
   const description = meta.description?.trim();
   const excerpt = article && !compact && description &&
     ![headline, title.toLowerCase()].includes(description.toLowerCase()) && description;

@@ -7,39 +7,20 @@ import { api } from "@/lib/client";
 import type { InterestEntry, InterestStatus } from "@/lib/mutual-interest";
 import "./mutual-interest.css";
 
-const CONFIRM_KEY = "hacx-interest-confirmed";
-let confirmedMemory = false;
-
-function hasConfirmed() {
-  if (confirmedMemory) return true;
-  try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(CONFIRM_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markConfirmed() {
-  confirmedMemory = true;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(CONFIRM_KEY, "1");
-  } catch {
-    /* Storage may be unavailable; in-memory confirmation still covers this session. */
-  }
-}
-
 type State = { owner: string; entries: InterestEntry[]; error?: string };
 type Busy = { owner: string; peer: string } | null;
 
 /** Keep private interest state in memory, fetch once per active account, and refresh on visibility. */
 export function useInterests(owner: string | undefined, active: boolean): {
   entries: InterestEntry[];
+  confirmed: boolean;
   toggle: (peer: string) => void;
   busy: string | null;
   error?: string;
   refresh: () => void;
 } {
   const [state, setState] = useState<State>();
+  const [confirmedOwner, setConfirmedOwner] = useState<string>();
   const [busyState, setBusyState] = useState<Busy>(null);
   const ownerRef = useRef(owner);
   const entriesRef = useRef<InterestEntry[]>([]);
@@ -113,6 +94,7 @@ export function useInterests(owner: string | undefined, active: boolean): {
   const toggle = useCallback((peer: string) => {
     if (!owner || !peer || peer === owner || busyRef.current?.owner === owner) return;
     const action = entriesRef.current.some((e) => e.peer === peer) ? "revoke" : "express";
+    if (action === "express") setConfirmedOwner(owner);
     const lock: Busy = { owner, peer };
     busyRef.current = lock;
     setBusyState(lock);
@@ -169,6 +151,7 @@ export function useInterests(owner: string | undefined, active: boolean): {
   const current = owner && state?.owner === owner ? state : undefined;
   return {
     entries: current?.entries ?? [],
+    confirmed: confirmedOwner !== undefined && confirmedOwner === owner,
     toggle,
     busy: owner && busyState?.owner === owner ? busyState.peer : null,
     error: current?.error,
@@ -178,11 +161,13 @@ export function useInterests(owner: string | undefined, active: boolean): {
 
 export function InterestButton({
   peer,
+  confirmed,
   entry,
   busy,
   onToggle,
 }: {
   peer: string;
+  confirmed: boolean;
   entry?: InterestEntry;
   busy: boolean;
   onToggle: () => void;
@@ -201,7 +186,7 @@ export function InterestButton({
 
   function handleClick() {
     if (busy) return;
-    if (!entry && !hasConfirmed()) {
+    if (!entry && !confirmed) {
       setConfirmOpen(true);
       return;
     }
@@ -210,7 +195,6 @@ export function InterestButton({
 
   function handleConfirm(event: FormEvent) {
     event.preventDefault();
-    markConfirmed();
     setConfirmOpen(false);
     if (!busy) onToggle();
   }

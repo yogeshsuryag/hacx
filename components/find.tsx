@@ -113,7 +113,7 @@ function Person({ profile, mine, connection, saved, open, share, edit, interests
       <footer>
         <FindLinks profile={profile} />
         <div className="find-row-tools">
-          {!self && !connection && mine && <InterestButton peer={username} busy={!!interests.busy}
+          {!self && !connection && mine && <InterestButton peer={username} confirmed={interests.confirmed} busy={!!interests.busy}
             entry={interests.entries.find(e => e.peer === username)} onToggle={() => interests.toggle(username)} />}
           {!self && <button className="find-icon" aria-label={saved ? `Unsave @${username}` : `Save @${username}`} aria-pressed={saved} onClick={() => togglePerson(username)}>
             <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
