@@ -4,6 +4,7 @@ import {
   forgetUpstream,
   fromSearchHit,
   frontPage,
+  getItem,
   isAlgoliaSearchResponse,
   isHNUser,
   parseAlgoliaObjectId,
@@ -21,6 +22,7 @@ test("parseAlgoliaObjectId accepts positive safe integer strings and rejects mal
 test("isAlgoliaSearchResponse validates required fields and allows optional metadata", () => {
   assert.equal(isAlgoliaSearchResponse({ hits: [], nbHits: 0, nbPages: 0 }), true);
   assert.equal(isAlgoliaSearchResponse({ hits: [{}], nbHits: 1, nbPages: 1, page: 0, hitsPerPage: 24 }), true);
+  assert.equal(isAlgoliaSearchResponse({ hits: [], nbHits: 0, nbPages: 0, page: 0, hitsPerPage: 0 }), true);
   for (const bad of [
     null,
     undefined,
@@ -28,7 +30,17 @@ test("isAlgoliaSearchResponse validates required fields and allows optional meta
     { hits: null, nbHits: 0, nbPages: 0 },
     { hits: [], nbHits: "0", nbPages: 0 },
     { hits: [], nbHits: NaN, nbPages: 0 },
+    { hits: [], nbHits: -1, nbPages: 0 },
+    { hits: [], nbHits: 1.5, nbPages: 0 },
     { hits: [], nbHits: 0, nbPages: Infinity },
+    { hits: [], nbHits: 0, nbPages: -1 },
+    { hits: [], nbHits: 0, nbPages: 0.5 },
+    { hits: [], nbHits: 0, nbPages: 1, page: -1 },
+    { hits: [], nbHits: 0, nbPages: 1, page: 1.2 },
+    { hits: [], nbHits: 0, nbPages: 1, page: "0" },
+    { hits: [], nbHits: 0, nbPages: 1, hitsPerPage: -1 },
+    { hits: [], nbHits: 0, nbPages: 1, hitsPerPage: 24.5 },
+    { hits: [], nbHits: 0, nbPages: 1, hitsPerPage: null },
     { hits: [], nbHits: 0 },
   ]) {
     assert.equal(isAlgoliaSearchResponse(bad), false);
@@ -38,7 +50,15 @@ test("isAlgoliaSearchResponse validates required fields and allows optional meta
 test("isHNUser accepts valid users with omitted optional fields and rejects invalid shapes", () => {
   const minimal: HNUser = { id: "newuser", created: 1700000000, karma: 1 };
   assert.equal(isHNUser(minimal), true);
-  assert.equal(isHNUser({ id: "alice", created: 1700000000, karma: 42, about: "hi", submitted: [] }), true);
+  assert.equal(isHNUser({ id: "negkarma", created: 1700000000, karma: -5 }), true);
+  assert.equal(
+    isHNUser({ id: "alice", created: 1700000000, karma: 42, about: "hi", submitted: [1, 2], delay: 0 }),
+    true,
+  );
+  assert.equal(
+    isHNUser({ id: "alice", created: 1700000000, karma: 42, about: "", submitted: [], delay: 10 }),
+    true,
+  );
   for (const bad of [
     null,
     undefined,
@@ -47,8 +67,144 @@ test("isHNUser accepts valid users with omitted optional fields and rejects inva
     { id: "alice", created: 1, karma: "10" },
     { id: "alice", karma: 1 },
     { id: "alice", created: 1 },
+    { id: "alice", created: 1, karma: 1, about: 123 },
+    { id: "alice", created: 1, karma: 1, about: null },
+    { id: "alice", created: 1, karma: 1, submitted: "123" },
+    { id: "alice", created: 1, karma: 1, submitted: null },
+    { id: "alice", created: 1, karma: 1, submitted: [0] },
+    { id: "alice", created: 1, karma: 1, submitted: [-1] },
+    { id: "alice", created: 1, karma: 1, submitted: [1.5] },
+    { id: "alice", created: 1, karma: 1, submitted: ["12"] },
+    { id: "alice", created: 1, karma: 1, submitted: [NaN] },
+    { id: "alice", created: 1, karma: 1, submitted: [9007199254740992] },
+    { id: "alice", created: 1, karma: 1, delay: -1 },
+    { id: "alice", created: 1, karma: 1, delay: 1.5 },
+    { id: "alice", created: 1, karma: 1, delay: NaN },
+    { id: "alice", created: 1, karma: 1, delay: Infinity },
+    { id: "alice", created: 1, karma: 1, delay: "5" },
+    { id: "alice", created: 1, karma: 1, delay: null },
   ]) {
     assert.equal(isHNUser(bad), false);
+  }
+});
+
+test("getItem validates Firebase item payloads, allows null and tombstones, and rejects malformed responses", async () => {
+  const original = globalThis.fetch;
+  const itemUrl = (id: number) => `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
+  const mockJson = (payload: unknown) => {
+    globalThis.fetch = async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => payload,
+      }) as Response;
+  };
+  try {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      return Response.json(null);
+    };
+    for (const invalidId of [0, -1, 1.5, NaN, Infinity, 9007199254740992]) {
+      assert.equal(await getItem(invalidId), null);
+    }
+    assert.equal(calls, 0);
+
+    forgetUpstream(itemUrl(1));
+    mockJson(null);
+    assert.equal(await getItem(1), null);
+
+    const story = {
+      id: 10,
+      type: "story",
+      by: "alice",
+      title: "Hello",
+      text: "Body",
+      url: "https://example.com",
+      time: 1700000000,
+      score: 12,
+      descendants: 3,
+      kids: [11, 12],
+      deleted: false,
+      dead: false,
+    };
+    forgetUpstream(itemUrl(10));
+    mockJson(story);
+    assert.deepEqual(await getItem(10), story);
+
+    const deletedComment = {
+      id: 11,
+      type: "comment",
+      parent: 10,
+      kids: [13],
+      time: 1700000001,
+      deleted: true,
+    };
+    forgetUpstream(itemUrl(11));
+    mockJson(deletedComment);
+    assert.deepEqual(await getItem(11), deletedComment);
+
+    const deadStory = {
+      id: 12,
+      type: "story",
+      time: 1700000002,
+      dead: true,
+    };
+    forgetUpstream(itemUrl(12));
+    mockJson(deadStory);
+    assert.deepEqual(await getItem(12), deadStory);
+
+    const pollopt = {
+      id: 13,
+      type: "pollopt",
+      poll: 10,
+      score: 5,
+      text: "Option A",
+      time: 1700000003,
+    };
+    forgetUpstream(itemUrl(13));
+    mockJson(pollopt);
+    assert.deepEqual(await getItem(13), pollopt);
+
+    for (const bad of [
+      "invalid",
+      [],
+      { id: 99, type: "story", time: 1700000000 },
+      { id: 20, type: "unknown", time: 1700000000 },
+      { id: 20, time: 1700000000 },
+      { id: 20, type: "story", time: NaN },
+      { id: 20, type: "story", time: Infinity },
+      { id: 20, type: "story", time: "1700000000" },
+      { id: 20, type: "story" },
+      { id: 20, type: "story", time: 1700000000, by: 123 },
+      { id: 20, type: "story", time: 1700000000, title: null },
+      { id: 20, type: "story", time: 1700000000, text: {} },
+      { id: 20, type: "story", time: 1700000000, url: [] },
+      { id: 20, type: "story", time: 1700000000, score: "5" },
+      { id: 20, type: "story", time: 1700000000, descendants: NaN },
+      { id: 20, type: "story", time: 1700000000, kids: null },
+      { id: 20, type: "story", time: 1700000000, kids: [0] },
+      { id: 20, type: "story", time: 1700000000, kids: [-1] },
+      { id: 20, type: "story", time: 1700000000, kids: [1.5] },
+      { id: 20, type: "story", time: 1700000000, kids: ["21"] },
+      { id: 20, type: "story", time: 1700000000, parent: 0 },
+      { id: 20, type: "story", time: 1700000000, parts: [-2] },
+      { id: 20, type: "story", time: 1700000000, poll: 1.5 },
+      { id: 20, type: "story", time: 1700000000, deleted: "true" },
+      { id: 20, type: "story", time: 1700000000, dead: 1 },
+    ]) {
+      forgetUpstream(itemUrl(20));
+      mockJson(bad);
+      await assert.rejects(() => getItem(20), /temporarily unavailable/);
+    }
+
+    // Rejected payload was evicted so a subsequent valid read succeeds without fresh=true.
+    mockJson({ id: 20, type: "job", time: 1700000004 });
+    assert.deepEqual(await getItem(20), { id: 20, type: "job", time: 1700000004 });
+  } finally {
+    for (const id of [1, 10, 11, 12, 13, 20]) forgetUpstream(itemUrl(id));
+    globalThis.fetch = original;
   }
 });
 
