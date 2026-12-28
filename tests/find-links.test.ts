@@ -73,6 +73,55 @@ test("optional proof-of-work links stay omitted when absent or cleared", async (
   }
 });
 
+test("legacy updates omitting link fields preserve stored links while explicit clears remove them", async () => {
+  const { db, sql } = sqliteD1();
+  try {
+    await writeFind(db, "alice", {
+      owner: "alice",
+      action: "publish",
+      profile: base({
+        githubUrl: "https://github.com/alice/tool",
+        portfolioUrl: "https://alice.dev",
+        productUrl: "https://mytool.example/launch",
+      }),
+    });
+
+    await writeFind(db, "alice", {
+      owner: "alice",
+      action: "publish",
+      profile: base({ headline: "Updated from legacy client" }),
+    });
+    let stored = await findOne(db, "alice");
+    assert.equal(stored?.headline, "Updated from legacy client");
+    assert.equal(stored?.githubUrl, "https://github.com/alice/tool");
+    assert.equal(stored?.portfolioUrl, "https://alice.dev");
+    assert.equal(stored?.productUrl, "https://mytool.example/launch");
+
+    await writeFind(db, "alice", {
+      owner: "alice",
+      action: "publish",
+      profile: base({ githubUrl: "" }),
+    });
+    stored = await findOne(db, "alice");
+    assert.equal("githubUrl" in stored!, false);
+    assert.equal(stored?.portfolioUrl, "https://alice.dev");
+    assert.equal(stored?.productUrl, "https://mytool.example/launch");
+
+    await putFind(db, { ...stored!, headline: "Direct putFind omit" });
+    stored = await findOne(db, "alice");
+    assert.equal(stored?.headline, "Direct putFind omit");
+    assert.equal(stored?.portfolioUrl, "https://alice.dev");
+    assert.equal(stored?.productUrl, "https://mytool.example/launch");
+
+    await putFind(db, { ...stored!, portfolioUrl: "" });
+    stored = await findOne(db, "alice");
+    assert.equal("portfolioUrl" in stored!, false);
+    assert.equal(stored?.productUrl, "https://mytool.example/launch");
+  } finally {
+    sql.close();
+  }
+});
+
 test("validates safe GitHub, portfolio, and shipped product URLs", () => {
   for (const githubUrl of [
     "https://github.com/octocat",
@@ -88,6 +137,8 @@ test("validates safe GitHub, portfolio, and shipped product URLs", () => {
     "https://github.com/-invalid",
     "https://github.com/alice/..",
     "https://github.com/alice%2fbob",
+    "https://github.com/alice/repo%2fother",
+    "https://github.com/alice/repo%5cother",
     "https://github.com.evil.example/octocat",
     "https://evil.example/github.com/octocat",
     "https://user:pass@github.com/octocat",
@@ -119,11 +170,15 @@ test("validates safe GitHub, portfolio, and shipped product URLs", () => {
     "//example.com",
     "example.com",
     "http://localhost",
+    "http://localhost.",
     "http://app.localhost",
     "http://box.local",
+    "http://box.local.",
     "http://intranet",
     "http://127.0.0.1",
+    "http://127.0.0.1.",
     "http://10.0.0.5",
+    "http://100.64.0.1",
     "http://172.16.0.1",
     "http://192.168.1.1",
     "http://169.254.169.254",
@@ -159,7 +214,7 @@ test("directory search matches stored links without breaking exact @handle looku
   }
 });
 
-test("getFindLinks orders, deduplicates, and filters unsafe stored links", () => {
+test("getFindLinks orders, deduplicates, and filters unsafe or malformed stored links", () => {
   assert.deepEqual(getFindLinks({
     githubUrl: "https://www.github.com/octocat/repo",
     portfolioUrl: "https://alice.dev",
@@ -172,9 +227,20 @@ test("getFindLinks orders, deduplicates, and filters unsafe stored links", () =>
   ]);
 
   assert.deepEqual(getFindLinks({
+    githubUrl: "https://www.github.com/octocat/repo",
+    url: "https://github.com/octocat/repo/",
+  }), [
+    { kind: "github", label: "GitHub", href: "https://github.com/octocat/repo", display: "octocat/repo" },
+  ]);
+
+  assert.deepEqual(getFindLinks({
     githubUrl: "https://evil.example/github.com/alice",
     portfolioUrl: "javascript:alert(1)",
     productUrl: "http://127.0.0.1:8080",
+    url: "not-a-valid-url",
+  }), []);
+
+  assert.deepEqual(getFindLinks({
     url: "https://user:pass@example.com",
   }), []);
 });

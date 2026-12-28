@@ -27,7 +27,18 @@
 .find-fields summary::-webkit-details-marker { display: none; }
 .find-fields summary svg { transition: transform 180ms; }
 .find-fields details[open] summary svg { transform: rotate(180deg); }
-.find-fields details label { margin: 4px 0 10px; }
+.find-company-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.find-links-editor { min-width: 0; }
+.find-links-fields { display: grid; gap: 10px; margin-top: 6px; min-width: 0; }
+.find-link-input { position: relative; display: flex; align-items: center; min-width: 0; }
+.find-link-input input { padding-right: 44px; }
+.find-link-clear {
+  position: absolute; right: 0; width: 44px; height: 44px; display: inline-grid; place-items: center;
+  color: var(--muted); background: transparent; border: 0; border-radius: 50%;
+}
+.find-link-clear:focus-visible, .find-link-add:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.find-link-adds { margin-top: 0; }
+.find-link-add { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
 .find-editor footer, .find-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .find-editor footer { position: sticky; bottom: 0; padding: 9px 18px max(9px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); font-size: 14px; }
 .find-editor footer button { min-height: 44px; font-weight: 650; }
@@ -37,18 +48,25 @@
 .find-editor [role="alert"] { width: 100%; display: flex; align-items: center; gap: 6px; }
 .find-confirm { width: 100%; justify-content: flex-end; }
 .find-confirm strong { flex: 1 1 175px; }
+@media (hover:hover) {
+  .find-link-clear:hover { color: var(--text); background: var(--hover); }
+  .find-link-add:hover { background: var(--hover); }
+}
 @media (max-width:600px) {
   .dialog.find-editor { width: 100%; }
   .find-fields { padding-inline: 14px; }
-  .find-options button { min-height: 42px; }
+  .find-options button { min-height: 44px; }
   .find-editor footer { padding-inline: 14px; }
 }
+@media (max-width:360px) {
+  .find-company-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (prefers-reduced-motion:no-preference) {
-  .find-fields details[open] label, .find-confirm { animation: find-appear 160ms ease-out; }
+  .find-fields details[open] .find-company-grid, .find-links-editor label, .find-confirm { animation: find-appear 160ms ease-out; }
   .dialog.find-editor.find-exit[open], .dialog.find-editor.find-exit[open]::backdrop { animation: find-appear 140ms ease-in reverse both; }
   @keyframes find-appear { from { opacity: 0; } to { opacity: 1; } }
 }
-.find-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-width: 0; }
+.find-links { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0 12px; min-width: 0; }
 .find-link {
   display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; min-height: 44px;
   color: var(--muted); font-size: 14px; text-decoration: none;
@@ -58,4 +76,6 @@
 .find-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .find-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
 @media (hover:hover) { .find-link:hover { color: var(--text); text-decoration: underline; } }
-@media (prefers-reduced-motion:reduce) { .find-link { transition: none; } }
+@media (prefers-reduced-motion:reduce) {
+  .find-fields :is(input,textarea), .find-fields summary svg, .find-editor button, .find-link { transition: none; }
+}
