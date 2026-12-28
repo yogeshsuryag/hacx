@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
-import { FeedResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
+import { ChildrenResponse, SearchResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
 import { Avatar, Loading, Failure } from "@/components/common";
@@ -88,7 +88,7 @@ export function Discussion({
         .slice(0, 4)
         .join(" ");
       if (!words) return;
-      void read<FeedResponse>(`/api/hn?action=search&q=${encodeURIComponent(words)}`)
+      void read<SearchResponse>(`/api/hn?action=search&q=${encodeURIComponent(words)}`)
         .then((r) => {
           if (active) setRelated(r.items.filter((i) => i.id !== id).slice(0, 4));
         })
@@ -366,7 +366,7 @@ export function Discussion({
                     setData(d => d ? { ...d, thread: { ...d.thread!, children: [...d.thread!.children, ...branch.children], more: branch.more }, comments: mergeRetainedItems(d.comments, loaded) } : d);
                   } else {
                     const ids = remaining.slice(0, 30);
-                    const r = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+                    const r = await read<ChildrenResponse>(`/api/hn?action=children&ids=${ids.join(",")}`);
                     loaded = r.items;
                     setData(d => d ? { ...d, comments: mergeRetainedItems(d.comments, loaded) } : d);
                     setRequested(previous => [...new Set([...previous, ...ids])]);

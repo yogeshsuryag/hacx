@@ -24,7 +24,7 @@ import {
   VolumeX,
   ThumbsUp,
 } from "lucide-react";
-import { type Item, type ThreadNode, plain, safeUrl, domain } from "@/lib/hn";
+import { type Item, type ThreadNode, type ThreadTree, type ItemResponse, type ChildrenResponse, plain, safeUrl, domain } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
@@ -613,7 +613,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     if (detail || publicationParent !== original.id) return;
     const source = originalRef.current;
     let active = true;
-    void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${original.id}`, true)
+    void read<ItemResponse>(`/api/hn?action=item&id=${original.id}`, true)
       .then(result => {
         if (!active) return;
         setFresh({ source, item: result.item });
@@ -630,14 +630,14 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     setError("");
     try {
       if (threadMore) {
-        const d = await read<ThreadNode & { more?: string }>(`/api/hn?action=thread&cursor=${encodeURIComponent(threadMore)}`);
+        const d = await read<ThreadTree>(`/api/hn?action=thread&cursor=${encodeURIComponent(threadMore)}`);
         setChildren(x => mergeRetainedItems(x, d.children.map(node => node.item)));
         setThreadNodes(nodes => [...nodes, ...d.children]);
         setThreadMore(d.more);
         setRequested(previous => [...new Set([...previous, ...d.children.map(node => node.item.id)])]);
       } else {
         const ids = remaining.slice(0, 15);
-        const d = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+        const d = await read<ChildrenResponse>(`/api/hn?action=children&ids=${ids.join(",")}`);
         setChildren(x => mergeRetainedItems(x, d.items));
         setRequested(previous => [...new Set([...previous, ...ids])]);
       }
@@ -744,7 +744,7 @@ export function Poll({ ids }: { ids: number[] }) {
   useEffect(() => {
     if (!idsKey) return;
     let active = true;
-    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${idsKey}`)
+    void read<ChildrenResponse>(`/api/hn?action=children&ids=${idsKey}`)
       .then((d) => {
         if (active) setResult({ key: requestKey, items: d.items, error: "" });
       })

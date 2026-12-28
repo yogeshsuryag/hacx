@@ -88,3 +88,27 @@ test("confirmed changes refresh saved content without losing reading position or
   assert.deepEqual(changed[1].data,{id:991,type:"comment",time:1,deleted:true,scroll:1234});
   assert.equal(changed[2],saved[2]);
 });
+
+test("a refreshed thread response stamps nested comment nodes against older edits", async () => {
+  const originalFetch = globalThis.fetch;
+  const root = { id: 600, type: "story", time: 1, title: "Root" };
+  const nested = { id: 602, type: "comment", time: 2, text: "before" };
+  const update = { item: { ...nested, text: "local edit" }, revision: invalidatePublicReads(nested.id) };
+  globalThis.fetch = async () => Response.json({
+    item: root,
+    children: [
+      {
+        item: { id: 601, type: "comment", time: 1, text: "parent" },
+        children: [{ item: { ...nested, text: "fresh upstream" }, children: [] }],
+      },
+    ],
+  });
+  try {
+    const fresh = await read<{
+      item: typeof root;
+      children: { item: typeof nested; children: { item: typeof nested; children: [] }[] }[];
+    }>("/api/hn?action=thread&id=600", true);
+    assert.equal(displayedItem(fresh.children[0].children[0].item, update).text, "fresh upstream");
+    assert.equal(displayedItem(nested, update).text, "local edit");
+  } finally { globalThis.fetch = originalFetch; memory.clear(); }
+});

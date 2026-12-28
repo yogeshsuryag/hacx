@@ -19,7 +19,7 @@ import type { FeedName } from "@/lib/navigation";
 import { HOME_TABS_KEY, readHomeTabs, writeHomeTabs } from "@/lib/preferences";
 import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, toggleHomeTab } from "@/lib/home-tabs";
 import { dismissTabsHint, readTabsHint, TABS_HINT_DONE } from "@/lib/tabs-hint";
-import { FeedResponse, HacxPost, read } from "@/lib/client";
+import { FeedPageResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { FeedSort, useSectionOrder } from "@/components/feed-sort";
 import { isTopSortableSection, type SectionOrder } from "@/lib/top-feed";
@@ -893,7 +893,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
   useEffect(() => {
     if (!shouldLoad) return;
     let live = true;
-    void read<FeedResponse>("/api/hn?feed=top", attempt > 0)
+    void read<FeedPageResponse>("/api/hn?feed=top", attempt > 0)
       .then(({ items }) => { if (live) setTrending(items.slice(0, 4)); })
       .catch(() => { if (live) setTrending([]); });
     return () => { live = false; };
