@@ -86,7 +86,7 @@ test("Mute <hostname> hides host in For you, persists, leaves native feeds untou
     expect((await hostCounts(activePane(page, "foryou")))[host] || 0).toBeGreaterThanOrEqual(1);
   }
 
-  for (const [label, feed] of [["Top", "top"], ["Latest", "new"]] as const) {
+  for (const [label, feed] of [["Top", "top"], ["New", "new"]] as const) {
     await homeTabs(page).getByRole("tab", { name: label }).click();
     const nativePane = activePane(page, feed);
     await expect(activeStories(page, feed).first()).toBeVisible({ timeout: 15000 });
