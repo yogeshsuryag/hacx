@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleAlert, Download, Link2, Share2 } from "lucide-react";
 import { Dialog } from "@/components/common";
 import {
-  canNativeShareFile, copyQuoteLink, downloadQuoteBlob, normalizeQuote,
+  copyQuoteLink, downloadQuoteBlob, normalizeQuote, pickSharePayload,
   quoteCardAltText, quoteCardFilename, quoteCardToBlob, renderQuoteCardCanvas,
   shareQuoteCard, type QuoteCardInput, type QuoteCardTheme,
 } from "@/lib/quote-card";
@@ -14,10 +14,18 @@ interface QuoteCardProps extends Omit<QuoteCardInput, "theme"> {
   initialTheme?: QuoteCardTheme;
   onClose: () => void;
 }
-type RenderedCard = { url: string; blob: Blob; width: number; height: number; nativeShare: boolean };
+type RenderedCard = {
+  url: string; blob: Blob; width: number; height: number;
+  theme: QuoteCardTheme; nativeShare: boolean;
+};
 
 function defaultTheme(): QuoteCardTheme {
-  return typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === "light" || attr === "dark") return attr;
+  }
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches) return "light";
+  return "dark";
 }
 
 export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTheme, onClose }: QuoteCardProps) {
@@ -27,6 +35,7 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   const [actionError, setActionError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const activeUrlRef = useRef("");
 
   const quote = useMemo(
     () => normalizeQuote({ text, author, sourceTitle, url, timestamp, theme }),
@@ -35,10 +44,19 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   const altText = useMemo(() => quoteCardAltText(quote), [quote]);
   const emptyError = quote.text ? "" : "Select text to create a quote image.";
 
+  useEffect(() => () => {
+    if (activeUrlRef.current) { URL.revokeObjectURL(activeUrlRef.current); activeUrlRef.current = ""; }
+  }, []);
+
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => setStatus(""), 2500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
   useEffect(() => {
     if (!quote.text) return;
     let cancelled = false;
-    let objectUrl = "";
     (async () => {
       try {
         await document.fonts?.ready?.catch(() => undefined);
@@ -46,18 +64,27 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
         const canvas = renderQuoteCardCanvas(quote);
         const blob = await quoteCardToBlob(canvas);
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        const nativeShare = typeof File !== "undefined" && canNativeShareFile(new File([blob], quoteCardFilename(quote), { type: "image/png" }));
+        const nextUrl = URL.createObjectURL(blob);
+        const prevUrl = activeUrlRef.current;
+        activeUrlRef.current = nextUrl;
+        let nativeShare = false;
+        try {
+          nativeShare = typeof File !== "undefined" && !!pickSharePayload(quote, new File([blob], quoteCardFilename(quote), { type: "image/png" }));
+        } catch { nativeShare = false; }
         setRenderError("");
-        setCard({ url: objectUrl, blob, width: canvas.width, height: canvas.height, nativeShare });
+        setCard({ url: nextUrl, blob, width: canvas.width, height: canvas.height, theme: quote.theme, nativeShare });
+        if (prevUrl) URL.revokeObjectURL(prevUrl);
       } catch (err) {
         if (!cancelled) {
+          const prevUrl = activeUrlRef.current;
+          activeUrlRef.current = "";
           setCard(null);
+          if (prevUrl) URL.revokeObjectURL(prevUrl);
           setRenderError(err instanceof Error ? err.message : "Couldn’t create quote image.");
         }
       }
     })();
-    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => { cancelled = true; };
   }, [quote]);
 
   async function runShare() {
@@ -86,19 +113,27 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   }
 
   const activeCard = quote.text ? card : null;
+  const isRendering = !!quote.text && !renderError && (!activeCard || activeCard.theme !== theme);
   const error = emptyError || renderError || actionError;
+  const fallbackMeta = [quote.author, quote.dateLabel].filter(Boolean).join(" · ");
 
   return (
     <Dialog close={onClose} className="quote-dialog" label="Share quote">
       <div className="quote-sheet">
         <header className="quote-header"><h2>Share quote</h2></header>
-        <figure className="quote-stage" aria-label="Quote image preview" aria-busy={!!quote.text && !activeCard && !renderError}>
+        <figure className="quote-stage" aria-label="Quote image preview" aria-busy={isRendering}>
           {activeCard ? (
-            <img src={activeCard.url} alt={altText} width={activeCard.width} height={activeCard.height} className="quote-preview-img" />
+            <img src={activeCard.url} alt={altText} width={activeCard.width} height={activeCard.height} className="quote-preview-img" data-theme={activeCard.theme} />
           ) : quote.text ? (
             <blockquote className="quote-fallback">
               <p>{quote.text}</p>
-              {(quote.author || quote.dateLabel) && <footer>{[quote.author, quote.dateLabel].filter(Boolean).join(" · ")}</footer>}
+              {(fallbackMeta || quote.sourceTitle || quote.linkLabel) && (
+                <footer>
+                  {fallbackMeta && <strong>{fallbackMeta}</strong>}
+                  {quote.sourceTitle && <span>{quote.sourceTitle}</span>}
+                  {quote.linkLabel && <span className="quote-fallback-link">{quote.linkLabel}</span>}
+                </footer>
+              )}
             </blockquote>
           ) : null}
         </figure>
@@ -113,26 +148,29 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
           {error && <p className="quote-error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
           <div className="quote-actions">
             {quote.url && (
-              <button type="button" className="quote-btn-ghost" onClick={() => void runCopyLink()} disabled={busy}>
+              <button type="button" className="quote-btn-ghost" onClick={() => void runCopyLink()} disabled={busy} aria-label={status === "Link copied" ? "Link copied" : "Copy link"}>
                 {status === "Link copied" ? <Check size={17} aria-hidden="true" /> : <Link2 size={17} aria-hidden="true" />}
                 <span>{status === "Link copied" ? "Copied" : "Copy link"}</span>
               </button>
             )}
-            <span className="quote-status" role="status" aria-live="polite">{status && status !== "Link copied" ? status : ""}</span>
-            {activeCard?.nativeShare && (
-              <button type="button" className="quote-btn-ghost" onClick={runDownload} disabled={busy}>
-                <Download size={17} aria-hidden="true" /><span>Save</span>
+            <span className={`quote-status${status === "Link copied" ? " sr-only" : ""}`} role="status" aria-live="polite">{status}</span>
+            <div className="quote-actions-primary">
+              {activeCard?.nativeShare && (
+                <button type="button" className="quote-btn-ghost" onClick={runDownload} disabled={busy || isRendering} aria-label="Save quote image">
+                  <Download size={17} aria-hidden="true" /><span>Save</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="quote-btn-primary"
+                onClick={() => (activeCard?.nativeShare ? void runShare() : runDownload())}
+                disabled={!activeCard || busy || isRendering}
+                aria-label={activeCard?.nativeShare ? "Share quote image" : "Save quote image"}
+              >
+                {activeCard?.nativeShare ? <Share2 size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
+                <span>{activeCard?.nativeShare ? "Share" : "Save image"}</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="quote-btn-primary"
-              onClick={() => (activeCard?.nativeShare ? void runShare() : runDownload())}
-              disabled={!activeCard || busy}
-            >
-              {activeCard?.nativeShare ? <Share2 size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
-              <span>{activeCard?.nativeShare ? "Share" : "Save image"}</span>
-            </button>
+            </div>
           </div>
         </footer>
       </div>

@@ -10,11 +10,13 @@
   border-radius: 16px; border: 1px solid var(--line);
 }
 .quote-fallback {
-  margin: 0; width: 100%; padding: 20px; border-radius: 16px; border: 1px solid var(--line);
-  background: var(--soft); color: var(--text); font-size: 15px; line-height: 1.45;
+  margin: 0; width: 100%; padding: 20px 20px 20px 22px; border-radius: 16px; border: 1px solid var(--line);
+  border-left: 3px solid var(--orange); background: var(--soft); color: var(--text); font-size: 15px; line-height: 1.45;
 }
-.quote-fallback p { margin: 0; overflow-wrap: anywhere; }
-.quote-fallback footer { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.quote-fallback p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.quote-fallback footer { margin-top: 12px; display: grid; gap: 2px; color: var(--muted); font-size: 13px; }
+.quote-fallback footer strong { color: var(--text); font-weight: 600; }
+.quote-fallback-link { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .quote-theme-toggle {
   display: flex; gap: 4px; padding: 3px; margin: 0 auto; width: min(220px, calc(100% - 36px));
   background: var(--soft); border-radius: 99px;
@@ -30,10 +32,11 @@
 }
 .quote-error { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--heart); font-size: 14px; }
 .quote-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.quote-status { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+.quote-actions-primary { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.quote-status { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .quote-actions button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 650;
+  min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 600;
   transition: background 150ms, opacity 150ms, transform 150ms;
 }
 .quote-actions button:active:not(:disabled) { transform: scale(0.97); }
@@ -48,4 +51,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .quote-preview-img { animation: quote-fade 160ms ease-out; }
   @keyframes quote-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-theme-toggle button, .quote-actions button { transition: none; }
+  .quote-actions button:active:not(:disabled) { transform: none; }
 }

@@ -24,10 +24,20 @@ const PALETTES = {
   light: { bg: "#ffffff", surface: "#ffffff", text: "#0f1419", muted: "#536471", line: "#e5eaee", accent: "#ef622d" },
 } as const;
 
+function clipCodePoints(text: string, maxChars: number): string {
+  const chars = Array.from(text);
+  return chars.length <= maxChars ? text : chars.slice(0, maxChars).join("");
+}
+
 export function safeQuoteUrl(value?: string): string {
   try {
     const parsed = new URL((value || "").trim());
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    if (parsed.username || parsed.password) {
+      parsed.username = "";
+      parsed.password = "";
+    }
+    return parsed.href;
   } catch { return ""; }
 }
 
@@ -35,23 +45,26 @@ export function normalizeQuoteText(raw: string, maxChars = QUOTE_MAX_CHARS): { t
   const cleaned = raw.replace(/\r\n?/g, "\n").split(/\n{2,}/)
     .map((p) => p.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n"))
     .filter(Boolean).join("\n\n").trim();
-  if (cleaned.length <= maxChars) return { text: cleaned, truncated: false };
-  const slice = cleaned.slice(0, maxChars - 1);
+  const chars = Array.from(cleaned);
+  if (chars.length <= maxChars) return { text: cleaned, truncated: false };
+  const limit = Math.max(1, maxChars - 1);
+  const slice = chars.slice(0, limit).join("");
   const boundary = slice.lastIndexOf(" ");
-  const cut = boundary > maxChars * 0.65 ? slice.slice(0, boundary) : slice;
+  const cut = boundary > limit * 0.65 ? slice.slice(0, boundary) : slice;
   return { text: `${cut.replace(/[\s,.;:!?—–-]+$/, "")}…`, truncated: true };
 }
 
 export function formatQuoteAuthor(raw?: string): string {
   const clean = (raw || "").replace(/\s+/g, " ").trim();
-  return !clean || clean.startsWith("@") || /\s/.test(clean) ? clean : `@${clean}`;
+  if (!clean || clean.startsWith("@")) return clean;
+  return /^[A-Za-z0-9_-]+$/.test(clean) ? `@${clean}` : clean;
 }
 
 export function formatQuoteLink(url: string): string {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(safeQuoteUrl(url));
     const raw = `${parsed.hostname.replace(/^www\./i, "")}${parsed.pathname === "/" ? "" : parsed.pathname}${parsed.search}`;
-    return raw.length > 52 ? `${raw.slice(0, 51)}…` : raw;
+    return Array.from(raw).length > 52 ? `${clipCodePoints(raw, 51)}…` : raw;
   } catch { return ""; }
 }
 
@@ -93,9 +106,9 @@ export function quoteCardAltText(quote: NormalizedQuote): string {
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
-  let out = text.replace(/[\s,.;:!?—–-]+$/, "");
-  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) out = out.slice(0, -1).trimEnd();
-  return `${out}…`;
+  const chars = Array.from(text.replace(/[\s,.;:!?—–-]+$/, ""));
+  while (chars.length > 1 && ctx.measureText(`${chars.join("")}…`).width > maxWidth) chars.pop();
+  return `${chars.join("").trimEnd()}…`;
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines?: number): string[] {
@@ -115,8 +128,10 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
     }
     if (current) lines.push(current);
   }
+  while (lines.length && lines[lines.length - 1] === "") lines.pop();
   if (!maxLines || lines.length <= maxLines) return lines;
-  return [...lines.slice(0, maxLines - 1), fitText(ctx, lines[maxLines - 1], maxWidth)];
+  const last = lines[maxLines - 1].replace(/[\s,.;:!?—–-]+$/, "");
+  return [...lines.slice(0, maxLines - 1), fitText(ctx, `${last}…`, maxWidth)];
 }
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -152,7 +167,8 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
   ctx.font = `400 24px ${SANS}`;
   const titleLines = quote.sourceTitle ? wrapText(ctx, quote.sourceTitle, contentW, 2) : [];
   const hasByline = !!(quote.author || quote.dateLabel);
-  const metaH = (hasByline ? 36 : 0) + (titleLines.length ? titleLines.length * 32 + (hasByline ? 10 : 0) : 0);
+  const bylineH = hasByline ? 40 : 0;
+  const metaH = bylineH + (titleLines.length ? titleLines.length * 32 : 0);
   const footerH = 54, rawH = outer * 2 + padY * 2 + quoteH + (metaH ? 36 + metaH : 0) + 44 + footerH;
   const height = Math.max(560, rawH), extraY = Math.round((height - rawH) / 2);
 
@@ -182,12 +198,12 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
       const dateW = dateStr ? ctx.measureText(dateStr).width : 0;
       let x = contentX;
       if (quote.author) {
-        ctx.font = `650 26px ${SANS}`; ctx.fillStyle = p.text;
+        ctx.font = `600 26px ${SANS}`; ctx.fillStyle = p.text;
         const authorText = fitText(ctx, quote.author, Math.max(120, contentW - dateW));
         ctx.fillText(authorText, x, y); x += ctx.measureText(authorText).width;
       }
       if (dateStr) { ctx.font = `400 24px ${MONO}`; ctx.fillStyle = p.muted; ctx.fillText(dateStr, x, y + 2); }
-      y += 40;
+      y += bylineH;
     }
     if (titleLines.length) {
       ctx.font = `400 24px ${SANS}`; ctx.fillStyle = p.muted;
@@ -195,7 +211,7 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
     }
   }
 
-  const footerTop = height - outer - padY - footerH, textY = footerTop + 26, markH = 19;
+  const footerTop = height - outer - padY - footerH, textY = footerTop + 26, markH = 18;
   const markW = Math.round((630 / 531) * markH), brandRight = width - outer - padX;
   ctx.strokeStyle = p.line; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(outer + padX, footerTop); ctx.lineTo(brandRight, footerTop); ctx.stroke();
@@ -203,19 +219,38 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
   ctx.textBaseline = "middle";
   ctx.font = `700 25px ${SANS}`; ctx.fillStyle = p.text;
   const wordW = ctx.measureText("hacx").width;
-  drawHacxMark(ctx, brandRight - wordW - markW - 8, textY - markH / 2 - 1, markH, p.text);
+  drawHacxMark(ctx, brandRight - wordW - markW - 10, textY - markH / 2 - 1, markH, p.accent);
   ctx.fillText("hacx", brandRight - wordW, textY);
-  if (quote.linkLabel) {
+  const linkMaxW = innerW - padX * 2 - (markW + 10 + wordW) - 24;
+  if (quote.linkLabel && linkMaxW >= 40) {
     ctx.font = `400 21px ${MONO}`; ctx.fillStyle = p.muted;
-    ctx.fillText(fitText(ctx, quote.linkLabel, innerW - padX * 2 - (markW + 8 + wordW) - 24), outer + padX, textY);
+    ctx.fillText(fitText(ctx, quote.linkLabel, linkMaxW), outer + padX, textY);
   }
   return canvas;
 }
 
 export function quoteCardToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Couldn’t create quote image."))), "image/png");
+    try {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Couldn’t create quote image."))), "image/png");
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("Couldn’t create quote image."));
+    }
   });
+}
+
+export function pickSharePayload(quote: NormalizedQuote, file: File): ShareData | null {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return null;
+  const title = quote.author ? `Quote by ${quote.author}` : "Quote from Hacx";
+  const candidates: ShareData[] = [
+    ...(quote.url ? [{ files: [file], title, url: quote.url }] : []),
+    { files: [file], title },
+    { files: [file] },
+  ];
+  for (const data of candidates) {
+    try { if (navigator.canShare(data)) return data; } catch { /* try narrower payload */ }
+  }
+  return null;
 }
 
 export function canNativeShareFile(file: File): boolean {
@@ -227,22 +262,20 @@ export function downloadQuoteBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement("a"), { href: url, download: filename, rel: "noopener" });
   document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 export async function shareQuoteCard(quote: NormalizedQuote, blob: Blob): Promise<ShareQuoteResult> {
   const filename = quoteCardFilename(quote);
   if (typeof File !== "undefined") {
     const file = new File([blob], filename, { type: "image/png" });
-    if (canNativeShareFile(file)) {
-      const title = quote.author ? `Quote by ${quote.author}` : "Quote from Hacx";
+    const payload = pickSharePayload(quote, file);
+    if (payload) {
       try {
-        await navigator.share({ files: [file], title, ...(quote.url ? { url: quote.url } : {}) });
+        await navigator.share(payload);
         return "shared";
       } catch (error) {
         if ((error as DOMException)?.name === "AbortError") return "cancelled";
-        try { await navigator.share({ files: [file] }); return "shared"; }
-        catch (retry) { if ((retry as DOMException)?.name === "AbortError") return "cancelled"; }
       }
     }
   }
@@ -253,6 +286,24 @@ export async function shareQuoteCard(quote: NormalizedQuote, blob: Blob): Promis
 export async function copyQuoteLink(url: string): Promise<void> {
   const safe = safeQuoteUrl(url);
   if (!safe) throw new Error("No valid link to copy.");
-  if (!navigator.clipboard?.writeText) throw new Error("Clipboard isn’t available in this browser.");
-  await navigator.clipboard.writeText(safe);
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(safe);
+    return;
+  }
+  if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const area = Object.assign(document.createElement("textarea"), { value: safe, readOnly: true });
+    area.setAttribute("aria-hidden", "true");
+    area.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+    document.body.appendChild(area);
+    try {
+      area.select();
+      if (!document.execCommand("copy")) throw new Error("Clipboard isn’t available in this browser.");
+      return;
+    } finally {
+      area.remove();
+      prev?.focus?.({ preventScroll: true });
+    }
+  }
+  throw new Error("Clipboard isn’t available in this browser.");
 }
