@@ -10,6 +10,7 @@ import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
 
 type Preview = Partial<LinkPreview>;
+const EMPTY_PREVIEW: Preview = {};
 type PreviewEntry = { id: number; run: () => void; cancelQueued: () => boolean; dispose: () => void };
 const previews = new Map<number, Preview>();
 const failedImages = new Set<string>();
@@ -108,7 +109,7 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     })),
     [loadingId, setLoadingId] = useState<number | null>(null),
     [failedImage, setFailedImage] = useState<string>();
-  const meta = metaState.id === item.id ? metaState.value : (previews.get(item.id) || {});
+  const meta = metaState.id === item.id ? metaState.value : (previews.get(item.id) || EMPTY_PREVIEW);
   const loading = loadingId === item.id;
   const url = safeUrl(item.url),
     site = meta.site?.trim() || domain(url),
