@@ -91,14 +91,14 @@
 .story .x-card.x-card-source {
   min-width: 44px;
   max-width: 100%;
-  justify-self: start;
   margin-top: 0;
   border: 0;
   border-radius: 8px;
   padding: 0;
   background: transparent;
 }
-.story:not(.story-detail) .x-card.x-card-source { width: fit-content; }
+.story:not(.story-detail) .x-card.x-card-source { width: fit-content; justify-self: start; }
+.story-detail .x-card.x-card-source { width: 100%; }
 .x-card-source .x-card-origin { font-size: 14px; }
 .story:not(.story-detail) .x-card-source + .story-actions { margin-top: 0; }
 .x-card:not(.x-card-source):active { background: color-mix(in srgb, var(--text) 7%, var(--soft)); }
