@@ -85,18 +85,19 @@ export function useInterests(owner: string | undefined, active: boolean): {
     }
   }, [owner]);
 
+  const invalidate = useCallback(() => { generation.current++; }, []);
   useEffect(() => {
     return () => {
-      generation.current++;
+      invalidate();
       loadedRef.current = null;
       loadingRef.current = null;
       busyRef.current = null;
     };
-  }, [owner]);
+  }, [owner, invalidate]);
 
   useEffect(() => {
     if (!owner || !active) return;
-    const timer = window.setTimeout(() => void load(false), 0);
+    const timer = window.setTimeout(() => void load(true), 0);
     const onVisibility = () => {
       if (document.visibilityState === "visible" && busyRef.current?.owner !== owner) void load(true);
     };
@@ -104,10 +105,10 @@ export function useInterests(owner: string | undefined, active: boolean): {
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
-      generation.current++;
+      invalidate();
       if (loadingRef.current === owner) loadingRef.current = null;
     };
-  }, [owner, active, load]);
+  }, [owner, active, load, invalidate]);
 
   const toggle = useCallback((peer: string) => {
     if (!owner || !peer || peer === owner || busyRef.current?.owner === owner) return;
