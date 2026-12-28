@@ -87,6 +87,42 @@
 .dialog.connection-mode-chat { overflow: hidden; }
 .connection-mode-chat .dialog-inner { height: min(620px, calc(100dvh - 64px)); }
 .connection-chat { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.connection-chat[hidden] { display: none; }
+.connection-report-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.connection-report-done strong { font-size: 15px; font-weight: 700; text-align: center; }
+.connection-report-form { gap: 14px; }
+.connection-report-consent { display: flex; flex-direction: column; gap: 10px; }
+.connection-report-check {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 2px;
+  color: var(--text); font-size: 15px; font-weight: 500; cursor: pointer;
+}
+.connection-report-check.is-disabled { opacity: .55; cursor: default; }
+.connection-report-check input { width: 20px; height: 20px; min-width: 20px; accent-color: var(--orange); cursor: inherit; }
+.connection-report-select {
+  width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg); color: var(--text); font: 400 16px/1.3 var(--font-sans);
+  transition: border-color 120ms ease;
+}
+.connection-report-select:focus { border-color: var(--text); outline: none; }
+.connection-report-select:disabled { opacity: .55; }
+.connection-report-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; animation: connection-fade 160ms var(--ease-out) both; }
+.connection-report-preview .connection-bubble { max-height: 96px; width: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.connection-report-preview time, .connection-report-preview .connection-intro-label { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.connection-report-details { min-height: 88px; }
+.connection-report-foot { flex-wrap: wrap; }
+.connection-report-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.connection-report-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px;
+  border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+.connection-report-link:disabled { opacity: .45; cursor: default; }
+.connection-msg-report {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-bottom: 10px; border-radius: 50%; color: var(--muted);
+  transition: background-color 120ms ease, color 120ms ease, opacity 140ms ease;
+}
+.connection-msg-report:focus-visible { opacity: 1; background: var(--hover); color: var(--text); }
 .connection-state {
   display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   min-height: 180px; padding: 24px; color: var(--muted); font-size: 14px; text-align: center;
@@ -136,6 +172,14 @@
   .connection-dialog .connection-primary.is-danger:not(:disabled):hover { background: #b3243a; }
   :root[data-theme="dark"] .connection-dialog .connection-primary.is-danger:not(:disabled):hover { background: color-mix(in srgb, #ff8094 88%, #000); }
   .connection-send:not(:disabled):hover { background: color-mix(in srgb, var(--orange) 86%, #000); }
+  .connection-report-link:not(:disabled):hover { background: var(--hover); color: var(--text); }
+  .connection-msg-report { opacity: 0; }
+  .connection-message:hover .connection-msg-report,
+  .connection-message:focus-within .connection-msg-report { opacity: 1; }
+  .connection-msg-report:hover { background: var(--hover); color: var(--text); }
+}
+@media (hover: none) {
+  .connection-msg-report { opacity: .62; }
 }
 @media (max-width: 600px) {
   .dialog.connection-dialog { width: 100%; max-width: 100%; margin: auto 0 0; padding-bottom: 0; border-bottom: 0; border-radius: 22px 22px 0 0; }
@@ -166,8 +210,9 @@
 @keyframes connection-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) {
   .connection-body, .connection-error, .connection-confirm, .connection-message,
-  .connection-jump, .connection-menu { animation: rm-fade-in 150ms ease both !important; }
+  .connection-jump, .connection-menu, .connection-report-preview { animation: rm-fade-in 150ms ease both !important; }
   .connection-pending i { animation: none !important; }
+  .connection-msg-report, .connection-report-link, .connection-report-select { transition: none !important; }
 }
 
 @media (prefers-reduced-motion:no-preference) {

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, LockKeyhole, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Flag, LockKeyhole, MoreHorizontal } from "lucide-react";
 import { api } from "@/lib/client";
 import type { Connection, DirectMessage } from "@/lib/connections";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { Avatar, Dialog, useDismissMenu } from "@/components/common";
+import { ReportPanel, type ReportTarget } from "@/components/report-connection";
 import "./connection-dialog.css";
 
 const INTRO_MAX = 360, MESSAGE_MAX = 2000, POLL_MS = 5000;
@@ -36,6 +37,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   const [conn, setConn] = useState<Connection | null>(initial);
   const [draft, setDraft] = useState(() => drafts.get(peer) || ""), [reply, setReply] = useState(() => drafts.get(initial?.id ?? "") || ""), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"disconnect" | "block" | null>(null), [menuOpen, setMenuOpen] = useState(false), [outbox, setOutbox] = useState<Outgoing[]>([]);
+  const [report, setReport] = useState<{ target: ReportTarget | null } | null>(null);
   const [messages, setMessages] = useState<DirectMessage[]>([]), [more, setMore] = useState(false), [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(""), [olderBusy, setOlderBusy] = useState(false), [olderError, setOlderError] = useState("");
   const [atBottom, setAtBottom] = useState(true), [missed, setMissed] = useState(false);
@@ -46,14 +48,15 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   useLayoutEffect(() => { onChangeRef.current = onChange; onCloseRef.current = onClose; });
   const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), loadSeq = useRef(0), olderLoaded = useRef(false);
   const lastId = useRef(0), stick = useRef(true), hadConfirm = useRef(false), anchor = useRef<{ height: number; top: number } | null>(null);
+  const reportRef = useRef(false), reportBusyRef = useRef(false), reportReturnRef = useRef<HTMLElement | null>(null), reportScrollRef = useRef<{ top: number; stick: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null), logRef = useRef<HTMLDivElement>(null), textareaRef = useRef<HTMLTextAreaElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null), menuRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null), menuRef = useRef<HTMLDivElement>(null), optionsBtnRef = useRef<HTMLButtonElement>(null);
 
   const applyConn = useCallback((next: Connection | null) => {
     const prev = connRef.current;
     if (next && prev?.id === next.id && prev.updated > next.updated) return;
     if (prev?.state !== next?.state) {
-      setError(""); setConfirm(null); setMenuOpen(false);
+      setError(""); setConfirm(null); setMenuOpen(false); reportRef.current = false; setReport(null);
       if (next?.state === "connected") {
         setMessages([]); setMore(false); setLoaded(false); setLoadError(""); setOlderError(""); setOutbox([]);
         setAtBottom(true); setMissed(false);
@@ -63,6 +66,37 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
     setConn(next);
     onChangeRef.current(next);
   }, []);
+
+  const openReport = useCallback((target: ReportTarget | null, returnTo?: HTMLElement | null) => {
+    reportReturnRef.current = returnTo ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    if (logRef.current) reportScrollRef.current = { top: logRef.current.scrollTop, stick: stick.current };
+    setMenuOpen(false); setConfirm(null); setError("");
+    reportRef.current = true;
+    setReport({ target });
+  }, []);
+
+  const closeReport = useCallback((restoreFocus = true) => {
+    if (reportBusyRef.current) return;
+    reportRef.current = false;
+    setReport(null);
+    if (restoreFocus) {
+      const saved = reportReturnRef.current;
+      reportReturnRef.current = null;
+      window.setTimeout(() => {
+        if (closed.current) return;
+        const target = saved && saved.isConnected
+          ? saved
+          : (textareaRef.current ?? optionsBtnRef.current ?? rootRef.current?.querySelector<HTMLElement>(".connection-report-link"));
+        target?.focus({ preventScroll: true });
+      }, 0);
+    }
+  }, []);
+
+  const blockAfterReport = useCallback(() => {
+    if (reportBusyRef.current) return;
+    closeReport(false);
+    setConfirm("block");
+  }, [closeReport]);
   const dismiss = useCallback(async () => {
     if (closed.current) return;
     closed.current = true;
@@ -169,13 +203,26 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   }, [messages, outbox, owner]);
 
 
+  useLayoutEffect(() => {
+    if (report) return;
+    const saved = reportScrollRef.current;
+    if (!saved) return;
+    reportScrollRef.current = null;
+    const log = logRef.current;
+    if (log) {
+      stick.current = saved.stick;
+      log.scrollTop = saved.stick ? log.scrollHeight : saved.top;
+    }
+  }, [report]);
+
   useEffect(() => {
     if (confirm) { hadConfirm.current = true; cancelRef.current?.focus({ preventScroll: true }); }
     else if (hadConfirm.current) { hadConfirm.current = false; (textareaRef.current ?? rootRef.current?.querySelector<HTMLElement>(".connection-accept button"))?.focus({ preventScroll: true }); }
   }, [confirm]);
 
   const reveal = useCallback(() => window.setTimeout(() => {
-    const log = logRef.current; if (connRef.current?.state === "connected") { if (log && stick.current) log.scrollTop = log.scrollHeight; }
+    const log = logRef.current;
+    if (connRef.current?.state === "connected" && !reportRef.current) { if (log && stick.current) log.scrollTop = log.scrollHeight; }
     else rootRef.current?.querySelector<HTMLElement>("textarea:focus")?.scrollIntoView({ block: "nearest" });
   }, 60), []);
   useVisualViewport(true, reveal);
@@ -248,8 +295,14 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
     finally { if (!closed.current) setOlderBusy(false); }
   }
 
-  const label = stage === "intro" ? `Send an intro to @${peer}` : stage === "received" ? `Intro from @${peer}` : stage === "sent" ? `Pending intro to @${peer}` : `Chat with @${peer}`;
+  const label = report ? `Report @${peer}` : stage === "intro" ? `Send an intro to @${peer}` : stage === "received" ? `Intro from @${peer}` : stage === "sent" ? `Pending intro to @${peer}` : `Chat with @${peer}`;
   const introLeft = INTRO_MAX - draft.length, replyLeft = MESSAGE_MAX - reply.length, confirmText = confirm === "block" ? "Block" : "Disconnect";
+  const reportCandidates: ReportTarget[] = conn && (stage === "chat" || stage === "received")
+    ? [
+        ...(stage === "chat" ? messages.filter(m => m.by !== owner).slice().reverse().map(m => ({ kind: "message" as const, id: m.id, text: m.text, at: m.at })) : []),
+        ...(conn.startedBy !== owner ? [{ kind: "intro" as const, text: conn.intro }] : []),
+      ]
+    : [];
   const confirmBar = confirm && (
     <div className="connection-confirm" onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setConfirm(null); } }}>
       <strong dir="auto">{confirm === "block" ? `Block @${peer}?` : `Disconnect from @${peer}?`}</strong>
@@ -261,26 +314,35 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   );
 
   return (
-    <Dialog close={() => { if (confirm) setConfirm(null); else if (!busyRef.current) void dismiss(); }} label={label} className={`connection-dialog connection-mode-${stage}`}>
+    <Dialog close={() => { if (report) closeReport(); else if (confirm) setConfirm(null); else if (!busyRef.current) void dismiss(); }} label={label} className={`connection-dialog connection-mode-${stage}`}>
       <div ref={rootRef} className="connection-shell">
         <header className="connection-head">
-          <h2 dir="auto"><button type="button" onClick={viewProfile} aria-label={`View @${peer}’s profile`}>@{peer}</button></h2>
+          <h2 dir="auto">{report ? `Report @${peer}` : <button type="button" onClick={viewProfile} aria-label={`View @${peer}’s profile`}>@{peer}</button>}</h2>
           <LockKeyhole size={14} aria-label="Private" />
-          {stage === "chat" && !confirm && (
+          {stage === "chat" && !confirm && !report && (
             <div className="connection-options" ref={menuRef} onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenuOpen(false); }}>
-              <button type="button" className="icon-button" aria-label="Conversation options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
+              <button ref={optionsBtnRef} type="button" className="icon-button" aria-label="Conversation options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>
                 <MoreHorizontal size={20} aria-hidden="true" />
               </button>
               {menuOpen && <div className="connection-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => openReport(null, optionsBtnRef.current)}>Report @{peer}</button>
                 <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setConfirm("disconnect"); }}>Disconnect</button>
                 <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuOpen(false); setConfirm("block"); }}>Block @{peer}</button>
               </div>}
             </div>
           )}
         </header>
-        {error && <p className="connection-error" role="alert">{error}</p>}
-        <div className="connection-body" key={stage}>
-          {stage === "intro" && (
+        {!report && error && <p className="connection-error" role="alert">{error}</p>}
+        <div className="connection-body" key={report ? "report" : stage}>
+          {report && conn && (
+            <ReportPanel
+              owner={owner} peer={peer} connectionId={conn.id}
+              target={report.target} candidates={report.target ? [] : reportCandidates}
+              onClose={() => closeReport()} onBlock={blockAfterReport}
+              onBusyChange={next => { reportBusyRef.current = next; }}
+            />
+          )}
+          {!report && stage === "intro" && (
             <form className="connection-intro" onSubmit={sendIntro}>
               <div className="connection-to"><Avatar name={peer} size={40} />{lookingFor ? <div dir="auto"><span>Looking for </span>{lookingFor}</div> : <strong dir="auto">@{peer}</strong>}</div>
               <textarea className="connection-field" rows={4} value={draft} maxLength={INTRO_MAX} readOnly={busy === "intro"}
@@ -293,14 +355,14 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
               </div>
             </form>
           )}
-          {stage === "sent" && conn && (
+          {!report && stage === "sent" && conn && (
             <div className="connection-stage">
               <div className="connection-row is-own"><p className="connection-bubble" dir="auto">{conn.intro}</p></div>
               <p className="connection-pending" role="status"><i aria-hidden="true" />Pending</p>
               <button type="button" className="connection-secondary" disabled={!!busy} onClick={() => void act("withdraw")}>{busy === "withdraw" ? "Withdrawing…" : "Withdraw"}</button>
             </div>
           )}
-          {stage === "received" && conn && (
+          {!report && stage === "received" && conn && (
             <div className="connection-stage">
               <div className="connection-row is-peer"><Avatar name={peer} size={36} /><p className="connection-bubble" dir="auto">{conn.intro}</p></div>
               {confirmBar || <>
@@ -311,11 +373,14 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                   <button type="button" className="connection-secondary" disabled={!!busy} onClick={() => void act("decline")}>{busy === "decline" ? "Declining…" : "Decline"}</button>
                   <button type="button" className="connection-secondary is-danger" disabled={!!busy} onClick={() => setConfirm("block")}>Block</button>
                 </div>
+                <button type="button" className="connection-report-link" disabled={!!busy} aria-label={`Report introduction from @${peer}`} onClick={e => openReport({ kind: "intro", text: conn.intro }, e.currentTarget)}>
+                  <Flag size={14} aria-hidden="true" />Report
+                </button>
               </>}
             </div>
           )}
           {stage === "chat" && conn && (
-            <div className="connection-chat">
+            <div className="connection-chat" hidden={!!report}>
               {!loaded ? (
                 <div className="connection-state" role={loadError ? "alert" : "status"}>
                   {loadError ? <><p>{loadError}</p><button type="button" className="connection-secondary" onClick={() => { setLoadError(""); void loadLatest(conn.id); }}>Try again</button></>
@@ -335,6 +400,11 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                       <p className="connection-bubble" dir="auto">{conn.intro}</p>
                       <span className="connection-intro-label">Introduction</span>
                     </div>
+                    {conn.startedBy !== owner && (
+                      <button type="button" className="connection-msg-report" aria-label={`Report introduction from @${peer}`} onClick={e => openReport({ kind: "intro", text: conn.intro }, e.currentTarget)}>
+                        <Flag size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>}
                   {messages.map(message => {
                     const own = message.by === owner;
@@ -345,6 +415,11 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                           <p className="connection-bubble" dir="auto">{message.text}</p>
                           <MessageTime at={message.at} />
                         </div>
+                        {!own && (
+                          <button type="button" className="connection-msg-report" aria-label={`Report message from @${peer}`} onClick={e => openReport({ kind: "message", id: message.id, text: message.text, at: message.at }, e.currentTarget)}>
+                            <Flag size={14} aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     );
                   })}
