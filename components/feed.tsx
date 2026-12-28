@@ -347,6 +347,10 @@ export function HomeFeed({
   </>;
 }
 
+function canReuseFeed(last: { key: string; time: number } | null, key: string) {
+  return last?.key === key && (Date.now() - last.time < 60_000 || !navigator.onLine);
+}
+
 function Feed({
   feed,
   active,
@@ -412,7 +416,7 @@ function Feed({
     const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey]);
     const last = lastLoad.current;
     // Activity replays effects on reveal; keep recent loaded pages immediately usable.
-    if (last?.key === key && (Date.now() - last.time < 60000 || !navigator.onLine)) return;
+    if (canReuseFeed(last, key)) return;
     const revalidating = last?.key === key;
     let active = true;
     loadInFlight.current = true;
