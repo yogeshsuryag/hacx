@@ -32,17 +32,17 @@ import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
   UserResponse,
   ChildrenResponse,
-  FeedResponse,
+  FeedPageResponse,
+  SearchResponse,
   HacxPost,
   api,
   cached,
   prefetchProfile,
   read,
-  saveLocal,
   invalidatePublicReads,
 } from "@/lib/client";
 import { aboutToHtml } from "@/lib/hn-profile-form";
-import { JoinedDate, Timestamp } from "@/components/time";
+import { JoinedDate } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { TabPager } from "@/components/tab-pager";
@@ -51,7 +51,6 @@ import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/compone
 import { TopicDiscovery, TopicFollowToggle } from "@/components/topic-discovery";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
-const libraryTabKeys = ["bookmark", "read"];
 const profileTabKeys = ["posts", "replies", "favorites", "hacx"];
 const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
 
@@ -207,7 +206,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
   const error = settled.key === requestKey ? settled.error : "";
   useEffect(() => {
     let live = true;
-    void read<FeedResponse>(
+    void read<FeedPageResponse | SearchResponse>(
       trending
         ? "/api/hn?feed=best"
         : `/api/hn?action=search&q=${encodeURIComponent(q)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
@@ -219,7 +218,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
           : d.items;
         setItems((prev) => (page === 0 ? list : [...prev, ...list]));
         setPages(trending ? 0 : d.pages || 0);
-        setTotal(trending ? list.length : d.total || 0);
+        setTotal(trending ? list.length : "total" in d ? d.total : 0);
         setSettled({ key: requestKey, error: "" });
       })
       .catch((e) => {

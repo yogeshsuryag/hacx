@@ -14,7 +14,7 @@ function index(records: Record<string, unknown>[], pageSize = 7, reported?: (rea
     const filters = JSON.parse(params.get("numericFilters")!) as (string | string[])[];
     const parentFilter = filters.find(Array.isArray);
     const parents = parentFilter?.map((f) => Number(f.split("=")[1]));
-    let matching = records.filter((r) => {
+    const matching = records.filter((r) => {
       const parent = Number(r.parent_id), time = Number(r.created_at_i);
       if ((parents && !parents.includes(parent)) || !tags.includes("comment")) return false;
       if (tags.includes(`-author_${String(r.author)}`)) return false;
