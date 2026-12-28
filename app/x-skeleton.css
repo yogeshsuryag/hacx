@@ -7,6 +7,11 @@
 :root[data-theme="dark"] {
   --x-sk-shimmer: #ffffff0d;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --x-sk-shimmer: #ffffff0d;
+  }
+}
 
 /* Shared skeleton primitives (feed + reader article). */
 .x-sk-meta {
@@ -44,6 +49,7 @@
   gap: 12px;
   padding: 12px 16px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  contain: layout style;
 }
 
 .x-sk-avatar {
@@ -60,11 +66,14 @@
 }
 
 .x-skeleton-row .x-sk-meta {
+  min-width: 0;
   height: 20px;
   margin-bottom: 0;
   gap: 8px;
   padding-right: 24px;
+  overflow: hidden;
 }
+.x-skeleton-row .x-sk-meta b { flex: none; }
 .x-skeleton-row .x-sk-name { width: 96px; height: 12px; }
 .x-skeleton-row .x-sk-time { width: 44px; height: 12px; }
 .x-skeleton-row:nth-child(2n) .x-sk-name { width: 78px; }
@@ -114,6 +123,7 @@
 .x-sk-actions b {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
 }
 .x-sk-avatar::after,
 .x-sk-meta b::after,
@@ -130,6 +140,7 @@
     transparent
   );
   transform: translateX(-100%);
+  pointer-events: none;
   animation: x-skeleton-shimmer 1.8s ease-in-out infinite;
 }
 @keyframes x-skeleton-shimmer {
@@ -142,5 +153,6 @@
   .x-sk-line::after,
   .x-sk-actions b::after {
     animation: none;
+    opacity: 0;
   }
 }
