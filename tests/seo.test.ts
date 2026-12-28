@@ -15,7 +15,23 @@ test("robots.txt allows crawlers and lists the sitemap", async () => {
 
 test("sitemap lists only hacx.tech canonical pages with lastmod dates", async () => {
   const xml = await readFile(new URL("public/sitemap.xml", root), "utf8");
-  for (const path of ["/", "/about", "/faq", "/install", "/connect", "/privacy", "/guidelines", "/blog", "/blog/hacker-news-clients", "/blog/tech-twitter-alternative"]) {
+  for (const path of [
+    "/",
+    "/about",
+    "/faq",
+    "/install",
+    "/connect",
+    "/privacy",
+    "/guidelines",
+    "/tech-news",
+    "/ai",
+    "/startups",
+    "/blog",
+    "/blog/hacker-news-clients",
+    "/blog/tech-twitter-alternative",
+    "/blog/finding-old-hn-discussions",
+    "/blog/how-hacx-keeps-hn-fast",
+  ]) {
     assert.match(xml, new RegExp(`<loc>https://hacx\\.tech${path === "/" ? "/" : path}</loc>`));
   }
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
@@ -95,6 +111,12 @@ test("public marketing copy has no unofficial wording", async () => {
     "app/install/page.tsx",
     "app/privacy/page.tsx",
     "app/guidelines/page.tsx",
+    "app/tech-news/page.tsx",
+    "app/ai/page.tsx",
+    "app/startups/page.tsx",
+    "app/blog/page.tsx",
+    "app/blog/finding-old-hn-discussions/page.tsx",
+    "app/blog/how-hacx-keeps-hn-fast/page.tsx",
     "public/llms.txt",
     "public/robots.txt",
     "public/manifest.webmanifest",

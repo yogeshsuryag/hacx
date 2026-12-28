@@ -23,6 +23,9 @@ export function MarketingPage({ title, children }: { title: string; children: Re
       </main>
       <footer className="marketing-foot">
         <a href="/about">About</a>
+        <a href="/tech-news">Tech news</a>
+        <a href="/ai">AI news</a>
+        <a href="/startups">Startups</a>
         <a href="/faq">FAQ</a>
         <a href="/blog">Blog</a>
         <a href="/install">Install</a>

@@ -42,6 +42,10 @@ const SECTIONS = [
     q: "Is hacx Find part of Hacker News?",
     a: "Find runs on hacx. Profiles and private messages are not posted to Hacker News. Find is separate from story-based Compare notes.",
   },
+  {
+    q: "Who uses hacx Find for AI, startup, and indie builder connections?",
+    a: "Builders looking for a quieter AI builder community, indie builders seeking design partners, and founders looking to meet technical founders or AI engineers can list self-reported topics and startup stages. Browse public tech news, AI news, and Show HN launches first, then send an opt-in private introduction only when there is a concrete reason to talk.",
+  },
 ] as const;
 
 const connectJsonLd = {
