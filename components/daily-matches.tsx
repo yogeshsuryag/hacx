@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Avatar } from "@/components/common";
 import { utcDayKey, type DailyMatch } from "@/lib/daily-matches";
 import type { FindProfile } from "@/lib/find";
@@ -19,67 +19,62 @@ const normalizeName = (value: string) => value.trim().replace(/^@/, "").toLowerC
 export function DailyMatches({ owner, active, onConnect, onProfile, excluded }: DailyMatchesProps) {
   const headingId = useId();
   const [day, setDay] = useState(() => utcDayKey());
-  const [result, setResult] = useState<{ owner: string; day: string; matches: DailyMatch[] } | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const settled = useRef<{ owner: string; day: string; status: "ok" | "auth" } | null>(null);
+  const [result, setResult] = useState<{ owner: string; day: string; matches: DailyMatch[] }>();
+  // A block can remove a peer from the inbox. Re-read eligibility before
+  // showing recommendations for the new set of contacts.
+  const contacts = [...excluded].sort().join(",");
+  const key = [owner, day, contacts].join(":");
+  const [lastKey, setLastKey] = useState(key);
+  if (lastKey !== key) {
+    setLastKey(key);
+    setResult(undefined);
+  }
 
   useEffect(() => {
     if (!active || !owner) return;
-    const syncDay = () => {
-      const current = utcDayKey();
-      setDay(prev => (prev === current ? prev : current));
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") syncDay();
-    };
-    const onOnline = () => {
-      const current = utcDayKey();
-      setDay(prev => (prev === current ? prev : current));
-      if (settled.current?.owner !== owner || settled.current.day !== current || settled.current.status !== "ok") {
-        settled.current = null;
-        setRetryTick(v => v + 1);
+    let request: AbortController | undefined;
+    let refreshed = 0;
+    let midnight: number;
+    const sync = async () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (day !== utcDayKey(now)) {
+        setDay(utcDayKey(now));
+        return;
       }
-    };
-    syncDay();
-    window.addEventListener("focus", syncDay);
-    window.addEventListener("online", onOnline);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.removeEventListener("focus", syncDay);
-      window.removeEventListener("online", onOnline);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [active, owner]);
-
-  useEffect(() => {
-    if (!active || !owner) return;
-    const current = settled.current;
-    if (current && current.owner === owner && current.day === day) return;
-    const controller = new AbortController();
-    void (async () => {
+      clearTimeout(midnight);
+      midnight = window.setTimeout(sync, 86_400_000 - (now % 86_400_000) + 50);
+      if (request || now - refreshed < 60_000) return;
+      const controller = new AbortController();
+      request = controller;
       try {
         const res = await fetch(`/api/find/matches?owner=${encodeURIComponent(owner)}`, {
-          cache: "no-store",
-          signal: controller.signal,
+          cache: "no-store", signal: controller.signal,
         });
-        if (controller.signal.aborted) return;
-        if (res.status === 401) {
-          settled.current = { owner, day, status: "auth" };
-          setResult(prev => (prev?.owner === owner ? null : prev));
-          return;
-        }
+        if (res.status === 401 && !controller.signal.aborted) setResult(undefined);
         if (!res.ok) return;
-        const data = (await res.json()) as { matches?: unknown };
-        if (controller.signal.aborted) return;
-        const matches = Array.isArray(data?.matches) ? (data.matches as DailyMatch[]) : [];
-        settled.current = { owner, day, status: "ok" };
-        setResult({ owner, day, matches });
+        const data = await res.json() as { matches?: DailyMatch[] };
+        if (controller.signal.aborted || !Array.isArray(data.matches)) return;
+        refreshed = Date.now();
+        setResult({ owner, day, matches: data.matches });
       } catch {
-        // Silent when offline or unavailable; retries on next activation or online event.
+        // Recommendations are optional. Retry when online or back in Find.
+      } finally {
+        request = undefined;
       }
-    })();
-    return () => controller.abort();
-  }, [active, owner, day, retryTick]);
+    };
+    void sync();
+    window.addEventListener("focus", sync);
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      request?.abort();
+      clearTimeout(midnight);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [owner, active, day, contacts]);
 
   const matches = useMemo(() => {
     if (!owner || !result || result.owner !== owner || result.day !== day) return [];
