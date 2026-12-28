@@ -408,11 +408,6 @@ function Feed({
     content.current = { data, social };
     interestsRef.current = stableInterests;
   }, [data, social, stableInterests]);
-  const load = useCallback(
-    (index: number, fresh = false) =>
-      loadHomeFeed(feed, index, stableInterests, JSON.parse(followedKey), fresh),
-    [feed, stableInterests, followedKey],
-  );
   useEffect(() => {
     const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey]);
     const last = lastLoad.current;
@@ -512,7 +507,7 @@ function Feed({
     let mounted = true;
     const check = () => {
       if (!navigator.onLine) return;
-      void load(0, true).then(fresh => {
+      void loadHomeFeed(feed, 0, stableInterests, JSON.parse(followedKey), true).then(fresh => {
         if (!mounted) return;
         lastPublication.current = publication;
         const next = countNew(fresh, content.current);
@@ -525,7 +520,7 @@ function Feed({
     if (lastPublication.current !== publication) check();
     const timer = setInterval(check, 120000);
     return () => { mounted = false; clearInterval(timer); };
-  }, [active, publication, load]);
+  }, [active, publication, feed, stableInterests, followedKey]);
   const refreshNewPosts = () => {
     requestedPage.current = -1;
     setPage(0);
