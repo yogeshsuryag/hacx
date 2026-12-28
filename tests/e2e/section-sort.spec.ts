@@ -226,12 +226,12 @@ test("Interrupted Top scan held on page 1 reverts to HN order immediately and st
     await sortBtn(group, "Top").click();
     await page1Started;
     await expectSort(group, "Top");
-    await expect(status).toBeVisible();
+    await expect(status).toHaveText("Loading Top");
     await expectHnOrder(pane, show);
 
     await sortBtn(group, "HN order").click();
     await expectSort(group, "HN order");
-    await expect(status).toHaveCount(0);
+    await expect(status).toBeEmpty();
     await expectHnOrder(pane, show);
 
     const page1Done = page.waitForResponse((res) => isFeedReq(new URL(res.url()), "show", "1") && res.status() === 200);
