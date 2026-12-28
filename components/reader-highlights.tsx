@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Bookmark, Check, ExternalLink, Pencil, Quote, Trash2, X } from "lucide-react";
 import { QuoteCard } from "@/components/quote-card";
@@ -10,7 +10,7 @@ import {
   findContentRoot,
   highlightsStorageKey,
   jumpToHighlight,
-  loadHighlights,
+  parseHighlights,
   removeHighlight,
   safeHighlightUrl,
   selectionBarPosition,
@@ -51,19 +51,67 @@ function viewportMetrics(headerRef?: RefObject<HTMLElement | null>) {
   };
 }
 
+const EMPTY_HIGHLIGHTS: ReaderHighlight[] = [];
+const highlightCache = new Map<string, { raw: string | null; items: ReaderHighlight[] }>();
+const highlightListeners = new Map<string, Set<() => void>>();
+
+function readRawHighlights(key: string): string | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function parseRawHighlights(raw: string | null): ReaderHighlight[] {
+  if (!raw) return EMPTY_HIGHLIGHTS;
+  try {
+    return parseHighlights(JSON.parse(raw));
+  } catch {
+    return EMPTY_HIGHLIGHTS;
+  }
+}
+
+function getEmptyHighlights(): ReaderHighlight[] {
+  return EMPTY_HIGHLIGHTS;
+}
+
+function notifyHighlights(key: string) {
+  highlightListeners.get(key)?.forEach(listener => listener());
+}
+
 function useAccountHighlights(owner?: string | null) {
   const key = highlightsStorageKey(owner);
-  const [state, setState] = useState<{ key: string; items: ReaderHighlight[] }>({ key: "", items: [] });
-  const items = useMemo(() => (state.key === key ? state.items : []), [state, key]);
-  const commit = useCallback((next: ReaderHighlight[]) => setState({ key, items: next }), [key]);
-  useEffect(() => {
-    setState({ key, items: loadHighlights(owner) });
+  const subscribe = useCallback((onStoreChange: () => void) => {
+    const listeners = highlightListeners.get(key) ?? new Set<() => void>();
+    highlightListeners.set(key, listeners);
+    listeners.add(onStoreChange);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === key || e.key === null) setState({ key, items: loadHighlights(owner) });
+      if (e.key === key || e.key === null) onStoreChange();
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [key, owner]);
+    return () => {
+      listeners.delete(onStoreChange);
+      if (listeners.size === 0) {
+        highlightListeners.delete(key);
+        highlightCache.delete(key);
+      }
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [key]);
+  const getSnapshot = useCallback(() => {
+    const raw = readRawHighlights(key);
+    const cached = highlightCache.get(key);
+    if (cached && cached.raw === raw) return cached.items;
+    const items = parseRawHighlights(raw);
+    highlightCache.set(key, { raw, items });
+    return items;
+  }, [key]);
+  const items = useSyncExternalStore(subscribe, getSnapshot, getEmptyHighlights);
+  const commit = useCallback((next: ReaderHighlight[]) => {
+    highlightCache.set(key, { raw: readRawHighlights(key), items: next });
+    notifyHighlights(key);
+  }, [key]);
   return { key, items, commit };
 }
 
@@ -323,16 +371,7 @@ function HighlightsDialog({
   );
 }
 
-export function ReaderHighlights({
-  storyId,
-  title,
-  url,
-  author,
-  articleRef,
-  headerRef,
-  owner,
-  active = true,
-}: {
+type ReaderHighlightsProps = {
   storyId: number;
   title: string;
   url?: string;
@@ -341,7 +380,24 @@ export function ReaderHighlights({
   headerRef?: RefObject<HTMLElement | null>;
   owner?: string | null;
   active?: boolean;
-}) {
+};
+
+export function ReaderHighlights(props: ReaderHighlightsProps) {
+  const active = props.active ?? true;
+  const resetKey = `${highlightsStorageKey(props.owner)}:${props.storyId}:${active ? "1" : "0"}`;
+  return <ReaderHighlightsContent key={resetKey} {...props} active={active} />;
+}
+
+function ReaderHighlightsContent({
+  storyId,
+  title,
+  url,
+  author,
+  articleRef,
+  headerRef,
+  owner,
+  active = true,
+}: ReaderHighlightsProps) {
   const { items, commit } = useAccountHighlights(owner);
   const current = useMemo(() => storyHighlights(items, storyId), [items, storyId]);
   const [open, setOpen] = useState(false);
@@ -367,28 +423,6 @@ export function ReaderHighlights({
   }, []);
 
   useEffect(() => () => cancelPending(), [cancelPending]);
-
-  useEffect(() => {
-    if (active) return;
-    cancelPending();
-    setOpen(false);
-    setQuoteDraft(null);
-    setLibraryFocusId(null);
-    setPill(null);
-    setError("");
-    returnFocusRef.current = null;
-  }, [active, cancelPending]);
-
-  useEffect(() => {
-    cancelPending();
-    setOpen(false);
-    setQuoteDraft(null);
-    setLibraryFocusId(null);
-    setPill(null);
-    setError("");
-    setStatus("");
-    returnFocusRef.current = null;
-  }, [storyId, owner, cancelPending]);
 
   useEffect(() => {
     if (!active) return;
