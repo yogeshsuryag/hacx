@@ -9,13 +9,14 @@ export type PostPeek = "collapsed" | "expanded" | "open";
 const EASE = "cubic-bezier(.23, 1, .32, 1)";
 const SETTLE_MS = 280;
 const SCRIM_MAX = 0.78;
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const viewport = () => window.innerHeight;
 
 type Metrics = { y: number; peek: PostPeek; peekHeight: number; progress: number; locked: boolean };
 
 export function PostSheet({
   id,
   item,
-  sourceUrl: _sourceUrl,
   onBack,
   onMetrics,
 }: {
@@ -41,24 +42,24 @@ export function PostSheet({
   const [locked, setLocked] = useState(false);
   const [progress, setProgress] = useState(0);
   const onMetricsRef = useRef(onMetrics);
-  onMetricsRef.current = onMetrics;
-  const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useLayoutEffect(() => {
+    onMetricsRef.current = onMetrics;
+  }, [onMetrics]);
 
-  const viewport = () => window.innerHeight;
-  const topbarHeight = () => Math.max(48, topbarRef.current?.offsetHeight || 56);
+  const topbarHeight = useCallback(() => Math.max(48, topbarRef.current?.offsetHeight || 56), []);
 
-  const offsets = () => {
+  const offsets = useCallback(() => {
     const vh = viewport();
     const { collapsed, expanded } = peekHeights.current;
     return { open: topbarHeight(), expanded: Math.max(0, vh - expanded), collapsed: Math.max(0, vh - collapsed), vh };
-  };
+  }, [topbarHeight]);
 
-  const progressOf = (y: number) => {
+  const progressOf = useCallback((y: number) => {
     const { open, expanded } = offsets();
     return Math.min(1, Math.max(0, (expanded - y) / Math.max(1, expanded - open)));
-  };
+  }, [offsets]);
 
-  const emit = (y: number, next: PostPeek, isLocked: boolean) => {
+  const emit = useCallback((y: number, next: PostPeek, isLocked: boolean) => {
     const value = progressOf(y);
     const peekHeight = Math.max(0, viewport() - y);
     setProgress(value);
@@ -66,20 +67,21 @@ export function PostSheet({
     layer?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
     (layer?.closest(".web-sheet") as HTMLElement | null)?.style.setProperty("--post-sheet-peek", `${peekHeight}px`);
     onMetricsRef.current?.({ y, peek: next, peekHeight, progress: value, locked: isLocked });
-  };
+  }, [progressOf]);
 
-  const classify = (y: number): PostPeek => {
+  const classify = useCallback((y: number): PostPeek => {
     const { open, expanded, collapsed } = offsets();
     const midOpen = (open + expanded) / 2;
     const midCollapse = (expanded + collapsed) / 2;
     if (y <= midOpen) return "open";
     if (y >= midCollapse) return "collapsed";
     return "expanded";
-  };
+  }, [offsets]);
 
-  const apply = (y: number, animate: boolean, nextPeek?: PostPeek, isLocked = lockedRef.current) => {
+  const apply = useCallback((y: number, animate: boolean, nextPeek?: PostPeek, isLocked?: boolean) => {
     const node = sheet.current;
     if (!node) return;
+    const nextLocked = isLocked ?? lockedRef.current;
     yRef.current = y;
     node.style.transition = animate && !reduced() ? `transform ${SETTLE_MS}ms ${EASE}` : "none";
     node.style.transform = `translate3d(0, ${y}px, 0)`;
@@ -87,10 +89,10 @@ export function PostSheet({
     const peekState = nextPeek ?? classify(y);
     peekNow.current = peekState;
     node.dataset.peek = peekState;
-    if (isLocked) node.dataset.locked = "true";
+    if (nextLocked) node.dataset.locked = "true";
     else delete node.dataset.locked;
-    emit(y, peekState, isLocked);
-  };
+    emit(y, peekState, nextLocked);
+  }, [classify, emit]);
 
   const measure = useCallback(() => {
     const handleH = handleRef.current?.offsetHeight || 24;
@@ -124,7 +126,7 @@ export function PostSheet({
     const offs = offsets();
     const target = peekState === "collapsed" ? offs.collapsed : offs.expanded;
     apply(target, false, peekState, false);
-  }, [id, item?.title, item?.by, item?.descendants, measure]);
+  }, [id, item?.title, item?.by, item?.descendants, measure, offsets, apply]);
   useEffect(() => {
     if (peek === "open" && document.documentElement.dataset.chrome === "hidden") dispatchEvent(new Event("hacx-expand-chrome"));
   }, [peek]);
@@ -153,18 +155,18 @@ export function PostSheet({
       observer.disconnect();
       window.removeEventListener("resize", syncDock);
     };
-  }, [id, measure]);
+  }, [id, measure, offsets, apply]);
 
-  const setLockedState = (value: boolean) => {
+  const setLockedState = useCallback((value: boolean) => {
     lockedRef.current = value;
     setLocked(value);
     if (sheet.current) {
       if (value) sheet.current.dataset.locked = "true";
       else delete sheet.current.dataset.locked;
     }
-  };
+  }, []);
 
-  const settleTo = (next: PostPeek, nextLocked?: boolean) => {
+  const settleTo = useCallback((next: PostPeek, nextLocked?: boolean) => {
     const offs = offsets();
     const y = next === "open" ? offs.open : next === "collapsed" ? offs.collapsed : offs.expanded;
     if (next !== "open") {
@@ -177,21 +179,21 @@ export function PostSheet({
     setPeek(next);
     peekNow.current = next;
     apply(y, !reduced(), next, next === "open" ? (nextLocked ?? lockedRef.current) : false);
-  };
+  }, [apply, offsets, setLockedState]);
 
-  const clearHandleSuppression = () => {
+  const clearHandleSuppression = useCallback(() => {
     if (suppressTimer.current) { window.clearTimeout(suppressTimer.current); suppressTimer.current = 0; }
     suppressHandleClick.current = false;
-  };
+  }, []);
 
-  const armHandleSuppression = () => {
+  const armHandleSuppression = useCallback(() => {
     clearHandleSuppression();
     suppressHandleClick.current = true;
     suppressTimer.current = window.setTimeout(() => {
       suppressTimer.current = 0;
       suppressHandleClick.current = false;
     }, 350);
-  };
+  }, [clearHandleSuppression]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || drag.current) return;
@@ -292,7 +294,7 @@ export function PostSheet({
       window.removeEventListener("touchcancel", touchCancel);
       window.removeEventListener("blur", onBlur);
     };
-  }, []);
+  }, [apply, armHandleSuppression, classify, clearHandleSuppression, offsets, setLockedState, settleTo]);
 
   const onThreadScroll = () => {
     const thread = threadRef.current;
