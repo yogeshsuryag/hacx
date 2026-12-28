@@ -1,4 +1,4 @@
-import type { FindProfile } from "../lib/find.ts";
+import { FIND_LINK_FIELDS, getClearedFindLinks, type FindLinkField, type FindProfile } from "../lib/find.ts";
 
 type Row = {
   username: string;
@@ -17,21 +17,27 @@ type Row = {
 };
 
 const PAGE_SIZE = 24;
-const profile = (row: Row): FindProfile => ({
-  username: row.username,
-  role: row.role,
-  company: row.company,
-  headline: row.headline,
-  lookingFor: row.looking_for,
-  topics: JSON.parse(row.topics),
-  stages: JSON.parse(row.stages),
-  location: row.location,
-  url: row.url,
-  ...(row.github_url ? { githubUrl: row.github_url } : {}),
-  ...(row.portfolio_url ? { portfolioUrl: row.portfolio_url } : {}),
-  ...(row.product_url ? { productUrl: row.product_url } : {}),
-  updated: row.updated,
-});
+const trimLink = (value?: string) => (typeof value === "string" ? value.trim() : "");
+const profile = (row: Row): FindProfile => {
+  const githubUrl = trimLink(row.github_url);
+  const portfolioUrl = trimLink(row.portfolio_url);
+  const productUrl = trimLink(row.product_url);
+  return {
+    username: row.username,
+    role: row.role,
+    company: row.company,
+    headline: row.headline,
+    lookingFor: row.looking_for,
+    topics: JSON.parse(row.topics),
+    stages: JSON.parse(row.stages),
+    location: row.location,
+    url: row.url,
+    ...(githubUrl ? { githubUrl } : {}),
+    ...(portfolioUrl ? { portfolioUrl } : {}),
+    ...(productUrl ? { productUrl } : {}),
+    updated: row.updated,
+  };
+};
 
 export async function findOne(db: D1Database, username: string) {
   const row = await db.prepare("SELECT * FROM find_profiles WHERE username = ?").bind(username).first<Row>();
@@ -39,13 +45,23 @@ export async function findOne(db: D1Database, username: string) {
 }
 
 export async function putFind(db: D1Database, p: FindProfile) {
+  const cleared = getClearedFindLinks(p);
+  const linkWrite = (key: FindLinkField) => {
+    if (Object.hasOwn(p, key) && typeof p[key] === "string") return { set: 1, value: p[key] };
+    if (cleared?.has(key)) return { set: 1, value: "" };
+    return { set: 0, value: "" };
+  };
+  const [github, portfolio, product] = FIND_LINK_FIELDS.map(linkWrite);
   await db
     .prepare(
       `INSERT INTO find_profiles (username, role, company, headline, looking_for, topics, stages, location, url, github_url, portfolio_url, product_url, updated)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET role=excluded.role, company=excluded.company,
       headline=excluded.headline, looking_for=excluded.looking_for, topics=excluded.topics, stages=excluded.stages,
-      location=excluded.location, url=excluded.url, github_url=excluded.github_url, portfolio_url=excluded.portfolio_url,
-      product_url=excluded.product_url, updated=excluded.updated`,
+      location=excluded.location, url=excluded.url,
+      github_url=CASE WHEN ? THEN excluded.github_url ELSE find_profiles.github_url END,
+      portfolio_url=CASE WHEN ? THEN excluded.portfolio_url ELSE find_profiles.portfolio_url END,
+      product_url=CASE WHEN ? THEN excluded.product_url ELSE find_profiles.product_url END,
+      updated=excluded.updated`,
     )
     .bind(
       p.username,
@@ -57,10 +73,13 @@ export async function putFind(db: D1Database, p: FindProfile) {
       JSON.stringify(p.stages),
       p.location,
       p.url,
-      p.githubUrl ?? "",
-      p.portfolioUrl ?? "",
-      p.productUrl ?? "",
+      github.value,
+      portfolio.value,
+      product.value,
       p.updated,
+      github.set,
+      portfolio.set,
+      product.set,
     )
     .run();
 }
