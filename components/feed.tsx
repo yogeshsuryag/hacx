@@ -552,6 +552,7 @@ function Feed({
     const id = String(i.id);
     return (feed !== "foryou" || !mutes.hidden(i.url)) && !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
   });
+  const allMuted = feed === "foryou" && data.length > 0 && data.every(i => mutes.hidden(i.url));
   return (
     <>
       {newCount > 0 && (
@@ -622,9 +623,10 @@ function Feed({
           {!loading && !error && !items.length && !social.length && (
             <Empty
               icon={feed === "following" ? UserRound : EyeOff}
-              title={feed === "following" ? "No stories from people you follow" : "No stories in this feed"}
-              action={
-                <button
+              title={allMuted ? "All sites on this page are muted" : feed === "following" ? "No stories from people you follow" : "No stories in this feed"}
+              action={allMuted ? (
+                <button className="primary" onClick={() => nav({ screen: "settings" })}>Manage muted sites</button>
+              ) : <button
                   className="primary"
                   onClick={() => nav({ screen: "explore" })}
                 >
