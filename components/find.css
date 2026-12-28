@@ -106,3 +106,15 @@
 @media (prefers-reduced-motion:no-preference) {
   .find-profile-link { animation: find-entry 180ms ease-out; }
 }
+
+.find-availability { padding: 0 16px; border-bottom: 1px solid var(--line); }
+.find-availability .find-signals { margin: 0; }
+.find-availability .find-signals-trigger { min-height: 44px; }
+.find-mutual { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.find-mutual .find-name { flex: 1; min-width: 0; }
+.find-mutual .find-name span { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.find-selects .find-match { flex: 1; justify-content: flex-start; line-height: 1.15; text-align: left; }
+.find-selects .find-match span { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .find-mutual, .find-availability { animation: find-entry 190ms var(--ease-out); }
+}

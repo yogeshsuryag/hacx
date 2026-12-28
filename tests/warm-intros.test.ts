@@ -265,3 +265,29 @@ test("FK cascades and live note_blocks clean up warm intros", async () => {
   assert.deepEqual(await listWarmIntros(db, "carol", now), []);
   await assert.rejects(acceptWarmIntro(db, "bob", intro3.id, now), /changed/);
 });
+
+test("a direct request replaces an unready introduction and a decline prevents revival", async () => {
+  const { db, connect } = setup();
+  await connect("alice", "bob");
+  await connect("alice", "carol");
+  const [intro] = await proposeWarmIntro(db, "alice", "bob", "carol", "Meet");
+  await acceptWarmIntro(db, "bob", intro.id);
+  const direct = await requestConnection(db, "bob", "carol", "Already met");
+  await endConnection(db, "carol", direct.id, "decline");
+  assert.deepEqual(await listWarmIntros(db, "carol"), []);
+  await assert.rejects(acceptWarmIntro(db, "carol", intro.id), /changed/);
+  await assert.rejects(proposeWarmIntro(db, "alice", "carol", "bob", "Meet again"), /Unable/);
+});
+
+test("blocking any participant removes consent and invalidates a cached introduction", async () => {
+  for (const block of ["blockConnection", "blockNote"] as const) {
+    const fx = setup();
+    await fx.connect("alice", "bob");
+    await fx.connect("alice", "carol");
+    const [intro] = await proposeWarmIntro(fx.db, "alice", "bob", "carol", "Meet");
+    fx[block]("carol", "alice");
+    await assert.rejects(declineWarmIntro(fx.db, "bob", intro.id), /changed/);
+    assert.equal(fx.sql.prepare("SELECT id FROM warm_intros").get(), undefined);
+    assert.equal(fx.sql.prepare("SELECT until FROM warm_intro_cooldowns").get(), undefined);
+  }
+});

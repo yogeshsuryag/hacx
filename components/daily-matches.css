@@ -3,8 +3,9 @@
 .daily-matches-list { list-style: none; margin: 0; padding: 0; }
 .daily-matches-list li + li { border-top: 1px solid var(--line); }
 .daily-match { display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px 12px; }
-.daily-match > .avatar { flex: none; position: relative; }
+.daily-match > .avatar { flex: none; position: relative; transition: transform 150ms var(--ease-out); }
 .daily-match > .avatar::after { content: ""; position: absolute; inset: -2px; }
+.daily-match > .avatar:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .daily-match-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .daily-match-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .daily-match-id { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; max-width: 100%; min-height: 44px; margin-top: -2px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: pointer; }
@@ -12,7 +13,7 @@
 .daily-match-name, .daily-match-role { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daily-match-name { font-size: 15px; font-weight: 720; line-height: 1.28; }
 .daily-match-role { font-size: 13px; color: var(--muted); line-height: 1.3; }
-.daily-match-connect { flex: none; position: relative; isolation: isolate; min-height: 44px; margin-top: -2px; padding: 0 14px; font-size: 13px; font-weight: 650; white-space: nowrap; color: var(--bg); border-radius: 999px; cursor: pointer; transition: opacity 140ms, transform 150ms var(--ease-out); }
+.daily-match-connect { flex: none; position: relative; isolation: isolate; min-width: 44px; min-height: 44px; margin-top: -2px; padding: 0 14px; border: 0; background: none; font-size: 13px; font-weight: 650; white-space: nowrap; color: var(--bg); border-radius: 999px; cursor: pointer; transition: opacity 140ms, transform 150ms var(--ease-out); }
 .daily-match-connect::before { content: ""; position: absolute; inset: 5px 0; z-index: -1; border-radius: inherit; background: var(--text); transition: opacity 140ms; }
 .daily-match-connect:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
 .daily-match-reason { margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.32; }
@@ -26,10 +27,10 @@
   .daily-match-connect:hover::before { opacity: .85; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .daily-match-connect:active { transform: scale(.95); }
+  .daily-match > .avatar:active, .daily-match-connect:active { transform: scale(.95); }
   .daily-match { animation: daily-match-in 190ms var(--ease-out); }
   @keyframes daily-match-in { from { opacity: 0; transform: translateY(4px); } }
 }
 @media (prefers-reduced-motion: reduce) {
-  .daily-match-connect, .daily-match-connect::before { transition: none; }
+  .daily-match > .avatar, .daily-match-connect, .daily-match-connect::before { transition: none; }
 }

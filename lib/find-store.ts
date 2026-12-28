@@ -8,7 +8,7 @@ import {
   validFindUsername,
   validateFindProfile,
 } from "./find.ts";
-import { readActiveSignals, type FindSignal } from "./find-signals.ts";
+import { SIGNAL_INTENTIONS, readActiveSignals, type FindSignal } from "./find-signals.ts";
 
 export type FindProfileWithSignal = FindProfile & { signal?: FindSignal };
 
@@ -54,6 +54,7 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
       throw new FindError("Enter a valid page.", 400);
     page = Number(rawPage);
   }
+  const intent = choice(params.get("intent"), SIGNAL_INTENTIONS, "intent");
   return {
     kind: "list",
     filters: {
@@ -61,6 +62,7 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
       role: choice(params.get("role"), FIND_ROLES, "role"),
       topic: choice(params.get("topic"), FIND_TOPICS, "topic"),
       stage: choice(params.get("stage"), FIND_STAGES, "stage"),
+      ...(intent ? { intent } : {}),
       q,
       page,
     },
@@ -85,7 +87,7 @@ export async function readFind(db: D1Database, params: URLSearchParams, now = Da
   if (request.kind === "many") {
     return { profiles: await attachSignals(db, await findMany(db, request.usernames), now), more: false };
   }
-  const page = await listFind(db, request.filters);
+  const page = await listFind(db, request.filters, now);
   return { profiles: await attachSignals(db, page.profiles, now), more: page.more };
 }
 

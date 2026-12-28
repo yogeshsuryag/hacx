@@ -92,7 +92,10 @@ test('canceled and off-bar nav drags leave no stuck state and keep dragging/tapp
     await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
     await expect.poll(async () => Math.abs((await centre(navButton(page, 'Home'))).y - home.y)).toBeLessThan(1);
     // Release at rest on Bookmarks. A quick flick deliberately continues one more tab.
-    await drag(page, cdp, [home.x, home.y], [bookmarks.x, home.y], { steps: 10, end: 'none' });
+    const start = await centre(navButton(page, 'Home'));
+    const target = await centre(navButton(page, 'Bookmarks'));
+    await drag(page, cdp, [start.x, start.y], [target.x, target.y], { steps: 10, end: 'none' });
+    await expect(navButton(page, 'Bookmarks')).toHaveAttribute('data-preview', '');
     await expect(nav).toHaveClass(/nav-dragging/);
     await page.waitForTimeout(250);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

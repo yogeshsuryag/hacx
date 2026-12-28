@@ -41,14 +41,39 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   const [messages, setMessages] = useState<DirectMessage[]>([]), [more, setMore] = useState(false), [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(""), [olderBusy, setOlderBusy] = useState(false), [olderError, setOlderError] = useState("");
   const [atBottom, setAtBottom] = useState(true), [missed, setMissed] = useState(false);
+  const [prevOwner, setPrevOwner] = useState(owner);
+  if (prevOwner !== owner) {
+    setPrevOwner(owner);
+    setConn(initial); setDraft(""); setReply(""); setBusy(null);
+    setError(""); setConfirm(null); setMenuOpen(false); setOutbox([]); setReport(null);
+    setMessages([]); setMore(false); setLoaded(false); setLoadError(""); setOlderBusy(false); setOlderError("");
+    setAtBottom(true); setMissed(false);
+  }
   const stage: Stage = conn ? (conn.state === "connected" ? "chat" : conn.state) : "intro";
   const connectedId = conn?.state === "connected" ? conn.id : null;
 
-  const connRef = useRef(conn), onChangeRef = useRef(onChange), onCloseRef = useRef(onClose), closed = useRef(false), busyRef = useRef<string | null>(null);
+  const ownerRef = useRef(owner), connRef = useRef(conn), onChangeRef = useRef(onChange), onCloseRef = useRef(onClose), closed = useRef(false), busyRef = useRef<string | null>(null);
   useLayoutEffect(() => { onChangeRef.current = onChange; onCloseRef.current = onClose; });
-  const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), loadSeq = useRef(0), olderLoaded = useRef(false);
-  const lastId = useRef(0), stick = useRef(true), hadConfirm = useRef(false), anchor = useRef<{ height: number; top: number } | null>(null);
+  const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), confirmedRead = useRef<{ id: string; through: number } | null>(null), loadSeq = useRef(0), olderLoaded = useRef(false);
   const reportRef = useRef(false), reportBusyRef = useRef(false), reportReturnRef = useRef<HTMLElement | null>(null), reportScrollRef = useRef<{ top: number; stick: boolean } | null>(null);
+  const messagesRef = useRef<DirectMessage[]>([]);
+  const lastId = useRef(0), stick = useRef(true), hadConfirm = useRef(false), anchor = useRef<{ height: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (ownerRef.current === owner) return;
+    ownerRef.current = owner;
+    connRef.current = initial;
+    messagesRef.current = [];
+    olderLoaded.current = false;
+    readThrough.current = null;
+    confirmedRead.current = null;
+    reportRef.current = false;
+    busyRef.current = null;
+    introReq.current = null;
+    loadSeq.current++;
+    lastId.current = 0;
+    anchor.current = null;
+    stick.current = true;
+  }, [owner, initial]);
   const rootRef = useRef<HTMLDivElement>(null), logRef = useRef<HTMLDivElement>(null), textareaRef = useRef<HTMLTextAreaElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null), menuRef = useRef<HTMLDivElement>(null), optionsBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -58,6 +83,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
     if (prev?.state !== next?.state) {
       setError(""); setConfirm(null); setMenuOpen(false); reportRef.current = false; setReport(null);
       if (next?.state === "connected") {
+        messagesRef.current = []; olderLoaded.current = false; readThrough.current = null; confirmedRead.current = null;
         setMessages([]); setMore(false); setLoaded(false); setLoadError(""); setOlderError(""); setOutbox([]);
         setAtBottom(true); setMissed(false);
       }
@@ -117,36 +143,71 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   function lock(action: string) { if (busyRef.current) return false; busyRef.current = action; setBusy(action); setError(""); return true; }
   function unlock() { busyRef.current = null; setBusy(null); }
 
-  // Mark read only for the exact connection revision we rendered, while visible.
+  // Mark read only for the exact connection revision we rendered, while visible and not hidden by report.
   const markRead = useCallback((c: Connection) => {
-    if (c.state !== "connected" || !c.unread || readThrough.current === c.updated || document.visibilityState !== "visible") return;
+    if (c.state !== "connected" || !c.unread || reportRef.current || readThrough.current === c.updated || document.visibilityState !== "visible") return;
     const through = c.updated;
     readThrough.current = through;
-    void api("/api/connections", { owner, action: "read", id: c.id, through }, true).then(() => {
-      const cur = connRef.current; if (!closed.current && cur && cur.id === c.id && cur.updated === through && cur.unread) applyConn({ ...cur, unread: false });
+    void api<{ connection?: Connection }>("/api/connections", { owner, action: "read", id: c.id, through }, true).then(result => {
+      if (closed.current || ownerRef.current !== owner) return;
+      const ack = result?.connection;
+      if (ack && ack.id === c.id && ack.updated === through && ack.unread) {
+        if (readThrough.current === through) readThrough.current = null;
+        return;
+      }
+      confirmedRead.current = { id: c.id, through };
+      const cur = connRef.current; if (cur && cur.id === c.id && cur.updated === through && cur.unread) applyConn({ ...cur, unread: false });
     }).catch(() => { if (readThrough.current === through) readThrough.current = null; });
   }, [owner, applyConn]);
 
   const loadLatest = useCallback((id: string) => {
     const token = ++loadSeq.current;
     return api<Conversation>(`/api/connections?owner=${encodeURIComponent(owner)}&id=${encodeURIComponent(id)}`, undefined, true).then(result => {
-      if (closed.current || token !== loadSeq.current) return;
+      if (closed.current || ownerRef.current !== owner || token !== loadSeq.current) return;
       const cur = connRef.current;
       if (!cur || cur.state !== "connected" || cur.id !== id) return;
-      // Keep pages already loaded by "Show earlier" when a poll refreshes the latest page.
-      const keep = olderLoaded.current, oldest = result.messages[0]?.id ?? Infinity;
-      setMessages(cur => keep ? [...cur.filter(m => m.id < oldest), ...result.messages] : result.messages);
-      if (!keep) setMore(result.more); setLoaded(true); setLoadError("");
-      const settled = (p: Outgoing) => p.status === "sent";
+      // Keep pages already loaded by "Show earlier" only when the latest page overlaps existing IDs.
+      const prev = messagesRef.current;
+      const keep = olderLoaded.current && prev.length > 0 && result.messages.length > 0;
+      const nextIds = keep ? new Set(result.messages.map(m => m.id)) : null;
+      const overlaps = !!nextIds && prev.some(m => nextIds.has(m.id));
+      let next: DirectMessage[];
+      if (overlaps) {
+        const oldest = result.messages[0].id;
+        next = [...prev.filter(m => m.id < oldest), ...result.messages];
+      } else {
+        next = result.messages;
+        olderLoaded.current = false;
+        setMore(result.more);
+      }
+      messagesRef.current = next;
+      setMessages(next);
+      setLoaded(true); setLoadError("");
+      const confirmedReqIds = new Set<string>();
+      for (const m of next) {
+        if (m.by === owner && typeof m.requestId === "string" && m.requestId.length > 0) {
+          confirmedReqIds.add(m.requestId.toLowerCase());
+        }
+      }
+      const settled = (p: Outgoing) => p.status === "sent" || confirmedReqIds.has(p.requestId.toLowerCase());
       setOutbox(list => list.some(settled) ? list.filter(p => !settled(p)) : list);
-      const c = result.connection, observed = c.unread && readThrough.current === c.updated ? { ...c, unread: false } : c;
+      const c = result.connection;
+      const confirmed = confirmedRead.current?.id === c.id && confirmedRead.current.through === c.updated;
+      const observed = c.unread && confirmed ? { ...c, unread: false } : c;
       if (!same(cur, observed)) applyConn(observed);
-      if (stick.current) markRead(c);
+      if (stick.current && !reportRef.current) markRead(observed);
     }).catch((reason: Error) => {
       const cur = connRef.current;
-      if (closed.current || token !== loadSeq.current || cur?.id !== id) return;
+      if (closed.current || ownerRef.current !== owner || token !== loadSeq.current || cur?.id !== id) return;
       const status = (reason as { status?: number }).status;
-      if (status === 404 || status === 401) { finish(); return; }
+      if (status === 404) { finish(); return; }
+      if (status === 401) {
+        messagesRef.current = []; olderLoaded.current = false; readThrough.current = null; confirmedRead.current = null;
+        stick.current = true; lastId.current = 0; anchor.current = null;
+        setMessages([]); setMore(false); setLoaded(false); setMissed(false);
+        setError(""); setLoadError("Sign in again to view messages.");
+        return;
+      }
       setLoadError(reason.message || "Couldn’t load messages.");
     });
   }, [owner, applyConn, markRead, finish]);
@@ -177,7 +238,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   // Connected chats reset once on entry, then poll the open conversation while visible.
   useEffect(() => {
     if (!connectedId) return;
-    olderLoaded.current = false; stick.current = true; lastId.current = 0; anchor.current = null;
+    olderLoaded.current = false; readThrough.current = null; confirmedRead.current = null; stick.current = true; lastId.current = 0; anchor.current = null;
     const tick = () => { if (document.visibilityState === "visible" && !closed.current) void loadLatest(connectedId); };
     const initial = window.setTimeout(tick, 0);
     const timer = window.setInterval(tick, POLL_MS);
@@ -213,7 +274,8 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
       stick.current = saved.stick;
       log.scrollTop = saved.stick ? log.scrollHeight : saved.top;
     }
-  }, [report]);
+    if (saved.stick && connRef.current) markRead(connRef.current);
+  }, [report, markRead]);
 
   useEffect(() => {
     if (confirm) { hadConfirm.current = true; cancelRef.current?.focus({ preventScroll: true }); }
@@ -259,17 +321,17 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
     patch({ status: "sending" });
     try {
       const result = await api<{ connection: Connection }>("/api/connections", { owner, action: "send", id: cur.id, text: item.text, requestId: item.requestId }, true);
-      if (closed.current) return;
+      if (closed.current || ownerRef.current !== owner) return;
       patch({ status: "sent" });
       if (result.connection) applyConn(result.connection);
       void loadLatest(cur.id);
-    } catch (reason) { if (!closed.current) patch({ status: "failed", error: (reason as Error).message || "Not sent." }); }
+    } catch (reason) { if (!closed.current && ownerRef.current === owner) patch({ status: "failed", error: (reason as Error).message || "Not sent." }); }
   }
 
   function submitReply(event?: FormEvent) {
     event?.preventDefault();
     const text = reply.trim();
-    if (!text || text.length > MESSAGE_MAX || connRef.current?.state !== "connected" || closed.current) return;
+    if (!loaded || !text || text.length > MESSAGE_MAX || connRef.current?.state !== "connected" || closed.current) return;
     const item: Outgoing = { requestId: uuid(), text, status: "sending" };
     stick.current = true; setOutbox(list => [...list, item]); drafts.delete(connRef.current.id); setReply("");
     if (textareaRef.current) { textareaRef.current.style.height = ""; textareaRef.current.focus({ preventScroll: true }); }
@@ -281,17 +343,20 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   }
 
   async function loadOlder() {
-    const cur = connRef.current, oldest = messages[0]?.id, log = logRef.current;
+    const cur = connRef.current, oldest = messagesRef.current[0]?.id, log = logRef.current;
     if (!cur || cur.state !== "connected" || oldest === undefined || !more || olderBusy || closed.current) return;
     if (log) anchor.current = { height: log.scrollHeight, top: log.scrollTop };
     setOlderBusy(true); setOlderError("");
     try {
       const result = await api<Conversation>(`/api/connections?owner=${encodeURIComponent(owner)}&id=${encodeURIComponent(cur.id)}&before=${oldest}`, undefined, true);
-      if (closed.current || connRef.current?.id !== cur.id || connRef.current?.state !== "connected") return;
+      if (closed.current || ownerRef.current !== owner || connRef.current?.id !== cur.id || connRef.current?.state !== "connected" || messagesRef.current[0]?.id !== oldest) { anchor.current = null; return; }
       if (!result.messages.length) anchor.current = null;
-      setMessages(current => { const seen = new Set(current.map(m => m.id)); return [...result.messages.filter(m => !seen.has(m.id)), ...current]; });
+      const current = messagesRef.current, seen = new Set(current.map(m => m.id));
+      const next = [...result.messages.filter(m => !seen.has(m.id)), ...current];
+      messagesRef.current = next;
+      setMessages(next);
       if (result.messages.length) olderLoaded.current = true; setMore(result.more);
-    } catch (reason) { anchor.current = null; if (!closed.current) setOlderError((reason as Error).message || "Couldn’t load earlier messages."); }
+    } catch (reason) { anchor.current = null; if (!closed.current && ownerRef.current === owner && connRef.current?.id === cur.id && messagesRef.current[0]?.id === oldest) setOlderError((reason as Error).message || "Couldn’t load earlier messages."); }
     finally { if (!closed.current) setOlderBusy(false); }
   }
 
@@ -383,7 +448,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
             <div className="connection-chat" hidden={!!report}>
               {!loaded ? (
                 <div className="connection-state" role={loadError ? "alert" : "status"}>
-                  {loadError ? <><p>{loadError}</p><button type="button" className="connection-secondary" onClick={() => { setLoadError(""); void loadLatest(conn.id); }}>Try again</button></>
+                  {loadError ? <><p>{loadError}</p><button type="button" className="connection-secondary" onClick={() => { setLoadError(""); setError(""); void loadLatest(conn.id); }}>Try again</button></>
                     : <><span className="hacx-feed-spinner" aria-hidden="true" /><span>Loading messages…</span></>}
                 </div>
               ) : <>
@@ -441,12 +506,12 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                 </div>
               </>}
               {confirmBar}
-              {loaded && (
+              {(loaded || (!!loadError && !!reply)) && (
                 <form className="connection-compose" hidden={!!confirm} onSubmit={submitReply}>
-                  <textarea ref={textareaRef} rows={1} value={reply} maxLength={MESSAGE_MAX} enterKeyHint="send" placeholder={`Message @${peer}`} aria-label={`Message @${peer}`}
+                  <textarea ref={textareaRef} rows={1} value={reply} maxLength={MESSAGE_MAX} enterKeyHint="send" readOnly={!loaded} placeholder={`Message @${peer}`} aria-label={`Message @${peer}`}
                     onChange={e => { drafts.set(conn.id, e.target.value); setReply(e.target.value); growField(e.currentTarget); }} onKeyDown={onReplyKey} onFocus={reveal} />
                   {replyLeft <= 120 && <span className="connection-count">{replyLeft}</span>}
-                  <button type="submit" className="connection-send" aria-label="Send message" disabled={!reply.trim()}><ArrowUp size={20} aria-hidden="true" /></button>
+                  <button type="submit" className="connection-send" aria-label="Send message" disabled={!loaded || !reply.trim()}><ArrowUp size={20} aria-hidden="true" /></button>
                 </form>
               )}
             </div>
