@@ -16,8 +16,56 @@ export const findProfiles = sqliteTable("find_profiles", {
   stages: text("stages").notNull().default("[]"),
   location: text("location").notNull().default(""),
   url: text("url").notNull().default(""),
+  githubUrl: text("github_url").notNull().default(""),
+  portfolioUrl: text("portfolio_url").notNull().default(""),
+  productUrl: text("product_url").notNull().default(""),
   updated: integer("updated").notNull(),
 }, t => [index("find_profiles_updated_idx").on(t.updated)]);
+
+export const findSignals = sqliteTable("find_signals", {
+  username: text("username").primaryKey().references(() => findProfiles.username, { onDelete: "cascade" }),
+  intentions: text("intentions").notNull().default("[]"),
+  openHours: text("open_hours").notNull().default(""),
+  expiresAt: integer("expires_at").notNull(),
+  updated: integer("updated").notNull(),
+}, t => [index("find_signals_expires_idx").on(t.expiresAt)]);
+
+export const connectionReports = sqliteTable("connection_reports", {
+  id: text("id").primaryKey(),
+  connectionId: text("connection_id").notNull(),
+  reporter: text("reporter").notNull(),
+  reportedUser: text("reported_user").notNull(),
+  reason: text("reason").notNull(),
+  details: text("details").notNull().default(""),
+  messageId: integer("message_id"),
+  messageKind: text("message_kind"),
+  messageExcerpt: text("message_excerpt"),
+  fingerprint: text("fingerprint").notNull(),
+  status: text("status").notNull().default("open"),
+  created: integer("created").notNull(),
+}, t => [
+  index("connection_reports_reporter_idx").on(t.reporter, t.created),
+  index("connection_reports_pair_idx").on(t.reporter, t.connectionId, t.created),
+  index("connection_reports_status_idx").on(t.status, t.created),
+]);
+
+export const findInterests = sqliteTable("find_interests", {
+  owner: text("owner").notNull(),
+  peer: text("peer").notNull(),
+  created: integer("created").notNull(),
+  eventId: text("event_id").notNull().unique(),
+}, t => [
+  primaryKey({ columns: [t.owner, t.peer] }),
+  index("find_interests_owner_created_idx").on(t.owner, t.created),
+  index("find_interests_peer_idx").on(t.peer),
+]);
+
+export const findInterestEvents = sqliteTable("find_interest_events", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull(),
+  peer: text("peer").notNull(),
+  created: integer("created").notNull(),
+}, t => [index("find_interest_events_owner_created_idx").on(t.owner, t.created)]);
 
 export const sessions = sqliteTable("sessions", {
   tokenHash: text("token_hash").primaryKey(),
