@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { api, prefetchDiscussion, read } from "@/lib/client";
+import { api, prefetchDiscussion, read, type BriefItemResponse } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
 import { BrowserIsland } from "@/components/browser-island";
 import { PostSheet, type PostPeek } from "@/components/post-sheet";
@@ -101,7 +101,7 @@ export function WebSheet({
     void api<FrameInfo>(`/api/frame?id=${state.id}`)
       .then(value => { if (active) setFrame(value); })
       .catch(reason => { if (active) setFrame({ error: reason instanceof Error ? reason.message : "This page could not be checked." }); });
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${state.id}&brief=1`)
+    void read<BriefItemResponse>(`/api/hn?action=item&id=${state.id}&brief=1`)
       .then(value => { if (active && value.item) setItem(value.item); })
       .catch(() => {});
     return () => { active = false; };

@@ -59,7 +59,9 @@ export async function POST(req: Request) {
     const heartbeat = await database().prepare("SELECT checked FROM push_state WHERE id = 'replies'").first<{ checked: number }>();
     if (!heartbeat || heartbeat.checked <= Date.now() - 300000)
       return apiError(new Error("Reply delivery is temporarily unavailable. Try again shortly."), 503);
-    const baseline = await upstream<number>("https://hacker-news.firebaseio.com/v0/maxitem.json", 0, true);
+    const baseline = await upstream<number | null>("https://hacker-news.firebaseio.com/v0/maxitem.json", 0, true);
+    if (typeof baseline !== "number" || !Number.isSafeInteger(baseline) || baseline < 1)
+      return apiError(new Error("Reply delivery is temporarily unavailable. Try again shortly."), 503);
     const device = await registerPushDevice(database(), owner, body.subscription, baseline, env.HN_SESSION_KEY!, Date.now(), revision);
     const registration = await sessionPushDevice(database(), owner);
     if (registration?.id !== device) throw new Error("Account registration changed.");

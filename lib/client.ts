@@ -1,5 +1,5 @@
 import { defaultPreferences, type Preferences } from "./preferences.ts";
-import type { Item } from "./hn.ts";
+import type { Item, ThreadNode } from "./hn.ts";
 
 export type Saved = {
   kind: string;
@@ -29,13 +29,16 @@ export type { Preferences } from "./preferences.ts";
 export type { View } from "./navigation.ts";
 export { viewFromURL, viewURL } from "./navigation.ts";
 
-export type HNUser = {
-  id: string;
-  created: number;
-  karma: number;
-  about?: string;
-  submitted: number[];
-};
+export type {
+  HNUser,
+  FeedPageResponse,
+  SearchResponse,
+  FollowingResponse,
+  UserResponse,
+  ItemResponse,
+  BriefItemResponse,
+  ChildrenResponse,
+} from "./hn.ts";
 
 export type FeedResponse = {
   items: Item[];
@@ -68,11 +71,20 @@ export type ItemUpdate = { item: Item; revision: number };
 export function displayedItem(original: Item, update?: ItemUpdate): Item {
   return update && (itemRevisions.get(original) ?? 0) < update.revision ? update.item : original;
 }
+function stampThreadNodes(nodes: ThreadNode[] | undefined, revision: number) {
+  if (!Array.isArray(nodes)) return;
+  for (const node of nodes) {
+    if (!node || typeof node !== "object") continue;
+    if (node.item && typeof node.item === "object") itemRevisions.set(node.item, revision);
+    stampThreadNodes(node.children, revision);
+  }
+}
 function stampPublicItems(data: unknown, revision: number) {
   if (!data || typeof data !== "object") return;
-  const value = data as { item?: Item; items?: Item[]; comments?: Item[] };
+  const value = data as { item?: Item; items?: Item[]; comments?: Item[]; children?: ThreadNode[] };
   for (const item of [value.item, ...(value.items || []), ...(value.comments || [])])
     if (item && typeof item === "object") itemRevisions.set(item, revision);
+  stampThreadNodes(value.children, revision);
 }
 
 export function invalidatePublicReads(id?: number) {

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { apiError, e2eSession, session } from "./account";
-import { getItems, upstream } from "./hn";
+import { getItems, upstream, type HNUser } from "./hn";
 import { notificationBatch, type NotificationQuery } from "./notification-batch";
 import { searchReplies, type SearchPage } from "./reply-search";
 
@@ -43,10 +43,11 @@ export async function notificationResponse(req: Request) {
         throw new Error("Invalid reply cursor.");
       query = { through, after, cut, scan, before: time && id ? { time, id } : undefined };
     } catch (error) { return apiError(error, 400); }
-    const author = await upstream<{ id: string; submitted?: number[] } | null>(
+    const author = await upstream<HNUser | null>(
       `https://hacker-news.firebaseio.com/v0/user/${encodeURIComponent(owner)}.json`, 60000, true,
     );
-    const result = await notificationBatch(author?.submitted || [], author?.id || owner, query, {
+    const submitted = Array.isArray(author?.submitted) ? author.submitted : [];
+    const result = await notificationBatch(submitted, author?.id || owner, query, {
       search: (parents, range, recent) => searchReplies(parents, author?.id || owner, range,
         (params) => upstream<SearchPage>(`https://hn.algolia.com/api/v1/search_by_date?${params}`, 60000, true),
         recent ? "recent" : "parents"),

@@ -4,7 +4,7 @@ import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Settings, MessageCircle, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
-import { read, viewURL } from "@/lib/client";
+import { read, viewURL, type BriefItemResponse } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
 import { loadNotificationContexts } from "@/lib/notification-context";
@@ -43,7 +43,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     const parents = items.map(item => item.parent).filter((id): id is number => id !== undefined);
     let current = true;
     void loadNotificationContexts(parents, new Set(Object.keys(contexts).map(Number)), contextRequests.current,
-      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}&brief=1`)).item,
+      async id => (await read<BriefItemResponse>(`/api/hn?action=item&id=${id}&brief=1`)).item,
       (id, item) => { if (current && owner.current === user?.id) setContexts(previous => ({ ...previous, [id]: item })); });
     return () => { current = false; };
   }, [items]);

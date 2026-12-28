@@ -1,18 +1,15 @@
-import type { Item } from "@/lib/hn";
+import { parseAlgoliaObjectId, type AlgoliaHitRecord, type Item } from "./hn.ts";
 
 const PAGE_SIZE = 24;
 
 /** Hydrate Algolia's ordered IDs from canonical HN items, never index fields. */
 export async function canonicalSearchResults(
-  hits: Record<string, unknown>[],
+  hits: readonly AlgoliaHitRecord[],
   loadItems: (ids: number[]) => Promise<Item[]>,
 ): Promise<Item[]> {
-  const ids = hits.slice(0, PAGE_SIZE).map((hit) => {
-    const raw = hit.objectID;
-    if (typeof raw !== "string" || !/^\d+$/.test(raw)) return null;
-    const id = Number(raw);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-  });
+  const ids = hits.slice(0, PAGE_SIZE).map((hit) =>
+    hit && typeof hit === "object" ? parseAlgoliaObjectId(hit.objectID) : null,
+  );
   const uniqueIds = [...new Set(ids.filter((id): id is number => id !== null))];
   if (!uniqueIds.length) return [];
 
