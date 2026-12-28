@@ -10,6 +10,9 @@ type Row = {
   stages: string;
   location: string;
   url: string;
+  github_url?: string;
+  portfolio_url?: string;
+  product_url?: string;
   updated: number;
 };
 
@@ -24,6 +27,9 @@ const profile = (row: Row): FindProfile => ({
   stages: JSON.parse(row.stages),
   location: row.location,
   url: row.url,
+  ...(row.github_url ? { githubUrl: row.github_url } : {}),
+  ...(row.portfolio_url ? { portfolioUrl: row.portfolio_url } : {}),
+  ...(row.product_url ? { productUrl: row.product_url } : {}),
   updated: row.updated,
 });
 
@@ -35,10 +41,11 @@ export async function findOne(db: D1Database, username: string) {
 export async function putFind(db: D1Database, p: FindProfile) {
   await db
     .prepare(
-      `INSERT INTO find_profiles (username, role, company, headline, looking_for, topics, stages, location, url, updated)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET role=excluded.role, company=excluded.company,
+      `INSERT INTO find_profiles (username, role, company, headline, looking_for, topics, stages, location, url, github_url, portfolio_url, product_url, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET role=excluded.role, company=excluded.company,
       headline=excluded.headline, looking_for=excluded.looking_for, topics=excluded.topics, stages=excluded.stages,
-      location=excluded.location, url=excluded.url, updated=excluded.updated`,
+      location=excluded.location, url=excluded.url, github_url=excluded.github_url, portfolio_url=excluded.portfolio_url,
+      product_url=excluded.product_url, updated=excluded.updated`,
     )
     .bind(
       p.username,
@@ -50,6 +57,9 @@ export async function putFind(db: D1Database, p: FindProfile) {
       JSON.stringify(p.stages),
       p.location,
       p.url,
+      p.githubUrl ?? "",
+      p.portfolioUrl ?? "",
+      p.productUrl ?? "",
       p.updated,
     )
     .run();
@@ -94,7 +104,7 @@ export async function listFind(db: D1Database, filters: FindFilters) {
     where.push("username = ?");
     values.push(term);
   } else if (term) {
-    where.push(`(instr(lower(username || ' ' || company || ' ' || headline || ' ' || looking_for || ' ' || location || ' ' || url), lower(?)) > 0
+    where.push(`(instr(lower(username || ' ' || company || ' ' || headline || ' ' || looking_for || ' ' || location || ' ' || url || ' ' || github_url || ' ' || portfolio_url || ' ' || product_url), lower(?)) > 0
       OR EXISTS (SELECT 1 FROM json_each(topics) AS topic WHERE instr(lower(topic.value), lower(?)) > 0)
       OR EXISTS (SELECT 1 FROM json_each(stages) AS stage WHERE instr(lower(stage.value), lower(?)) > 0))`);
     values.push(term, term, term);
