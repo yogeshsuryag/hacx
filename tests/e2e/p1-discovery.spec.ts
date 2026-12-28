@@ -165,7 +165,9 @@ test("Returning after >30m shows dismissible Catch up preserving original discus
   }).toBe(true);
 
   // Seed a prior visit strictly before fixture times and well past the 30m away threshold.
-  await page.evaluate(({ key, lastVisit, away }) => {
+  await page.addInitScript(({ key, lastVisit, away }) => {
+    if (sessionStorage.getItem("visit-seeded")) return;
+    sessionStorage.setItem("visit-seeded", "1");
     const nowSec = Math.floor(Date.now() / 1000);
     if (nowSec - lastVisit < away) throw new Error("Fixture visit is not older than 30m");
     localStorage.setItem(key, JSON.stringify({ v: 1, lastVisit, dismissedUntil: 0 }));
