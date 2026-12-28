@@ -322,16 +322,25 @@ export async function upstream<T>(
   inFlight.set(url, task);
   return task;
 }
+function normalizeHNItem(data: unknown, expectedId: number): Item | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const value = data as Record<string, unknown>;
+  if (value.time !== undefined) return isHNItem(value, expectedId) ? value : null;
+  if (value.deleted !== true && value.dead !== true) return null;
+  const candidate = { ...value, time: 0 };
+  return isHNItem(candidate, expectedId) ? candidate : null;
+}
 export async function getItem(id: number, fresh = false): Promise<Item | null> {
   if (!isPositiveSafeInteger(id)) return null;
   const url = `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
   const data = await upstream<unknown>(url, 60000, fresh);
   if (data === null) return null;
-  if (!isHNItem(data, id)) {
+  const item = normalizeHNItem(data, id);
+  if (!item) {
     forgetUpstream(url);
     throw new Error("Hacker News is temporarily unavailable. Try again.");
   }
-  return data;
+  return item;
 }
 export type ThreadNode = { item: Item; children: ThreadNode[]; more?: string };
 export type ThreadTree = { item: Item; children: ThreadNode[]; more?: string };
