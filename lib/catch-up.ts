@@ -49,7 +49,8 @@ export type CatchUpOptions = {
 };
 
 function parseSafeHttpUrl(raw?: string): URL | null {
-  const trimmed = raw?.trim();
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
   if (!trimmed) return null;
   try {
     const parsed = new URL(trimmed);
@@ -64,7 +65,7 @@ export function normalizeStoryUrl(raw?: string): string | null {
   const parsed = parseSafeHttpUrl(raw);
   if (!parsed) return null;
   parsed.protocol = "https:";
-  parsed.hostname = parsed.hostname.replace(/^www\./, "");
+  parsed.hostname = parsed.hostname.replace(/^www\./, "").replace(/\.$/, "");
   parsed.hash = "";
   parsed.pathname = parsed.pathname.replace(/\/+$/, "") || "/";
   const kept = [...parsed.searchParams.entries()].filter(([k]) => {
@@ -78,7 +79,7 @@ export function normalizeStoryUrl(raw?: string): string | null {
 }
 
 const numOrZero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
-const commentsOf = (i: Item) => (typeof i.descendants === "number" && Number.isFinite(i.descendants) ? Math.max(0, i.descendants) : Array.isArray(i.kids) ? i.kids.length : 0);
+const commentsOf = (i: Item) => (typeof i.descendants === "number" && Number.isFinite(i.descendants) ? Math.max(0, Math.floor(i.descendants)) : Array.isArray(i.kids) ? i.kids.length : 0);
 const compareEntries = (a: CatchUpEntry, b: CatchUpEntry) => b.score - a.score || b.comments - a.comments || b.time - a.time || a.id - b.id;
 const groupRank = (g: CatchUpGroup) => g.totalScore + g.totalComments * 0.5;
 const compareGroups = (a: CatchUpGroup, b: CatchUpGroup) => groupRank(b) - groupRank(a) || b.totalComments - a.totalComments || b.latestTime - a.latestTime || a.primary.id - b.primary.id;
@@ -89,9 +90,19 @@ export function buildCatchUp(items: readonly Item[], options: CatchUpOptions): C
   const allowed = options.types ? new Set(options.types) : DEFAULT_TYPES;
 
   const byId = new Map<number, Item>();
+  const deadAt = new Map<number, number>();
   for (const item of items) {
-    if (!item || item.deleted || item.dead || !Number.isSafeInteger(item.id) || item.id <= 0) continue;
+    if (!item || !Number.isSafeInteger(item.id) || item.id <= 0) continue;
+    if (item.deleted || item.dead) {
+      const t = Number.isFinite(item.time) ? item.time : Infinity;
+      deadAt.set(item.id, Math.max(deadAt.get(item.id) ?? -Infinity, t));
+      const live = byId.get(item.id);
+      if (live && t >= live.time) byId.delete(item.id);
+      continue;
+    }
     if (!Number.isFinite(item.time) || item.time <= since || !allowed.has(item.type)) continue;
+    const tomb = deadAt.get(item.id);
+    if (tomb !== undefined && tomb >= item.time) continue;
     const prev = byId.get(item.id);
     if (!prev || item.time > prev.time || (item.time === prev.time && (numOrZero(item.score) > numOrZero(prev.score) || (numOrZero(item.score) === numOrZero(prev.score) && commentsOf(item) > commentsOf(prev))))) {
       byId.set(item.id, item);
