@@ -1,11 +1,10 @@
 "use client";
-import { Activity, useState, useEffect, useRef, useLayoutEffect, Fragment } from "react";
+import { Activity, useState, useEffect, useRef, useLayoutEffect, useCallback, useMemo, useSyncExternalStore, Fragment } from "react";
 import {
   Search,
   UserRound,
   ArrowUpRight,
   SlidersHorizontal,
-  Flame,
   ArrowUp,
   Hash,
   EyeOff,
@@ -15,7 +14,7 @@ import {
 } from "lucide-react";
 import { type Item, category, plain, topics, topicQuery } from "@/lib/hn";
 import type { FeedName } from "@/lib/navigation";
-import { readHomeTabs, writeHomeTabs } from "@/lib/preferences";
+import { HOME_TABS_KEY, readHomeTabs, writeHomeTabs } from "@/lib/preferences";
 import { HOME_TAB_LABELS, OPTIONAL_HOME_TABS, labelForHomeTab, parseHomeTabs, toggleHomeTab } from "@/lib/home-tabs";
 import { dismissTabsHint, readTabsHint, TABS_HINT_DONE } from "@/lib/tabs-hint";
 import { FeedResponse, HacxPost, read } from "@/lib/client";
@@ -27,13 +26,108 @@ import { TopicPicker } from "@/components/topic-picker";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { TAB_PAGE_MS } from "@/components/tab-pager";
 import { Avatar, Empty, Loading, Failure } from "@/components/common";
-import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
+import { Story, Comment, SocialPost, MenuPopover, useMenuSheet, savedLookup } from "@/components/stories";
 
 // Activity suspends a hidden feed's effects, so a For you change made on another
 // screen must be remembered until the feed is revealed again.
 let forYouRevision = 0;
 if (typeof window !== "undefined") {
   window.addEventListener(FORYOU_CHANGED, () => { forYouRevision += 1; });
+}
+
+const HOME_TABS_CHANGED = "hacx-home-tabs-changed";
+const SERVER_HOME_TABS = parseHomeTabs(null);
+let cachedHomeTabsRaw: string | null | undefined;
+let cachedHomeTabs: FeedName[] = SERVER_HOME_TABS;
+
+function subscribeHomeTabs(onStoreChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === HOME_TABS_KEY) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(HOME_TABS_CHANGED, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(HOME_TABS_CHANGED, onStoreChange);
+  };
+}
+
+function getHomeTabsSnapshot(): FeedName[] {
+  try {
+    const raw = localStorage.getItem(HOME_TABS_KEY);
+    if (raw === cachedHomeTabsRaw) return cachedHomeTabs;
+    cachedHomeTabsRaw = raw;
+    cachedHomeTabs = readHomeTabs();
+    // readHomeTabs migrates the legacy default in place; keep cache key aligned.
+    cachedHomeTabsRaw = localStorage.getItem(HOME_TABS_KEY);
+    return cachedHomeTabs;
+  } catch {
+    return cachedHomeTabs;
+  }
+}
+
+function getServerHomeTabsSnapshot(): FeedName[] {
+  return SERVER_HOME_TABS;
+}
+
+const TOPIC_PICKER_DISMISSED_KEY = "hacx-topic-picker-dismissed";
+
+function subscribeTopicPickerDismissed(onStoreChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === TOPIC_PICKER_DISMISSED_KEY) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+function getTopicPickerDismissedSnapshot(): boolean {
+  try { return localStorage.getItem(TOPIC_PICKER_DISMISSED_KEY) === "1"; } catch { return true; }
+}
+
+function getServerTopicPickerDismissedSnapshot(): boolean {
+  return true;
+}
+
+function countNew(fresh: HomeFeedPage, current: { data: Item[]; social: HacxPost[] }) {
+  const freshItems = fresh.items.filter(item => !current.data.some(old => old.id === item.id));
+  const freshPosts = (fresh.posts || []).filter(item => !current.social.some(old => old.id === item.id));
+  const authors = [...new Set([
+    ...freshItems.map(item => item.by).filter((by): by is string => !!by),
+    ...freshPosts.map(post => post.username).filter((name): name is string => !!name),
+  ])];
+  return { count: freshItems.length + freshPosts.length, authors: authors.slice(0, 3) };
+}
+
+let tabsHintState = false;
+const tabsHintListeners = new Set<() => void>();
+
+function getTabsHintSnapshot(): boolean {
+  return tabsHintState;
+}
+
+function getServerTabsHintSnapshot(): boolean {
+  return false;
+}
+
+function subscribeTabsHint(onStoreChange: () => void) {
+  const first = tabsHintListeners.size === 0;
+  tabsHintListeners.add(onStoreChange);
+  const onDone = () => {
+    tabsHintState = false;
+    onStoreChange();
+  };
+  addEventListener(TABS_HINT_DONE, onDone);
+  if (first) {
+    const next = readTabsHint(readHomeTabs());
+    if (next !== tabsHintState) {
+      tabsHintState = next;
+      onStoreChange();
+    }
+  }
+  return () => {
+    tabsHintListeners.delete(onStoreChange);
+    removeEventListener(TABS_HINT_DONE, onDone);
+  };
 }
 
 export function HomeFeed({
@@ -57,13 +151,17 @@ export function HomeFeed({
   // temporary tab that disappears as soon as the person switches away.
   // Start from the same three tabs on server and client; localStorage is read
   // after hydration so a persisted strip cannot cause a hydration mismatch.
-  const [homeTabs, setHomeTabs] = useState<FeedName[]>(() => parseHomeTabs(null));
-  useEffect(() => setHomeTabs(readHomeTabs()), []);
+  const homeTabs = useSyncExternalStore(
+    subscribeHomeTabs,
+    getHomeTabsSnapshot,
+    getServerHomeTabsSnapshot,
+  );
   // Only visited feeds are mounted: the strip can show several tabs without
   // paying for several live feed effect trees, and there is one active tablist.
   // The immediate neighbours mount shortly after Home becomes active so they can
   // sit beside the current pane during a swipe; the first paint renders one feed.
   const [mounted, setMounted] = useState<string[]>([feed]);
+  if (!mounted.includes(feed)) setMounted([...mounted, feed]);
   const [outgoing, setOutgoing] = useState<string | null>(null);
   const [neighboursReady, setNeighboursReady] = useState(false);
   // Keyboard tab moves need focus re-applied after the Activity swap, once the
@@ -74,19 +172,30 @@ export function HomeFeed({
   const previousFeed = useRef(feed);
   const scrollByTab = useRef(new Map<string, number>());
   const paneAnims = useRef<Animation[]>([]);
-  useEffect(() => setMounted((previous) => previous.includes(feed) ? previous : [...previous, feed]), [feed]);
   useEffect(() => {
     if (!active || neighboursReady) return;
     const timer = setTimeout(() => setNeighboursReady(true), 800);
     return () => clearTimeout(timer);
   }, [active, neighboursReady]);
-  const tabs = homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName];
+  const tabs = useMemo(
+    () => (homeTabs.includes(feed as FeedName) ? homeTabs : [...homeTabs, feed as FeedName]),
+    [homeTabs, feed],
+  );
   const index = tabs.indexOf(feed as FeedName);
   const neighbours = neighboursReady
     ? [tabs[index - 1], tabs[index + 1]].filter((tab): tab is FeedName => !!tab)
     : [];
   const visible = [...new Set([feed, ...mounted, ...neighbours, ...(outgoing ? [outgoing] : [])])]
     .filter((tab) => tab === feed || tab === outgoing || tabs.some((id) => id === tab));
+  const visibleKey = visible.join(",");
+  useLayoutEffect(() => {
+    const el = pagesRef.current;
+    if (!el) return;
+    for (const pane of el.querySelectorAll<HTMLElement>(".home-feed-pane")) {
+      const key = pane.dataset.feed;
+      if (key) pane.dataset.scrollY = String(scrollByTab.current.get(key) ?? 0);
+    }
+  }, [visibleKey]);
   // A committed swipe hands the page over in hacx.tsx; a tap (or any other feed
   // change) slides the new pane in over the retained outgoing one. Both paths
   // restore this tab's reading position before paint.
@@ -185,9 +294,12 @@ export function HomeFeed({
     setFeed(next);
   };
   const changeTabs = (next: FeedName[]) => {
-    setHomeTabs(next);
-    writeHomeTabs(next);
-    setMounted((previous) => previous.filter((tab) => tab === feed || next.some((id) => id === tab)));
+    const normalized = parseHomeTabs(next);
+    cachedHomeTabs = normalized;
+    writeHomeTabs(normalized);
+    try { cachedHomeTabsRaw = localStorage.getItem(HOME_TABS_KEY); } catch { cachedHomeTabsRaw = undefined; }
+    dispatchEvent(new Event(HOME_TABS_CHANGED));
+    setMounted((previous) => previous.filter((tab) => tab === feed || normalized.some((id) => id === tab)));
   };
   return <>
     <header className="page-header">
@@ -219,7 +331,6 @@ export function HomeFeed({
               className="home-feed-pane"
               data-feed={tab}
               {...(pane ? { "data-pane": pane } : {})}
-              data-scroll-y={scrollByTab.current.get(tab) ?? 0}
               inert={inactive}
               aria-hidden={inactive ? true : undefined}
             >
@@ -234,6 +345,10 @@ export function HomeFeed({
       })}
     </div>
   </>;
+}
+
+function canReuseFeed(last: { key: string; time: number } | null, key: string) {
+  return last?.key === key && (Date.now() - last.time < 60_000 || !navigator.onLine);
 }
 
 function Feed({
@@ -256,69 +371,65 @@ function Feed({
     [newAuthors, setNewAuthors] = useState<string[]>([]),
     [social, setSocial] = useState<HacxPost[]>([]),
     [reasons, setReasons] = useState<Record<number, string>>({}),
-    // Read after hydration so a dismissed prompt cannot mismatch the server HTML.
-    [topicPickerDismissed, setTopicPickerDismissed] = useState(true),
     // Once a chip in the card is tapped, the card stays until Done (so the
     // selection is visible); on the next load followed topics hide it.
     [topicPickerSession, setTopicPickerSession] = useState(false),
     // Topics picked in the inline card re-rank the NEXT load (more pages, pull
     // to refresh, coming back to Home), never the posts already on screen: the
     // load key keeps the interests from before the first tap.
-    [frozenInterests, setFrozenInterests] = useState<string | null>(null);
+    [frozenInterests, setFrozenInterests] = useState<string | null>(null),
+    [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active && frozenInterests !== null) setFrozenInterests(null);
+  }
+  // Read after hydration so a dismissed prompt cannot mismatch the server HTML.
+  const topicPickerDismissed = useSyncExternalStore(
+    subscribeTopicPickerDismissed,
+    getTopicPickerDismissedSnapshot,
+    getServerTopicPickerDismissedSnapshot,
+  );
   // Posts dropped by "Not interested", with their slot, so Undo puts the post
   // back exactly where it was instead of re-ranking the whole feed.
   const removedForYou = useRef(new Map<number, { item: Item; index: number }>());
   const lastForYouRevision = useRef(forYouRevision);
-  useEffect(() => {
-    let dismissed = true;
-    try { dismissed = localStorage.getItem("hacx-topic-picker-dismissed") === "1"; } catch { /* private mode */ }
-    setTopicPickerDismissed(dismissed);
-  }, []);
-  const followed = [
-    ...new Set([
-      ...saved.filter((s) => s.kind === "follow").map((s) => s.target),
-      ...(user ? [user.id] : []),
-    ]),
-  ];
+  const savedIndex = savedLookup(saved);
+  const followed = user && !savedIndex.followedSet.has(user.id)
+    ? [...savedIndex.followed, user.id]
+    : savedIndex.followed;
+  const interestsKey = JSON.stringify(prefs.interests);
+  const effectiveInterestsKey = frozenInterests ?? interestsKey;
+  const followedKey = JSON.stringify(followed);
+  const stableInterests = useMemo<string[]>(() => JSON.parse(interestsKey), [interestsKey]);
   const lastPublication = useRef(publication),
     content = useRef({ data, social }),
+    interestsRef = useRef(stableInterests),
     lastLoad = useRef<{ key: string; time: number } | null>(null);
   const sentinel = useRef<HTMLDivElement>(null),
     requestedPage = useRef(-1),
     loadInFlight = useRef(false);
-  content.current = { data, social };
-  const load = (index: number, fresh = false) => loadHomeFeed(feed, index, prefs.interests, followed, fresh);
-  function countNew(fresh: HomeFeedPage) {
-    const freshItems = fresh.items.filter(item => !content.current.data.some(old => old.id === item.id));
-    const freshPosts = (fresh.posts || []).filter(item => !content.current.social.some(old => old.id === item.id));
-    const authors = [...new Set([
-      ...freshItems.map(item => item.by).filter((by): by is string => !!by),
-      ...freshPosts.map(post => post.username).filter((name): name is string => !!name),
-    ])];
-    return { count: freshItems.length + freshPosts.length, authors: authors.slice(0, 3) };
-  }
+  useLayoutEffect(() => {
+    content.current = { data, social };
+    interestsRef.current = stableInterests;
+  }, [data, social, stableInterests]);
   useEffect(() => {
-    const key = JSON.stringify([
-      feed, page, refresh, frozenInterests ?? prefs.interests.join(","), followed,
-    ]);
+    const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey]);
+    const last = lastLoad.current;
     // Activity replays effects on reveal; keep recent loaded pages immediately usable.
-    if (
-      lastLoad.current?.key === key &&
-      (Date.now() - lastLoad.current.time < 60000 || !navigator.onLine)
-    ) return;
-    const revalidating = lastLoad.current?.key === key;
+    if (canReuseFeed(last, key)) return;
+    const revalidating = last?.key === key;
     let active = true;
     loadInFlight.current = true;
     setLoading(!revalidating);
     setError("");
-    void load(revalidating ? 0 : page, refresh > 0 || revalidating)
+    void loadHomeFeed(feed, revalidating ? 0 : page, interestsRef.current, JSON.parse(followedKey), refresh > 0 || revalidating)
       .then((d) => {
         if (!active) return;
         lastLoad.current = { key, time: Date.now() };
         if (revalidating) {
           setSocial(prev => refreshRetainedItems(prev, d.posts || []));
           setData(prev => refreshRetainedItems(prev, d.items));
-          const next = countNew(d);
+          const next = countNew(d, content.current);
           setNewCount(next.count);
           setNewAuthors(next.authors);
         } else {
@@ -345,13 +456,7 @@ function Feed({
       active = false;
       loadInFlight.current = false;
     };
-  }, [
-    feed, page, refresh,
-    frozenInterests ?? prefs.interests.join(","), followed.join(","),
-  ]);
-  useEffect(() => {
-    if (!active) setFrozenInterests(null);
-  }, [active]);
+  }, [feed, page, refresh, effectiveInterestsKey, followedKey]);
   // For you changes (not interested / show more / undo) are local and
   // immediate, but only for the post they target: hidden posts drop out (the
   // card has already collapsed itself), an undone post returns to its slot, and
@@ -406,10 +511,10 @@ function Feed({
     let mounted = true;
     const check = () => {
       if (!navigator.onLine) return;
-      void load(0, true).then(fresh => {
+      void loadHomeFeed(feed, 0, stableInterests, JSON.parse(followedKey), true).then(fresh => {
         if (!mounted) return;
         lastPublication.current = publication;
-        const next = countNew(fresh);
+        const next = countNew(fresh, content.current);
         setNewCount(next.count);
         setNewAuthors(next.authors);
         setData(previous => refreshRetainedItems(previous, fresh.items));
@@ -419,7 +524,7 @@ function Feed({
     if (lastPublication.current !== publication) check();
     const timer = setInterval(check, 120000);
     return () => { mounted = false; clearInterval(timer); };
-  }, [active, feed, publication, prefs.interests.join(","), followed.join(",")]);
+  }, [active, publication, feed, stableInterests, followedKey]);
   const refreshNewPosts = () => {
     requestedPage.current = -1;
     setPage(0);
@@ -435,12 +540,10 @@ function Feed({
     addEventListener("hacx-refresh-feed", refresh);
     return () => removeEventListener("hacx-refresh-feed", refresh);
   }, [feed]);
-  const items = data.filter(
-    (i) =>
-      !saved.some((s) => s.kind === "hidden" && s.target === String(i.id)) &&
-      (!prefs.hideRead ||
-        !saved.some((s) => s.kind === "read" && s.target === String(i.id))),
-  );
+  const items = data.filter((i) => {
+    const id = String(i.id);
+    return !savedIndex.hidden.has(id) && (!prefs.hideRead || !savedIndex.read.has(id));
+  });
   return (
     <>
       {newCount > 0 && (
@@ -484,7 +587,7 @@ function Feed({
                   variant="card"
                   onPick={() => {
                     setTopicPickerSession(true);
-                    setFrozenInterests(current => current ?? prefs.interests.join(","));
+                    setFrozenInterests(current => current ?? interestsKey);
                   }}
                 />}
             </Fragment>
@@ -538,6 +641,21 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = useMenuSheet(sheetOpen, setSheetOpen);
   const hadSheetOpen = useRef(false);
+  const pointerClosedRef = useRef(false);
+  const sheetClose = sheet.close;
+  const closeSheet = useCallback((source?: unknown) => {
+    if (
+      source === true ||
+      (typeof source === "object" && source !== null && "detail" in source && (source as { detail: number }).detail > 0)
+    ) {
+      pointerClosedRef.current = true;
+    }
+    sheetClose(source);
+  }, [sheetClose]);
+  const closeSheetRef = useRef(closeSheet);
+  useEffect(() => {
+    closeSheetRef.current = closeSheet;
+  }, [closeSheet]);
   // Opening the customize sheet retires the one-time tabs hint (shown in the For you list).
   const closeHint = () => {
     dismissTabsHint();
@@ -547,10 +665,10 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
   const sheetTabs = tabs.filter((tab) => tab === "foryou" || tab === "new" || OPTIONAL_HOME_TABS.includes(tab));
   const openSheet = () => {
     closeHint();
-    if (sheetOpen) { sheet.close(true); return; }
+    if (sheetOpen) { closeSheet(true); return; }
     // A sheet is chrome-visible: expand the collapsed nav before it opens.
     dispatchEvent(new Event("hacx-chrome-expand"));
-    sheet.pointerClosed.current = false;
+    pointerClosedRef.current = false;
     setSheetOpen(true);
   };
   useEffect(() => {
@@ -567,14 +685,14 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
       hadSheetOpen.current = false;
       const frame = requestAnimationFrame(() => {
         // Chrome honours focusVisible:false; other engines ignore the member.
-        customizeRef.current?.focus({ preventScroll: true, focusVisible: !sheet.pointerClosed.current } as FocusOptions);
-        sheet.pointerClosed.current = false;
+        customizeRef.current?.focus({ preventScroll: true, focusVisible: !pointerClosedRef.current } as FocusOptions);
+        pointerClosedRef.current = false;
       });
       return () => cancelAnimationFrame(frame);
     }
     hadSheetOpen.current = true;
     const frame = requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".home-tab-option input:not(:disabled)")?.focus({ preventScroll: true }));
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") sheet.close(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeSheetRef.current(); };
     document.addEventListener("keydown", onKey);
     return () => { cancelAnimationFrame(frame); document.removeEventListener("keydown", onKey); };
   }, [sheetOpen]);
@@ -649,7 +767,7 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
       ><Plus size={18} aria-hidden="true" /></button>
       <span className="tab-indicator" aria-hidden="true" />
     </div>
-    {sheetOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" label="Customize your tabs" className="home-tabs-sheet">
+    {sheetOpen && <MenuPopover close={closeSheet} closing={sheet.closing} role="dialog" label="Customize your tabs" className="home-tabs-sheet">
       <h2 className="home-tabs-sheet-title">Customize your tabs</h2>
       {(["foryou", "new", ...OPTIONAL_HOME_TABS] as FeedName[]).map((id) => (
         <label className="home-tab-option" key={id} data-locked={id === "foryou" || undefined}>
@@ -663,25 +781,49 @@ function HomeFeedTabs({ feed, setFeed, active, focusToken, tabs, onTabsChange }:
           {tabs.includes(id) && <Check size={18} aria-hidden="true" />}
         </label>
       ))}
-      <button className="home-tabs-sheet-done" onClick={sheet.close}>Done</button>
+      <button className="home-tabs-sheet-done" onClick={closeSheet}>Done</button>
     </MenuPopover>}
   </>;
 }
 
 export function RightRail({ onLogin }: { onLogin: () => void }) {
   const { nav, user, prefs, openFeedback } = useApp();
+  const railRef = useRef<HTMLElement>(null);
   const [q, setQ] = useState(""),
     [trending, setTrending] = useState<Item[] | null>(null),
-    [attempt, setAttempt] = useState(0);
+    [attempt, setAttempt] = useState(0),
+    [shouldLoad, setShouldLoad] = useState(false);
+  // Skip trending fetches while the rail is hidden (display: none below 1000px).
   useEffect(() => {
+    if (shouldLoad) return;
+    const node = railRef.current;
+    if (!node || typeof ResizeObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+    if (node.getBoundingClientRect().width > 0) {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      if (entries.some((entry) => entry.contentRect.width > 0)) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+  useEffect(() => {
+    if (!shouldLoad) return;
     let live = true;
     void read<FeedResponse>("/api/hn?feed=top", attempt > 0)
       .then(({ items }) => { if (live) setTrending(items.slice(0, 4)); })
       .catch(() => { if (live) setTrending([]); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [shouldLoad, attempt]);
   return (
-    <aside className="right-rail">
+    <aside ref={railRef} className="right-rail">
       <form
         className="rail-search search-field"
         onSubmit={(e) => {
@@ -775,16 +917,14 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
 }
 
 /* One-time, in-flow hint row at the top of the For you list: points at the
-   existing customize sheet for the optional Ask / Show / Jobs tabs. Decided in
-   a layout effect (client storage) so it is in place before the feed paints. */
+   existing customize sheet for the optional Ask / Show / Jobs tabs. Read via
+   useSyncExternalStore so server HTML matches hydration before client storage. */
 function TabsHint() {
-  const [open, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    setOpen(readTabsHint(readHomeTabs()));
-    const done = () => setOpen(false);
-    addEventListener(TABS_HINT_DONE, done);
-    return () => removeEventListener(TABS_HINT_DONE, done);
-  }, []);
+  const open = useSyncExternalStore(
+    subscribeTabsHint,
+    getTabsHintSnapshot,
+    getServerTabsHintSnapshot,
+  );
   // The strip's "+" glows while the hint is on screen (CSS on html[data-tabs-hint]).
   useLayoutEffect(() => {
     if (!open) return;
