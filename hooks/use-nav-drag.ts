@@ -232,7 +232,10 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     const currentIds = idsRef.current;
     const velocity = performance.now() - state.lastMoveT > RELEASE_IDLE_MS ? 0 : state.velocity;
     let target = clamp(Math.round(state.x / state.slot), 0, currentIds.length - 1);
-    if (Math.abs(velocity) > FLICK) {
+    // A short flick advances the lens. When a drag has crossed multiple
+    // slots the highlighted destination is deliberate, even on a wide phone.
+    const travel = Math.abs(state.x - state.startIndicatorX);
+    if (travel < state.slot * 1.5 && Math.abs(velocity) > FLICK) {
       target = clamp(target + (velocity > 0 ? 1 : -1), 0, currentIds.length - 1);
     }
     const from = state.x;
