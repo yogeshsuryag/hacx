@@ -8,7 +8,7 @@ type SpeechWin = Window & { __speech: SpeechState };
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
 
-const readSpeech = (page: Page) => page.evaluate(() => (window as SpeechWin).__speech);
+const readSpeech = (page: Page) => page.evaluate(() => (window as unknown as SpeechWin).__speech);
 
 async function installSpeechDouble(page: Page) {
   await page.addInitScript(() => {
