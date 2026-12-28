@@ -27,6 +27,13 @@ export function Notifications({ active = true }: { active?: boolean }) {
   const owner = useRef(user?.id);
   const loaded = useRef(-1);
   const failedCursor = useRef<ReplyCursor | undefined>(undefined);
+  const [prevActive, setPrevActive] = useState(active);
+  const [prevUserId, setPrevUserId] = useState(user?.id);
+  if (prevActive !== active || prevUserId !== user?.id) {
+    setPrevActive(active);
+    setPrevUserId(user?.id);
+    if (!active || !user) setLoading(false);
+  }
   useEffect(() => {
     if (owner.current === user?.id) return;
     owner.current = user?.id;
@@ -80,10 +87,8 @@ export function Notifications({ active = true }: { active?: boolean }) {
     return () => removeEventListener("hacx-refresh-feed", refreshNotifications);
   }, [active, user?.id]);
   useEffect(() => {
-    if (!active) return;
-    if (!user) { setLoading(false); return; }
+    if (!active || !user) return;
     if (loaded.current !== refresh) void load();
-    else setLoading(false);
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
   async function share(item: Item) {

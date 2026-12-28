@@ -8,8 +8,18 @@ import { PostSheet, type PostPeek } from "@/components/post-sheet";
 
 export type WebSheetState = { id: number; item: Item; opener?: HTMLElement | null };
 type FrameInfo = { url?: string; finalUrl?: string; frameable?: boolean; reason?: string; kind?: "html" | "image" | "other"; error?: string };
+type ContentState = {
+  id: number;
+  frame?: FrameInfo;
+  item?: Item;
+  loaded: boolean;
+  proxyTarget: string;
+  proxyFailed: boolean;
+  timedOut: boolean;
+};
 
 const TERMINAL_REASONS = new Set(["unavailable", "challenge", "non-html", "blocked"]);
+const EMPTY_CONTENT: Omit<ContentState, "id"> = { loaded: false, proxyTarget: "", proxyFailed: false, timedOut: false };
 
 type Drag = { id: number; y: number; dy: number; moved: boolean; samples: { y: number; t: number }[] };
 
@@ -23,20 +33,24 @@ export function WebSheet({
   state: WebSheetState;
   close: () => void;
 }) {
-  const [frame, setFrame] = useState<FrameInfo>();
-  const [item, setItem] = useState<Item>(state.item);
-  const [loaded, setLoaded] = useState(false);
+  const [content, setContent] = useState<ContentState>(() => ({ id: state.id, ...EMPTY_CONTENT }));
+  const current = content.id === state.id ? content : EMPTY_CONTENT;
+  const { frame, loaded, proxyTarget, proxyFailed, timedOut } = current;
+  const item = current.item ?? state.item;
   const [reloadKey, setReloadKey] = useState(0);
   const [islandHidden, setIslandHidden] = useState(false);
   const [peek, setPeek] = useState<PostPeek>("expanded");
   const [progress, setProgress] = useState(0);
   const [peekHeight, setPeekHeight] = useState(220);
-  const [proxyTarget, setProxyTarget] = useState<string>("");
-  const [proxyFailed, setProxyFailed] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hideTimer = useRef<number | null>(null);
-  const [timedOut, setTimedOut] = useState(false);
   const [closing, setClosing] = useState(false);
+  const patchContent = useCallback((id: number, patch: Partial<Omit<ContentState, "id">>) => {
+    setContent(prev => {
+      const base = prev.id === id ? prev : { id, ...EMPTY_CONTENT };
+      return { ...base, ...patch };
+    });
+  }, []);
   // Set when a drag dismisses the sheet: the exit continues from the finger.
   const [flingMs, setFlingMs] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -92,20 +106,16 @@ export function WebSheet({
 
   useEffect(() => {
     let active = true;
+    const id = state.id;
     redirectedRef.current = false;
-    setFrame(undefined);
-    setProxyTarget("");
-    setLoaded(false);
-    setTimedOut(false);
-    setProxyFailed(false);
-    void api<FrameInfo>(`/api/frame?id=${state.id}`)
-      .then(value => { if (active) setFrame(value); })
-      .catch(reason => { if (active) setFrame({ error: reason instanceof Error ? reason.message : "This page could not be checked." }); });
-    void read<BriefItemResponse>(`/api/hn?action=item&id=${state.id}&brief=1`)
-      .then(value => { if (active && value.item) setItem(value.item); })
+    void api<FrameInfo>(`/api/frame?id=${id}`)
+      .then(value => { if (active) patchContent(id, { frame: value }); })
+      .catch(reason => { if (active) patchContent(id, { frame: { error: reason instanceof Error ? reason.message : "This page could not be checked." } }); });
+    void read<BriefItemResponse>(`/api/hn?action=item&id=${id}&brief=1`)
+      .then(value => { if (active && value.item) patchContent(id, { item: value.item }); })
       .catch(() => {});
     return () => { active = false; };
-  }, [state.id]);
+  }, [state.id, patchContent]);
 
   const frameFailed = Boolean(frame?.error || (frame?.reason && TERMINAL_REASONS.has(frame.reason)));
   const launchExternal = useCallback((destination: string) => {
@@ -127,31 +137,29 @@ export function WebSheet({
 
   useEffect(() => {
     if (!frame || frameFailed || loaded || proxyFailed) return;
-    const timer = window.setTimeout(() => setTimedOut(true), 10000);
+    const id = state.id;
+    const timer = window.setTimeout(() => patchContent(id, { timedOut: true }), 10000);
     return () => window.clearTimeout(timer);
-  }, [frame, frameFailed, loaded, proxyFailed, reloadKey, proxyTarget]);
+  }, [state.id, frame, frameFailed, loaded, proxyFailed, reloadKey, proxyTarget, patchContent]);
 
   useEffect(() => {
+    const id = state.id;
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data as { type?: string; url?: string } | null;
       if (!data || typeof data !== "object") return;
       if (data.type === "hacx-proxy-failed") {
-        setProxyFailed(true);
+        patchContent(id, { proxyFailed: true });
         return;
       }
       if (data.type === "hacx-proxy-nav" && typeof data.url === "string") {
         const nextUrl = safeUrl(data.url);
-        if (nextUrl) {
-          setLoaded(false);
-          setTimedOut(false);
-          setProxyTarget(nextUrl);
-        }
+        if (nextUrl) patchContent(id, { loaded: false, timedOut: false, proxyTarget: nextUrl });
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [state.id, patchContent]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -257,17 +265,17 @@ export function WebSheet({
       <div className="web-content" onScroll={() => { if (peek === "collapsed") setIslandHidden(true); }}>
         {iframe ? <iframe
           ref={iframeRef}
-          key={`${direct ? frame!.finalUrl : proxySrc}:${reloadKey}`}
+          key={`${state.id}:${direct ? frame!.finalUrl : proxySrc}:${reloadKey}`}
           title={title}
           src={direct ? frame!.finalUrl : proxySrc}
           sandbox={direct ? DIRECT_SANDBOX : PROXY_SANDBOX}
           referrerPolicy="no-referrer"
           className={loaded ? "is-loaded" : undefined}
-          onLoad={() => setLoaded(true)}
-          onError={() => setProxyFailed(true)}
+          onLoad={() => patchContent(state.id, { loaded: true })}
+          onError={() => patchContent(state.id, { proxyFailed: true })}
         /> : imageOnly ? (
           <div className="web-image-wrap">
-            <img src={target} alt={title} referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => setProxyFailed(true)} />
+            <img src={target} alt={title} referrerPolicy="no-referrer" onLoad={() => patchContent(state.id, { loaded: true })} onError={() => patchContent(state.id, { proxyFailed: true })} />
           </div>
         ) : null}
         {(!frame || ((iframe || imageOnly) && !loaded)) && <div className="web-loading" aria-label="Loading page"><span className="hacx-feed-spinner" aria-hidden="true" /></div>}
@@ -290,7 +298,7 @@ export function WebSheet({
         collapsed={peek === "collapsed"}
         hidden={islandHidden || progress > 0.85}
         onClose={() => requestClose()}
-        onReload={() => { redirectedRef.current = false; setProxyFailed(false); setTimedOut(false); setLoaded(false); setReloadKey(n => n + 1); revealIsland(); }}
+        onReload={() => { redirectedRef.current = false; patchContent(state.id, { proxyFailed: false, timedOut: false, loaded: false }); setReloadKey(n => n + 1); revealIsland(); }}
       />
       <PostSheet
         id={state.id}
