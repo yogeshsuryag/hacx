@@ -1,0 +1,58 @@
+.dialog.quote-dialog { width: min(500px, calc(100% - 24px)); }
+.quote-dialog .dialog-inner { padding: 0; }
+.quote-dialog .dialog-close { top: 6px; left: 8px; z-index: 2; }
+.quote-sheet { display: grid; gap: 14px; }
+.quote-header { display: grid; place-items: center; height: 56px; border-bottom: 1px solid var(--line); }
+.quote-header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.quote-stage { margin: 0; padding: 0 18px; display: grid; place-items: center; min-height: 180px; }
+.quote-preview-img {
+  display: block; width: auto; height: auto; max-width: 100%; max-height: min(52dvh, 460px);
+  border-radius: 16px; border: 1px solid var(--line);
+}
+.quote-fallback {
+  margin: 0; width: 100%; padding: 20px 20px 20px 22px; border-radius: 16px; border: 1px solid var(--line);
+  border-left: 3px solid var(--orange); background: var(--soft); color: var(--text); font-size: 15px; line-height: 1.45;
+}
+.quote-fallback p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.quote-fallback footer { margin-top: 12px; display: grid; gap: 2px; color: var(--muted); font-size: 13px; }
+.quote-fallback footer strong { color: var(--text); font-weight: 600; }
+.quote-fallback-link { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.quote-theme-toggle {
+  display: flex; gap: 4px; padding: 3px; margin: 0 auto; width: min(220px, calc(100% - 36px));
+  background: var(--soft); border-radius: 99px;
+}
+.quote-theme-toggle button {
+  flex: 1; min-height: 44px; border-radius: 99px; font-size: 14px; font-weight: 600;
+  color: var(--muted); transition: background 150ms, color 150ms, transform 150ms;
+}
+.quote-theme-toggle button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0002; }
+.quote-footer {
+  position: sticky; bottom: 0; display: grid; gap: 8px; border-top: 1px solid var(--line);
+  padding: 10px 18px max(10px, env(safe-area-inset-bottom)); background: var(--panel);
+}
+.quote-error { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--heart); font-size: 14px; }
+.quote-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quote-actions-primary { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.quote-status { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.quote-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 600;
+  transition: background 150ms, opacity 150ms, transform 150ms;
+}
+.quote-actions button:active:not(:disabled) { transform: scale(0.97); }
+.quote-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.quote-actions .quote-btn-ghost { color: var(--text); border: 1px solid var(--line); background: transparent; }
+.quote-actions .quote-btn-ghost:hover:not(:disabled) { background: var(--hover); }
+.quote-actions .quote-btn-primary { color: var(--bg); background: var(--text); padding: 0 18px; }
+@media (max-width: 600px) {
+  .dialog.quote-dialog { width: 100%; }
+  .quote-stage, .quote-footer { padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quote-preview-img { animation: quote-fade 160ms ease-out; }
+  @keyframes quote-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-theme-toggle button, .quote-actions button { transition: none; }
+  .quote-actions button:active:not(:disabled) { transform: none; }
+}
