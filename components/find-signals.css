@@ -1,0 +1,36 @@
+.find-signals { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; min-width: 0; font-size: 13px; color: var(--muted); }
+.find-signals-row, .find-signals-list, .find-signals-hours { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.find-signals-row { flex: 1; flex-wrap: nowrap; }
+.find-signals-icon { flex: none; color: var(--orange); }
+.find-signals-chip { color: var(--text); font-weight: 600; white-space: nowrap; }
+.find-signals-chip + .find-signals-chip::before { content: "·"; color: var(--muted); font-weight: 400; margin-right: 6px; }
+.find-signals-hours { color: var(--muted); overflow-wrap: anywhere; }
+.find-signals-hours svg { flex: none; }
+.find-signals-expiry { color: var(--muted); white-space: nowrap; }
+.find-signals-trigger { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; margin-right: -10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.find-signals-form { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.find-signals-choices, .find-signals-ttls, .find-signals-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.find-signals-choices button, .find-signals-ttls button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13px; font-weight: 550; }
+.find-signals-choices button[aria-pressed="true"], .find-signals-ttls button[aria-pressed="true"], .find-signals-save { background: var(--text); color: var(--bg); border-color: var(--text); }
+.find-signals-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 16px; }
+.find-signals-form input:focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.find-signals-error { display: flex; align-items: center; gap: 5px; color: var(--heart); font-size: 13px; margin: 0; }
+.find-signals-actions { justify-content: flex-end; }
+.find-signals-actions button { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text); }
+.find-signals-actions .find-signals-save { padding: 0 16px; color: var(--bg); }
+.find-signals-actions .find-signals-danger { margin-right: auto; color: var(--heart); }
+.find-signals button:disabled { opacity: .5; }
+@media (hover:hover) {
+  .find-signals-trigger:hover { background: var(--hover); color: var(--text); }
+  .find-signals-actions button:not(.find-signals-save):hover { background: var(--hover); }
+  .find-signals-save:hover { opacity: .88; }
+}
+@media (max-width:600px) {
+  .find-signals-choices button, .find-signals-ttls button { min-height: 44px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .find-signals button { transition: background-color 140ms, color 140ms, opacity 140ms, transform 140ms; }
+  .find-signals button:active { transform: scale(.96); }
+  .find-signals-form { animation: signals-in 150ms ease-out; }
+  @keyframes signals-in { from { opacity: 0; transform: translateY(4px); } }
+}
