@@ -239,7 +239,7 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
     setLive(message || `Paused at paragraph ${targetIndex + 1} of ${count}`);
   }, [clearSeekTimer]);
 
-  const speakFrom = useCallback(function speakFrom(targetIndex: number, startChunk: number, speed: number) => {
+  const speakFrom = useCallback(function speakFrom(targetIndex: number, startChunk: number, speed: number) {
     if (!activeRef.current || !speechReady()) return;
     const list = paragraphsRef.current;
     const item = list[targetIndex];
