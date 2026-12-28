@@ -88,6 +88,74 @@ test("rejects private URLs, sensitive params/hashes, unsafe HTML, invalid ids, a
   assert.equal(saveOfflineArticle(17, sample({ url: "https://example.com/post#section-2", content: "<pre><code>&lt;script&gt;x&lt;/script&gt;</code></pre>" }), storage).ok, true);
 });
 
+test("enforces strict parser-backed HTML allowlist, URL schemes, and canonical rebuild on save and load", () => {
+  const storage = memoryStorage();
+  const rejected: string[] = [
+    '<a href="java&#x09;script&colon;alert(1)">x</a>',
+    '<a href="data:text/html,<p>x</p>">x</a>',
+    '<a href="vbscript:msgbox(1)">x</a>',
+    '<a href="file:///etc/passwd">x</a>',
+    '<a href="blob:https://example.com/id">x</a>',
+    '<a href="mailto:reader@example.com">x</a>',
+    '<a href="/relative/path">x</a>',
+    '<a href="http://127.0.0.1/secret">x</a>',
+    '<a href="https://user:pass@example.com/">x</a>',
+    '<a href="https://example.com/" title=">" onclick="alert(1)">x</a>',
+    '<a href="https://example.com/" rel="opener">x</a>',
+    '<a>missing href</a>',
+    '<img alt="missing src">',
+    '<img src="data:image/svg+xml,<svg/>" alt="svg">',
+    '<img src="http://169.254.169.254/meta" alt="lan">',
+    '<img src="https://example.com/a.jpg" srcset="https://evil.example/b.jpg">',
+    '<img src="https://example.com/a.jpg" loading="eager">',
+    '<img src="https://example.com/a.jpg" referrerpolicy="unsafe-url">',
+    '<p style="position:fixed">overlay</p>',
+    '<div class="wrap"><p>div not allowed</p></div>',
+    '<details open ontoggle="alert(1)"><summary>s</summary></details>',
+    '<video src="https://example.com/v.mp4"></video>',
+    '<svg><desc><img src="https://example.com/a.jpg"></desc></svg>',
+    '<template><p>hidden</p></template>',
+    '<p>ok</p><!-- comment -->',
+    `${"<blockquote>".repeat(40)}<p>deep</p>${"</blockquote>".repeat(40)}`,
+    '<a href="javascript:alert(1)" href="https://example.com/">dup</a>',
+  ];
+  for (let i = 0; i < rejected.length; i++) {
+    assert.equal(saveOfflineArticle(500 + i, sample({ content: rejected[i] }), storage).ok, false, rejected[i]);
+  }
+  assert.equal(listOfflineArticles(storage).length, 0);
+
+  const valid = [
+    '<h2>Heading</h2>',
+    '<p>Text with onclick="example" and 2 &lt; 3 &amp;&amp; 4 &gt; 1.</p>',
+    '<blockquote><p>Quoted <a href="https://example.com/docs?token=abc&amp;v=1">link</a><br>line</p></blockquote>',
+    '<ul><li><em>em</em> <strong>strong</strong> <b>b</b> <i>i</i></li></ul>',
+    '<figure><img src="http://example.com/legacy.png" alt="A &quot;pic&quot; &amp; &gt;"><figcaption>Cap</figcaption></figure>',
+    '<hr>',
+  ].join("\n");
+  const saved = saveOfflineArticle(700, sample({ content: valid }), storage, 5000);
+  assert.equal(saved.ok, true);
+  if (saved.ok) {
+    assert.match(saved.entry.content, /<a href="https:\/\/example\.com\/docs\?token=abc&amp;v=1" rel="noopener noreferrer">link<\/a>/);
+    assert.match(saved.entry.content, /<img src="http:\/\/example\.com\/legacy\.png" alt="A &quot;pic&quot; &amp; &gt;" loading="lazy" referrerpolicy="no-referrer">/);
+    assert.match(saved.entry.content, /onclick="example"/);
+    assert.equal(saved.entry.bytes, utf8Bytes(JSON.stringify(saved.entry)));
+  }
+
+  // Tampered entries already in storage fail closed on load, while valid entries survive and rebuild.
+  const raw = JSON.parse(storage.data.get(OFFLINE_READING_KEY) || "{}") as { entries: Record<string, unknown>[] };
+  raw.entries.push(
+    { ...raw.entries[0], id: 701, content: '<p>ok</p><div style="position:fixed">bad</div>' },
+    { ...raw.entries[0], id: 702, content: '<a href="java&Tab;script&colon;alert(1)">bad</a>' },
+    { ...raw.entries[0], id: 703, content: '<img src="https://example.com/b.jpg" alt="ok">' },
+  );
+  storage.data.set(OFFLINE_READING_KEY, JSON.stringify(raw));
+  assert.deepEqual(listOfflineArticles(storage).map(item => item.id), [700, 703]);
+  assert.equal(
+    getOfflineArticle(703, storage)?.content,
+    '<img src="https://example.com/b.jpg" alt="ok" loading="lazy" referrerpolicy="no-referrer">',
+  );
+});
+
 test("evicts by count, total byte cap, and device quota errors; preserves data on non-quota failures", () => {
   const storage = memoryStorage();
   for (let i = 1; i <= OFFLINE_MAX_ARTICLES + 2; i++) {
