@@ -4,9 +4,13 @@ import {
   FIND_STAGES,
   FIND_TOPICS,
   FindError,
+  type FindProfile,
   validFindUsername,
   validateFindProfile,
 } from "./find.ts";
+import { readActiveSignals, type FindSignal } from "./find-signals.ts";
+
+export type FindProfileWithSignal = FindProfile & { signal?: FindSignal };
 
 export const FIND_SHORTLIST_LIMIT = 100;
 const MAX_QUERY = 100;
@@ -63,12 +67,26 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
   };
 }
 
+async function attachSignals(db: D1Database, profiles: FindProfile[], now: number): Promise<FindProfileWithSignal[]> {
+  if (!profiles.length) return [];
+  const signals = await readActiveSignals(db, profiles.map((p) => p.username), now);
+  return profiles.map(p => signals.has(p.username) ? { ...p, signal: signals.get(p.username) } : p);
+}
+
 /** Public reads: one profile, a shortlist, or a filtered page of the directory. */
-export async function readFind(db: D1Database, params: URLSearchParams) {
+export async function readFind(db: D1Database, params: URLSearchParams, now = Date.now()) {
   const request = parseFindQuery(params);
-  if (request.kind === "one") return { profile: await findOne(db, request.username) };
-  if (request.kind === "many") return { profiles: await findMany(db, request.usernames), more: false };
-  return listFind(db, request.filters);
+  if (request.kind === "one") {
+    const profile = await findOne(db, request.username);
+    if (!profile) return { profile: null };
+    const [withSignal] = await attachSignals(db, [profile], now);
+    return { profile: withSignal };
+  }
+  if (request.kind === "many") {
+    return { profiles: await attachSignals(db, await findMany(db, request.usernames), now), more: false };
+  }
+  const page = await listFind(db, request.filters);
+  return { profiles: await attachSignals(db, page.profiles, now), more: page.more };
 }
 
 /** Owner-only writes; the route supplies the verified session username. */
