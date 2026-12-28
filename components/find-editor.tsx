@@ -1,15 +1,38 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { ChevronDown, CircleAlert } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, CircleAlert, Plus, X } from "lucide-react";
 import { Dialog } from "@/components/common";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { api } from "@/lib/client";
-import { FIND_ROLES, FIND_STAGES, FIND_TOPICS, validateFindProfile, type FindProfile } from "@/lib/find";
+import { FIND_LINK_MAX_LENGTH, FIND_ROLES, FIND_STAGES, FIND_TOPICS, validateFindProfile, type FindProfile } from "@/lib/find";
 import "./find-editor.css";
 
-type Draft = Omit<FindProfile, "username" | "updated">;
-const blank: Draft = { role: "Builder", company: "", headline: "", lookingFor: "", topics: [], stages: [], location: "", url: "" };
+type Draft = Omit<FindProfile, "username" | "updated"> & {
+  githubUrl: string;
+  portfolioUrl: string;
+  productUrl: string;
+};
+type LinkKey = "githubUrl" | "portfolioUrl" | "productUrl" | "url";
+const LINK_FIELDS: { key: LinkKey; label: string; chip: string; placeholder: string }[] = [
+  { key: "githubUrl", label: "GitHub", chip: "GitHub", placeholder: "https://github.com/..." },
+  { key: "portfolioUrl", label: "Portfolio", chip: "Portfolio", placeholder: "https://" },
+  { key: "productUrl", label: "Shipped product", chip: "Product", placeholder: "https://" },
+  { key: "url", label: "Website", chip: "Website", placeholder: "https://" },
+];
+const toDraft = (p: FindProfile | null): Draft => ({
+  role: p?.role ?? "Builder",
+  company: p?.company ?? "",
+  headline: p?.headline ?? "",
+  lookingFor: p?.lookingFor ?? "",
+  topics: p?.topics ?? [],
+  stages: p?.stages ?? [],
+  location: p?.location ?? "",
+  url: p?.url ?? "",
+  githubUrl: p?.githubUrl ?? "",
+  portfolioUrl: p?.portfolioUrl ?? "",
+  productUrl: p?.productUrl ?? "",
+});
 const prompts = {
   Builder: ["What are you working on?", "Collaborators, feedback, a team…"],
   Founder: ["What are you building?", "Investors, design partners, a co-founder…"],
@@ -20,24 +43,42 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
   owner: string; initial: FindProfile | null;
   onSaved: (profile: FindProfile | null) => void; onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(initial ?? blank);
+  const [base] = useState<Draft>(() => toDraft(initial));
+  const [draft, setDraft] = useState<Draft>(base);
+  const [revealed, setRevealed] = useState<LinkKey[]>(() =>
+    LINK_FIELDS.map((f) => f.key).filter((key) => Boolean(base[key])),
+  );
   const [confirm, setConfirm] = useState<"remove" | "discard" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const form = useRef<HTMLFormElement>(null);
+  const linkInputs = useRef<Partial<Record<LinkKey, HTMLInputElement | null>>>({});
+  const focusLink = useRef<LinkKey | null>(null);
   const closing = useRef(false);
   useVisualViewport(true);
+
+  useLayoutEffect(() => {
+    const key = focusLink.current;
+    if (!key) return;
+    focusLink.current = null;
+    linkInputs.current[key]?.focus({ preventScroll: true });
+  }, [revealed]);
 
   function patch(next: Partial<Draft>) {
     setDraft(prev => ({ ...prev, ...next }));
     setConfirm(null);
     setError("");
   }
+  function revealLink(key: LinkKey) {
+    focusLink.current = key;
+    setRevealed((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  }
   async function finish(done: () => void) {
     if (closing.current) return;
     closing.current = true;
     const dialog = form.current?.closest("dialog");
-    if (dialog && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (dialog && !reduce) {
       dialog.classList.add("find-exit");
       await Promise.allSettled(dialog.getAnimations().map(a => a.finished));
     }
@@ -48,7 +89,7 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
   function close() {
     if (busy) return;
     if (confirm) return setConfirm(null);
-    if (JSON.stringify(draft) !== JSON.stringify(initial ?? blank)) return setConfirm("discard");
+    if (JSON.stringify(draft) !== JSON.stringify(base)) return setConfirm("discard");
     void finish(onClose);
   }
 
@@ -88,8 +129,11 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
     </fieldset>;
   };
 
+  const activeLinks = LINK_FIELDS.filter((f) => revealed.includes(f.key));
+  const addableLinks = LINK_FIELDS.filter((f) => !revealed.includes(f.key));
+
   return <Dialog close={close} className="find-editor" label={initial ? "Edit Find profile" : "Join Find"}>
-    <form ref={form} onSubmit={submit} aria-busy={busy}>
+    <form ref={form} onSubmit={submit} noValidate aria-busy={busy}>
       <header><h2>{initial ? "Edit Find profile" : "Join Find"}</h2></header>
       <fieldset className="find-fields" disabled={busy || !!confirm}>
         <div className="find-role" role="group" aria-label="Role">
@@ -105,15 +149,69 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
         </label>
         {choices("topics", "Topics", FIND_TOPICS)}
         {choices("stages", "Stages", FIND_STAGES)}
-        <details open={!!(initial?.company || initial?.url || initial?.location)}>
-          <summary>Company, location and link <ChevronDown size={18} /></summary>
-          <label>Company<input maxLength={64} autoComplete="organization" value={draft.company} onChange={e => patch({ company: e.target.value })} /></label>
-          <label>Location<input maxLength={64} value={draft.location} onChange={e => patch({ location: e.target.value })} /></label>
-          <label>Website<input type="url" maxLength={300} autoCapitalize="none" placeholder="https://" value={draft.url} onChange={e => patch({ url: e.target.value })} /></label>
+        <fieldset className="find-links-editor">
+          <legend>Links</legend>
+          <div className="find-links-fields">
+            {activeLinks.map(({ key, label, placeholder }) => (
+              <label key={key}>
+                {label}
+                <span className="find-link-input">
+                  <input
+                    ref={(el) => { linkInputs.current[key] = el; }}
+                    type="url"
+                    maxLength={FIND_LINK_MAX_LENGTH}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    inputMode="url"
+                    placeholder={placeholder}
+                    value={draft[key]}
+                    onChange={e => patch({ [key]: e.target.value })}
+                  />
+                  {draft[key] && (
+                    <button
+                      type="button"
+                      className="find-link-clear"
+                      aria-label={`Clear ${label}`}
+                      onClick={() => {
+                        patch({ [key]: "" });
+                        linkInputs.current[key]?.focus({ preventScroll: true });
+                      }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
+              </label>
+            ))}
+            {addableLinks.length > 0 && (
+              <div className="find-options find-link-adds">
+                {addableLinks.map(({ key, label, chip }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="find-link-add"
+                    aria-label={`Add ${label} link`}
+                    onClick={() => revealLink(key)}
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </fieldset>
+        <details open={!!(initial?.company || initial?.location)}>
+          <summary>Company and location <ChevronDown size={18} aria-hidden="true" /></summary>
+          <div className="find-company-grid">
+            <label>Company<input maxLength={64} autoComplete="organization" value={draft.company} onChange={e => patch({ company: e.target.value })} /></label>
+            <label>Location<input maxLength={64} value={draft.location} onChange={e => patch({ location: e.target.value })} /></label>
+          </div>
         </details>
       </fieldset>
       <footer>
-        {error && <p role="alert"><CircleAlert size={16} />{error}</p>}
+        {error && <p role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
         {confirm ? <div className="find-confirm" role="group" aria-label="Confirm changes">
           <strong>{confirm === "remove" ? "Remove your public profile? Your inbox stays." : "Discard your changes?"}</strong>
           <button type="button" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button>
