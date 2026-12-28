@@ -9,7 +9,8 @@ import {
   type ForYouStore,
 } from "../lib/foryou/signals.ts";
 import {
-  EXPLORATION, hourSeed, isColdStart, mergeCandidates, rankForYou, rawQuality, seededRandom,
+  DOMAIN_GAP, DOMAIN_REPEAT_DECAY, EXPLORATION, MIN_REPEAT_FACTOR,
+  hourSeed, isColdStart, mergeCandidates, rankForYou, rawQuality, repeatFactor, seededRandom,
 } from "../lib/foryou/rank.ts";
 
 const NOW = Date.UTC(2026, 10, 20, 12, 0, 0);
@@ -203,6 +204,66 @@ test("learned reading lifts a topic and labels it", () => {
   const ranked = rankForYou(pool, profile, { now: NOW, seed: 3, exploration: 0 });
   assert.equal(ranked[0].topic, "Science");
   assert.equal(ranked[0].reason, "Because you read Science stories");
+});
+test("repeatFactor decays monotonically and respects its floor", () => {
+  assert.equal(repeatFactor(0, DOMAIN_REPEAT_DECAY), 1);
+  assert.equal(repeatFactor(-2, DOMAIN_REPEAT_DECAY), 1);
+  assert.equal(repeatFactor(1, DOMAIN_REPEAT_DECAY), DOMAIN_REPEAT_DECAY);
+  assert.ok(repeatFactor(2, DOMAIN_REPEAT_DECAY) < repeatFactor(1, DOMAIN_REPEAT_DECAY));
+  assert.equal(repeatFactor(20, DOMAIN_REPEAT_DECAY), MIN_REPEAT_FACTOR);
+});
+test("liked domain cannot dominate alternating top slots", () => {
+  let store = emptyStore();
+  for (let i = 0; i < 6; i++) store = recordSignal(store, story(`Fav post ${i}`, `https://fav.example/${i}`), "upvote", NOW - i * 3_600_000);
+  const pool = [
+    ...Array.from({ length: 5 }, (_, i) => story(`Update ${i}`, `https://fav.example/s${i}`, 100, 3)),
+    ...Array.from({ length: 5 }, (_, i) => story(`Note ${i}`, `https://other${i}.example/p`, 100, 3)),
+  ];
+  const ranked = rankForYou(pool, buildProfile(store, [], NOW), { now: NOW, seed: 1, exploration: 0 });
+  assert.equal(ranked[0].domain, "fav.example");
+  const favInTopFive = ranked.slice(0, 5).filter(r => r.domain === "fav.example").length;
+  assert.ok(favInTopFive <= 2, `expected <= 2 fav items in top 5, got ${favInTopFive}`);
+  const favIndexes = ranked.map((r, i) => r.domain === "fav.example" ? i : -1).filter(i => i >= 0);
+  assert.ok(favIndexes[1] - favIndexes[0] > DOMAIN_GAP, `gap was ${favIndexes[1] - favIndexes[0]}`);
+});
+test("author repeat dominance is spaced across distinct domains", () => {
+  const pool = [
+    story("Rust guide one", "https://one.example/1", 100, 3, 20, { by: "Alice" }),
+    story("Rust guide two", "https://two.example/2", 99, 3, 20, { by: "alice" }),
+    story("Rust guide three", "https://three.example/3", 98, 3, 20, { by: "ALICE" }),
+    story("Go guide", "https://four.example/4", 90, 3, 20, { by: "bob" }),
+    story("Python guide", "https://five.example/5", 89, 3, 20, { by: "carol" }),
+  ];
+  const ranked = rankForYou(pool, buildProfile(emptyStore(), ["Programming"], NOW), { now: NOW, seed: 1, exploration: 0 });
+  assert.deepEqual(ranked.slice(0, 3).map(r => r.item.by?.toLowerCase()), ["alice", "bob", "carol"]);
+  // Original HN scores remain untouched.
+  assert.equal(ranked[0].item.score, 100);
+});
+test("tiered fallback avoids adjacent domain repeats when window cannot be met", () => {
+  const pool = [
+    ...Array.from({ length: 4 }, (_, i) => story(`Alpha ${i}`, `https://alpha.example/${i}`, 100 - i, 3)),
+    story("Beta 0", "https://beta.example/0", 80, 3),
+    story("Beta 1", "https://beta.example/1", 79, 3),
+  ];
+  const ranked = rankForYou(pool, buildProfile(emptyStore(), [], NOW), { now: NOW, seed: 1, exploration: 0 });
+  // Even though domainGap (3) cannot be satisfied after the first two slots,
+  // Tier 1 still prevents placing beta.example/0 and beta.example/1 back-to-back.
+  for (let i = 0; i < 4; i++) assert.notEqual(ranked[i].domain, ranked[i + 1].domain);
+  assert.deepEqual(ranked.slice(0, 4).map(r => r.domain), ["alpha.example", "beta.example", "alpha.example", "beta.example"]);
+});
+test("standout high-score story still beats weaker repeat-free item once gap passes", () => {
+  const pool = [
+    story("Major release", "https://big.example/1", 500, 2),
+    story("Minor note one", "https://m1.example", 40, 2),
+    story("Minor note two", "https://m2.example", 39, 2),
+    story("Minor note three", "https://m3.example", 38, 2),
+    story("Second major release", "https://big.example/2", 480, 2),
+    story("Minor note four", "https://m4.example", 37, 2),
+  ];
+  const ranked = rankForYou(pool, buildProfile(emptyStore(), [], NOW), { now: NOW, seed: 1, exploration: 0 });
+  assert.equal(ranked[0].item.title, "Major release");
+  assert.equal(ranked[4].item.title, "Second major release");
+  assert.equal(ranked[4].item.score, 480);
 });
 
 // ---------- source ----------
