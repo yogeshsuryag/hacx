@@ -10,11 +10,34 @@ import type { LinkPreview } from "@/lib/link-preview";
 import { useApp } from "./app-context";
 
 type Preview = Partial<LinkPreview>;
+const EMPTY_PREVIEW: Preview = {};
 type PreviewEntry = { id: number; run: () => void; cancelQueued: () => boolean; dispose: () => void };
 const previews = new Map<number, Preview>();
+const failedImages = new Set<string>();
+const MAX_FAILED_IMAGES = 200;
 const MAX_PREVIEW_CONCURRENCY = 4;
 const previewQueue: PreviewEntry[] = [];
 let activePreviewFetches = 0;
+
+function recordFailedImage(src: string) {
+  if (failedImages.has(src)) return;
+  if (failedImages.size >= MAX_FAILED_IMAGES) {
+    const oldest = failedImages.values().next().value;
+    if (oldest !== undefined) failedImages.delete(oldest);
+  }
+  failedImages.add(src);
+}
+
+function isSvgImage(src: string) {
+  return src.startsWith("data:image/svg+xml") || /\.svg(?:$|[?#])/i.test(src);
+}
+
+function isBrokenImage(img: HTMLImageElement, src: string) {
+  const { naturalWidth, naturalHeight } = img;
+  if (naturalWidth === 1 && naturalHeight === 1) return true;
+  if (naturalWidth === 0 || naturalHeight === 0) return !isSvgImage(src);
+  return false;
+}
 
 function drainPreviewQueue() {
   while (activePreviewFetches < MAX_PREVIEW_CONCURRENCY && previewQueue.length > 0) {
@@ -34,6 +57,7 @@ function enqueuePreview(id: number, onResult: (value: Preview) => void, onDone: 
       started = true;
       void read<Preview>(`/api/preview?id=${id}`)
         .then(value => {
+          if (!value || typeof value !== "object") return;
           previews.set(id, value);
           if (active) onResult(value);
         })
@@ -78,13 +102,28 @@ function isCardActive(element: HTMLElement | null) {
 export function SourcePreview({ item, detail }: { item: Item; detail: boolean }) {
   const { prefs, openWeb, nav } = useApp(),
     ref = useRef<HTMLAnchorElement>(null),
-    [meta, setMeta] = useState<Preview>(() => previews.get(item.id) || {}),
-    [loading, setLoading] = useState(false),
+    imgRef = useRef<HTMLImageElement>(null),
+    [metaState, setMetaState] = useState<{ id: number; value: Preview }>(() => ({
+      id: item.id,
+      value: previews.get(item.id) || {},
+    })),
+    [loadingId, setLoadingId] = useState<number | null>(null),
     [failedImage, setFailedImage] = useState<string>();
+  const meta = metaState.id === item.id ? metaState.value : (previews.get(item.id) || EMPTY_PREVIEW);
+  const loading = loadingId === item.id;
   const url = safeUrl(item.url),
-    site = meta.site || domain(url),
+    site = meta.site?.trim() || domain(url),
     article = meta.kind === "article",
-    image = !prefs.compact && failedImage !== meta.image ? meta.image : undefined;
+    candidateImage = !prefs.compact ? meta.image?.trim() || undefined : undefined,
+    image = candidateImage && failedImage !== candidateImage && !failedImages.has(candidateImage) ? candidateImage : undefined;
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!image || !img || !img.complete || !img.currentSrc || img.getAttribute("src") !== image) return;
+    if (isBrokenImage(img, image)) {
+      recordFailedImage(image);
+      setFailedImage(image);
+    }
+  }, [image]);
   useEffect(() => {
     // The state initializer already picked up a cache hit. Disconnect both
     // observers once this card has resolved, including after a tab switch.
@@ -93,22 +132,23 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     if (!node || typeof IntersectionObserver === "undefined") return;
     let handle: ReturnType<typeof enqueuePreview> | null = null;
     let inViewport = false;
+    const clearLoading = () => setLoadingId(prev => (prev === item.id ? null : prev));
     const maybeStart = () => {
       const hit = previews.get(item.id);
-      if (hit) { setMeta(hit); setLoading(false); return; }
+      if (hit) { setMetaState({ id: item.id, value: hit }); clearLoading(); return; }
       if (handle || !inViewport || !isCardActive(node)) return;
-      setLoading(true);
+      setLoadingId(item.id);
       handle = enqueuePreview(
         item.id,
-        value => { setMeta(value); setLoading(false); },
-        () => { handle = null; setLoading(false); },
+        value => { setMetaState({ id: item.id, value }); clearLoading(); },
+        () => { handle = null; clearLoading(); },
       );
     };
     const observer = new IntersectionObserver(entries => {
       inViewport = entries.some(entry => entry.isIntersecting);
       if (!inViewport && handle?.cancelQueued()) {
         handle = null;
-        setLoading(false);
+        clearLoading();
         return;
       }
       if (inViewport) maybeStart();
@@ -224,7 +264,15 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
     {sourceOnly ? source : (
       <>
         {!article && image && (
-          <span className="x-card-thumb"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedImage(image)} /></span>
+          <span className="x-card-thumb"><img ref={imgRef} src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={event => {
+            if (isBrokenImage(event.currentTarget, image)) {
+              recordFailedImage(image);
+              setFailedImage(image);
+            }
+          }} onError={() => {
+            recordFailedImage(image);
+            setFailedImage(image);
+          }} /></span>
         )}
         <span className="x-card-body">
           {showTitle && <strong className="x-card-title">{title}</strong>}
