@@ -10,19 +10,21 @@ type Status = "idle" | "playing" | "paused";
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 const MAX_CHUNK = 260;
 const BLOCKS = "p,h1,h2,h3,h4,blockquote,li,figcaption";
-const EXCLUDED_SEL = ".reader-narration,.reader-byline,.reader-error,.article-skeleton,.reader-end";
+const EXCLUDED_SEL = ".reader-narration,.reader-byline,.reader-error,.article-skeleton,.reader-end,.sr-only,.visually-hidden,.reader-outline,.reader-progress,.reader-aa-wrap,.article-toprow,.post-sheet";
 const EXCLUDED_TAGS = new Set([
   "BUTTON", "INPUT", "SELECT", "TEXTAREA", "OPTION", "LABEL", "FORM", "NAV", "ASIDE", "FOOTER", "DIALOG", "MENU",
   "MENUITEM", "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "MATH", "IFRAME", "OBJECT", "AUDIO", "VIDEO", "CANVAS", "PRE",
 ]);
 const CONTROL_ROLES = new Set([
-  "button", "menu", "menubar", "menuitem", "dialog", "toolbar", "tablist", "tab", "navigation", "search", "status", "alert",
+  "button", "checkbox", "combobox", "dialog", "listbox", "menu", "menubar", "menuitem", "navigation", "progressbar",
+  "radio", "search", "slider", "spinbutton", "status", "switch", "tab", "tablist", "toolbar", "tooltip", "alert",
 ]);
 const noop = () => () => {};
 const speechReady = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 
 function isExcluded(el: Element, win: Window | null): boolean {
   if (EXCLUDED_TAGS.has(el.tagName) || el.matches(EXCLUDED_SEL)) return true;
+  if (el.tagName === "DETAILS" && !el.hasAttribute("open")) return true;
   if ((el instanceof HTMLElement && el.hidden) || el.getAttribute("aria-hidden") === "true" || el.hasAttribute("inert")) return true;
   const role = el.getAttribute("role");
   if (role && CONTROL_ROLES.has(role)) return true;
@@ -107,10 +109,16 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
   const paragraphsRef = useRef<Paragraph[]>([]);
   const contentRef = useRef<HTMLElement | null>(null);
   const highlightedRef = useRef<HTMLElement | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const runRef = useRef(0);
+  const indexRef = useRef(0);
   const chunkRef = useRef(0);
+  const activeRef = useRef(active);
+  const pausedRef = useRef(false);
   const engagedRef = useRef(false);
   const restartRef = useRef(false);
+  const lastSpeakAtRef = useRef(0);
+  const pausedAtRef = useRef(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const rate = SPEEDS[rateIndex];
@@ -129,20 +137,29 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
   const cancelSpeech = useCallback(() => {
     runRef.current += 1;
     restartRef.current = false;
+    utteranceRef.current = null;
     if (engagedRef.current && speechReady()) {
       try { window.speechSynthesis.cancel(); } catch { /* noop */ }
     }
   }, []);
 
-  const finish = useCallback((message = "", err = "") => {
+  const resetRefs = useCallback(() => {
     engagedRef.current = false;
-    clearHighlight();
+    pausedRef.current = false;
+    pausedAtRef.current = 0;
+    indexRef.current = 0;
     chunkRef.current = 0;
+    clearHighlight();
+  }, [clearHighlight]);
+
+  const finish = useCallback((message = "", err = "") => {
+    utteranceRef.current = null;
+    resetRefs();
     setStatus("idle");
     setIndex(0);
     setError(err);
     if (message || err) setLive(err || message);
-  }, [clearHighlight]);
+  }, [resetRefs]);
 
   const stop = useCallback((announce = false, restoreFocus = false) => {
     cancelSpeech();
@@ -150,8 +167,16 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
     if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   }, [cancelSpeech, finish]);
 
+  const pauseForInterruption = useCallback((targetIndex: number, count: number, message: string) => {
+    pausedRef.current = true;
+    restartRef.current = true;
+    utteranceRef.current = null;
+    setStatus("paused");
+    setLive(message || `Paused at paragraph ${targetIndex + 1} of ${count}`);
+  }, []);
+
   const speakFrom = useCallback((targetIndex: number, startChunk: number, speed: number) => {
-    if (!speechReady()) return;
+    if (!activeRef.current || !speechReady()) return;
     const list = paragraphsRef.current;
     const item = list[targetIndex];
     if (!item) { stop(false); return; }
@@ -160,8 +185,12 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
     const token = ++runRef.current;
     try { window.speechSynthesis.cancel(); } catch { /* noop */ }
     engagedRef.current = true;
+    pausedRef.current = false;
+    pausedAtRef.current = 0;
     restartRef.current = false;
+    indexRef.current = targetIndex;
     chunkRef.current = chunk;
+    lastSpeakAtRef.current = Date.now();
     setIndex(targetIndex);
     setError("");
     setStatus("playing");
@@ -169,48 +198,113 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
 
     const utterance = new SpeechSynthesisUtterance(chunks[chunk]);
     utterance.rate = speed;
+    utteranceRef.current = utterance;
+    utterance.onpause = () => {
+      if (runRef.current !== token || pausedRef.current) return;
+      pauseForInterruption(targetIndex, list.length, `Playback paused at paragraph ${targetIndex + 1} of ${list.length}`);
+    };
     utterance.onend = () => {
       if (runRef.current !== token) return;
+      if (pausedRef.current) {
+        if (chunk + 1 < chunks.length) chunkRef.current = chunk + 1;
+        else if (targetIndex + 1 < list.length) {
+          indexRef.current = targetIndex + 1;
+          chunkRef.current = 0;
+          setIndex(targetIndex + 1);
+          applyHighlight(list[targetIndex + 1]?.element);
+        }
+        restartRef.current = true;
+        utteranceRef.current = null;
+        return;
+      }
       if (chunk + 1 < chunks.length) speakFrom(targetIndex, chunk + 1, speed);
       else if (targetIndex + 1 < list.length) speakFrom(targetIndex + 1, 0, speed);
       else finish("Finished reading article");
     };
     utterance.onerror = (event) => {
-      if (runRef.current !== token || event.error === "canceled" || event.error === "interrupted") return;
+      if (runRef.current !== token) return;
+      if (event.error === "canceled" || event.error === "interrupted") {
+        pauseForInterruption(targetIndex, list.length, `Playback interrupted, paused at paragraph ${targetIndex + 1} of ${list.length}`);
+        return;
+      }
       finish("", "Speech unavailable");
     };
     try { window.speechSynthesis.speak(utterance); } catch { finish("", "Speech unavailable"); }
-  }, [applyHighlight, finish, stop]);
+  }, [applyHighlight, finish, pauseForInterruption, stop]);
 
   useEffect(() => {
+    activeRef.current = active;
     if (!supported) return;
-    if (!active) { stop(false); return; }
+    if (!active) {
+      cancelSpeech();
+      resetRefs();
+      contentRef.current = null;
+      const frame = requestAnimationFrame(() => {
+        paragraphsRef.current = [];
+        setTotal(0);
+        setStatus("idle");
+        setIndex(0);
+        setError("");
+        setLive("");
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     const root = article.current;
     if (!root) return;
+    let disposed = false;
     const sync = (force: boolean) => {
+      if (disposed) return;
       const next = root.querySelector<HTMLElement>(".reader-content");
       if (!force && next === contentRef.current) return;
-      if (contentRef.current && next !== contentRef.current) stop(false);
+      if (contentRef.current && next !== contentRef.current) {
+        cancelSpeech();
+        resetRefs();
+        setStatus("idle");
+        setIndex(0);
+        setError("");
+      } else if (force && !engagedRef.current) {
+        setStatus("idle");
+        setIndex(0);
+        setError("");
+      }
       contentRef.current = next;
       const list = collectParagraphs(root);
       paragraphsRef.current = list;
       setTotal(list.length);
     };
-    sync(true);
+    const initFrame = requestAnimationFrame(() => sync(true));
     const observer = new MutationObserver(() => sync(false));
     observer.observe(root, { childList: true, subtree: true });
-    const onPageHide = () => stop(false);
+    const onPageHide = () => {
+      cancelSpeech();
+      resetRefs();
+      if (!disposed) { setStatus("idle"); setIndex(0); setError(""); }
+    };
+    const onVisibility = () => {
+      if (document.hidden || !engagedRef.current || pausedRef.current || !speechReady()) return;
+      const synth = window.speechSynthesis;
+      if (Date.now() - lastSpeakAtRef.current > 600 && !synth.speaking && !synth.pending) {
+        pauseForInterruption(indexRef.current, paragraphsRef.current.length || 1, "Playback interrupted, paused");
+      }
+    };
     window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      disposed = true;
+      cancelAnimationFrame(initFrame);
       observer.disconnect();
       window.removeEventListener("pagehide", onPageHide);
-      stop(false);
+      document.removeEventListener("visibilitychange", onVisibility);
+      contentRef.current = null;
+      cancelSpeech();
+      resetRefs();
     };
-  }, [active, article, stop, supported]);
+  }, [active, article, cancelSpeech, pauseForInterruption, resetRefs, supported]);
 
   if (!supported || total === 0) return null;
 
   const start = () => {
+    if (!activeRef.current) return;
     const list = collectParagraphs(article.current);
     paragraphsRef.current = list;
     setTotal(list.length);
@@ -223,28 +317,39 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
   const togglePlayback = () => {
     const synth = window.speechSynthesis;
     if (status === "playing") {
-      try { synth.pause(); } catch { /* noop */ }
+      pausedRef.current = true;
+      pausedAtRef.current = Date.now();
+      try { synth.pause(); } catch { restartRef.current = true; }
       setStatus("paused");
       setLive(`Paused at paragraph ${index + 1} of ${total}`);
       return;
     }
-    if (restartRef.current || (!synth.speaking && !synth.paused && !synth.pending)) speakFrom(index, chunkRef.current, rate);
-    else { try { synth.resume(); setStatus("playing"); } catch { speakFrom(index, chunkRef.current, rate); } }
-    setLive(`Playing paragraph ${index + 1} of ${total}`);
+    const stalePause = pausedAtRef.current > 0 && Date.now() - pausedAtRef.current > 12000;
+    if (restartRef.current || stalePause || !synth.paused || !synth.speaking) speakFrom(indexRef.current, chunkRef.current, rate);
+    else {
+      pausedRef.current = false;
+      lastSpeakAtRef.current = Date.now();
+      try { synth.resume(); setStatus("playing"); } catch { speakFrom(indexRef.current, chunkRef.current, rate); }
+    }
+    setLive(`Playing paragraph ${indexRef.current + 1} of ${total}`);
   };
 
-  const step = (delta: -1 | 1) => {
+  const step = (delta: -1 | 1, button: HTMLButtonElement) => {
     const next = Math.min(total - 1, Math.max(0, index + delta));
     if (next === index) return;
+    const hitsEdge = next === 0 || next === total - 1;
     if (status === "playing") speakFrom(next, 0, rate);
     else {
       cancelSpeech();
       restartRef.current = true;
+      indexRef.current = next;
       chunkRef.current = 0;
       setIndex(next);
-      applyHighlight(paragraphsRef.current[next]?.element);
+      const target = paragraphsRef.current[next]?.element;
+      if (target?.isConnected) applyHighlight(target);
     }
     setLive(`Paragraph ${next + 1} of ${total}`);
+    if (hitsEdge && document.activeElement === button) requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
   };
 
   const cycleSpeed = () => {
@@ -252,7 +357,7 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
     const nextRate = SPEEDS[nextIndex];
     setRateIndex(nextIndex);
     setLive(`Speed ${nextRate}x`);
-    if (status === "playing") speakFrom(index, chunkRef.current, nextRate);
+    if (status === "playing") speakFrom(indexRef.current, chunkRef.current, nextRate);
     else restartRef.current = true;
   };
 
@@ -273,13 +378,13 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
         </button>
       ) : (
         <div className="reader-narration-bar" role="region" aria-label="Article narration" onKeyDown={onKeyDown}>
-          <button type="button" className="reader-narration-btn" aria-label="Previous paragraph" disabled={index <= 0} onClick={() => step(-1)}>
+          <button type="button" className="reader-narration-btn" aria-label="Previous paragraph" disabled={index <= 0} onClick={e => step(-1, e.currentTarget)}>
             <SkipBack size={16} aria-hidden="true" />
           </button>
           <button ref={toggleRef} type="button" className="reader-narration-btn is-primary" aria-label={status === "playing" ? "Pause" : "Play"} onClick={togglePlayback}>
             {status === "playing" ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
           </button>
-          <button type="button" className="reader-narration-btn" aria-label="Next paragraph" disabled={index >= total - 1} onClick={() => step(1)}>
+          <button type="button" className="reader-narration-btn" aria-label="Next paragraph" disabled={index >= total - 1} onClick={e => step(1, e.currentTarget)}>
             <SkipForward size={16} aria-hidden="true" />
           </button>
           <span className="reader-narration-count" aria-hidden="true">{`${index + 1}/${total}`}</span>
