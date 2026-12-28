@@ -1,0 +1,31 @@
+.catch-up { border-bottom: 1px solid var(--line); background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+.catch-up-head { display: flex; align-items: stretch; min-height: 48px; }
+.catch-up-toggle { flex: 1; min-width: 0; min-height: 48px; padding: 6px 12px 6px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; color: var(--text); }
+.catch-up-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.catch-up-heading strong { font-size: 15px; font-weight: 700; line-height: 20px; }
+.catch-up-summary { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.catch-up-dismiss { flex: 0 0 44px; width: 44px; min-height: 44px; display: inline-grid; place-items: center; color: var(--muted); }
+.catch-up-list, .catch-up-dups { list-style: none; margin: 0; padding: 0; }
+.catch-up-item { padding: 10px 16px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.catch-up-title, .catch-up-dup-title { display: block; font-size: 15px; font-weight: 600; line-height: 1.32; color: var(--text); overflow-wrap: anywhere; }
+.catch-up-dup-title { font-size: 14px; }
+.catch-up-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.catch-up-author { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.catch-up-links { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.catch-up-source, .catch-up-dup-toggle { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+.catch-up-source { min-width: 0; }
+.catch-up-source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catch-up-dup-toggle { flex: none; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.catch-up-dups { margin: 4px 0 2px; padding-left: 12px; border-left: 2px solid var(--line); display: grid; gap: 8px; }
+.catch-up-more { width: 100%; min-height: 44px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); font-size: 14px; font-weight: 600; color: var(--orange); }
+@media (hover: hover) {
+  .catch-up-toggle:hover, .catch-up-dismiss:hover, .catch-up-more:hover { background: var(--hover); }
+  .catch-up-title:hover, .catch-up-dup-title:hover, .catch-up-author:hover, .catch-up-source:hover { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .catch-up-dups { animation: catch-up-in 160ms var(--ease-out); }
+  @keyframes catch-up-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catch-up-dups { animation: none; }
+}
