@@ -72,10 +72,9 @@ export function ReportPanel({
     if (sent) doneRef.current?.focus({ preventScroll: true });
   }, [sent]);
 
-  useEffect(() => {
-    if (target !== null || !pickedKey) return;
-    if (!candidates.some((c) => targetKey(c) === pickedKey)) setPickedKey("");
-  }, [target, candidates, pickedKey]);
+  if (target === null && pickedKey && !candidates.some(c => targetKey(c) === pickedKey)) {
+    setPickedKey("");
+  }
 
   const setBusyState = useCallback((next: boolean) => {
     busyRef.current = next;
