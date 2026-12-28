@@ -38,6 +38,8 @@ async function digest(value: string) {
 function normalize(input: ConnectionReportInput) {
   if (!validId(input.id) || !validId(input.requestId))
     throw new ConnectionError("Invalid report request.", 400);
+  const connectionId = input.id.toLowerCase();
+  const requestId = input.requestId.toLowerCase();
   if (!isReason(input.reason))
     throw new ConnectionError("Choose a reason for this report.", 400);
   if (input.details !== undefined && input.details !== null && typeof input.details !== "string")
@@ -53,13 +55,13 @@ function normalize(input: ConnectionReportInput) {
   const intro = input.includeIntro === true;
   if (!include) {
     if (hasMsg || intro) throw new ConnectionError("Allow message sharing before including a message.", 400);
-    return { connectionId: input.id, requestId: input.requestId, reason: input.reason, details, kind: null, messageId: null };
+    return { connectionId, requestId, reason: input.reason, details, kind: null, messageId: null };
   }
   if (hasMsg && intro) throw new ConnectionError("Select only one message to include.", 400);
-  if (intro) return { connectionId: input.id, requestId: input.requestId, reason: input.reason, details, kind: "intro" as const, messageId: null };
+  if (intro) return { connectionId, requestId, reason: input.reason, details, kind: "intro" as const, messageId: null };
   if (typeof input.messageId !== "number" || !Number.isSafeInteger(input.messageId) || input.messageId < 1)
     throw new ConnectionError("Select a valid message to include.", 400);
-  return { connectionId: input.id, requestId: input.requestId, reason: input.reason, details, kind: "message" as const, messageId: input.messageId };
+  return { connectionId, requestId, reason: input.reason, details, kind: "message" as const, messageId: input.messageId };
 }
 
 /** Stores a participant-only abuse report locally in D1; never forwards externally or alters blocks. */
