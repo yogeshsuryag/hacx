@@ -162,7 +162,7 @@ test("renderQuoteCardCanvas adds single ellipsis on overflowed sourceTitle, wrap
     textBaseline: "",
     set font(value: string) { fonts.push(value); },
     measureText: (text: string) => ({ width: text.length * 10 }),
-    fillRect: (_x: number, _y: number, _w: number, _h: number) => { fills.push(ctx.fillStyle); },
+    fillRect: () => { fills.push(ctx.fillStyle); },
     fillText: (text: string) => { drawn.push(text); },
     beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arcTo() {}, fill() {}, stroke() {}, save() {}, restore() {}, translate() {}, scale() {},
   };

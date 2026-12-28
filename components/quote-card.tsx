@@ -37,15 +37,11 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   const [busy, setBusy] = useState(false);
   const activeUrlRef = useRef("");
   const mountedRef = useRef(true);
-  const restoreFocusRef = useRef<{ captured: boolean; el: HTMLElement | null }>({ captured: false, el: null });
-  if (!restoreFocusRef.current.captured && typeof document !== "undefined") {
-    const active = document.activeElement;
-    restoreFocusRef.current = {
-      captured: true,
-      el: active instanceof HTMLElement && active !== document.body ? active : null,
-    };
-  }
-
+  const [restoreTarget] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const el = document.activeElement;
+    return el instanceof HTMLElement && el !== document.body ? el : null;
+  });
   const quote = useMemo(
     () => normalizeQuote({ text, author, sourceTitle, url, timestamp, theme }),
     [text, author, sourceTitle, url, timestamp, theme],
@@ -58,12 +54,12 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
     return () => {
       mountedRef.current = false;
       if (activeUrlRef.current) { URL.revokeObjectURL(activeUrlRef.current); activeUrlRef.current = ""; }
-      const target = restoreFocusRef.current.el;
+      const target = restoreTarget;
       if (target && target.isConnected && typeof target.focus === "function") {
         target.focus({ preventScroll: true });
       }
     };
-  }, []);
+  }, [restoreTarget]);
 
   useEffect(() => {
     if (!status) return;
@@ -75,8 +71,6 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
     if (!quote.text) {
       const prevUrl = activeUrlRef.current;
       activeUrlRef.current = "";
-      setCard(null);
-      setRenderError("");
       if (prevUrl) URL.revokeObjectURL(prevUrl);
       return;
     }
