@@ -53,6 +53,7 @@ export function useWarmIntros(owner: string | undefined, active: boolean) {
   const refresh = useCallback(() => { void load(); }, [load]);
   const update = useCallback((items: WarmIntro[]) => { if (owner) { ++generation.current; setState({ owner, items, loading: false, error: "" }); } }, [owner]);
 
+  const cancelRead = useCallback(() => { generation.current++; }, []);
   useEffect(() => {
     if (!owner) return;
     const sync = () => { if (active && !document.hidden) void load(); };
@@ -61,11 +62,11 @@ export function useWarmIntros(owner: string | undefined, active: boolean) {
     window.addEventListener("online", sync);
     return () => {
       window.clearTimeout(timer);
-      ++generation.current;
+      cancelRead();
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("online", sync);
     };
-  }, [owner, active, load]);
+  }, [owner, active, load, cancelRead]);
 
   const current = owner && state?.owner === owner ? state : undefined;
   return { introductions: current?.items ?? EMPTY, loading: current?.loading ?? false, error: current?.error ?? "", refresh, update };
