@@ -1,0 +1,90 @@
+.warm-intros { border-bottom: 1px solid var(--line); color: var(--text); font-size: 15px; line-height: 1.35; }
+.warm-trigger {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px;
+  font-size: 14px; font-weight: 650; color: var(--text); text-align: left;
+  transition: background-color 140ms, transform 150ms var(--ease-out);
+}
+.warm-trigger svg { flex: none; color: var(--muted); }
+.warm-trigger + .warm-row, .warm-trigger + .warm-error, .warm-row + .warm-row { border-top: 1px solid var(--line); }
+.warm-error {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 16px; font-size: 14px; color: var(--heart); overflow-wrap: anywhere;
+}
+.warm-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 8px; }
+.warm-row .avatar { flex: none; margin-top: 1px; }
+.warm-main { flex: 1; min-width: 0; }
+.warm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; font-size: 14px; }
+.warm-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.warm-name {
+  min-height: 28px; margin: -3px 0; padding: 2px 0; font-weight: 700; color: var(--text);
+  overflow-wrap: anywhere; text-align: left;
+}
+.warm-by, .warm-state, .warm-meta time { font-size: 13px; color: var(--muted); }
+.warm-row[data-state="received"] .warm-state, .warm-row[data-state="ready"] .warm-state {
+  color: var(--orange); font-weight: 650;
+}
+.warm-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.warm-row-error { margin: 6px 0 0; font-size: 13px; color: var(--heart); overflow-wrap: anywhere; }
+.warm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.warm-btn {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 650;
+  color: var(--text); white-space: nowrap;
+  transition: color 140ms, opacity 140ms, transform 150ms var(--ease-out);
+}
+.warm-btn::before {
+  content: ""; z-index: -1; position: absolute; inset: 5px 0; border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--muted) 34%, transparent); background: var(--bg);
+  transition: background-color 140ms, border-color 140ms, opacity 140ms;
+}
+.warm-btn.is-primary { color: var(--bg); }
+.warm-btn.is-primary::before { background: var(--text); border-color: transparent; }
+.warm-btn:disabled { opacity: .45; cursor: default; }
+.dialog.warm-dialog { width: min(480px, calc(100% - 24px)); color: var(--text); font-family: var(--font-sans); overscroll-behavior: contain; }
+.warm-dialog .dialog-inner { padding: 0; }
+.warm-dialog .dialog-close { width: 44px; height: 44px; top: 6px; left: 8px; z-index: 2; }
+.warm-dialog form > header { display: grid; place-items: center; height: 56px; padding: 0 52px; border-bottom: 1px solid var(--line); }
+.warm-dialog h2 { font-size: 17px; font-weight: 700; }
+.warm-fields { display: grid; gap: 14px; padding: 14px 18px; }
+.warm-fields label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
+.warm-fields :is(select, textarea) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--bg); color: var(--text); font: 400 16px/1.4 var(--font-sans);
+  transition: border-color 140ms, box-shadow 140ms;
+}
+.warm-fields select { appearance: auto; }
+.warm-fields textarea { resize: vertical; max-height: 36dvh; }
+.warm-fields :is(select, textarea):focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.warm-dialog-error { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 500; color: var(--heart); overflow-wrap: anywhere; }
+.warm-dialog footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 18px max(9px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel);
+}
+.warm-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .dialog.warm-dialog { width: 100%; max-width: 100%; margin: auto 0 0; border-bottom: 0; border-radius: 22px 22px 0 0; }
+  .warm-dialog .dialog-close { top: 3px; left: 4px; }
+  .warm-dialog form > header { height: 50px; }
+  .warm-fields { padding-inline: 16px; }
+  .warm-dialog footer { padding-inline: 16px; }
+  .warm-row { padding-inline: 14px; }
+  .warm-trigger, .warm-error { padding-inline: 14px; }
+}
+@media (hover: hover) {
+  .warm-trigger:hover { background: var(--hover); }
+  .warm-name:hover { text-decoration: underline; }
+  .warm-btn:not(:disabled):hover::before { background: var(--soft); }
+  .warm-btn.is-primary:not(:disabled):hover::before { opacity: .86; background: var(--text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .warm-row { animation: warm-entry 180ms var(--ease-out); }
+  .warm-btn:active:not(:disabled), .warm-trigger:active { transform: scale(.96); }
+  .dialog.warm-dialog.warm-exit[open], .dialog.warm-dialog.warm-exit[open]::backdrop {
+    animation: warm-fade 140ms ease-in reverse both;
+  }
+  @keyframes warm-entry { from { opacity: 0; transform: translateY(5px); } }
+  @keyframes warm-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .warm-trigger, .warm-btn, .warm-btn::before, .warm-fields :is(select, textarea) { transition: none; }
+}
