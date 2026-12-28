@@ -2,10 +2,8 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { sqliteD1 } from "../sqlite-d1";
 import { readFind, writeFind } from "../../lib/find-store";
 import {
-  SIGNAL_INTENTIONS,
   readFindSignals,
   writeFindSignal,
-  type SignalIntention,
 } from "../../lib/find-signals";
 import { readDailyMatches } from "../../lib/daily-matches-store";
 import { FindError, type FindProfile } from "../../lib/find";
@@ -121,23 +119,6 @@ async function setupFindP0(page: Page) {
         }
         const params = new URL(req.url()).searchParams;
         const result = await readFind(db, params);
-        const signalFilter = params.get("signal")?.trim().toLowerCase() ?? "";
-        if (signalFilter && "profiles" in result) {
-          const now = Date.now();
-          const profiles = result.profiles.filter((profile) => {
-            const signal = profile.signal;
-            if (!signal || signal.expiresAt <= now) return false;
-            if (signalFilter === "active" || signalFilter === "any") return true;
-            return (
-              SIGNAL_INTENTIONS.includes(signalFilter as SignalIntention) &&
-              signal.intentions.some((item) => item.toLowerCase() === signalFilter)
-            );
-          });
-          return route.fulfill({
-            json: { ...result, profiles },
-            headers: { "Cache-Control": "no-store" },
-          });
-        }
         return route.fulfill({ json: result, headers: { "Cache-Control": "no-store" } });
       } catch (error) {
         return fulfillFindError(route, error);
