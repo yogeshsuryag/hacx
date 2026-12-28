@@ -81,8 +81,11 @@ test('canceled and off-bar nav drags leave no stuck state and keep dragging/tapp
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(nav).not.toHaveClass(/nav-dragging/);
 
-    // Subsequent drag and commit still works normally.
-    await drag(page, cdp, [home.x, home.y], [bookmarks.x, home.y], { steps: 10, end: 'touchEnd' });
+    // Release at rest on Bookmarks. A quick flick deliberately continues one more tab.
+    await drag(page, cdp, [home.x, home.y], [bookmarks.x, home.y], { steps: 10, end: 'none' });
+    await expect(nav).toHaveClass(/nav-dragging/);
+    await page.waitForTimeout(250);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(navButton(page, 'Bookmarks')).toHaveAttribute('aria-current', 'page', { timeout: 5000 });
     await expect(nav).not.toHaveClass(/nav-dragging/);
     await expect(nav.locator('button[data-preview]')).toHaveCount(0);
