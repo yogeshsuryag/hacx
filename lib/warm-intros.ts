@@ -153,6 +153,8 @@ export async function proposeWarmIntro(
            AND EXISTS (SELECT 1 FROM find_profiles WHERE username = ?3)
            AND EXISTS (SELECT 1 FROM find_profiles WHERE username = ?4)
            AND NOT EXISTS (SELECT 1 FROM connections WHERE pair_low = ?5 AND pair_high = ?6)
+           AND NOT EXISTS (SELECT 1 FROM connection_cooldowns
+             WHERE requester IN (?5, ?6) AND recipient IN (?5, ?6) AND until > ?8)
            AND NOT EXISTS (SELECT 1 FROM warm_intro_cooldowns WHERE pair_low = ?5 AND pair_high = ?6 AND until > ?8)
            AND ${notBlocked("?2", "?3")}
            AND ${notBlocked("?2", "?4")}
@@ -249,7 +251,7 @@ export async function declineWarmIntro(
   assertOwner(owner);
   assertIntroId(id);
 
-  const filter = `id = ?2 AND ${activeRecipient("warm_intros")} AND NOT ${readySql("warm_intros")} AND expires > ?3`;
+  const filter = `id = ?2 AND ${activeRecipient("warm_intros")} AND NOT ${readySql("warm_intros")} AND ${activeGuards("warm_intros", "?3")}`;
   const results = await db.batch([
     db
       .prepare(
