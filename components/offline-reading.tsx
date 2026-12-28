@@ -32,15 +32,22 @@ export function useOfflineArticles() {
 export function SaveOfflineButton({ id, article, compact = false }: { id: number; article?: ArticleData; compact?: boolean }) {
   const { articles, save, remove } = useOfflineArticles();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const saved = articles.some(entry => entry.id === id);
   useEffect(() => { setError(""); }, [id, saved]);
+  useEffect(() => { setNotice(""); }, [id]);
 
   const toggle = () => {
     setError("");
-    if (saved) { remove(id); return; }
+    setNotice("");
+    if (saved) {
+      if (!remove(id)) setError("Could not remove offline copy.");
+      return;
+    }
     if (!article) return;
     const result = save(id, article);
-    if (!result.ok) setError(result.error);
+    if (!result.ok) { setError(result.error); return; }
+    if (result.evicted.length > 0) setNotice(`Removed ${result.evicted.length} oldest`);
   };
 
   return (
@@ -51,19 +58,28 @@ export function SaveOfflineButton({ id, article, compact = false }: { id: number
         {!compact && <span>{saved ? "Saved offline" : "Save offline"}</span>}
       </button>
       {error && <span className="offline-save-error" role="alert">{error}</span>}
+      {!error && notice && <span className="offline-save-status" role="status">{notice}</span>}
     </div>
   );
 }
 
 export function OfflineReadingQueue({ onOpen }: { onOpen?: (entry: OfflineArticle) => void }) {
   const { articles, usage, remove, clear } = useOfflineArticles();
+  const [error, setError] = useState("");
+  const onClear = () => {
+    setError(clear() ? "" : "Could not clear offline articles.");
+  };
+  const onRemove = (id: number) => {
+    setError(remove(id) ? "" : "Could not remove offline copy.");
+  };
   return (
     <section className="offline-queue" aria-label="Offline reading">
       <header className="offline-queue-head">
         <h2>Offline</h2>
         <span className="offline-queue-meta">{`${usage.count} / ${usage.maxCount} · ${formatOfflineBytes(usage.bytes)}`}</span>
-        {articles.length > 0 && <button type="button" className="offline-clear" onClick={clear}>Clear</button>}
+        {articles.length > 0 && <button type="button" className="offline-clear" aria-label="Clear offline reading" onClick={onClear}>Clear</button>}
       </header>
+      {error && <div className="offline-queue-error" role="alert">{error}</div>}
       {!articles.length ? (
         <div className="offline-empty"><CloudOff size={20} aria-hidden="true" /><span>No saved articles</span></div>
       ) : (
@@ -76,7 +92,7 @@ export function OfflineReadingQueue({ onOpen }: { onOpen?: (entry: OfflineArticl
                 {onOpen
                   ? <button type="button" className="offline-open" onClick={() => onOpen(entry)}>{body}</button>
                   : <a className="offline-open" href={`/feed?article=${entry.id}`}>{body}</a>}
-                <button type="button" className="offline-remove" aria-label={`Remove ${entry.title} from offline reading`} onClick={() => remove(entry.id)}>
+                <button type="button" className="offline-remove" aria-label={`Remove ${entry.title} from offline reading`} onClick={() => onRemove(entry.id)}>
                   <Trash2 size={16} aria-hidden="true" />
                 </button>
               </li>
