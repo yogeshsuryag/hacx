@@ -63,8 +63,8 @@ export default async function FeedPage({
   // shift). It starts from the loading state instead; other feeds stay SSR'd.
   const initialItems = initialView.screen !== "home" || initialFeed === "following" || initialFeed === "foryou"
     ? []
-    : await upstream<number[]>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
-          .then((ids) => getItems(ids.slice(0, 24)))
+    : await upstream<number[] | null>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
+          .then((ids) => (Array.isArray(ids) ? getItems(ids.slice(0, 24)) : []))
           .catch(() => []);
   const initialItem =
     initialView.screen === "post" ? await getItem(initialView.id!).catch(() => null) : null;

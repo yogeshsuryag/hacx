@@ -14,7 +14,7 @@ function index(records: Record<string, unknown>[], pageSize = 7, reported?: (rea
     const filters = JSON.parse(params.get("numericFilters")!) as (string | string[])[];
     const parentFilter = filters.find(Array.isArray);
     const parents = parentFilter?.map((f) => Number(f.split("=")[1]));
-    let matching = records.filter((r) => {
+    const matching = records.filter((r) => {
       const parent = Number(r.parent_id), time = Number(r.created_at_i);
       if ((parents && !parents.includes(parent)) || !tags.includes("comment")) return false;
       if (tags.includes(`-author_${String(r.author)}`)) return false;
@@ -81,4 +81,37 @@ test("a complete newest prefix is valid even when older provider results are cap
   assert.equal(result.length, 25);
   assert.equal(result[0].id, 1);
   assert.equal(result[24].id, 25);
+});
+
+test("rejects malformed search responses instead of trusting missing counts or hits", async () => {
+  await assert.rejects(
+    searchReplies([1], "owner", { through: 100 }, async () => null as unknown as SearchPage),
+    /invalid response/,
+  );
+  await assert.rejects(
+    searchReplies([1], "owner", { through: 100 }, async () => ({ hits: [], nbHits: NaN, nbPages: 1 })),
+    /invalid response/,
+  );
+});
+
+test("a trailing null timestamp or empty page does not end pagination early", async () => {
+  let page = 0;
+  await assert.rejects(
+    searchReplies([1], "owner", { through: 500 }, async () => {
+      page++;
+      if (page === 1) {
+        return {
+          hits: [
+            ...Array.from({ length: 26 }, (_, i) => hit(i + 1, 500 - i)),
+            { ...hit(99, 400), created_at_i: null },
+          ],
+          nbHits: 30,
+          nbPages: 3,
+        };
+      }
+      return { hits: [], nbHits: 30, nbPages: 3 };
+    }),
+    /ended pagination early/,
+  );
+  assert.equal(page, 2);
 });

@@ -4,7 +4,7 @@ import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Settings, MessageCircle, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
-import { read, viewURL } from "@/lib/client";
+import { read, viewURL, type BriefItemResponse } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
 import { loadNotificationContexts } from "@/lib/notification-context";
@@ -27,6 +27,13 @@ export function Notifications({ active = true }: { active?: boolean }) {
   const owner = useRef(user?.id);
   const loaded = useRef(-1);
   const failedCursor = useRef<ReplyCursor | undefined>(undefined);
+  const [prevActive, setPrevActive] = useState(active);
+  const [prevUserId, setPrevUserId] = useState(user?.id);
+  if (prevActive !== active || prevUserId !== user?.id) {
+    setPrevActive(active);
+    setPrevUserId(user?.id);
+    if (!active || !user) setLoading(false);
+  }
   useEffect(() => {
     if (owner.current === user?.id) return;
     owner.current = user?.id;
@@ -43,7 +50,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     const parents = items.map(item => item.parent).filter((id): id is number => id !== undefined);
     let current = true;
     void loadNotificationContexts(parents, new Set(Object.keys(contexts).map(Number)), contextRequests.current,
-      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}&brief=1`)).item,
+      async id => (await read<BriefItemResponse>(`/api/hn?action=item&id=${id}&brief=1`)).item,
       (id, item) => { if (current && owner.current === user?.id) setContexts(previous => ({ ...previous, [id]: item })); });
     return () => { current = false; };
   }, [items]);
@@ -80,10 +87,8 @@ export function Notifications({ active = true }: { active?: boolean }) {
     return () => removeEventListener("hacx-refresh-feed", refreshNotifications);
   }, [active, user?.id]);
   useEffect(() => {
-    if (!active) return;
-    if (!user) { setLoading(false); return; }
+    if (!active || !user) return;
     if (loaded.current !== refresh) void load();
-    else setLoading(false);
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
   async function share(item: Item) {

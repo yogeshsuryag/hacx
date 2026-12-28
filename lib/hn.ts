@@ -1,5 +1,6 @@
 import { requestInFlight } from "./request-inflight.ts";
 
+export type HNItemType = "job" | "story" | "comment" | "poll" | "pollopt";
 export type Item = {
   id: number;
   type: string;
@@ -17,6 +18,135 @@ export type Item = {
   parts?: number[];
   poll?: number;
 };
+/** Official Firebase HN user object; `submitted`, `about`, and `delay` may be omitted. */
+export type HNUser = {
+  id: string;
+  created: number;
+  karma: number;
+  about?: string;
+  submitted?: number[];
+  delay?: number;
+};
+/** Official Algolia HN Search API hit; absent fields are commonly returned as null. */
+export type AlgoliaHit = {
+  objectID: string;
+  created_at?: string;
+  created_at_i?: number | null;
+  title?: string | null;
+  url?: string | null;
+  author?: string | null;
+  points?: number | null;
+  story_text?: string | null;
+  comment_text?: string | null;
+  num_comments?: number | null;
+  story_id?: number | null;
+  story_title?: string | null;
+  story_url?: string | null;
+  parent_id?: number | null;
+  _tags?: string[];
+};
+export type AlgoliaHitRecord = Record<string, unknown>;
+export type AlgoliaSearchResponse<THit = AlgoliaHitRecord> = {
+  hits: THit[];
+  nbHits: number;
+  nbPages: number;
+  page?: number;
+  hitsPerPage?: number;
+};
+/** Response shapes for GET /api/hn actions. */
+export type FeedPageResponse = { items: Item[]; more: boolean; pages: number };
+export type SearchResponse = { items: Item[]; pages: number; total: number };
+export type FollowingResponse = { items: Item[]; more: boolean };
+export type UserResponse = { user: HNUser; items: Item[]; more: boolean };
+export type ItemResponse = { item: Item; comments: Item[]; loaded: number };
+export type BriefItemResponse = { item: Item };
+export type ChildrenResponse = { items: Item[] };
+
+export function parseAlgoliaObjectId(value: unknown): number | null {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+function isPositiveSafeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+const HN_ITEM_TYPES = new Set<HNItemType>([
+  "job",
+  "story",
+  "comment",
+  "poll",
+  "pollopt",
+]);
+function isHNItemType(value: unknown): value is HNItemType {
+  return typeof value === "string" && HN_ITEM_TYPES.has(value as HNItemType);
+}
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+function isOptionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === "boolean";
+}
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isFinite(value));
+}
+function isOptionalPositiveId(value: unknown): boolean {
+  return value === undefined || isPositiveSafeInteger(value);
+}
+function isOptionalPositiveIdArray(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every(isPositiveSafeInteger));
+}
+function isHNItem(data: unknown, expectedId: number): data is Item {
+  if (!data || typeof data !== "object") return false;
+  const value = data as Record<string, unknown>;
+  return (
+    isPositiveSafeInteger(value.id) &&
+    value.id === expectedId &&
+    isHNItemType(value.type) &&
+    typeof value.time === "number" &&
+    Number.isFinite(value.time) &&
+    isOptionalString(value.by) &&
+    isOptionalString(value.title) &&
+    isOptionalString(value.text) &&
+    isOptionalString(value.url) &&
+    isOptionalFiniteNumber(value.score) &&
+    isOptionalFiniteNumber(value.descendants) &&
+    isOptionalPositiveIdArray(value.kids) &&
+    isOptionalPositiveId(value.parent) &&
+    isOptionalBoolean(value.deleted) &&
+    isOptionalBoolean(value.dead) &&
+    isOptionalPositiveIdArray(value.parts) &&
+    isOptionalPositiveId(value.poll)
+  );
+}
+export function isAlgoliaSearchResponse(data: unknown): data is AlgoliaSearchResponse {
+  if (!data || typeof data !== "object") return false;
+  const value = data as Record<string, unknown>;
+  return (
+    Array.isArray(value.hits) &&
+    isNonNegativeSafeInteger(value.nbHits) &&
+    isNonNegativeSafeInteger(value.nbPages) &&
+    (value.page === undefined || isNonNegativeSafeInteger(value.page)) &&
+    (value.hitsPerPage === undefined || isNonNegativeSafeInteger(value.hitsPerPage))
+  );
+}
+export function isHNUser(data: unknown): data is HNUser {
+  if (!data || typeof data !== "object") return false;
+  const value = data as Record<string, unknown>;
+  return (
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    typeof value.created === "number" &&
+    Number.isFinite(value.created) &&
+    typeof value.karma === "number" &&
+    Number.isFinite(value.karma) &&
+    isOptionalString(value.about) &&
+    isOptionalPositiveIdArray(value.submitted) &&
+    (value.delay === undefined || isNonNegativeSafeInteger(value.delay))
+  );
+}
 export const topics = [
   "AI & ML",
   "Programming",
@@ -192,12 +322,26 @@ export async function upstream<T>(
   inFlight.set(url, task);
   return task;
 }
-export const getItem = (id: number, fresh = false) =>
-  upstream<Item | null>(
-    `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
-    60000,
-    fresh,
-  );
+function normalizeHNItem(data: unknown, expectedId: number): Item | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const value = data as Record<string, unknown>;
+  if (value.time !== undefined) return isHNItem(value, expectedId) ? value : null;
+  if (value.deleted !== true && value.dead !== true) return null;
+  const candidate = { ...value, time: 0 };
+  return isHNItem(candidate, expectedId) ? candidate : null;
+}
+export async function getItem(id: number, fresh = false): Promise<Item | null> {
+  if (!isPositiveSafeInteger(id)) return null;
+  const url = `https://hacker-news.firebaseio.com/v0/item/${id}.json`;
+  const data = await upstream<unknown>(url, 60000, fresh);
+  if (data === null) return null;
+  const item = normalizeHNItem(data, id);
+  if (!item) {
+    forgetUpstream(url);
+    throw new Error("Hacker News is temporarily unavailable. Try again.");
+  }
+  return item;
+}
 export type ThreadNode = { item: Item; children: ThreadNode[]; more?: string };
 export type ThreadTree = { item: Item; children: ThreadNode[]; more?: string };
 
@@ -278,10 +422,14 @@ export async function getItems(ids: number[], fresh = false, options: { includeD
   return loaded.filter((x): x is Item => Boolean(x && !x.dead && (!x.deleted || (options.includeDeletedComments && x.type === "comment"))));
 }
 
-export function fromSearchHit(h: Record<string, unknown>): Item {
+export function fromSearchHit(h: AlgoliaHitRecord): Item {
+  const id = parseAlgoliaObjectId(h.objectID) ?? NaN;
+  const time = typeof h.created_at_i === "number" && Number.isFinite(h.created_at_i)
+    ? h.created_at_i
+    : NaN;
   const text = h.comment_text || h.story_text;
   return {
-    id: Number(h.objectID),
+    id,
     type: typeof h.comment_text === "string" ? "comment" : "story",
     by: typeof h.author === "string" ? h.author : undefined,
     title:
@@ -292,7 +440,7 @@ export function fromSearchHit(h: Record<string, unknown>): Item {
           : undefined,
     text: typeof text === "string" ? text : undefined,
     url: typeof h.url === "string" ? h.url : undefined,
-    time: Number(h.created_at_i),
+    time,
     score: typeof h.points === "number" ? h.points : undefined,
     descendants:
       typeof h.num_comments === "number" ? h.num_comments : undefined,
@@ -301,19 +449,24 @@ export function fromSearchHit(h: Record<string, unknown>): Item {
 }
 export async function frontPage() {
   const [data, ids] = await Promise.all([
-    upstream<{ hits: Record<string, unknown>[] }>(
+    upstream<AlgoliaSearchResponse | null>(
       `https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=50`,
       30000,
     ),
-    upstream<number[]>(
+    upstream<number[] | null>(
       "https://hacker-news.firebaseio.com/v0/topstories.json",
       30000,
     ),
   ]);
+  const hits = isAlgoliaSearchResponse(data) ? data.hits : [];
+  const list = Array.isArray(ids) ? ids : [];
   const indexed = new Map(
-    data.hits.map(fromSearchHit).map((item) => [item.id, item]),
+    hits
+      .map(fromSearchHit)
+      .filter((item) => Number.isSafeInteger(item.id) && item.id > 0 && Number.isFinite(item.time))
+      .map((item) => [item.id, item]),
   );
-  return ids
+  return list
     .slice(0, 24)
     .map((id) => indexed.get(id))
     .filter((item): item is Item => Boolean(item));

@@ -1,7 +1,7 @@
 "use client";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ExternalLink, RotateCw } from "lucide-react";
-import { api, prefetchDiscussion, read, saveLocal, stored } from "@/lib/client";
+import { api, prefetchDiscussion, read, saveLocal, stored, type BriefItemResponse } from "@/lib/client";
 import { domain, plain, safeUrl, type Item } from "@/lib/hn";
 import { rememberedStory } from "@/components/stories";
 import { readingTime } from "@/lib/reading-time";
@@ -397,7 +397,7 @@ export function Reader({ id, active = true }: { id?: number; active?: boolean })
     if (!valid) return;
     prefetchDiscussion(id);
     let active = true;
-    void read<{ item?: Item }>(`/api/hn?action=item&id=${id}&brief=1`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
+    void read<BriefItemResponse>(`/api/hn?action=item&id=${id}&brief=1`).then(value => { if (active && value.item) setItem(value.item); }).catch(() => {});
     return () => { active = false; };
   }, [id, valid]);
   if (!valid) {

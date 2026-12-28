@@ -1,15 +1,11 @@
-import { fromSearchHit, type Item } from "./hn.ts";
+import { fromSearchHit, isAlgoliaSearchResponse, type AlgoliaHitRecord, type AlgoliaSearchResponse, type Item } from "./hn.ts";
 
 export type ReplyRange = {
   through: number;
   after?: number;
   before?: { time: number; id: number };
 };
-export type SearchPage = {
-  hits: Record<string, unknown>[];
-  nbHits: number;
-  nbPages: number;
-};
+export type SearchPage = AlgoliaSearchResponse;
 
 type FilterOptions = { exact?: number; olderThan?: number };
 
@@ -24,7 +20,7 @@ export async function searchReplies(
     throw new Error("Recent reply searches require a bounded minute window.");
   const requested = new Set(parents);
   if (!parents.length) return [];
-  const valid = (hit: Record<string, unknown>): Item | undefined => {
+  const valid = (hit: AlgoliaHitRecord): Item | undefined => {
     const item = fromSearchHit(hit);
     if (
       item.type !== "comment" || !Number.isSafeInteger(item.id) || item.id <= 0 ||
@@ -55,16 +51,21 @@ export async function searchReplies(
     let page = 0, nbPages = 1, nbHits = 0, fetched = 0;
     while (page < nbPages) {
       const result = await search(paramsFor(page, options));
+      if (!isAlgoliaSearchResponse(result)) {
+        throw new Error("Reply search provider returned an invalid response.");
+      }
       nbPages = result.nbPages;
       nbHits = result.nbHits;
       fetched += result.hits.length;
       for (const hit of result.hits) {
+        if (!hit || typeof hit !== "object") continue;
         const item = valid(hit);
         if (item) found.push(item);
       }
       found.sort(compare);
       const boundary = take !== undefined && found.length >= take ? found[take - 1].time : undefined;
-      const lastTime = result.hits.length ? Number(result.hits[result.hits.length - 1].created_at_i) : -Infinity;
+      const rawLastTime = result.hits[result.hits.length - 1]?.created_at_i;
+      const lastTime = typeof rawLastTime === "number" && Number.isFinite(rawLastTime) ? rawLastTime : NaN;
       const enough = boundary !== undefined && (!tieSafe || lastTime < boundary);
       page++;
       if (enough) break;

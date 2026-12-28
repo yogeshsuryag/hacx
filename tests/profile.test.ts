@@ -4,7 +4,10 @@ import {
   normalizeEmail, normalizeGithub, normalizeLinkedin, normalizePhone, normalizeProfileInput,
   normalizeWebsite, normalizeX, publicProfile, cleanText,
 } from "../lib/profile.ts";
-import { MEDIA_MAX_BYTES, coverCrop, isWebp, mediaUrl, validateMedia } from "../lib/profile-media.ts";
+import {
+  MEDIA_MAX_BYTES, coverCrop, isWebp, mediaUrl, readMediaBytes, validateMedia, validateMediaHeader,
+} from "../lib/profile-media.ts";
+import { requireOrigin, requireSameOrigin } from "../lib/request-origin.ts";
 
 test("X and GitHub accept handles and URLs and store the bare handle", () => {
   assert.equal(normalizeX("@abc_1"), "abc_1");
@@ -90,4 +93,105 @@ test("coverCrop centre-crops to fill the target frame", () => {
   assert.deepEqual(coverCrop(500, 1000, 1500, 500), { sx: 0, sy: 416, sw: 500, sh: 167 });
   assert.deepEqual(coverCrop(400, 400, 400, 400), { sx: 0, sy: 0, sw: 400, sh: 400 });
   assert.equal(mediaUrl("a b", "banner", 5), "/api/profile/media?user=a%20b&kind=banner&v=5");
+});
+
+test("requireSameOrigin allows same-origin media upload/delete while blocking CSRF", () => {
+  const origin = "https://hacx.tech";
+  assert.doesNotThrow(() => requireSameOrigin(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp" },
+  })));
+  assert.doesNotThrow(() => requireSameOrigin(new Request(`${origin}/api/profile/media?kind=banner`, {
+    method: "DELETE",
+    headers: { Origin: origin },
+  })));
+  assert.throws(() => requireSameOrigin(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { "Content-Type": "image/webp" },
+  })), /refresh Hacx/);
+  assert.throws(() => requireSameOrigin(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "DELETE",
+    headers: { Origin: "null" },
+  })), /refresh Hacx/);
+  assert.throws(() => requireSameOrigin(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "DELETE",
+    headers: { Origin: "https://evil.example" },
+  })), /refresh Hacx/);
+});
+
+test("requireOrigin keeps strict JSON requirement for other routes", () => {
+  const origin = "https://hacx.tech";
+  assert.doesNotThrow(() => requireOrigin(new Request(`${origin}/api/profile`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+  })));
+  assert.throws(() => requireOrigin(new Request(`${origin}/api/profile`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp" },
+  })), /Expected JSON/);
+  assert.throws(() => requireOrigin(new Request(`${origin}/api/profile`, {
+    method: "DELETE",
+    headers: { Origin: origin },
+  })), /Expected JSON/);
+  assert.throws(() => requireOrigin(new Request(`${origin}/api/profile`, {
+    method: "POST",
+    headers: { Origin: "https://evil.example", "Content-Type": "application/json" },
+  })), /refresh Hacx/);
+  assert.throws(() => requireOrigin(new Request(`${origin}/api/profile`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  })), /refresh Hacx/);
+});
+
+test("validateMediaHeader rejects wrong kinds and non-WebP content types before buffering", () => {
+  assert.equal(validateMediaHeader("avatar", "image/webp"), "avatar");
+  assert.equal(validateMediaHeader("banner", "image/webp"), "banner");
+  assert.throws(() => validateMediaHeader("cover", "image/webp"), /Unknown/);
+  for (const mime of [null, "application/json", "image/png", "multipart/form-data", "image/webp; charset=binary"]) {
+    assert.throws(() => validateMediaHeader("avatar", mime), /WebP/);
+  }
+});
+
+test("readMediaBytes enforces the byte cap from both Content-Length and stream chunks", async () => {
+  const origin = "https://hacx.tech";
+  const webp = new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8 "), 1, 2, 3, 4]);
+  const ok = await readMediaBytes(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp" },
+    body: webp,
+  }));
+  assert.deepEqual(ok, webp);
+  assert.equal(validateMedia("avatar", "image/webp", ok), "avatar");
+
+  await assert.rejects(readMediaBytes(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp", "Content-Length": String(MEDIA_MAX_BYTES + 1) },
+    body: webp,
+  })), /too large/);
+
+  let cancelled = false;
+  let sent = 0;
+  const chunk = new Uint8Array(64 * 1024);
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= 4) { controller.close(); return; }
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(readMediaBytes(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp", "Content-Length": "16" },
+    body: stream,
+    duplex: "half",
+  } as RequestInit)), /too large/);
+  assert.equal(cancelled, true);
+
+  const empty = await readMediaBytes(new Request(`${origin}/api/profile/media?kind=avatar`, {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "image/webp" },
+  }));
+  assert.equal(empty.length, 0);
+  assert.throws(() => validateMedia("avatar", "image/webp", empty), /Empty/);
 });

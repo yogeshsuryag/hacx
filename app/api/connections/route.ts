@@ -65,7 +65,10 @@ export async function POST(req: Request) {
       if (!validId(requestId)) throw new ConnectionError("Invalid message request.", 400);
       return json({ connection: await sendMessage(db, owner, id, text, requestId) });
     }
-    if (action === "read") return json({ connection: await readConnection(db, owner, id, through) });
+    if (action === "read") {
+      if (typeof through !== "number") throw new ConnectionError("Invalid read position.", 400);
+      return json({ connection: await readConnection(db, owner, id, through) });
+    }
     throw new ConnectionError("Invalid action.", 400);
   } catch (error) {
     return failure(error);

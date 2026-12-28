@@ -30,18 +30,19 @@ import {
 } from "lucide-react";
 import { type Item, plain, topics, topicQuery } from "@/lib/hn";
 import {
-  HNUser,
-  FeedResponse,
+  UserResponse,
+  ChildrenResponse,
+  FeedPageResponse,
+  SearchResponse,
   HacxPost,
   api,
   cached,
   prefetchProfile,
   read,
-  saveLocal,
   invalidatePublicReads,
 } from "@/lib/client";
 import { aboutToHtml } from "@/lib/hn-profile-form";
-import { JoinedDate, Timestamp } from "@/components/time";
+import { JoinedDate } from "@/components/time";
 import { useApp } from "@/components/app-context";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { TabPager } from "@/components/tab-pager";
@@ -50,7 +51,6 @@ import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/compone
 import { TopicDiscovery, TopicFollowToggle } from "@/components/topic-discovery";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
-const libraryTabKeys = ["bookmark", "read"];
 const profileTabKeys = ["posts", "replies", "favorites", "hacx"];
 const exploreTabs = ["For you", "Trending", "Ask", "Show", ...topics];
 
@@ -206,7 +206,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
   const error = settled.key === requestKey ? settled.error : "";
   useEffect(() => {
     let live = true;
-    void read<FeedResponse>(
+    void read<FeedPageResponse | SearchResponse>(
       trending
         ? "/api/hn?feed=best"
         : `/api/hn?action=search&q=${encodeURIComponent(q)}&type=${type}&sort=${sort}&period=${period}&page=${page}`,
@@ -218,7 +218,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
           : d.items;
         setItems((prev) => (page === 0 ? list : [...prev, ...list]));
         setPages(trending ? 0 : d.pages || 0);
-        setTotal(trending ? list.length : d.total || 0);
+        setTotal(trending ? list.length : "total" in d ? d.total : 0);
         setSettled({ key: requestKey, error: "" });
       })
       .catch((e) => {
@@ -573,7 +573,6 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
   );
 }
 
-type ProfilePayload = { user: HNUser; items: Item[]; more?: boolean };
 const profileRequest = (who: string) => `/api/hn?action=user&name=${encodeURIComponent(who)}`;
 
 function ProfileFindLink({ name, active }: { name: string; active: boolean }) {
@@ -595,7 +594,7 @@ function ProfileFindLink({ name, active }: { name: string; active: boolean }) {
 
 export function Profile({ name, active = true }: { name: string; active?: boolean }) {
   const { user, nav, goBack, saved, follow, notice, publication } = useApp();
-  const [data, setData] = useState<ProfilePayload | null>(() => cached<ProfilePayload>(profileRequest(name)) ?? null),
+  const [data, setData] = useState<UserResponse | null>(() => cached<UserResponse>(profileRequest(name)) ?? null),
     [error, setError] = useState(""),
     [tab, setTab] = useState("posts"),
     [attempt, setAttempt] = useState(0),
@@ -606,7 +605,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     [favoritesPage, setFavoritesPage] = useState(0),
     [favoritesLoaded, setFavoritesLoaded] = useState(false),
     [favoritesAttempt, setFavoritesAttempt] = useState(0),
-    [requested, setRequested] = useState<number[]>(() => (cached<ProfilePayload>(profileRequest(name))?.user.submitted || []).slice(0, 24)),
+    [requested, setRequested] = useState<number[]>(() => (cached<UserResponse>(profileRequest(name))?.user.submitted || []).slice(0, 24)),
     [pendingItems, setPendingItems] = useState<Item[]>([]),
     [pendingSocial, setPendingSocial] = useState<HacxPost[]>([]),
     [loadingMore, setLoadingMore] = useState(false),
@@ -641,7 +640,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   }, [data, social]);
   if (profileKey.name !== name || profileKey.attempt !== attempt) {
     setProfileKey({ name, attempt });
-    const hit = attempt === 0 ? cached<ProfilePayload>(profileRequest(name)) : undefined;
+    const hit = attempt === 0 ? cached<UserResponse>(profileRequest(name)) : undefined;
     if (hit) {
       setData(hit);
       setRequested((hit.user.submitted || []).slice(0, 24));
@@ -662,7 +661,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
   useEffect(() => {
     let active = true;
     const url = profileRequest(name);
-    void read<ProfilePayload>(url, attempt > 0)
+    void read<UserResponse>(url, attempt > 0)
       .then((d) => {
         if (active) {
           setData(d);
@@ -704,7 +703,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
     if (user?.id !== name) return;
     let active = true;
     void Promise.all([
-      read<{ user: HNUser; items: Item[] }>(`/api/hn?action=user&name=${encodeURIComponent(name)}`, true),
+      read<UserResponse>(`/api/hn?action=user&name=${encodeURIComponent(name)}`, true),
       api<{ posts: HacxPost[] }>(`/api/social?profile=${encodeURIComponent(name)}`),
     ]).then(([fresh, quotes]) => {
       if (!active) return;
@@ -903,7 +902,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
                 setLoadingMore(true);
                 try {
                   const ids = remaining.slice(0, 24);
-                  const next = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+                  const next = await read<ChildrenResponse>(`/api/hn?action=children&ids=${ids.join(",")}`);
                   setData((d) =>
                     d
                       ? {

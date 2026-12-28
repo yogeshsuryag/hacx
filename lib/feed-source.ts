@@ -1,6 +1,6 @@
 import { loadForYouPage } from "./foryou/source.ts";
 import { isTopSortableSection, loadTopSectionPage, type SectionOrder } from "./top-feed.ts";
-import { api, read, type FeedResponse, type HacxPost } from "./client.ts";
+import { api, read, type FeedPageResponse, type FeedResponse, type FollowingResponse, type HacxPost } from "./client.ts";
 
 export type { SectionOrder } from "./top-feed.ts";
 
@@ -19,7 +19,7 @@ export async function loadHomeFeed(
     if (!followed.length) return { items: [], more: false };
     const names = encodeURIComponent(followed.join(","));
     const [data, social] = await Promise.all([
-      read<FeedResponse>(`/api/hn?action=following&names=${names}&page=${page}`, fresh),
+      read<FollowingResponse>(`/api/hn?action=following&names=${names}&page=${page}`, fresh),
       api<{ posts: HacxPost[]; more: boolean }>(`/api/social?authors=${names}&page=${page}`),
     ]);
     return { ...data, posts: social.posts, more: Boolean(data.more || social.more) };
@@ -27,7 +27,7 @@ export async function loadHomeFeed(
   if (order === "top" && isTopSortableSection(feed)) {
     return loadTopSectionPage(feed, page, { read, fresh, interests });
   }
-  if (feed !== "foryou") return read<FeedResponse>(`/api/hn?feed=${feed}&page=${page}`, fresh);
+  if (feed !== "foryou") return read<FeedPageResponse>(`/api/hn?feed=${feed}&page=${page}`, fresh);
   // For you: live top/best/new/show/ask ranked locally by lib/foryou (followed
   // topics = prefs.interests, plus learned signals in localStorage).
   if (page === 0) forYouServed = new Set<number>();
