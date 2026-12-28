@@ -333,6 +333,7 @@ export function HomeFeed({
           <Activity key={tab} mode={pane && (active || (underlay && pane === "current")) ? "visible" : "hidden"}>
             <div
               className="home-feed-pane"
+              data-scroll-y="0"
               data-feed={tab}
               {...(pane ? { "data-pane": pane } : {})}
               inert={inactive}
