@@ -22,7 +22,7 @@ const EXAMPLES = [
 const SECTIONS = [
   {
     q: "How does hacx Find work?",
-    a: "Anyone can browse opt-in public profiles and filter by topic, role, startup stage or active signal. If you publish a profile, choose Shared focus to see people with an interest in common and compatible stage preferences. Roles are self-reported.",
+    a: "Anyone can browse opt-in public profiles and filter by topic, role or startup stage. Active signals show who is hiring, raising funds or looking for collaborators. If you publish a profile, choose Shared focus to see people with an interest in common and compatible stage preferences. Roles are self-reported.",
   },
   {
     q: "Who can publish a listing?",
