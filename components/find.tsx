@@ -36,7 +36,7 @@ const all: Filters = { role: "", topic: "", stage: "", intent: "", match: false 
 function useDirectory(query: string | null, active: boolean, revision: number) {
   const [result, setResult] = useState<Result & { query: string; page: number }>();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [failedQuery, setFailedQuery] = useState<string>();
   const generation = useRef(0);
   const fresh = useRef<{ query: string; revision: number; at: number } | null>(null);
   const cancel = useCallback(() => { generation.current++; }, []);
@@ -44,7 +44,7 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
     if (query == null) return;
     const token = ++generation.current;
     setPending(true);
-    setError("");
+    setFailedQuery(undefined);
     try {
       const data = await api<Result>("/api/find?" + query + "&page=" + page, undefined, true);
       if (token !== generation.current) return;
@@ -55,7 +55,7 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
         return { query, page, profiles: [...unique.values()], more: data.more };
       });
     } catch {
-      if (token === generation.current) setError("Couldn’t load profiles.");
+      if (token === generation.current) setFailedQuery(query);
     } finally {
       if (token === generation.current) setPending(false);
     }
@@ -67,7 +67,7 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
     const timer = window.setTimeout(() => {
       if (retained) {
         setPending(false);
-        setError("");
+        setFailedQuery(undefined);
       } else void load();
     }, 0);
     const online = () => void load();
@@ -78,7 +78,7 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
       window.removeEventListener("online", online);
     };
   }, [active, load, query, revision, cancel]);
-  return { result: result?.query === query ? result : undefined, error, pending, load };
+  return { result: result?.query === query ? result : undefined, error: failedQuery === query ? "Couldn’t load profiles." : "", pending, load };
 }
 
 function Person({ profile, mine, connection, saved, open, share, edit, interests }: {
@@ -226,6 +226,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
     setPeer(name);
   };
   const openListing = (name: string) => {
+    setSearch("@" + name);
     setFilters(all);
     setExpanded(false);
     show("people", "@" + name);

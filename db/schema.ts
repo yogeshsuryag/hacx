@@ -241,3 +241,4 @@ export const noteBlocks = sqliteTable(
 );
 
 export * from "./connections";
+export * from "./warm-intros";

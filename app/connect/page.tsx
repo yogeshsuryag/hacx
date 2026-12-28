@@ -22,11 +22,11 @@ const EXAMPLES = [
 const SECTIONS = [
   {
     q: "How does hacx Find work?",
-    a: "Anyone can browse opt-in public profiles and filter by topic, role or startup stage. If you publish a profile, choose Shared topics and stage to see people with an interest in common and compatible stage preferences. Roles are self-reported.",
+    a: "Anyone can browse opt-in public profiles and filter by topic, role, startup stage or active signal. If you publish a profile, choose Shared focus to see people with an interest in common and compatible stage preferences. Roles are self-reported.",
   },
   {
     q: "Who can publish a listing?",
-    a: "Signed-in Hacker News users can publish, edit or remove their own listing. Choose Founder, Investor or Builder, pick your topics and describe what you work on and who you want to meet. Company, stage, location and website are optional.",
+    a: "Signed-in Hacker News users can publish, edit or remove their own listing. Choose Founder, Investor or Builder, pick your topics and describe what you work on and who you want to meet. You can add work links and share when you are available. Signals for fundraising, hiring, co-founders and design partners expire automatically.",
   },
   {
     q: "How do private introductions work?",
