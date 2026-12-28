@@ -1,0 +1,121 @@
+.interest-button {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: inherit;
+  transition: background-color 140ms, color 140ms, opacity 140ms, transform 150ms var(--ease-out);
+}
+.interest-button.is-active,
+.interest-button.is-mutual {
+  color: var(--orange);
+}
+.interest-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.interest-button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+.interest-dot {
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.dialog.interest-dialog {
+  width: min(380px, calc(100% - 24px));
+}
+.interest-confirm {
+  display: grid;
+  gap: 12px;
+  padding: 10px 24px max(22px, env(safe-area-inset-bottom));
+  color: var(--text);
+}
+.interest-confirm-icon {
+  color: var(--orange);
+}
+.interest-confirm h2 {
+  font-size: 19px;
+  font-weight: 740;
+  letter-spacing: -0.4px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.interest-confirm p {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.interest-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.interest-confirm-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid transparent;
+  transition: opacity 140ms, background-color 140ms, border-color 140ms, transform 150ms var(--ease-out);
+}
+.interest-confirm-btn.is-outline {
+  background: var(--bg);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--muted) 34%, transparent);
+}
+.interest-confirm-btn:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .interest-button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .interest-confirm-btn:hover {
+    opacity: 0.88;
+  }
+  .interest-confirm-btn.is-outline:hover {
+    background: var(--soft);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .interest-button:active:not(:disabled),
+  .interest-confirm-btn:active {
+    transform: scale(0.95);
+  }
+  .interest-button.is-active svg,
+  .interest-dot {
+    animation: interest-pop 220ms ease-out;
+  }
+  @keyframes interest-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .interest-button,
+  .interest-confirm-btn {
+    transition: none;
+  }
+  .interest-button.is-active svg,
+  .interest-dot {
+    animation: none;
+  }
+}
