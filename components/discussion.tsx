@@ -47,7 +47,9 @@ export function Discussion({
   const sortFocus = useRef<"selected" | "first" | "last">("selected");
   const sortMenuId = useId();
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
-  visible.current = active;
+  useLayoutEffect(() => {
+    visible.current = active;
+  }, [active]);
   const resume = useRef(
     (
       saved.find((s) => s.kind === "read" && s.target === String(id))?.data as
@@ -65,20 +67,29 @@ export function Discussion({
     if (thread?.item) return { item: thread.item, comments: thread.children.map(child => child.item), thread };
     return seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null;
   }),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(() => !cached(`/api/hn?action=thread&id=${id}`)),
+    [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null),
+    [settledKey, setSettledKey] = useState<string | null>(() => cached(`/api/hn?action=thread&id=${id}`) ? `${id}:0` : null),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
     [sort, setSort] = useState<keyof typeof SORT_LABELS>("ranked"),
     [extra, setExtra] = useState(false),
     [inlineReply, setInlineReply] = useState(false),
-    [sortMenu, setSortMenu] = useState(false);
+    [sortMenu, setSortMenu] = useState(false),
+    [prevActive, setPrevActive] = useState(active);
+  const requestKey = `${id}:${attempt}`;
+  const error = errorState?.key === requestKey ? errorState.message : "";
+  const loading = settledKey !== requestKey;
+  const retry = () => {
+    const nextAttempt = attempt + 1;
+    setErrorState(null);
+    if (cached(`/api/hn?action=thread&id=${id}`)) setSettledKey(`${id}:${nextAttempt}`);
+    setAttempt(nextAttempt);
+  };
   useEffect(() => {
     let active = true;
-    setError("");
+    const requestKey = `${id}:${attempt}`;
     const threadUrl = `/api/hn?action=thread&id=${id}`;
-    if (!cached(threadUrl)) setLoading(true);
     if (seed?.by) prefetchProfile(seed.by);
     const relatedFrom = (title?: string) => {
       const words = plain(title || "")
@@ -105,10 +116,10 @@ export function Discussion({
         if (!knownTitle) relatedFrom(d.item.title);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) setErrorState({ key: requestKey, message: e.message });
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setSettledKey(requestKey);
       });
     return () => {
       active = false;
@@ -205,9 +216,10 @@ export function Discussion({
   useEffect(() => { expandTracked.current = null; }, [id]);
   // The reply-sort menu belongs to the visible screen only: a cached post is
   // kept mounted, so leaving it must dismiss the menu instead of restoring it.
-  useEffect(() => {
-    if (!active) setSortMenu(false);
-  }, [active]);
+  if (prevActive !== active) {
+    setPrevActive(active);
+    if (!active && sortMenu) setSortMenu(false);
+  }
   useEffect(() => {
     if (!sortMenu) return;
     const closeOutside = (event: Event) => {
@@ -270,7 +282,7 @@ export function Discussion({
         <h1>Post</h1>
       </header>}
       {error && !data ? (
-        <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={() => setAttempt((x) => x + 1)} />
+        <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={retry} />
       ) : !data ? (
         <Loading label="Loading this discussion" />
       ) : (
@@ -351,7 +363,7 @@ export function Discussion({
           ) : !error && !loading && !remaining.length && !data.thread?.more ? (
             <div className="discussion-empty">{item?.descendants ? "No visible replies" : "No replies yet"}</div>
           ) : null}
-          {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
+          {error && <Failure message={error} retry={retry} />}
           {(remaining.length > 0 || data.thread?.more) && (
             <button
               className="load-more"
@@ -372,9 +384,9 @@ export function Discussion({
                     setRequested(previous => [...new Set([...previous, ...ids])]);
                   }
                   setRequested(previous => [...new Set([...previous, ...loaded.map(comment => comment.id)])]);
-                  setError("");
+                  setErrorState(null);
                 } catch (e) {
-                  setError((e as Error).message);
+                  setErrorState({ key: requestKey, message: (e as Error).message });
                 }
                 setExtra(false);
               }}
