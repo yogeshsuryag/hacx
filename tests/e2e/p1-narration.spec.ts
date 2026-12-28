@@ -77,11 +77,11 @@ test("plays, pauses, and resumes narration from article-toprow", async ({ page }
   expect(await readSpeech(page)).toMatchObject({ speaking: true, paused: false, spoken: ["Long read fixture essay"] });
 
   await bar.getByRole("button", { name: "Pause" }).click();
-  await expect(bar.getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await expect(status).toContainText(/Paused at paragraph 1 of \d+/);
   expect((await readSpeech(page)).paused).toBe(true);
 
-  await bar.getByRole("button", { name: "Play" }).click();
+  await bar.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(bar.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(status).toContainText(/Playing paragraph 1 of \d+/);
   expect(await readSpeech(page)).toMatchObject({ calls: ["cancel", "speak", "pause", "resume"], speaking: true, paused: false });
