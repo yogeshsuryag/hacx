@@ -236,9 +236,7 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
   const closeSettings = useCallback(() => setOpenMenu(cur => cur === "settings" ? null : cur), []);
   const closeAllMenus = useCallback(() => setOpenMenu(null), []);
 
-  useEffect(() => {
-    if (!active) setOpenMenu(null);
-  }, [active]);
+  if (!active && openMenu !== null) setOpenMenu(null);
 
   useEffect(() => {
     if (openMenu !== "settings") return;
