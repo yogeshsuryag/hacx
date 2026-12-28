@@ -1,5 +1,6 @@
 import { JsonLd, SiteHead } from "@/components/site-head";
 import { MarketingPage } from "@/components/marketing";
+import { breadcrumbJsonLd } from "@/lib/json-ld";
 import { SITE_ORIGIN, pageMeta } from "@/lib/site";
 
 const PATH = "/blog/hacker-news-clients";
@@ -22,13 +23,26 @@ const blogPosting = {
   author: { "@id": `${SITE_ORIGIN}/#organization` },
   publisher: { "@id": `${SITE_ORIGIN}/#organization` },
   about: { "@id": `${SITE_ORIGIN}/#app` },
+  isPartOf: {
+    "@type": "WebSite",
+    "@id": `${SITE_ORIGIN}/#website`,
+    name: "hacx",
+    url: `${SITE_ORIGIN}/`,
+  },
 };
+
+const breadcrumbs = breadcrumbJsonLd([
+  { name: "hacx", path: "/" },
+  { name: "Blog", path: "/blog" },
+  { name: "Hacker News clients compared", path: PATH },
+]);
 
 export default function HackerNewsClientsPage() {
   return (
     <>
       <SiteHead {...meta} />
       <JsonLd data={blogPosting} />
+      <JsonLd data={breadcrumbs} />
       <MarketingPage title="Hacker News clients compared">
         <p>
           There are several good ways to read Hacker News on a phone. This page compares hacx with four
@@ -93,6 +107,8 @@ export default function HackerNewsClientsPage() {
           installed web app on any platform, without an app store, hacx is built for that.
         </p>
         <p>
+          <a href="/blog/tech-twitter-alternative">A quieter tech Twitter alternative</a>
+          {" · "}
           <a href="/about">About hacx</a>
           {" · "}
           <a href="/faq">FAQ</a>

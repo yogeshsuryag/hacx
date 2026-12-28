@@ -1,5 +1,6 @@
 import { JsonLd, SiteHead } from "@/components/site-head";
 import { MarketingPage } from "@/components/marketing";
+import { breadcrumbJsonLd } from "@/lib/json-ld";
 import { ENTITY, FEATURES, SITE_ORIGIN, SUPPORTING, pageMeta } from "@/lib/site";
 
 const PATH = "/blog/tech-twitter-alternative";
@@ -22,13 +23,26 @@ const blogPosting = {
   author: { "@id": `${SITE_ORIGIN}/#organization` },
   publisher: { "@id": `${SITE_ORIGIN}/#organization` },
   about: { "@id": `${SITE_ORIGIN}/#app` },
+  isPartOf: {
+    "@type": "WebSite",
+    "@id": `${SITE_ORIGIN}/#website`,
+    name: "hacx",
+    url: `${SITE_ORIGIN}/`,
+  },
 };
+
+const breadcrumbs = breadcrumbJsonLd([
+  { name: "hacx", path: "/" },
+  { name: "Blog", path: "/blog" },
+  { name: "A quieter tech Twitter alternative", path: PATH },
+]);
 
 export default function TechTwitterAlternativePage() {
   return (
     <>
       <SiteHead {...meta} />
       <JsonLd data={blogPosting} />
+      <JsonLd data={breadcrumbs} />
       <MarketingPage title="A quieter tech Twitter alternative">
         <p>{ENTITY}</p>
         <h2>Tech news, without the noise</h2>
@@ -55,6 +69,8 @@ export default function TechTwitterAlternativePage() {
         </p>
         <p><a className="marketing-cta" href="/feed">Open the feed</a></p>
         <p>
+          <a href="/blog/hacker-news-clients">Hacker News clients compared</a>
+          {" · "}
           <a href="/about">About hacx</a>
           {" · "}
           <a href="/faq">FAQ</a>

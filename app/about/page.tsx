@@ -1,15 +1,20 @@
 import { JsonLd, SiteHead } from "@/components/site-head";
 import { MarketingPage } from "@/components/marketing";
-import { softwareJsonLd } from "@/lib/json-ld";
+import { breadcrumbJsonLd, softwareJsonLd } from "@/lib/json-ld";
 import { ENTITY, FEATURES, SITE_DESCRIPTION, pageMeta } from "@/lib/site";
 
 const meta = pageMeta("/about", "What is hacx? A Better Tech Twitter", SITE_DESCRIPTION);
+const breadcrumbs = breadcrumbJsonLd([
+  { name: "hacx", path: "/" },
+  { name: "About", path: "/about" },
+]);
 
 export default function AboutPage() {
   return (
     <>
       <SiteHead {...meta} />
       <JsonLd data={softwareJsonLd({ aboutPage: true })} />
+      <JsonLd data={breadcrumbs} />
       <MarketingPage title="What is hacx?">
         <p>{ENTITY}</p>
         <h2>Who is hacx for?</h2>
@@ -18,7 +23,7 @@ export default function AboutPage() {
         </p>
         <h2>What does “a better tech Twitter” mean?</h2>
         <p>
-          It means a quieter way to follow tech news, not a public microblogging network. Hacker News supplies the community-voted stories and comments; hacx presents them in an X-style layout with no ad feed. Optional private connections happen through <a href="/feed?view=find">Find</a> (no story needed) or story-based Compare notes.
+          It means a quieter way to follow tech news, not a public microblogging network. Hacker News supplies the community-voted stories and comments; hacx presents them in an X-style layout with no ad feed. Optional private connections happen through <a href="/feed?view=find" rel="nofollow">Find</a> (no story needed) or story-based Compare notes.
         </p>
         <h2>What can you do in hacx?</h2>
         <ul>{FEATURES.map(item => <li key={item}>{item}</li>)}</ul>
@@ -29,7 +34,7 @@ export default function AboutPage() {
         <h2>What hacx is not</h2>
         <ul>
           <li>Members choose their own roles on Find. Check a profile before sharing sensitive details.</li>
-          <li>Not the 1997 Doom total conversion called Hacx, and not HacxGPT.</li>
+          <li>Not the 1997 Doom total conversion called <a href="https://www.mobygames.com/game/42197/hacx/">Hacx</a>, and not HacxGPT.</li>
         </ul>
         <h2>How do I install it?</h2>
         <p>
@@ -37,6 +42,8 @@ export default function AboutPage() {
         </p>
         <p>
           <a href="/connect">Connect</a>
+          {" · "}
+          <a href="/blog">Blog</a>
           {" · "}
           <a href="/faq">FAQ</a>
           {" · "}
@@ -46,7 +53,7 @@ export default function AboutPage() {
           {" · "}
           <a href="/feed">Open the feed</a>
           {" · "}
-          <a href="/feed?view=find">Find</a>
+          <a href="/feed?view=find" rel="nofollow">Find</a>
         </p>
         <p className="marketing-fine">Not affiliated with Y Combinator or X.</p>
       </MarketingPage>

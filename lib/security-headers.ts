@@ -51,6 +51,7 @@ export function proxySecurityHeaders(): Record<string, string> {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": PERMISSIONS_POLICY,
+    "X-Robots-Tag": "noindex, nofollow",
   };
 }
 
@@ -72,11 +73,33 @@ export function isFingerprintedAsset(pathname: string) {
   return pathname.startsWith("/_next/static/");
 }
 
+function appendVary(headers: Headers, token: string) {
+  const existing = headers.get("Vary");
+  if (!existing) {
+    headers.set("Vary", token);
+    return;
+  }
+  const values = existing.split(",").map((part) => part.trim().toLowerCase());
+  if (!values.includes(token.toLowerCase())) {
+    headers.set("Vary", `${existing}, ${token}`);
+  }
+}
+
 /** Add the headers, copying the response first if its headers are immutable. */
 export function withSecurityHeaders(response: Response, dev = false, request?: Request): Response {
   const pathname = request ? new URL(request.url).pathname : "";
   const proxy = pathname === "/api/proxy";
   const headers = proxy ? proxySecurityHeaders() : { ...securityHeaders(dev) };
   if (!proxy && isFingerprintedAsset(pathname)) headers["Cache-Control"] = IMMUTABLE_ASSET;
-  return applyHeaders(response, headers);
+  const secured = applyHeaders(response, headers);
+  if (pathname === "/") {
+    try {
+      appendVary(secured.headers, "Cookie");
+    } catch {
+      const copy = new Response(secured.body, secured);
+      appendVary(copy.headers, "Cookie");
+      return copy;
+    }
+  }
+  return secured;
 }

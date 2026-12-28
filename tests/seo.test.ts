@@ -7,21 +7,34 @@ const root = new URL("..", import.meta.url);
 
 test("robots.txt allows crawlers and lists the sitemap", async () => {
   const robots = await readFile(new URL("public/robots.txt", root), "utf8");
-  for (const bot of ["*", "Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot"]) {
-    assert.match(robots, new RegExp(`User-agent: ${bot.replace("*", "\\*")}\nAllow: /`));
-  }
+  assert.match(robots, /User-agent: \*\nAllow: \//);
   assert.match(robots, /Sitemap: https:\/\/hacx\.tech\/sitemap\.xml/);
   assert.doesNotMatch(robots, /Disallow: \//);
+  assert.equal([...robots.matchAll(/^User-agent:/gm)].length, 1);
 });
 
-test("sitemap lists only hacx.tech canonical pages", async () => {
+test("sitemap lists only hacx.tech canonical pages with lastmod dates", async () => {
   const xml = await readFile(new URL("public/sitemap.xml", root), "utf8");
-  for (const path of ["/", "/about", "/faq", "/install", "/privacy", "/guidelines"]) {
+  for (const path of ["/", "/about", "/faq", "/install", "/connect", "/privacy", "/guidelines", "/blog", "/blog/hacker-news-clients", "/blog/tech-twitter-alternative"]) {
     assert.match(xml, new RegExp(`<loc>https://hacx\\.tech${path === "/" ? "/" : path}</loc>`));
   }
+  assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+  assert.doesNotMatch(xml, /<changefreq>|<priority>/);
   assert.doesNotMatch(xml, /workers\.dev/);
   assert.doesNotMatch(xml, /view=/);
   assert.doesNotMatch(xml, /hacx\.tech\/feed/);
+});
+
+test("SiteHead accepts dynamic image dimensions and /feed normalizes view params", async () => {
+  const head = await readFile(new URL("components/site-head.tsx", root), "utf8");
+  assert.match(head, /imageWidth = 1200/);
+  assert.match(head, /imageHeight = 630/);
+  assert.match(head, /content=\{String\(imageWidth\)\}/);
+  assert.match(head, /content=\{String\(imageHeight\)\}/);
+  const feedPage = await readFile(new URL("app/feed/page.tsx", root), "utf8");
+  assert.match(feedPage, /const view = Array\.isArray\(p\.view\) \? p\.view\[0\] : p\.view;/);
+  assert.match(feedPage, /imageWidth: isPost \? 512 : 1200/);
+  assert.match(feedPage, /imageHeight: isPost \? 512 : 630/);
 });
 
 test("homepage SEO strings use the hacx brand line and a positive description", async () => {
