@@ -57,11 +57,6 @@ function slotWidth(nav: HTMLElement, count: number) {
   return nav.clientWidth / Math.max(1, count);
 }
 
-function indicatorTranslate(indicator: HTMLElement) {
-  const transform = getComputedStyle(indicator).transform;
-  return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
-}
-
 /** Signed speed in px/ms over the tail of the recent sample window. */
 function flickVelocity(samples: Sample[]) {
   if (samples.length < 2) return 0;
@@ -153,12 +148,15 @@ export function useNavDrag({ ids, activeIndex, onSelect }: Options) {
     // The global page-swipe listener lives on window; a nav gesture is not a
     // page swipe, so keep it from ever starting one.
     event.stopPropagation();
+    // Chrome can still be returning from scroll or a canceled drag. Its
+    // interpolated transform is not the starting slot for a new gesture.
+    const slot = slotWidth(nav, ids.length);
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startIndicatorX: indicatorTranslate(indicator),
-      slot: slotWidth(nav, ids.length),
+      startIndicatorX: selectedIndex.current * slot,
+      slot,
       x: 0,
       preview: -1,
       samples: [{ x: event.clientX, t: performance.now() }],
