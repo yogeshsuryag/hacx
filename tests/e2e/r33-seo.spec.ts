@@ -38,7 +38,22 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ request
   const feedHead = feedHtml.slice(0, feedHtml.indexOf('</head>'));
   expect(feedHead).toContain('name="robots" content="noindex, follow"');
 
-  for (const path of ['/about', '/faq', '/blog', '/blog/hacker-news-clients', '/blog/tech-twitter-alternative', '/connect', '/install', '/privacy', '/guidelines']) {
+  for (const path of [
+    '/about',
+    '/faq',
+    '/tech-news',
+    '/ai',
+    '/startups',
+    '/blog',
+    '/blog/hacker-news-clients',
+    '/blog/tech-twitter-alternative',
+    '/blog/finding-old-hn-discussions',
+    '/blog/how-hacx-keeps-hn-fast',
+    '/connect',
+    '/install',
+    '/privacy',
+    '/guidelines',
+  ]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     const body = await response.text();

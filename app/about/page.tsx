@@ -43,6 +43,12 @@ export default function AboutPage() {
         <p>
           <a href="/connect">Connect</a>
           {" · "}
+          <a href="/tech-news">Tech news</a>
+          {" · "}
+          <a href="/ai">AI news</a>
+          {" · "}
+          <a href="/startups">Startups</a>
+          {" · "}
           <a href="/blog">Blog</a>
           {" · "}
           <a href="/faq">FAQ</a>
