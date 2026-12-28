@@ -136,3 +136,17 @@
     transition: none;
   }
 }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin-inline-end: auto;
+}
+
+.status > :global(.hacx-feed-spinner) {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
