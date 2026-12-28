@@ -1,11 +1,13 @@
 "use client";
 
-import { useId, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useId, useMemo, useState, type MouseEvent } from "react";
 import { ChevronDown, ChevronUp, ExternalLink, X } from "lucide-react";
 import { buildCatchUp, type CatchUpEntry } from "@/lib/catch-up";
 import type { Item } from "@/lib/hn";
 import { viewURL } from "@/lib/navigation";
+import { useApp } from "@/components/app-context";
 import { Timestamp } from "@/components/time";
+import { useCatchUp } from "@/hooks/use-catch-up";
 import "./catch-up.css";
 
 export type CatchUpProps = {
@@ -18,7 +20,32 @@ export type CatchUpProps = {
   onDismiss?: () => void;
 };
 
+export type CatchUpFeedProps = {
+  items: readonly Item[];
+  active: boolean;
+  owner?: string;
+};
+
 const isPlainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+export function CatchUpFeed({ items, active, owner }: CatchUpFeedProps) {
+  const { nav } = useApp();
+  const { since, dismiss, ownerKey } = useCatchUp({ items, active, owner });
+  const openStory = useCallback((id: number) => nav({ screen: "post", id }), [nav]);
+  const openAuthor = useCallback((name: string) => nav({ screen: "profile", name }), [nav]);
+  if (since === null) return null;
+  return (
+    <CatchUp
+      key={`${ownerKey}:${since}`}
+      items={items}
+      since={since}
+      defaultOpen={false}
+      onOpenStory={openStory}
+      onOpenAuthor={openAuthor}
+      onDismiss={dismiss}
+    />
+  );
+}
 
 export function CatchUp({ items, since, limit = 5, defaultOpen = true, onOpenStory, onOpenAuthor, onDismiss }: CatchUpProps) {
   const uid = useId();
@@ -51,7 +78,7 @@ export function CatchUp({ items, since, limit = 5, defaultOpen = true, onOpenSto
   return (
     <section className="catch-up" aria-label="Catch up since last visit">
       <div className="catch-up-head">
-        <button type="button" className="catch-up-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="catch-up-toggle" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen((v) => !v)}>
           <span className="catch-up-heading">
             <strong>Catch up</strong>
             <span className="catch-up-summary">
@@ -79,19 +106,21 @@ export function CatchUp({ items, since, limit = 5, defaultOpen = true, onOpenSto
                 <li key={group.key} className="catch-up-item">
                   <a className="catch-up-title" href={primary.discussionHref} onClick={navHandler(onOpenStory, primary.id)}>{primary.title}</a>
                   {meta(primary)}
-                  <div className="catch-up-links">
-                    {primary.url && primary.domain && (
-                      <a className="catch-up-source" href={primary.url} target="_blank" rel="noopener noreferrer" title={primary.url} aria-label={`${primary.domain} (opens in new tab)`}>
-                        <ExternalLink size={14} aria-hidden="true" /><span>{primary.domain}</span>
-                      </a>
-                    )}
-                    {group.items.length > 1 && (
-                      <button type="button" className="catch-up-dup-toggle" aria-expanded={isExpanded} aria-controls={panelId} onClick={() => setExpanded((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}>
-                        {group.items.length} discussions
-                        {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-                      </button>
-                    )}
-                  </div>
+                  {((primary.url && primary.domain) || group.items.length > 1) && (
+                    <div className="catch-up-links">
+                      {primary.url && primary.domain && (
+                        <a className="catch-up-source" href={primary.url} target="_blank" rel="noopener noreferrer" title={primary.url} aria-label={`${primary.domain} (opens in new tab)`}>
+                          <ExternalLink size={14} aria-hidden="true" /><span>{primary.domain}</span>
+                        </a>
+                      )}
+                      {group.items.length > 1 && (
+                        <button type="button" className="catch-up-dup-toggle" aria-expanded={isExpanded} aria-controls={isExpanded ? panelId : undefined} onClick={() => setExpanded((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}>
+                          {group.items.length} discussions
+                          {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {group.items.length > 1 && isExpanded && (
                     <ul id={panelId} className="catch-up-dups">
                       {group.items.map((entry) => (

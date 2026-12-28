@@ -1,6 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCatchUp, normalizeStoryUrl } from "../lib/catch-up.ts";
+import {
+  CATCH_UP_MIN_AWAY_SEC,
+  buildCatchUp,
+  buildDismissRecord,
+  catchUpStorageKey,
+  isDismissedByRecord,
+  latestStoryTime,
+  normalizeStoryUrl,
+  parseCatchUpRecord,
+  readCatchUpRecord,
+  resolveCatchUpVisit,
+  sanitizeUnixSeconds,
+  toUnixSeconds,
+  writeCatchUpRecord,
+  type CatchUpStorage,
+} from "../lib/catch-up.ts";
 import type { Item } from "../lib/hn.ts";
 
 const story = (overrides: Partial<Item> & Pick<Item, "id" | "time">): Item => ({
@@ -110,4 +125,138 @@ test("buildCatchUp groups duplicates by normalized URL and preserves all discuss
   assert.deepEqual(grouped.items.map((item) => item.discussionHref), ["/feed?post=11", "/feed?post=10", "/feed?post=14"]);
   assert.equal(result.groups[1].primary.id, 12);
   assert.equal(result.allGroups[2].primary.id, 13);
+});
+
+const memoryStorage = (initial: Record<string, string> = {}): CatchUpStorage & { map: Map<string, string> } => {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => { map.set(k, v); },
+  };
+};
+
+test("catch-up time unit helpers reject milliseconds and isolate per-owner and guest keys", () => {
+  assert.equal(toUnixSeconds(1_700_000_000_500), 1_700_000_000);
+  assert.equal(toUnixSeconds(0), 0);
+  assert.equal(toUnixSeconds(Number.NaN), 0);
+  assert.equal(sanitizeUnixSeconds(1_700_000_000_000), 0);
+  assert.equal(sanitizeUnixSeconds(1_700_000_000.9), 1_700_000_000);
+  assert.equal(sanitizeUnixSeconds(-10), 0);
+  assert.equal(catchUpStorageKey(undefined), "hacx-catch-up-v1:guest");
+  assert.equal(catchUpStorageKey("   "), "hacx-catch-up-v1:guest");
+  assert.notEqual(catchUpStorageKey("guest"), catchUpStorageKey(undefined));
+  assert.equal(catchUpStorageKey("Alice"), catchUpStorageKey(" alice "));
+  assert.notEqual(catchUpStorageKey("alice"), catchUpStorageKey("bob"));
+
+  const msItem = story({ id: 99, time: 1_700_000_000_000, score: 500 });
+  assert.equal(buildCatchUp([msItem], { since: 1_700_000_000 }).totalItems, 0);
+  assert.equal(latestStoryTime([msItem]), 0);
+});
+
+test("parse/read/write catch-up records handle corrupt and throwing storage safely", () => {
+  assert.equal(parseCatchUpRecord(null), null);
+  assert.equal(parseCatchUpRecord("{bad"), null);
+  assert.equal(parseCatchUpRecord(JSON.stringify({ v: 2, lastVisit: 1000 })), null);
+  assert.equal(parseCatchUpRecord(JSON.stringify({ v: 1, lastVisit: 1_700_000_000_000 })), null);
+  assert.deepEqual(
+    parseCatchUpRecord(JSON.stringify({ v: 1, lastVisit: 1000.8, dismissedUntil: 1200.2 })),
+    { v: 1, lastVisit: 1000, dismissedUntil: 1200 },
+  );
+
+  const store = memoryStorage();
+  const key = catchUpStorageKey("alice");
+  assert.equal(writeCatchUpRecord(store, key, { v: 1, lastVisit: 0, dismissedUntil: 0 }), false);
+  assert.equal(writeCatchUpRecord(store, key, { v: 1, lastVisit: 5000, dismissedUntil: 4000 }), true);
+  assert.deepEqual(readCatchUpRecord(store, key), { v: 1, lastVisit: 5000, dismissedUntil: 4000 });
+
+  const broken: CatchUpStorage = {
+    getItem: () => { throw new Error("blocked"); },
+    setItem: () => { throw new Error("quota"); },
+  };
+  assert.equal(readCatchUpRecord(broken, key), null);
+  assert.equal(writeCatchUpRecord(broken, key, { v: 1, lastVisit: 5000, dismissedUntil: 0 }), false);
+});
+
+test("resolveCatchUpVisit avoids first-visit spam, stays stable across StrictMode/tab returns, and handles owner switches and dismissal", () => {
+  const guestKey = catchUpStorageKey(undefined);
+  const aliceKey = catchUpStorageKey("alice");
+  const t0 = 1_700_000_000;
+
+  // First visit seeds storage without showing catch-up.
+  const first = resolveCatchUpVisit({ ownerKey: guestKey, record: null, nowSec: t0 });
+  assert.equal(first.session.since, null);
+  assert.equal(first.session.committed, true);
+  assert.deepEqual(first.seedRecord, { v: 1, lastVisit: t0, dismissedUntil: 0 });
+
+  // Blocked storage retry keeps previous silent session without re-seeding.
+  const blockedRetry = resolveCatchUpVisit({ ownerKey: guestKey, record: null, nowSec: t0 + 10, previous: first.session });
+  assert.equal(blockedRetry.session.since, null);
+  assert.equal(blockedRetry.seedRecord, undefined);
+
+  // Short reload or tab return does not show catch-up.
+  const shortReturn = resolveCatchUpVisit({ ownerKey: guestKey, record: first.seedRecord!, nowSec: t0 + CATCH_UP_MIN_AWAY_SEC - 1 });
+  assert.equal(shortReturn.session.since, null);
+
+  // Meaningful absence opens an uncommitted catch-up session anchored at lastVisit.
+  const tBack = t0 + CATCH_UP_MIN_AWAY_SEC + 60;
+  const returned = resolveCatchUpVisit({ ownerKey: guestKey, record: first.seedRecord!, nowSec: tBack });
+  assert.equal(returned.session.since, t0);
+  assert.equal(returned.session.committed, false);
+
+  // StrictMode remount / brief tab switch preserves the exact session.
+  const strictRemount = resolveCatchUpVisit({
+    ownerKey: guestKey,
+    record: first.seedRecord!,
+    nowSec: tBack + 5,
+    previous: returned.session,
+  });
+  assert.equal(strictRemount.session.since, t0);
+  assert.equal(strictRemount.session.committed, false);
+
+  // Switching owner ignores guest's previous session and seeds independently.
+  const aliceFirst = resolveCatchUpVisit({
+    ownerKey: aliceKey,
+    record: null,
+    nowSec: tBack + 10,
+    previous: strictRemount.session,
+  });
+  assert.equal(aliceFirst.session.ownerKey, aliceKey);
+  assert.equal(aliceFirst.session.since, null);
+
+  // Cross-tab dismissal hides an active session without affecting later absences.
+  const dismissed = buildDismissRecord(first.seedRecord!, {
+    since: t0,
+    items: [story({ id: 1, time: tBack + 20 })],
+    nowSec: tBack + 15,
+  });
+  assert.equal(dismissed.dismissedUntil, tBack + 20);
+  assert.equal(isDismissedByRecord(strictRemount.session, dismissed), true);
+  const afterCrossTab = resolveCatchUpVisit({
+    ownerKey: guestKey,
+    record: dismissed,
+    nowSec: tBack + 30,
+    previous: strictRemount.session,
+  });
+  assert.equal(afterCrossTab.session.since, null);
+  assert.equal(afterCrossTab.session.dismissed, true);
+
+  // After another meaningful absence past dismissal, only stories newer than dismissedUntil qualify.
+  const nextReturn = resolveCatchUpVisit({
+    ownerKey: guestKey,
+    record: dismissed,
+    nowSec: afterCrossTab.session.lastActive + CATCH_UP_MIN_AWAY_SEC,
+    previous: afterCrossTab.session,
+  });
+  assert.equal(nextReturn.session.since, dismissed.dismissedUntil);
+  assert.equal(nextReturn.session.dismissed, false);
+
+  // A very recent dismissal in another tab suppresses a fresh mount even if lastVisit is old.
+  const oldVisitNewDismiss = { v: 1 as const, lastVisit: t0, dismissedUntil: tBack };
+  const suppressed = resolveCatchUpVisit({
+    ownerKey: guestKey,
+    record: oldVisitNewDismiss,
+    nowSec: tBack + 60,
+  });
+  assert.equal(suppressed.session.since, null);
 });
