@@ -93,7 +93,8 @@ test("Mute <hostname> hides host in For you, persists, leaves native feeds untou
     expect((await hostCounts(nativePane))[mutedHost] || 0).toBeGreaterThan(1);
   }
 
-  await page.getByRole("button", { name: "Feed preferences" }).click();
+  await page.getByRole("button", { name: "Open navigation menu" }).click();
+  await page.getByRole("dialog", { name: "Account menu" }).getByRole("button", {name:"Settings"}).click();
   const unmute = page.getByRole("button", { name: new RegExp(`unmute\\s+${mutedHost.replace(".", "\\.")}`, "i") });
   await expect(unmute).toBeVisible();
   await expectTargetSize(unmute);
