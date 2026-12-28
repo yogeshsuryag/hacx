@@ -10,7 +10,7 @@ import {
 } from "@/lib/quote-card";
 import "./quote-card.css";
 
-interface QuoteCardProps extends Omit<QuoteCardInput, "theme"> {
+export interface QuoteCardProps extends Omit<QuoteCardInput, "theme"> {
   initialTheme?: QuoteCardTheme;
   onClose: () => void;
 }
@@ -36,6 +36,15 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const activeUrlRef = useRef("");
+  const mountedRef = useRef(true);
+  const restoreFocusRef = useRef<{ captured: boolean; el: HTMLElement | null }>({ captured: false, el: null });
+  if (!restoreFocusRef.current.captured && typeof document !== "undefined") {
+    const active = document.activeElement;
+    restoreFocusRef.current = {
+      captured: true,
+      el: active instanceof HTMLElement && active !== document.body ? active : null,
+    };
+  }
 
   const quote = useMemo(
     () => normalizeQuote({ text, author, sourceTitle, url, timestamp, theme }),
@@ -44,8 +53,16 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   const altText = useMemo(() => quoteCardAltText(quote), [quote]);
   const emptyError = quote.text ? "" : "Select text to create a quote image.";
 
-  useEffect(() => () => {
-    if (activeUrlRef.current) { URL.revokeObjectURL(activeUrlRef.current); activeUrlRef.current = ""; }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (activeUrlRef.current) { URL.revokeObjectURL(activeUrlRef.current); activeUrlRef.current = ""; }
+      const target = restoreFocusRef.current.el;
+      if (target && target.isConnected && typeof target.focus === "function") {
+        target.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -55,7 +72,14 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   }, [status]);
 
   useEffect(() => {
-    if (!quote.text) return;
+    if (!quote.text) {
+      const prevUrl = activeUrlRef.current;
+      activeUrlRef.current = "";
+      setCard(null);
+      setRenderError("");
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -92,10 +116,14 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
     setBusy(true); setActionError(""); setStatus("");
     try {
       const result = await shareQuoteCard(quote, card.blob);
+      if (!mountedRef.current) return;
       if (result === "shared") setStatus("Shared");
       else if (result === "downloaded") setStatus("Saved");
-    } catch (err) { setActionError(err instanceof Error ? err.message : "Couldn’t share quote image."); }
-    finally { setBusy(false); }
+    } catch (err) {
+      if (mountedRef.current) setActionError(err instanceof Error ? err.message : "Couldn’t share quote image.");
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
   }
 
   function runDownload() {
@@ -108,8 +136,12 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
   async function runCopyLink() {
     if (!quote.url || busy) return;
     setActionError(""); setStatus("");
-    try { await copyQuoteLink(quote.url); setStatus("Link copied"); }
-    catch (err) { setActionError(err instanceof Error ? err.message : "Couldn’t copy link."); }
+    try {
+      await copyQuoteLink(quote.url);
+      if (mountedRef.current) setStatus("Link copied");
+    } catch (err) {
+      if (mountedRef.current) setActionError(err instanceof Error ? err.message : "Couldn’t copy link.");
+    }
   }
 
   const activeCard = quote.text ? card : null;
@@ -148,12 +180,12 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
           {error && <p className="quote-error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
           <div className="quote-actions">
             {quote.url && (
-              <button type="button" className="quote-btn-ghost" onClick={() => void runCopyLink()} disabled={busy} aria-label={status === "Link copied" ? "Link copied" : "Copy link"}>
+              <button type="button" className="quote-btn-ghost" onClick={() => void runCopyLink()} disabled={busy} aria-label={status === "Link copied" ? "Copied link" : "Copy link"}>
                 {status === "Link copied" ? <Check size={17} aria-hidden="true" /> : <Link2 size={17} aria-hidden="true" />}
                 <span>{status === "Link copied" ? "Copied" : "Copy link"}</span>
               </button>
             )}
-            <span className={`quote-status${status === "Link copied" ? " sr-only" : ""}`} role="status" aria-live="polite">{status}</span>
+            <span className={`quote-status${!status || status === "Link copied" ? " sr-only" : ""}`} role="status" aria-live="polite">{status}</span>
             <div className="quote-actions-primary">
               {activeCard?.nativeShare && (
                 <button type="button" className="quote-btn-ghost" onClick={runDownload} disabled={busy || isRendering} aria-label="Save quote image">

@@ -16,6 +16,7 @@ export type ShareQuoteResult = "shared" | "downloaded" | "cancelled";
 
 export const QUOTE_MAX_CHARS = 480;
 export const QUOTE_CARD_WIDTH = 1080;
+const QUOTE_MAX_LINES = 22;
 
 const SANS = '"Geist Sans", ui-sans-serif, system-ui, -apple-system, sans-serif';
 const MONO = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -23,10 +24,32 @@ const PALETTES = {
   dark: { bg: "#000000", surface: "#0d0f12", text: "#e7e9ea", muted: "#8b98a5", line: "#2f3336", accent: "#ef622d" },
   light: { bg: "#ffffff", surface: "#ffffff", text: "#0f1419", muted: "#536471", line: "#e5eaee", accent: "#ef622d" },
 } as const;
+const UNSAFE_MULTILINE_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const UNSAFE_INLINE_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const LINE_SEP_RE = /[\u2028\u2029]/g;
+const TRAILING_PUNCT_RE = /[\s,.;:!?—–\-…]+$/;
 
-function clipCodePoints(text: string, maxChars: number): string {
-  const chars = Array.from(text);
+const graphemeSegmenter = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : null;
+
+function segmentGraphemes(text: string): string[] {
+  if (!text) return [];
+  if (graphemeSegmenter) return Array.from(graphemeSegmenter.segment(text), (part) => part.segment);
+  return Array.from(text);
+}
+
+function clipGraphemes(text: string, maxChars: number): string {
+  const chars = segmentGraphemes(text);
   return chars.length <= maxChars ? text : chars.slice(0, maxChars).join("");
+}
+
+function cleanInlineText(raw?: string): string {
+  return (raw || "")
+    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
+    .replace(UNSAFE_INLINE_RE, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function safeQuoteUrl(value?: string): string {
@@ -42,35 +65,43 @@ export function safeQuoteUrl(value?: string): string {
 }
 
 export function normalizeQuoteText(raw: string, maxChars = QUOTE_MAX_CHARS): { text: string; truncated: boolean } {
-  const cleaned = raw.replace(/\r\n?/g, "\n").split(/\n{2,}/)
+  const cleaned = (raw || "")
+    .replace(LINE_SEP_RE, "\n")
+    .replace(UNSAFE_MULTILINE_RE, "")
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
     .map((p) => p.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n"))
-    .filter(Boolean).join("\n\n").trim();
-  const chars = Array.from(cleaned);
+    .filter(Boolean)
+    .join("\n\n")
+    .trim();
+  const chars = segmentGraphemes(cleaned);
   if (chars.length <= maxChars) return { text: cleaned, truncated: false };
   const limit = Math.max(1, maxChars - 1);
   const slice = chars.slice(0, limit).join("");
   const boundary = slice.lastIndexOf(" ");
-  const cut = boundary > limit * 0.65 ? slice.slice(0, boundary) : slice;
-  return { text: `${cut.replace(/[\s,.;:!?—–-]+$/, "")}…`, truncated: true };
+  const cut = boundary > slice.length * 0.65 ? slice.slice(0, boundary) : slice;
+  return { text: `${cut.replace(TRAILING_PUNCT_RE, "")}…`, truncated: true };
 }
 
 export function formatQuoteAuthor(raw?: string): string {
-  const clean = (raw || "").replace(/\s+/g, " ").trim();
-  if (!clean || clean.startsWith("@")) return clean;
-  return /^[A-Za-z0-9_-]+$/.test(clean) ? `@${clean}` : clean;
+  return cleanInlineText(raw);
 }
 
 export function formatQuoteLink(url: string): string {
+  const safe = safeQuoteUrl(url);
+  if (!safe) return "";
   try {
-    const parsed = new URL(safeQuoteUrl(url));
-    const raw = `${parsed.hostname.replace(/^www\./i, "")}${parsed.pathname === "/" ? "" : parsed.pathname}${parsed.search}`;
-    return Array.from(raw).length > 52 ? `${clipCodePoints(raw, 51)}…` : raw;
+    const parsed = new URL(safe);
+    const raw = `${parsed.host.replace(/^www\./i, "")}${parsed.pathname === "/" ? "" : parsed.pathname}${parsed.search}`;
+    return segmentGraphemes(raw).length > 52 ? `${clipGraphemes(raw, 51)}…` : raw;
   } catch { return ""; }
 }
 
 export function formatQuoteDate(timestamp?: number): string {
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp <= 0) return "";
-  return new Date(timestamp * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const date = new Date(timestamp * 1000);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 export function normalizeQuote(input: QuoteCardInput): NormalizedQuote {
@@ -79,7 +110,7 @@ export function normalizeQuote(input: QuoteCardInput): NormalizedQuote {
   return {
     text, truncated, url,
     author: formatQuoteAuthor(input.author),
-    sourceTitle: (input.sourceTitle || "").replace(/\s+/g, " ").trim(),
+    sourceTitle: cleanInlineText(input.sourceTitle),
     linkLabel: url ? formatQuoteLink(url) : "",
     dateLabel: formatQuoteDate(input.timestamp),
     theme: input.theme === "light" ? "light" : "dark",
@@ -91,7 +122,7 @@ export function readSelectedQuote(): string {
 }
 
 export function quoteCardFilename(quote: NormalizedQuote): string {
-  const slug = quote.author.replace(/^@/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+  const slug = quote.author.replace(/^@/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/g, "");
   return slug ? `hacx-quote-${slug}.png` : "hacx-quote.png";
 }
 
@@ -104,11 +135,21 @@ export function quoteCardAltText(quote: NormalizedQuote): string {
   return `Quote card: ${parts.join(" ")}`;
 }
 
+function truncateWithEllipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (maxWidth <= 0) return "";
+  const base = text.replace(TRAILING_PUNCT_RE, "");
+  if (!base) return ctx.measureText("…").width <= maxWidth ? "…" : "";
+  if (ctx.measureText(`${base}…`).width <= maxWidth) return `${base}…`;
+  const chars = segmentGraphemes(base);
+  while (chars.length > 0 && ctx.measureText(`${chars.join("").trimEnd()}…`).width > maxWidth) chars.pop();
+  const clipped = chars.join("").replace(TRAILING_PUNCT_RE, "");
+  return clipped ? `${clipped}…` : (ctx.measureText("…").width <= maxWidth ? "…" : "");
+}
+
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (maxWidth <= 0) return "";
   if (ctx.measureText(text).width <= maxWidth) return text;
-  const chars = Array.from(text.replace(/[\s,.;:!?—–-]+$/, ""));
-  while (chars.length > 1 && ctx.measureText(`${chars.join("")}…`).width > maxWidth) chars.pop();
-  return `${chars.join("").trimEnd()}…`;
+  return truncateWithEllipsis(ctx, text, maxWidth);
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines?: number): string[] {
@@ -121,7 +162,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
       if (ctx.measureText(next).width <= maxWidth) { current = next; continue; }
       if (current) { lines.push(current); current = ""; }
       if (ctx.measureText(word).width <= maxWidth) { current = word; continue; }
-      for (const ch of word) {
+      for (const ch of segmentGraphemes(word)) {
         if (current && ctx.measureText(current + ch).width > maxWidth) { lines.push(current); current = ch; }
         else current += ch;
       }
@@ -130,8 +171,9 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
   }
   while (lines.length && lines[lines.length - 1] === "") lines.pop();
   if (!maxLines || lines.length <= maxLines) return lines;
-  const last = lines[maxLines - 1].replace(/[\s,.;:!?—–-]+$/, "");
-  return [...lines.slice(0, maxLines - 1), fitText(ctx, `${last}…`, maxWidth)];
+  const kept = lines.slice(0, maxLines);
+  while (kept.length > 1 && kept[kept.length - 1] === "") kept.pop();
+  return [...kept.slice(0, -1), truncateWithEllipsis(ctx, kept[kept.length - 1], maxWidth)];
 }
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -157,17 +199,22 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
   if (!ctx) throw new Error("Image rendering is unavailable in this browser.");
   const p = PALETTES[quote.theme];
   const outer = 28, padX = 76, padY = 68, barGap = 28, innerW = width - outer * 2;
-  const contentX = outer + padX + barGap, contentW = innerW - padX * 2 - barGap;
-  const quoteSize = quote.text.length > 300 ? 34 : quote.text.length > 180 ? 40 : quote.text.length > 90 ? 46 : 52;
+  const contentX = outer + padX + barGap, contentW = Math.max(80, innerW - padX * 2 - barGap);
+  const textLen = segmentGraphemes(quote.text).length;
+  const quoteSize = textLen > 300 ? 34 : textLen > 180 ? 40 : textLen > 90 ? 46 : 52;
   const quoteLH = Math.round(quoteSize * 1.36), paraGap = Math.round(quoteSize * 0.42);
 
   ctx.font = `500 ${quoteSize}px ${SANS}`;
-  const quoteLines = wrapText(ctx, quote.text, contentW);
+  const quoteLines = wrapText(ctx, quote.text, contentW, QUOTE_MAX_LINES);
   const quoteH = quoteLines.reduce((sum, line) => sum + (line === "" ? paraGap : quoteLH), 0);
   ctx.font = `400 24px ${SANS}`;
   const titleLines = quote.sourceTitle ? wrapText(ctx, quote.sourceTitle, contentW, 2) : [];
   const hasByline = !!(quote.author || quote.dateLabel);
-  const bylineH = hasByline ? 40 : 0;
+  const inlineDate = quote.dateLabel ? (quote.author ? ` · ${quote.dateLabel}` : quote.dateLabel) : "";
+  ctx.font = `400 24px ${MONO}`;
+  const inlineDateW = inlineDate ? ctx.measureText(inlineDate).width : 0;
+  const stackByline = !!(quote.author && quote.dateLabel && contentW - inlineDateW < 120);
+  const bylineH = hasByline ? (stackByline ? 70 : 40) : 0;
   const metaH = bylineH + (titleLines.length ? titleLines.length * 32 : 0);
   const footerH = 54, rawH = outer * 2 + padY * 2 + quoteH + (metaH ? 36 + metaH : 0) + 44 + footerH;
   const height = Math.max(560, rawH), extraY = Math.round((height - rawH) / 2);
@@ -193,16 +240,23 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
   if (metaH) {
     y += 36;
     if (hasByline) {
-      const dateStr = quote.dateLabel ? (quote.author ? ` · ${quote.dateLabel}` : quote.dateLabel) : "";
-      ctx.font = `400 24px ${MONO}`;
-      const dateW = dateStr ? ctx.measureText(dateStr).width : 0;
-      let x = contentX;
-      if (quote.author) {
+      if (stackByline) {
         ctx.font = `600 26px ${SANS}`; ctx.fillStyle = p.text;
-        const authorText = fitText(ctx, quote.author, Math.max(120, contentW - dateW));
-        ctx.fillText(authorText, x, y); x += ctx.measureText(authorText).width;
+        ctx.fillText(fitText(ctx, quote.author, contentW), contentX, y);
+        ctx.font = `400 24px ${MONO}`; ctx.fillStyle = p.muted;
+        ctx.fillText(fitText(ctx, quote.dateLabel, contentW), contentX, y + 34);
+      } else {
+        let x = contentX;
+        if (quote.author) {
+          ctx.font = `600 26px ${SANS}`; ctx.fillStyle = p.text;
+          const authorText = fitText(ctx, quote.author, Math.max(0, contentW - inlineDateW));
+          ctx.fillText(authorText, x, y); x += ctx.measureText(authorText).width;
+        }
+        if (inlineDate) {
+          ctx.font = `400 24px ${MONO}`; ctx.fillStyle = p.muted;
+          ctx.fillText(fitText(ctx, inlineDate, Math.max(0, contentW - (x - contentX))), x, y + 2);
+        }
       }
-      if (dateStr) { ctx.font = `400 24px ${MONO}`; ctx.fillStyle = p.muted; ctx.fillText(dateStr, x, y + 2); }
       y += bylineH;
     }
     if (titleLines.length) {
@@ -216,6 +270,8 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
   ctx.strokeStyle = p.line; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(outer + padX, footerTop); ctx.lineTo(brandRight, footerTop); ctx.stroke();
 
+  ctx.save();
+  if ("direction" in ctx) ctx.direction = "ltr";
   ctx.textBaseline = "middle";
   ctx.font = `700 25px ${SANS}`; ctx.fillStyle = p.text;
   const wordW = ctx.measureText("hacx").width;
@@ -226,6 +282,7 @@ export function renderQuoteCardCanvas(quote: NormalizedQuote, width = QUOTE_CARD
     ctx.font = `400 21px ${MONO}`; ctx.fillStyle = p.muted;
     ctx.fillText(fitText(ctx, quote.linkLabel, linkMaxW), outer + padX, textY);
   }
+  ctx.restore();
   return canvas;
 }
 
@@ -275,7 +332,7 @@ export async function shareQuoteCard(quote: NormalizedQuote, blob: Blob): Promis
         await navigator.share(payload);
         return "shared";
       } catch (error) {
-        if ((error as DOMException)?.name === "AbortError") return "cancelled";
+        if ((error as { name?: unknown })?.name === "AbortError") return "cancelled";
       }
     }
   }

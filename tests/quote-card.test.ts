@@ -47,61 +47,74 @@ test("safeQuoteUrl accepts http/https, rejects unsafe schemes, and strips creden
   assert.equal(safeQuoteUrl("/relative/path"), "");
 });
 
-test("normalizeQuoteText preserves paragraphs and truncates on word boundaries without splitting emojis", () => {
-  assert.deepEqual(normalizeQuoteText("  one   line \r\n\r\n  two\tlines  "), { text: "one line\ntwo lines", truncated: false });
+test("normalizeQuoteText preserves paragraphs, strips unsafe controls, and truncates without splitting graphemes", () => {
+  assert.deepEqual(normalizeQuoteText("  one   line \r\n\r\n  two\tlines  "), { text: "one line\n\ntwo lines", truncated: false });
+  assert.deepEqual(normalizeQuoteText("safe\u202Etext\u0000line\u2028next"), { text: "safetextline\nnext", truncated: false });
+  assert.deepEqual(normalizeQuoteText("if (a < b) && c > d"), { text: "if (a < b) && c > d", truncated: false });
   const emoji = normalizeQuoteText(`hello world ${"😀".repeat(10)}`, 18);
   assert.equal(emoji.truncated, true);
   assert.ok(emoji.text.endsWith("…"));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emoji.text));
   assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emoji.text));
+  const zwj = normalizeQuoteText(`${"👨‍👩‍👧‍👦".repeat(6)}`, 4);
+  assert.equal(zwj.text, "👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦…");
+  assert.equal(zwj.truncated, true);
 });
 
-test("formatQuoteAuthor preserves HN usernames, multi-word names, and placeholders", () => {
-  assert.equal(formatQuoteAuthor("pg"), "@pg");
+test("formatQuoteAuthor preserves bylines and publisher names without fabricating @ prefixes", () => {
+  assert.equal(formatQuoteAuthor("Reuters"), "Reuters");
+  assert.equal(formatQuoteAuthor("Stripe"), "Stripe");
+  assert.equal(formatQuoteAuthor("pg"), "pg");
   assert.equal(formatQuoteAuthor("@dang"), "@dang");
   assert.equal(formatQuoteAuthor("Paul Graham"), "Paul Graham");
   assert.equal(formatQuoteAuthor("[deleted]"), "[deleted]");
   assert.equal(formatQuoteAuthor("example.com"), "example.com");
+  assert.equal(formatQuoteAuthor("\u202EArs\nTechnica\t"), "Ars Technica");
   assert.equal(formatQuoteAuthor("  "), "");
 });
 
 test("formatQuoteLink and formatQuoteDate format attribution metadata accurately", () => {
   assert.equal(formatQuoteLink("https://www.news.ycombinator.com/item?id=42"), "news.ycombinator.com/item?id=42");
   assert.equal(formatQuoteLink("https://example.com/"), "example.com");
+  assert.equal(formatQuoteLink("https://example.com:8080/post"), "example.com:8080/post");
+  assert.equal(formatQuoteLink("javascript:alert(1)"), "");
   const long = formatQuoteLink(`https://example.com/${"a".repeat(80)}`);
   assert.ok(long.endsWith("…"));
   assert.equal(Array.from(long).length, 52);
   assert.equal(formatQuoteDate(1704067200), "Jan 1, 2024");
   assert.equal(formatQuoteDate(0), "");
+  assert.equal(formatQuoteDate(1e20), "");
   assert.equal(formatQuoteDate(Number.NaN), "");
 });
 
 test("quoteCardFilename and quoteCardAltText reflect normalized attribution", () => {
   const quote = normalizeQuote({
     text: "Simple is hard.",
-    author: "pg",
+    author: "Reuters",
     sourceTitle: "On Simplicity",
     url: "https://news.ycombinator.com/item?id=99",
     timestamp: 1704067200,
     theme: "light",
   });
-  assert.equal(quoteCardFilename(quote), "hacx-quote-pg.png");
+  assert.equal(quoteCardFilename(quote), "hacx-quote-reuters.png");
+  assert.equal(quoteCardFilename(normalizeQuote({ text: "Hi", author: "日本語" })), "hacx-quote.png");
+  assert.equal(quoteCardFilename(normalizeQuote({ text: "Hi", author: `${"a".repeat(31)} bob` })), `hacx-quote-${"a".repeat(31)}.png`);
   assert.equal(
     quoteCardAltText(quote),
-    "Quote card: “Simple is hard.” by @pg on Jan 1, 2024 from On Simplicity (news.ycombinator.com/item?id=99)",
+    "Quote card: “Simple is hard.” by Reuters on Jan 1, 2024 from On Simplicity (news.ycombinator.com/item?id=99)",
   );
 });
 
 test("pickSharePayload selects the richest supported payload and shareQuoteCard handles abort and fallback", async () => {
-  const quote = normalizeQuote({ text: "Hi", author: "pg", url: "https://example.com/a" });
-  const file = new File([new Uint8Array([1])], "hacx-quote-pg.png", { type: "image/png" });
+  const quote = normalizeQuote({ text: "Hi", author: "Reuters", url: "https://example.com/a" });
+  const file = new File([new Uint8Array([1])], "hacx-quote-reuters.png", { type: "image/png" });
 
   await withGlobals({
     navigator: {
       canShare: (data: ShareData) => !("url" in data) && !!data.files?.length,
       share: async (data: ShareData) => {
         assert.equal("url" in data, false);
-        assert.equal(data.title, "Quote by @pg");
+        assert.equal(data.title, "Quote by Reuters");
       },
     },
   }, async () => {
@@ -134,11 +147,11 @@ test("pickSharePayload selects the richest supported payload and shareQuoteCard 
     URL: Object.assign(URL, { createObjectURL: () => "blob:mock", revokeObjectURL: () => {} }),
   }, async () => {
     assert.equal(await shareQuoteCard(quote, new Blob([new Uint8Array([1])], { type: "image/png" })), "downloaded");
-    assert.equal(downloaded, "hacx-quote-pg.png");
+    assert.equal(downloaded, "hacx-quote-reuters.png");
   });
 });
 
-test("renderQuoteCardCanvas adds ellipsis on overflowed sourceTitle and uses loaded font weights", () => {
+test("renderQuoteCardCanvas adds single ellipsis on overflowed sourceTitle, wraps crowded bylines, and uses loaded font weights", () => {
   const drawn: string[] = [];
   const fonts: string[] = [];
   const fills: string[] = [];
@@ -157,7 +170,7 @@ test("renderQuoteCardCanvas adds ellipsis on overflowed sourceTitle and uses loa
   withGlobals({ document: { createElement: () => canvas } }, () => {
     const quote = normalizeQuote({
       text: "Hello world",
-      author: "pg",
+      author: "Reuters",
       sourceTitle: Array.from({ length: 40 }, (_, i) => `word${i}`).join(" "),
       url: "https://news.ycombinator.com/item?id=123",
       timestamp: 1704067200,
@@ -169,9 +182,21 @@ test("renderQuoteCardCanvas adds ellipsis on overflowed sourceTitle and uses loa
   assert.ok(canvas.height >= 560);
   assert.equal(fills[0], "#000000");
   assert.ok(fonts.every((f) => !f.startsWith("650 ")));
-  assert.ok(drawn.some((line) => line.startsWith("word") && line.endsWith("…")));
-  assert.ok(drawn.includes("@pg"));
+  assert.ok(drawn.some((line) => line.startsWith("word") && line.endsWith("…") && !line.endsWith("……")));
+  assert.ok(drawn.includes("Reuters"));
+  assert.ok(!drawn.includes("@Reuters"));
   assert.ok(drawn.includes("hacx"));
+
+  drawn.length = 0;
+  withGlobals({ document: { createElement: () => canvas } }, () => {
+    renderQuoteCardCanvas(normalizeQuote({
+      text: "Short",
+      author: "Very Long Publisher Name",
+      timestamp: 1704067200,
+    }), 460);
+  });
+  assert.ok(drawn.includes("Jan 1, 2024"));
+  assert.ok(drawn.some((line) => line.startsWith("Very Long")));
 });
 
 test("copyQuoteLink validates URLs and writes sanitized links", async () => {
