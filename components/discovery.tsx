@@ -50,6 +50,7 @@ import { useTabIndicator } from "@/components/tab-indicator";
 import { TabPager } from "@/components/tab-pager";
 import { Avatar, Rich, Empty, Loading, Failure, useDismissMenu } from "@/components/common";
 import { Story, Comment, SocialPost, MenuPopover, useMenuSheet } from "@/components/stories";
+import { TopicDiscovery, TopicFollowToggle } from "@/components/topic-discovery";
 import { exploreSearchState, type ExploreSearchState } from "@/lib/navigation";
 
 const libraryTabKeys = ["bookmark", "read"];
@@ -360,6 +361,13 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
     const q = tab === "For you" || tab === "Trending" ? "" : exploreTabQuery(tab);
     updateSearchState({ q, type, sort, period }, false, tab);
   };
+  const toggleTopicFollow = useCallback((topic: string) => {
+    update({
+      interests: prefs.interests.includes(topic)
+        ? prefs.interests.filter((i) => i !== topic)
+        : [...prefs.interests, topic],
+    });
+  }, [prefs.interests, update]);
   const selectOrder = (value: ExploreSearchState["sort"]) => updateSearchState({ q: search, type, sort: value, period }, true);
   const focusSearch = () => searchInput.current?.focus();
   const savedSearches = saved.filter((s) => s.kind === "search");
@@ -378,19 +386,11 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
       onEmptyAction={focusSearch}
     >
       {topics.includes(tab) && (
-        <div className="topic-pills explore-topic-follow">
-          <button
-            aria-pressed={prefs.interests.includes(tab)}
-            className={prefs.interests.includes(tab) ? "selected" : ""}
-            onClick={() => update({
-              interests: prefs.interests.includes(tab)
-                ? prefs.interests.filter((i) => i !== tab)
-                : [...prefs.interests, tab],
-            })}
-          >
-            {prefs.interests.includes(tab) ? "Following" : "Follow"} {tab}
-          </button>
-        </div>
+        <TopicFollowToggle
+          topic={tab}
+          followed={prefs.interests.includes(tab)}
+          onToggle={toggleTopicFollow}
+        />
       )}
       {/* Saved searches live on For you only, so exactly one panel owns them. */}
       {tab === "For you" && savedSearches.length > 0 && (
@@ -498,7 +498,18 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
         </div>
       )}
       {browsing
-        ? strip(topicTabs, "", "Explore topics", exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>))
+        ? (
+          <div className="explore-topics-bar">
+            {strip(topicTabs, "", "Explore topics", exploreTabs.map(tab => <button key={tab} role="tab" tabIndex={exploreTab === tab ? 0 : -1} aria-selected={exploreTab === tab} className={exploreTab === tab ? "active" : ""} onClick={() => selectTopic(tab)}><span className="tab-label">{tab}</span></button>))}
+            <TopicDiscovery
+              activeTab={exploreTab}
+              followed={prefs.interests}
+              active={active}
+              onSelectTopic={selectTopic}
+              onToggleFollow={toggleTopicFollow}
+            />
+          </div>
+        )
         : strip(resultTabs, " explore-result-tabs", "Search result order", exploreResultTabs.map(tab => <button key={tab.label} role="tab" tabIndex={sort === tab.value ? 0 : -1} aria-selected={sort === tab.value} className={sort === tab.value ? "active" : ""} onClick={() => selectOrder(tab.value)}><span className="tab-label">{tab.label}</span></button>))}
       {filtersOpen && <MenuPopover close={sheet.close} closing={sheet.closing} role="dialog" modal label="Search filters" className="explore-filter-sheet">
         <div className="explore-sheet-heading"><strong>Search filters</strong><button ref={filterClose} className="icon-button" type="button" aria-label="Close filters" onClick={sheet.close}><X size={20} /></button></div>
