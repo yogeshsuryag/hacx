@@ -137,7 +137,7 @@ test("readFind attaches active signals in one batched query across single, list,
 
     const expiredSingle = await readFind(countingDb, new URLSearchParams({ user: "bob" }), NOW + DAY);
     assert.ok("profile" in expiredSingle && expiredSingle.profile);
-    assert.equal(expiredSingle.profile.signal, null);
+    assert.equal(expiredSingle.profile.signal, undefined);
 
     queries = 0;
     assert.deepEqual(await readFind(countingDb, new URLSearchParams({ user: "nobody" }), NOW + 1000), { profile: null });
@@ -150,8 +150,8 @@ test("readFind attaches active signals in one batched query across single, list,
     assert.equal(queries, 2);
     const byUser = new Map(list.profiles.map((p) => [p.username, p.signal]));
     assert.deepEqual(byUser.get("alice"), aliceSaved.signal);
-    assert.equal(byUser.get("bob"), null);
-    assert.equal(byUser.get("carol"), null);
+    assert.equal(byUser.get("bob"), undefined);
+    assert.equal(byUser.get("carol"), undefined);
 
     // Empty list lookup performs zero signal queries.
     queries = 0;
@@ -159,11 +159,11 @@ test("readFind attaches active signals in one batched query across single, list,
     assert.deepEqual(empty, { profiles: [], more: false });
     assert.equal(queries, 1);
 
-    // Clearing a signal immediately yields null on readFind.
+    // Clearing a signal immediately omits the expired field on readFind.
     await writeFindSignal(db, "alice", { action: "clear", owner: "alice" }, NOW + DAY + 1);
     const cleared = await readFind(countingDb, new URLSearchParams({ user: "alice" }), NOW + DAY + 1);
     assert.ok("profile" in cleared && cleared.profile);
-    assert.equal(cleared.profile.signal, null);
+    assert.equal(cleared.profile.signal, undefined);
 
     // Shortlist of 100 users chunks signal reads safely within D1's 100-parameter cap.
     const hundred: string[] = [];
@@ -183,7 +183,7 @@ test("readFind attaches active signals in one batched query across single, list,
     assert.equal(queries, 3);
     assert.equal(many.profiles.length, 100);
     assert.equal(many.profiles.find((p) => p.username === "s100")?.signal?.intentions[0], "co-founder");
-    assert.equal(many.profiles.find((p) => p.username === "s001")?.signal, null);
+    assert.equal(many.profiles.find((p) => p.username === "s001")?.signal, undefined);
 
     // Corrupt stored signal JSON never emits an empty phantom signal.
     sql.prepare("INSERT INTO find_signals (username, intentions, open_hours, expires_at, updated) VALUES (?, ?, ?, ?, ?)")

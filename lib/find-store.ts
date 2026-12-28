@@ -10,7 +10,7 @@ import {
 } from "./find.ts";
 import { readActiveSignals, type FindSignal } from "./find-signals.ts";
 
-export type FindProfileWithSignal = FindProfile & { signal: FindSignal | null };
+export type FindProfileWithSignal = FindProfile & { signal?: FindSignal };
 
 export const FIND_SHORTLIST_LIMIT = 100;
 const MAX_QUERY = 100;
@@ -70,7 +70,7 @@ export function parseFindQuery(params: URLSearchParams): FindRequest {
 async function attachSignals(db: D1Database, profiles: FindProfile[], now: number): Promise<FindProfileWithSignal[]> {
   if (!profiles.length) return [];
   const signals = await readActiveSignals(db, profiles.map((p) => p.username), now);
-  return profiles.map((p) => ({ ...p, signal: signals.get(p.username) ?? null }));
+  return profiles.map(p => signals.has(p.username) ? { ...p, signal: signals.get(p.username) } : p);
 }
 
 /** Public reads: one profile, a shortlist, or a filtered page of the directory. */
