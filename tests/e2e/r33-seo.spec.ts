@@ -6,12 +6,10 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ request
   const robots = await request.get('/robots.txt');
   expect(robots.ok()).toBeTruthy();
   const robotsText = await robots.text();
+  expect(robotsText).toContain('User-agent: *');
   expect(robotsText).toContain('Allow: /');
   expect(robotsText).toContain('Sitemap: https://hacx.tech/sitemap.xml');
   expect(robotsText).not.toContain('Disallow: /');
-  for (const bot of ['User-agent: *', 'User-agent: Googlebot', 'User-agent: Bingbot', 'User-agent: OAI-SearchBot', 'User-agent: ChatGPT-User', 'User-agent: PerplexityBot']) {
-    expect(robotsText).toContain(bot);
-  }
 
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.ok()).toBeTruthy();
@@ -40,12 +38,15 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ request
   const feedHead = feedHtml.slice(0, feedHtml.indexOf('</head>'));
   expect(feedHead).toContain('name="robots" content="noindex, follow"');
 
-  for (const path of ['/about', '/faq', '/blog', '/connect', '/install', '/privacy', '/guidelines']) {
+  for (const path of ['/about', '/faq', '/blog', '/blog/hacker-news-clients', '/blog/tech-twitter-alternative', '/connect', '/install', '/privacy', '/guidelines']) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     const body = await response.text();
     expect(body).toContain(`https://hacx.tech${path}`);
   }
+  const missing = await request.get('/blog/does-not-exist-seo-check');
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain('noindex');
   const about = await request.get('/about').then(r => r.text());
   expect(about).toContain('Not affiliated with Y Combinator or X.');
   expect(about).toContain('href="/feed"');

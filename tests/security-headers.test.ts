@@ -57,16 +57,23 @@ test("external links in components always use rel=noopener noreferrer", () => {
   }
 });
 
-test("proxy responses can be framed by Hacx and do not lock down the page CSP", () => {
+test("proxy responses can be framed by Hacx, stay out of search indexes, and do not lock down the page CSP", () => {
   const headers = proxySecurityHeaders();
   assert.equal(headers["X-Frame-Options"], "SAMEORIGIN");
   assert.equal(headers["Content-Security-Policy"], "frame-ancestors 'self'");
   assert.equal(headers["X-Content-Type-Options"], "nosniff");
+  assert.equal(headers["X-Robots-Tag"], "noindex, nofollow");
   const proxied = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/api/proxy?url=https://example.com"));
   assert.equal(proxied.headers.get("x-frame-options"), "SAMEORIGIN");
   assert.equal(proxied.headers.get("content-security-policy"), "frame-ancestors 'self'");
+  assert.equal(proxied.headers.get("x-robots-tag"), "noindex, nofollow");
   const page = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/"));
   assert.equal(page.headers.get("x-frame-options"), "DENY");
+  assert.equal(page.headers.get("vary"), "Cookie");
+  const withVary = withSecurityHeaders(new Response("<html></html>", { headers: { Vary: "Accept-Encoding" } }), false, new Request("https://hacx.test/"));
+  assert.equal(withVary.headers.get("vary"), "Accept-Encoding, Cookie");
+  const about = withSecurityHeaders(new Response("<html></html>"), false, new Request("https://hacx.test/about"));
+  assert.equal(about.headers.get("vary"), null);
 });
 
 test("hashed /_next/static assets get a one-year immutable cache; HTML and the SW stay uncached", () => {

@@ -1,5 +1,6 @@
 import { JsonLd, SiteHead } from "@/components/site-head";
 import { MarketingPage } from "@/components/marketing";
+import { breadcrumbJsonLd } from "@/lib/json-ld";
 import { SITE_ORIGIN, pageMeta } from "@/lib/site";
 
 const PATH = "/connect";
@@ -81,16 +82,22 @@ const connectJsonLd = {
   ],
 };
 
+const breadcrumbs = breadcrumbJsonLd([
+  { name: "hacx", path: "/" },
+  { name: "Connect", path: PATH },
+]);
+
 export default function ConnectPage() {
   return (
     <>
       <SiteHead {...meta} />
       <JsonLd data={connectJsonLd} />
+      <JsonLd data={breadcrumbs} />
       <MarketingPage title="Meet founders, builders and investors">
         <p>
           Use hacx Find to meet people from the Hacker News community. Start with a profile, send a private introduction and chat one-to-one if they accept.
         </p>
-        <p><a className="marketing-cta" href="/feed?view=find">Open Find</a></p>
+        <p><a className="marketing-cta" href="/feed?view=find" rel="nofollow">Open Find</a></p>
         {SECTIONS.map(section => (
           <section key={section.q}>
             <h2>{section.q}</h2>

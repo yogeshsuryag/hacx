@@ -14,13 +14,16 @@ async function shareMeta(
     isPost = Number.isSafeInteger(id) && id > 0;
   let title = SITE_TITLE,
     description = SITE_DESCRIPTION;
-  if (!isPost && p.view === "find") {
+  const view = Array.isArray(p.view) ? p.view[0] : p.view;
+  if (!isPost && view === "find") {
     // Keep member identities and private tab state out of social previews.
     return {
       title: "Find founders, builders and investors on hacx",
       description: "Meet people from the Hacker News community through opt-in profiles and private introductions.",
       url: canonicalUrl("/connect"),
       image: OG_IMAGE,
+      imageWidth: 1200,
+      imageHeight: 630,
     };
   }
   if (isPost) {
@@ -39,6 +42,8 @@ async function shareMeta(
     description,
     url: isPost ? canonicalUrl(`${FEED_PATH}?post=${id}`) : canonicalUrl(FEED_PATH),
     image: isPost ? `${SITE_ORIGIN}/icons/icon-512.png` : OG_IMAGE,
+    imageWidth: isPost ? 512 : 1200,
+    imageHeight: isPost ? 512 : 630,
   };
 }
 
@@ -76,6 +81,8 @@ export default async function FeedPage({
         description={meta.description}
         url={meta.url}
         image={meta.image}
+        imageWidth={meta.imageWidth}
+        imageHeight={meta.imageHeight}
         robots="noindex, follow"
       />
       <ClockProvider initialNow={initialNow}>

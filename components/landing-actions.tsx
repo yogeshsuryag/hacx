@@ -117,6 +117,7 @@ export function LandingActions({ year }: { year: number }) {
           className="start-secondary"
           data-start-action="signin"
           href="/feed?login=1"
+          rel="nofollow"
           onClick={markSeen}
         >
           Sign in
