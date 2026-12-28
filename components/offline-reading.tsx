@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Check, CloudOff, Download, Trash2 } from "lucide-react";
 import {
   clearOfflineArticles, formatOfflineBytes, listOfflineArticles, OFFLINE_READING_EVENT,
@@ -9,19 +9,52 @@ import type { ArticleData } from "@/lib/link-preview";
 import { readingTime } from "@/lib/reading-time";
 import "./offline-reading.css";
 
+const EMPTY_ARTICLES: OfflineArticle[] = [];
+let cachedArticlesRaw: string | null | undefined;
+let cachedArticles: OfflineArticle[] = EMPTY_ARTICLES;
+
+function subscribeOfflineArticles(onStoreChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === OFFLINE_READING_KEY) onStoreChange();
+  };
+  window.addEventListener(OFFLINE_READING_EVENT, onStoreChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(OFFLINE_READING_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getOfflineArticlesSnapshot(): OfflineArticle[] {
+  let raw: string | null;
+  try {
+    raw = typeof localStorage !== "undefined" ? localStorage.getItem(OFFLINE_READING_KEY) : null;
+  } catch {
+    cachedArticlesRaw = undefined;
+    cachedArticles = EMPTY_ARTICLES;
+    return EMPTY_ARTICLES;
+  }
+  if (raw === cachedArticlesRaw) return cachedArticles;
+  cachedArticlesRaw = raw;
+  if (!raw) {
+    cachedArticles = EMPTY_ARTICLES;
+    return EMPTY_ARTICLES;
+  }
+  const next = listOfflineArticles();
+  cachedArticles = next.length > 0 ? next : EMPTY_ARTICLES;
+  return cachedArticles;
+}
+
+function getServerOfflineArticlesSnapshot(): OfflineArticle[] {
+  return EMPTY_ARTICLES;
+}
+
 export function useOfflineArticles() {
-  const [articles, setArticles] = useState<OfflineArticle[]>([]);
-  const refresh = useCallback(() => setArticles(listOfflineArticles()), []);
-  useEffect(() => {
-    refresh();
-    const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === OFFLINE_READING_KEY) refresh(); };
-    window.addEventListener(OFFLINE_READING_EVENT, refresh);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(OFFLINE_READING_EVENT, refresh);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [refresh]);
+  const articles = useSyncExternalStore(
+    subscribeOfflineArticles,
+    getOfflineArticlesSnapshot,
+    getServerOfflineArticlesSnapshot,
+  );
   const usage = useMemo(() => offlineStorageUsage(articles), [articles]);
   const save = useCallback((id: number, article: ArticleData) => saveOfflineArticle(id, article), []);
   const remove = useCallback((id: number) => removeOfflineArticle(id), []);
@@ -31,23 +64,23 @@ export function useOfflineArticles() {
 
 export function SaveOfflineButton({ id, article, compact = false }: { id: number; article?: ArticleData; compact?: boolean }) {
   const { articles, save, remove } = useOfflineArticles();
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [errorState, setErrorState] = useState<{ id: number; saved: boolean; text: string } | null>(null);
+  const [noticeState, setNoticeState] = useState<{ id: number; text: string } | null>(null);
   const saved = articles.some(entry => entry.id === id);
-  useEffect(() => { setError(""); }, [id, saved]);
-  useEffect(() => { setNotice(""); }, [id]);
+  const error = errorState && errorState.id === id && errorState.saved === saved ? errorState.text : "";
+  const notice = noticeState && noticeState.id === id ? noticeState.text : "";
 
   const toggle = () => {
-    setError("");
-    setNotice("");
+    setErrorState(null);
+    setNoticeState(null);
     if (saved) {
-      if (!remove(id)) setError("Could not remove offline copy.");
+      if (!remove(id)) setErrorState({ id, saved, text: "Could not remove offline copy." });
       return;
     }
     if (!article) return;
     const result = save(id, article);
-    if (!result.ok) { setError(result.error); return; }
-    if (result.evicted.length > 0) setNotice(`Removed ${result.evicted.length} oldest`);
+    if (!result.ok) { setErrorState({ id, saved, text: result.error }); return; }
+    if (result.evicted.length > 0) setNoticeState({ id, text: `Removed ${result.evicted.length} oldest` });
   };
 
   return (

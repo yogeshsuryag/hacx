@@ -1,3 +1,4 @@
+import { type DefaultTreeAdapterMap, parseFragment } from "parse5";
 import type { ArticleData } from "./link-preview.ts";
 
 export const OFFLINE_READING_KEY = "hacx-offline-reading-v1";
@@ -16,10 +17,18 @@ export type OfflineSaveResult = { ok: true; entry: OfflineArticle; evicted: numb
 
 const encoder = new TextEncoder();
 const ENVELOPE_BYTES = encoder.encode('{"v":1,"entries":[]}').byteLength;
-const UNSAFE_TAG = /<(?:script|iframe|object|form|style|embed|template|svg|math|link|meta|base|input|textarea|select|button|applet|frame|frameset|noscript)\b/i;
-const UNSAFE_ATTR = /<[^>]*[\s/]+(?:on[a-z]+|srcdoc)\s*=/i;
-const UNSAFE_URL_ATTR = /(?:href|src|srcset|action|formaction|poster|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
-const UNSAFE_SCHEME = /^(?:javascript|data|vbscript):/i;
+const XHTML_NS = "http://www.w3.org/1999/xhtml";
+const MAX_HTML_DEPTH = 32;
+const MAX_HTML_NODES = 10_000;
+const ALLOWED_TAGS = new Set([
+  "p", "h1", "h2", "h3", "h4", "blockquote", "ul", "ol", "li",
+  "em", "strong", "b", "i", "a", "img", "figure", "figcaption",
+  "pre", "code", "br", "hr",
+]);
+const VOID_TAGS = new Set(["br", "hr", "img"]);
+const A_ATTRS = new Set(["href", "rel"]);
+const IMG_ATTRS = new Set(["src", "alt", "loading", "referrerpolicy"]);
+const ALLOWED_REL = new Set(["noopener", "noreferrer", "nofollow"]);
 const PRIVATE_PATH = /^\/(?:api\/(?:account|social|notifications|push|notes|find|connect|messages)|auth)(?:\/|$)/i;
 const SENSITIVE_PARAM = /^(?:token|access_token|id_token|refresh_token|api_?key|secret|password|passwd|session(?:_id)?|sid|cookie|auth|sig|signature)$/i;
 const SENSITIVE_HASH = /(?:^|[#&])(?:access_token|id_token|refresh_token|token|secret|password|session(?:_id)?|sid|auth)=/i;
@@ -30,23 +39,97 @@ const defaultStorage = (): StorageLike | undefined => {
 const notify = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_READING_EVENT)); };
 export const utf8Bytes = (value: string): number => encoder.encode(value).byteLength;
 
-function decodeEntities(value: string): string {
-  return value.replace(/&#x([0-9a-f]+);?|&#([0-9]+);?/gi, (_, hex?: string, dec?: string) => {
-    const code = Number.parseInt(hex || dec || "", hex ? 16 : 10);
-    return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
-  });
+const escapeText = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttr = (value: string) =>
+  escapeText(value).replace(/"/g, "&quot;");
+
+function safeMarkupURL(input: string): string | undefined {
+  const trimmed = input.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
+  try {
+    const u = new URL(trimmed);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password ||
+        (u.port && u.port !== "80" && u.port !== "443") || privateHost(u.hostname)) {
+      return undefined;
+    }
+    return u.href;
+  } catch { return undefined; }
 }
 
-function hasUnsafeHTML(html: string): boolean {
-  if (UNSAFE_TAG.test(html) || UNSAFE_ATTR.test(html)) return true;
-  UNSAFE_URL_ATTR.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = UNSAFE_URL_ATTR.exec(html))) {
-    const raw = (match[1] ?? match[2] ?? match[3] ?? "").trim();
-    const candidate = decodeEntities(raw).replace(/[\u0000-\u0020]+/g, "");
-    if (UNSAFE_SCHEME.test(candidate)) return true;
+// Strict parser-backed allowlist matching lib/reader.ts; fails closed and rebuilds canonical markup.
+function sanitizeOfflineHTML(html: string): string | undefined {
+  if (typeof html !== "string" || !html.trim() || utf8Bytes(html) > OFFLINE_MAX_ARTICLE_BYTES) return undefined;
+  const root = parseFragment(html);
+  let nodes = 0;
+
+  const serialize = (node: DefaultTreeAdapterMap["childNode"], depth: number): string | undefined => {
+    if (depth > MAX_HTML_DEPTH || ++nodes > MAX_HTML_NODES) return undefined;
+    if ("value" in node) return escapeText(node.value);
+    if (!("tagName" in node) || String(node.namespaceURI) !== XHTML_NS) return undefined;
+    const tag = node.tagName;
+    if (!ALLOWED_TAGS.has(tag)) return undefined;
+
+    const seenAttrs = new Set<string>();
+    let attrsOut = "";
+    if (tag === "a") {
+      let href: string | undefined;
+      for (const attr of node.attrs) {
+        if (attr.namespace || attr.prefix || seenAttrs.has(attr.name) || !A_ATTRS.has(attr.name)) return undefined;
+        seenAttrs.add(attr.name);
+        if (attr.name === "href") {
+          href = safeMarkupURL(attr.value);
+          if (!href) return undefined;
+        } else if (attr.name === "rel") {
+          const tokens = attr.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+          if (!tokens.length || !tokens.every(token => ALLOWED_REL.has(token))) return undefined;
+        }
+      }
+      if (!href) return undefined;
+      attrsOut = ` href="${escapeAttr(href)}" rel="noopener noreferrer"`;
+    } else if (tag === "img") {
+      let src: string | undefined;
+      let alt = "";
+      for (const attr of node.attrs) {
+        if (attr.namespace || attr.prefix || seenAttrs.has(attr.name) || !IMG_ATTRS.has(attr.name)) return undefined;
+        seenAttrs.add(attr.name);
+        if (attr.name === "src") {
+          src = safeMarkupURL(attr.value);
+          if (!src) return undefined;
+        } else if (attr.name === "alt") {
+          alt = attr.value;
+        } else if (attr.name === "loading") {
+          if (attr.value.trim().toLowerCase() !== "lazy") return undefined;
+        } else if (attr.name === "referrerpolicy") {
+          if (attr.value.trim().toLowerCase() !== "no-referrer") return undefined;
+        }
+      }
+      if (!src) return undefined;
+      attrsOut = ` src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" referrerpolicy="no-referrer"`;
+    } else if (node.attrs.length > 0) {
+      return undefined;
+    }
+
+    if (VOID_TAGS.has(tag)) {
+      return node.childNodes.length === 0 ? `<${tag}${attrsOut}>` : undefined;
+    }
+    const parts: string[] = [];
+    for (const child of node.childNodes) {
+      const rendered = serialize(child, depth + 1);
+      if (rendered === undefined) return undefined;
+      parts.push(rendered);
+    }
+    return `<${tag}${attrsOut}>${parts.join("")}</${tag}>`;
+  };
+
+  const out: string[] = [];
+  for (const child of root.childNodes) {
+    const rendered = serialize(child, 0);
+    if (rendered === undefined) return undefined;
+    out.push(rendered);
   }
-  return false;
+  const result = out.join("");
+  return result.trim() ? result : undefined;
 }
 
 function isQuotaError(error: unknown): boolean {
@@ -75,9 +158,11 @@ function privateHost(hostname: string) {
 }
 
 export function isPublicArticleURL(input: unknown, httpsOnly = false): string | undefined {
-  if (typeof input !== "string" || !input.trim()) return undefined;
+  if (typeof input !== "string") return undefined;
+  const trimmed = input.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
   try {
-    const u = new URL(input);
+    const u = new URL(trimmed);
     const protocolOk = httpsOnly ? u.protocol === "https:" : u.protocol === "https:" || u.protocol === "http:";
     if (!protocolOk || u.username || u.password || (u.port && u.port !== "80" && u.port !== "443") ||
         privateHost(u.hostname) || PRIVATE_PATH.test(u.pathname) ||
@@ -97,17 +182,19 @@ const storeBytes = (entries: readonly OfflineArticle[]) =>
   ENVELOPE_BYTES + entries.reduce((sum, entry, index) => sum + entry.bytes + (index > 0 ? 1 : 0), 0);
 
 // Explicit field allowlist guarantees no credentials, tokens, or private data enter storage.
-function normalizeEntry(id: unknown, raw: unknown, savedAt: unknown): OfflineArticle | undefined {
-  if (!validId(id) || !raw || typeof raw !== "object" || typeof savedAt !== "number" || !Number.isFinite(savedAt) || savedAt <= 0) return undefined;
+function normalizeEntry(id: unknown, raw: unknown, savedAt: unknown, sanitizedContent?: string): OfflineArticle | undefined {
+  if (!validId(id) || !raw || typeof raw !== "object" || Array.isArray(raw) || typeof savedAt !== "number" || !Number.isFinite(savedAt) || savedAt <= 0) return undefined;
   const input = raw as Record<string, unknown>;
   const url = isPublicArticleURL(input.url);
-  if (!url || typeof input.content !== "string" || !input.content.trim() || hasUnsafeHTML(input.content)) return undefined;
+  if (!url || typeof input.content !== "string") return undefined;
+  const content = sanitizedContent ?? sanitizeOfflineHTML(input.content);
+  if (!content) return undefined;
   const site = clean(input.site, 120) || new URL(url).hostname.replace(/^www\./, "");
   const words = typeof input.words === "number" && Number.isFinite(input.words) && input.words > 0 ? Math.floor(input.words) : undefined;
   const image = isPublicArticleURL(input.image, true);
   const excerpt = clean(input.excerpt, 300) || undefined;
   const entry: OfflineArticle = {
-    id, title: clean(input.title, 300) || site, author: clean(input.author, 120), content: input.content, url, site,
+    id, title: clean(input.title, 300) || site, author: clean(input.author, 120), content, url, site,
     ...(words ? { words } : {}), ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}),
     savedAt: Math.floor(savedAt), bytes: 0,
   };
@@ -169,8 +256,10 @@ export function saveOfflineArticle(id: number, article: ArticleData, storage: St
   if (!validId(id) || !article || typeof article !== "object") return { ok: false, error: "Article cannot be saved offline." };
   if (!isPublicArticleURL(article.url)) return { ok: false, error: "Only public articles can be saved offline." };
   if (typeof article.content !== "string" || !article.content.trim()) return { ok: false, error: "No readable content to save." };
-  if (hasUnsafeHTML(article.content)) return { ok: false, error: "Article content failed safety check." };
-  const entry = normalizeEntry(id, article, now);
+  if (utf8Bytes(article.content) > OFFLINE_MAX_ARTICLE_BYTES) return { ok: false, error: "Article is too large to save offline." };
+  const content = sanitizeOfflineHTML(article.content);
+  if (!content) return { ok: false, error: "Article content failed safety check." };
+  const entry = normalizeEntry(id, article, now, content);
   if (!entry) return { ok: false, error: "Article is too large to save offline." };
   const next = [entry, ...listOfflineArticles(storage).filter(item => item.id !== id)];
   const evicted: number[] = [];
