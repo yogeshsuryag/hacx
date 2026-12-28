@@ -7,30 +7,46 @@
 .find-signals-hours { color: var(--muted); overflow-wrap: anywhere; }
 .find-signals-hours svg { flex: none; }
 .find-signals-expiry { color: var(--muted); white-space: nowrap; }
-.find-signals-trigger { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; margin-right: -10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.find-signals-form { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
-.find-signals-choices, .find-signals-ttls, .find-signals-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.find-signals-choices button, .find-signals-ttls button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13px; font-weight: 550; }
+.find-signals-trigger { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 10px; margin-right: -10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.dialog.find-signals-dialog { width: min(460px, calc(100% - 24px)); color: var(--text); }
+.find-signals-dialog .dialog-inner { padding: 0; }
+.find-signals-dialog .dialog-close { top: 6px; left: 8px; z-index: 2; }
+.find-signals-form > header { display: grid; place-items: center; height: 56px; border-bottom: 1px solid var(--line); }
+.find-signals-form h2 { font-size: 17px; font-weight: 700; margin: 0; }
+.find-signals-body { display: grid; gap: 14px; padding: 14px 18px; min-width: 0; }
+.find-signals-choices, .find-signals-ttls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.find-signals-choices button, .find-signals-ttls button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 550; }
 .find-signals-choices button[aria-pressed="true"], .find-signals-ttls button[aria-pressed="true"], .find-signals-save { background: var(--text); color: var(--bg); border-color: var(--text); }
-.find-signals-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 16px; }
-.find-signals-form input:focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
-.find-signals-error { display: flex; align-items: center; gap: 5px; color: var(--heart); font-size: 13px; margin: 0; }
-.find-signals-actions { justify-content: flex-end; }
-.find-signals-actions button { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text); }
-.find-signals-actions .find-signals-save { padding: 0 16px; color: var(--bg); }
-.find-signals-actions .find-signals-danger { margin-right: auto; color: var(--heart); }
-.find-signals button:disabled { opacity: .5; }
+.find-signals-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0; }
+.find-signals-field input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 16px; font-weight: 400; }
+.find-signals-field input:focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.find-signals-error { display: flex; align-items: center; gap: 6px; color: var(--heart); font-size: 13px; margin: 0; }
+.find-signals-form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; padding: 9px 18px max(9px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.find-signals-form footer button { min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text); }
+.find-signals-form footer .find-signals-save { padding: 0 18px; color: var(--bg); }
+.find-signals-form footer .find-signals-danger { margin-right: auto; color: var(--heart); }
+.find-signals-trigger:focus-visible, .find-signals-form button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.find-signals-form button:disabled { opacity: .5; }
+
 @media (hover:hover) {
   .find-signals-trigger:hover { background: var(--hover); color: var(--text); }
-  .find-signals-actions button:not(.find-signals-save):hover { background: var(--hover); }
+  .find-signals-choices button[aria-pressed="false"]:hover,
+  .find-signals-ttls button[aria-pressed="false"]:hover,
+  .find-signals-form footer button:not(.find-signals-save):hover { background: var(--hover); }
   .find-signals-save:hover { opacity: .88; }
 }
 @media (max-width:600px) {
+  .dialog.find-signals-dialog { width: 100%; }
+  .find-signals-body { padding-inline: 14px; }
+  .find-signals-form footer { padding-inline: 14px; }
   .find-signals-choices button, .find-signals-ttls button { min-height: 44px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .find-signals button { transition: background-color 140ms, color 140ms, opacity 140ms, transform 140ms; }
-  .find-signals button:active { transform: scale(.96); }
-  .find-signals-form { animation: signals-in 150ms ease-out; }
-  @keyframes signals-in { from { opacity: 0; transform: translateY(4px); } }
+  .find-signals-trigger, .find-signals-form button { transition: background-color 140ms, color 140ms, border-color 140ms, opacity 140ms, transform 140ms; }
+  .find-signals-field input { transition: border-color 140ms, box-shadow 140ms; }
+  .find-signals-trigger:active, .find-signals-form button:active { transform: scale(.96); }
+  .dialog.find-signals-dialog.find-signals-exit[open],
+  .dialog.find-signals-dialog.find-signals-exit[open]::backdrop { animation: find-signals-fade 140ms ease-in reverse both; }
+  @keyframes find-signals-fade { from { opacity: 0; } to { opacity: 1; } }
 }

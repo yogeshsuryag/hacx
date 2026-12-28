@@ -3,8 +3,9 @@ import test from "node:test";
 import { putFind, deleteFind } from "../db/find.ts";
 import { FindError, validateFindProfile } from "../lib/find.ts";
 import {
-  SIGNAL_INTENTIONS, formatSignalExpiry, readFindSignals, validateFindSignal, writeFindSignal,
+  SIGNAL_INTENTIONS, formatSignalExpiry, readActiveSignals, readFindSignals, validateFindSignal, writeFindSignal,
 } from "../lib/find-signals.ts";
+import { readFind } from "../lib/find-store.ts";
 import { sqliteD1 } from "./sqlite-d1.ts";
 
 const NOW = 1_700_000_000_000;
@@ -79,4 +80,116 @@ test("owner auth, opt-in privacy, expiry pruning, and cascade delete", async () 
   assert.equal(await readOne(db, "bob", NOW + DAY + 2), null);
   await writeFindSignal(db, "alice", { action: "clear", owner: "alice" }, NOW + DAY + 2);
   assert.equal(await readOne(db, "alice", NOW + DAY + 2), null);
+});
+
+test("unicode open hours normalize cleanly, count code points, and block control/invisible abuse", () => {
+  assert.equal(validateFindSignal({ openHours: "平日 18–20 JST · 渋谷" }, "alice", NOW).openHours, "平日 18–20 JST · 渋谷");
+  assert.equal(validateFindSignal({ openHours: "Caf\u0065\u0301 9–11" }, "alice", NOW).openHours, "Café 9–11");
+  assert.equal(validateFindSignal({ openHours: "👋".repeat(64) }, "alice", NOW).openHours, "👋".repeat(64));
+  assert.equal(validateFindSignal({ openHours: "👩‍💻 9–12 UTC" }, "alice", NOW).openHours, "👩‍💻 9–12 UTC");
+  assert.equal(validateFindSignal({ intentions: ["raising"], openHours: "\u200b\u200c\ufeff" }, "alice", NOW).openHours, "");
+  assert.equal(validateFindSignal({ openHours: "الأحد ١٠–١٢ UTC" }, "alice", NOW).openHours, "الأحد ١٠–١٢ UTC");
+
+  rejects(() => validateFindSignal({ openHours: "👋".repeat(65) }, "alice", NOW));
+  rejects(() => validateFindSignal({ intentions: [], openHours: "\u200b\u200c\ufeff" }, "alice", NOW));
+  rejects(() => validateFindSignal({ openHours: "Mon\u2028Tue" }, "alice", NOW));
+  rejects(() => validateFindSignal({ openHours: "Mon\u2029Tue" }, "alice", NOW));
+  rejects(() => validateFindSignal({ openHours: "Mon\u0085Tue" }, "alice", NOW));
+  rejects(() => validateFindSignal({ openHours: "\u202e10–12 UTC" }, "alice", NOW));
+  rejects(() => validateFindSignal({ openHours: "\u206610–12 UTC\u2069" }, "alice", NOW));
+});
+
+test("readFind attaches active signals in one batched query across single, list, and 100-user shortlists", async () => {
+  const { sql, db } = sqliteD1();
+  let queries = 0;
+  const countingDb = {
+    prepare(query: string) {
+      const stmt = db.prepare(query);
+      const wrap = (bound: D1PreparedStatement): D1PreparedStatement => ({
+        bind: (...values: unknown[]) => wrap(bound.bind(...values)),
+        first: (...args: unknown[]) => { queries++; return (bound.first as (...a: unknown[]) => Promise<unknown>)(...args); },
+        all: () => { queries++; return bound.all(); },
+        run: () => { queries++; return bound.run(); },
+        raw: (...args: unknown[]) => { queries++; return (bound.raw as (...a: unknown[]) => Promise<unknown>)(...args); },
+      }) as unknown as D1PreparedStatement;
+      return wrap(stmt);
+    },
+    batch: db.batch.bind(db),
+  } as unknown as D1Database;
+
+  try {
+    await seedProfile(db, "alice");
+    await seedProfile(db, "bob");
+    await seedProfile(db, "carol");
+    const aliceSaved = await writeFindSignal(db, "alice", {
+      action: "set", owner: "alice", signal: { intentions: ["raising"], openHours: "Mon 10 UTC", ttlDays: 7 },
+    }, NOW);
+    await writeFindSignal(db, "bob", {
+      action: "set", owner: "bob", signal: { intentions: ["hiring"], ttlDays: 1 },
+    }, NOW);
+
+    // Single lookup: active signal attached, missing/expired signal is null, missing profile stays null.
+    queries = 0;
+    const single = await readFind(countingDb, new URLSearchParams({ user: "alice" }), NOW + 1000);
+    assert.ok("profile" in single && single.profile);
+    assert.deepEqual(single.profile.signal, aliceSaved.signal);
+    assert.equal(queries, 2);
+
+    const expiredSingle = await readFind(countingDb, new URLSearchParams({ user: "bob" }), NOW + DAY);
+    assert.ok("profile" in expiredSingle && expiredSingle.profile);
+    assert.equal(expiredSingle.profile.signal, null);
+
+    queries = 0;
+    assert.deepEqual(await readFind(countingDb, new URLSearchParams({ user: "nobody" }), NOW + 1000), { profile: null });
+    assert.equal(queries, 1);
+
+    // List lookup: one query for profiles + one batched query for signals, no stale signals.
+    queries = 0;
+    const list = await readFind(countingDb, new URLSearchParams({ page: "0" }), NOW + DAY);
+    assert.ok("profiles" in list && list.profiles);
+    assert.equal(queries, 2);
+    const byUser = new Map(list.profiles.map((p) => [p.username, p.signal]));
+    assert.deepEqual(byUser.get("alice"), aliceSaved.signal);
+    assert.equal(byUser.get("bob"), null);
+    assert.equal(byUser.get("carol"), null);
+
+    // Empty list lookup performs zero signal queries.
+    queries = 0;
+    const empty = await readFind(countingDb, new URLSearchParams({ q: "no-match-xyz" }), NOW + DAY);
+    assert.deepEqual(empty, { profiles: [], more: false });
+    assert.equal(queries, 1);
+
+    // Clearing a signal immediately yields null on readFind.
+    await writeFindSignal(db, "alice", { action: "clear", owner: "alice" }, NOW + DAY + 1);
+    const cleared = await readFind(countingDb, new URLSearchParams({ user: "alice" }), NOW + DAY + 1);
+    assert.ok("profile" in cleared && cleared.profile);
+    assert.equal(cleared.profile.signal, null);
+
+    // Shortlist of 100 users chunks signal reads safely within D1's 100-parameter cap.
+    const hundred: string[] = [];
+    for (let i = 1; i <= 100; i++) {
+      const name = `s${String(i).padStart(3, "0")}`;
+      hundred.push(name);
+      await seedProfile(db, name);
+    }
+    await writeFindSignal(db, "s100", {
+      action: "set", owner: "s100", signal: { intentions: ["co-founder"], ttlDays: 7 },
+    }, NOW);
+    const activeMap = await readActiveSignals(db, hundred, NOW + 1000);
+    assert.deepEqual([...activeMap.keys()], ["s100"]);
+    queries = 0;
+    const many = await readFind(countingDb, new URLSearchParams({ users: hundred.join(",") }), NOW + 1000);
+    assert.ok("profiles" in many && many.profiles);
+    assert.equal(queries, 3);
+    assert.equal(many.profiles.length, 100);
+    assert.equal(many.profiles.find((p) => p.username === "s100")?.signal?.intentions[0], "co-founder");
+    assert.equal(many.profiles.find((p) => p.username === "s001")?.signal, null);
+
+    // Corrupt stored signal JSON never emits an empty phantom signal.
+    sql.prepare("INSERT INTO find_signals (username, intentions, open_hours, expires_at, updated) VALUES (?, ?, ?, ?, ?)")
+      .run("carol", "{not-json", "", NOW + 7 * DAY, NOW);
+    assert.equal(await readOne(db, "carol", NOW + 1000), null);
+  } finally {
+    sql.close();
+  }
 });

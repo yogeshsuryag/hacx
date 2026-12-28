@@ -13,6 +13,9 @@ export const MAX_SIGNAL_TTL_DAYS = 30;
 export const MAX_OPEN_HOURS = 64;
 const DAY_MS = 86_400_000;
 const SHORTLIST_LIMIT = 100;
+const D1_PARAM_LIMIT = 99; // Reserve one bound parameter for `now`.
+const DISALLOWED_CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
+const INVISIBLE_OR_SPACE = /[\s\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]+/g;
 
 export type FindSignal = {
   username: string;
@@ -30,14 +33,16 @@ type SignalRow = {
   updated: number;
 };
 
-function toSignal(row: SignalRow): FindSignal {
+function toSignal(row: SignalRow): FindSignal | null {
   let intentions: SignalIntention[] = [];
   try {
     const parsed = JSON.parse(row.intentions);
     if (Array.isArray(parsed))
-      intentions = parsed.filter((v): v is SignalIntention => typeof v === "string" && SIGNAL_INTENTIONS.includes(v as SignalIntention));
+      intentions = [...new Set(parsed.filter((v): v is SignalIntention => typeof v === "string" && SIGNAL_INTENTIONS.includes(v as SignalIntention)))];
   } catch { /* Treat malformed stored JSON as empty. */ }
-  return { username: row.username, intentions, openHours: row.open_hours, expiresAt: row.expires_at, updated: row.updated };
+  const openHours = typeof row.open_hours === "string" ? row.open_hours : "";
+  if (!intentions.length && !openHours) return null;
+  return { username: row.username, intentions, openHours, expiresAt: row.expires_at, updated: row.updated };
 }
 
 /** Validate user-supplied signal fields; server supplies identity, updated and expiresAt. */
@@ -52,9 +57,11 @@ export function validateFindSignal(input: unknown, username: string, now = Date.
   ) throw new FindError("Select valid intentions.");
   const rawHours = value.openHours ?? "";
   if (typeof rawHours !== "string") throw new FindError("Enter valid open hours.");
-  if (/[\u0000-\u001f\u007f]/.test(rawHours)) throw new FindError("Open hours must be a single line.");
-  const openHours = rawHours.trim().replace(/\s+/g, " ");
-  if (openHours.length > MAX_OPEN_HOURS) throw new FindError(`Open hours must be at most ${MAX_OPEN_HOURS} characters.`);
+  if (DISALLOWED_CONTROL.test(rawHours)) throw new FindError("Open hours must be a single line.");
+  const normalized = rawHours.normalize("NFC").trim().replace(/\s+/g, " ");
+  const openHours = normalized.replace(INVISIBLE_OR_SPACE, "") ? normalized : "";
+  if (Array.from(openHours).length > MAX_OPEN_HOURS)
+    throw new FindError(`Open hours must be at most ${MAX_OPEN_HOURS} characters.`);
   if (!rawIntentions.length && !openHours) throw new FindError("Choose an intention or add open hours.");
   const ttlDays = value.ttlDays ?? 7;
   if (typeof ttlDays !== "number" || !Number.isInteger(ttlDays) || ttlDays < 1 || ttlDays > MAX_SIGNAL_TTL_DAYS)
@@ -69,16 +76,36 @@ export function formatSignalExpiry(expiresAt: number, now = Date.now()): string 
   return hours < 24 ? `${hours}h left` : `${Math.ceil(hours / 24)}d left`;
 }
 
+/** Batch-read active, non-expired signals for opted-in Find listings. */
+export async function readActiveSignals(
+  db: D1Database,
+  usernames: readonly string[],
+  now = Date.now(),
+): Promise<Map<string, FindSignal>> {
+  const unique = [...new Set(usernames.filter((name) => validFindUsername(name)))];
+  const map = new Map<string, FindSignal>();
+  for (let i = 0; i < unique.length; i += D1_PARAM_LIMIT) {
+    const chunk = unique.slice(i, i + D1_PARAM_LIMIT);
+    const res = await db.prepare(
+      `SELECT s.username, s.intentions, s.open_hours, s.expires_at, s.updated FROM find_signals s
+       JOIN find_profiles p ON p.username = s.username
+       WHERE s.username IN (${chunk.map(() => "?").join(",")}) AND s.expires_at > ?`,
+    ).bind(...chunk, now).all<SignalRow>();
+    for (const row of res.results) {
+      const signal = toSignal(row);
+      if (signal) map.set(signal.username, signal);
+    }
+  }
+  return map;
+}
+
 /** Public reads: returns only active, non-expired signals for opted-in Find listings. */
 export async function readFindSignals(db: D1Database, params: URLSearchParams, now = Date.now()) {
   if (params.has("user")) {
     const username = params.get("user");
     if (!validFindUsername(username)) throw new FindError("Enter a valid username.");
-    const row = await db.prepare(
-      `SELECT s.username, s.intentions, s.open_hours, s.expires_at, s.updated FROM find_signals s
-       JOIN find_profiles p ON p.username = s.username WHERE s.username = ? AND s.expires_at > ?`,
-    ).bind(username, now).first<SignalRow>();
-    return { signal: row ? toSignal(row) : null };
+    const signals = await readActiveSignals(db, [username], now);
+    return { signal: signals.get(username) ?? null };
   }
   if (params.has("users")) {
     const raw = params.get("users") ?? "";
@@ -88,12 +115,8 @@ export async function readFindSignals(db: D1Database, params: URLSearchParams, n
     const usernames = [...new Set(parts.map((n) => n.trim()))];
     if (!usernames.length || usernames.some((n) => !validFindUsername(n)))
       throw new FindError("Enter valid usernames.");
-    const res = await db.prepare(
-      `SELECT s.username, s.intentions, s.open_hours, s.expires_at, s.updated FROM find_signals s
-       JOIN find_profiles p ON p.username = s.username
-       WHERE s.username IN (${usernames.map(() => "?").join(",")}) AND s.expires_at > ?`,
-    ).bind(...usernames, now).all<SignalRow>();
-    return { signals: res.results.map(toSignal) };
+    const signals = await readActiveSignals(db, usernames, now);
+    return { signals: [...signals.values()] };
   }
   throw new FindError("Enter a valid username.");
 }
