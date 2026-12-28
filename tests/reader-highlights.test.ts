@@ -1,6 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addHighlight, createAnchorFromOffsets, highlightsStorageKey, loadHighlights, parseHighlights, removeHighlight, resolveAnchor, safeHighlightUrl, storyHighlights, updateHighlightNote, type StorageLike } from "../lib/reader-highlights.ts";
+import {
+  addHighlight,
+  anchorFromSelection,
+  cleanArticleAuthor,
+  createAnchorFromOffsets,
+  findContentRoot,
+  highlightsStorageKey,
+  loadHighlights,
+  parseHighlights,
+  removeHighlight,
+  resolveAnchor,
+  safeHighlightUrl,
+  selectionBarPosition,
+  storyHighlights,
+  updateHighlightNote,
+  type StorageLike,
+} from "../lib/reader-highlights.ts";
 
 function memStorage(): StorageLike {
   const data = new Map<string, string>();
@@ -49,4 +65,65 @@ test("rejects unsafe URLs, malformed entries, and handles storage failures", () 
   const broken: StorageLike = { getItem: () => "{bad", setItem: () => { throw new Error("quota"); } };
   assert.deepEqual(loadHighlights("alice", broken), []);
   assert.equal(addHighlight("alice", { storyId: 1, title: "T", anchor: { exact: "hi", prefix: "", suffix: "", start: 0 } }, broken).ok, false);
+  assert.equal(loadHighlights("alice", null).length, 0);
+  assert.equal(addHighlight("alice", { storyId: 1, title: "T", anchor: { exact: "hi", prefix: "", suffix: "", start: 0 } }, null).ok, false);
+});
+test("sanitizes article authors without allowing URLs or source hostnames", () => {
+  assert.equal(cleanArticleAuthor("  Paul   Graham ", "https://paulgraham.com/essay.html"), "Paul Graham");
+  assert.equal(cleanArticleAuthor("https://paulgraham.com/about", "https://paulgraham.com/essay.html"), undefined);
+  assert.equal(cleanArticleAuthor("paulgraham.com", "https://www.paulgraham.com/essay.html"), undefined);
+  assert.equal(cleanArticleAuthor("@www.paulgraham.com", "https://paulgraham.com/essay.html"), undefined);
+  assert.equal(cleanArticleAuthor("   ", "https://example.com"), undefined);
+  assert.equal(cleanArticleAuthor(undefined, "https://example.com"), undefined);
+  assert.equal(cleanArticleAuthor("Ada Lovelace", undefined), "Ada Lovelace");
+  assert.equal(cleanArticleAuthor("A".repeat(150)), "A".repeat(120));
+});
+test("findContentRoot excludes .reader-article chrome until .reader-content mounts", () => {
+  const body = { classList: { contains: (c: string) => c === "reader-content" }, querySelector: () => null } as unknown as HTMLElement;
+  const articleWithBody = { classList: { contains: (c: string) => c === "reader-article" }, querySelector: (s: string) => (s === ".reader-content" ? body : null) } as unknown as HTMLElement;
+  const articleLoading = { classList: { contains: (c: string) => c === "reader-article" }, querySelector: () => null } as unknown as HTMLElement;
+  const plain = { classList: { contains: () => false }, querySelector: () => null } as unknown as HTMLElement;
+  assert.equal(findContentRoot(null), null);
+  assert.equal(findContentRoot(body), body);
+  assert.equal(findContentRoot(articleWithBody), body);
+  assert.equal(findContentRoot(articleLoading), null);
+  assert.equal(findContentRoot(plain), plain);
+});
+test("clamps floating selection bar inside 320px viewports and adapts to touch/visualViewport", () => {
+  const edgeLeft = selectionBarPosition(
+    { left: 4, top: 200, right: 24, bottom: 220, width: 20, height: 20 },
+    { viewportWidth: 320, viewportHeight: 568, headerBottom: 56, barWidth: 216, barHeight: 52, coarse: false },
+  );
+  assert.equal(edgeLeft.left, 116);
+  assert.equal(edgeLeft.top, 138);
+
+  const edgeRight = selectionBarPosition(
+    { left: 300, top: 70, right: 318, bottom: 90, width: 18, height: 20 },
+    { viewportWidth: 320, viewportHeight: 568, headerBottom: 56, barWidth: 216, barHeight: 52, coarse: false },
+  );
+  assert.equal(edgeRight.left, 204);
+  assert.equal(edgeRight.top, 100);
+
+  const iosTouch = selectionBarPosition(
+    { left: 100, top: 180, right: 220, bottom: 240, width: 120, height: 60 },
+    { viewportWidth: 320, viewportHeight: 568, headerBottom: 56, offsetTop: 20, barWidth: 216, barHeight: 52, coarse: true, firstTop: 180, lastBottom: 240 },
+  );
+  assert.equal(iosTouch.left, 160);
+  assert.equal(iosTouch.top, 264);
+
+  const iosNearBottom = selectionBarPosition(
+    { left: 100, top: 440, right: 220, bottom: 500, width: 120, height: 60 },
+    { viewportWidth: 320, viewportHeight: 520, headerBottom: 56, barWidth: 216, barHeight: 52, coarse: true, firstTop: 440, lastBottom: 500 },
+  );
+  assert.equal(iosNearBottom.top, 372);
+});
+test("anchorFromSelection rejects selections touching excluded end elements or empty ranges", () => {
+  assert.equal(anchorFromSelection({} as HTMLElement, null), null);
+  assert.equal(anchorFromSelection({} as HTMLElement, { isCollapsed: true, rangeCount: 1 } as Selection), null);
+  const startNode = { nodeType: 1, isContentEditable: false, closest: () => null } as unknown as Element;
+  const endNode = { nodeType: 1, isContentEditable: false, closest: (sel: string) => (sel.includes("button") ? {} : null) } as unknown as Element;
+  const range = { startContainer: startNode, endContainer: endNode, commonAncestorContainer: startNode };
+  const container = { contains: () => true } as unknown as HTMLElement;
+  const selection = { isCollapsed: false, rangeCount: 1, getRangeAt: () => range } as unknown as Selection;
+  assert.equal(anchorFromSelection(container, selection), null);
 });
