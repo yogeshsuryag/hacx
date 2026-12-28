@@ -83,7 +83,9 @@ test('canceled and off-bar nav drags leave no stuck state and keep dragging/tapp
 
     // A vertical swipe scrolls the document and can collapse the bottom bar.
     // Bring it back before aiming the next gesture at the same coordinates.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
     await expect.poll(async () => Math.abs((await centre(navButton(page, 'Home'))).y - home.y)).toBeLessThan(1);
     // Release at rest on Bookmarks. A quick flick deliberately continues one more tab.
