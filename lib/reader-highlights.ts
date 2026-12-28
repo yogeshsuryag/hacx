@@ -3,10 +3,26 @@ export type ReaderHighlight = { id: string; storyId: number; title: string; url?
 export type StorageLike = Pick<Storage, "getItem" | "setItem">;
 export type AnchorMatch = { start: number; end: number; match: "exact" | "context" | "normalized" };
 export type JumpResult = "text" | "block" | "missing";
+export type SelectionRect = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+export type SelectionBarOptions = {
+  viewportWidth: number;
+  viewportHeight: number;
+  headerBottom?: number;
+  offsetLeft?: number;
+  offsetTop?: number;
+  barWidth?: number;
+  barHeight?: number;
+  coarse?: boolean;
+  firstTop?: number;
+  lastBottom?: number;
+  margin?: number;
+  safeBottom?: number;
+};
 
 export const MAX_HIGHLIGHTS = 200;
-const MAX_QUOTE = 1200, MAX_CONTEXT = 48, MAX_NOTE = 2000, MAX_TITLE = 200;
+const MAX_QUOTE = 1200, MAX_CONTEXT = 48, MAX_NOTE = 2000, MAX_TITLE = 200, MAX_AUTHOR = 120;
 const HL_NAME = "hacx-reader-hl", HL_ACTIVE = "hacx-reader-hl-active";
+const EXCLUDED_SELECTION = "input,textarea,button,select,dialog,[contenteditable='true'],[contenteditable=''],[contenteditable='plaintext-only'],.rh-selection-bar,.rh-panel,.reader-byline,.reader-error,.article-skeleton,.reader-end,.reader-narration,.post-sheet";
 type HighlightGlobal = typeof globalThis & { Highlight?: new (...ranges: Range[]) => unknown; CSS?: { highlights?: { set(k: string, v: unknown): void; delete(k: string): void } } };
 
 export function highlightsStorageKey(owner?: string | null): string {
@@ -23,6 +39,67 @@ export function safeHighlightUrl(input?: unknown): string | undefined {
     return (u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password ? u.href : undefined;
   } catch { return undefined; }
 }
+/** Returns a sanitized article author, excluding URLs and source hostnames. Never substitute an HN submitter. */
+export function cleanArticleAuthor(author?: unknown, url?: unknown): string | undefined {
+  if (typeof author !== "string") return undefined;
+  const value = author.replace(/\s+/g, " ").trim().slice(0, MAX_AUTHOR).trim();
+  if (!value || /^https?:\/\//i.test(value) || value.includes("://")) return undefined;
+  const safe = safeHighlightUrl(url);
+  if (safe) {
+    try {
+      const host = new URL(safe).hostname.toLowerCase().replace(/^www\./, "");
+      const candidate = value.toLowerCase().replace(/^@/, "").replace(/^www\./, "");
+      if (host && candidate === host) return undefined;
+    } catch { /* ignore invalid url */ }
+  }
+  return value;
+}
+/** Resolves the article body element without falling back to header/byline/error chrome inside `.reader-article`. */
+export function findContentRoot(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  if (el.classList?.contains("reader-content")) return el;
+  const body = el.querySelector<HTMLElement>(".reader-content");
+  if (body) return body;
+  if (el.classList?.contains("reader-article")) return null;
+  return el;
+}
+/** Clamps the floating selection bar inside the visual viewport, avoiding sticky headers and iOS native callouts. */
+export function selectionBarPosition(rect: SelectionRect, opts: SelectionBarOptions): { left: number; top: number } {
+  const margin = opts.margin ?? 8;
+  const safeBottom = opts.safeBottom ?? 12;
+  const offsetLeft = Number.isFinite(opts.offsetLeft) ? opts.offsetLeft! : 0;
+  const offsetTop = Number.isFinite(opts.offsetTop) ? opts.offsetTop! : 0;
+  const vw = Math.max(1, Number.isFinite(opts.viewportWidth) ? opts.viewportWidth : 320);
+  const vh = Math.max(1, Number.isFinite(opts.viewportHeight) ? opts.viewportHeight : 568);
+  const headerBottom = Number.isFinite(opts.headerBottom) ? Math.max(0, opts.headerBottom!) : 56;
+  const barWidth = Math.max(1, Math.min(vw - margin * 2, opts.barWidth ?? 216));
+  const barHeight = Math.max(44, opts.barHeight ?? 52);
+  const halfW = barWidth / 2;
+  const minLeft = offsetLeft + margin + halfW;
+  const maxLeft = Math.max(minLeft, offsetLeft + vw - margin - halfW);
+  const rawCenter = rect.left + rect.width / 2;
+  const left = Math.round(Math.max(minLeft, Math.min(maxLeft, rawCenter)));
+
+  const firstTop = Number.isFinite(opts.firstTop) ? opts.firstTop! : rect.top;
+  const lastBottom = Number.isFinite(opts.lastBottom) ? opts.lastBottom! : rect.bottom;
+  const minTop = Math.max(headerBottom + margin, offsetTop + margin);
+  const maxTop = Math.max(minTop, offsetTop + vh - safeBottom - barHeight);
+  const above = firstTop - barHeight - (opts.coarse ? 16 : 10);
+  const below = lastBottom + (opts.coarse ? 24 : 10);
+
+  let top: number;
+  if (opts.coarse) {
+    if (below <= maxTop) top = below;
+    else if (above >= minTop) top = above;
+    else top = maxTop;
+  } else {
+    if (above >= minTop) top = above;
+    else if (below <= maxTop) top = below;
+    else top = Math.max(minTop, Math.min(maxTop, below));
+  }
+  return { left, top: Math.round(Math.max(minTop, Math.min(maxTop, top))) };
+}
+
 const clamp = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 function validAnchor(raw: unknown): HighlightAnchor | null {
   if (!raw || typeof raw !== "object") return null;
@@ -162,23 +239,64 @@ function blockIndexFor(container: HTMLElement, node: Node): number | undefined {
   const idx = el ? Array.prototype.indexOf.call(container.children, el) : -1;
   return idx >= 0 ? idx : undefined;
 }
-const boundaryOffset = (c: HTMLElement, n: Node, o: number) => { const r = document.createRange(); r.setStart(c, 0); r.setEnd(n, o); return r.toString().length; };
-export function anchorFromSelection(container: HTMLElement, selection: Selection | null): { anchor: HighlightAnchor; rect: DOMRect } | null {
+const boundaryOffset = (c: HTMLElement, n: Node, o: number) => {
+  const r = document.createRange();
+  r.setStart(c, 0);
+  r.setEnd(n, o);
+  return r.toString().length;
+};
+function nodeElement(node: Node): Element | null {
+  return (node.nodeType === 1 ? node : node.parentElement) as Element | null;
+}
+function isExcludedElement(el: Element | null): boolean {
+  if (!el) return false;
+  if ((el as HTMLElement).isContentEditable) return true;
+  return !!el.closest(EXCLUDED_SELECTION);
+}
+function measureRangeRects(range: Range): { rect: DOMRect; firstTop: number; lastBottom: number } | null {
+  const clientRects = Array.from(range.getClientRects?.() ?? []).filter(r => r.width > 0 || r.height > 0);
+  if (clientRects.length > 0) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const r of clientRects) {
+      if (r.left < left) left = r.left;
+      if (r.top < top) top = r.top;
+      if (r.right > right) right = r.right;
+      if (r.bottom > bottom) bottom = r.bottom;
+    }
+    const rect = new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+    return { rect, firstTop: clientRects[0].top, lastBottom: clientRects[clientRects.length - 1].bottom };
+  }
+  const rect = range.getBoundingClientRect();
+  return rect && (rect.width > 0 || rect.height > 0) ? { rect, firstTop: rect.top, lastBottom: rect.bottom } : null;
+}
+export function anchorFromSelection(container: HTMLElement, selection: Selection | null): { anchor: HighlightAnchor; rect: DOMRect; firstTop: number; lastBottom: number } | null {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
-  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return null;
-  const startEl = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) as Element | null;
-  if (startEl?.closest("input,textarea,button,dialog,[contenteditable='true']")) return null;
-  const collected = collectTextNodes(container);
-  const anchor = createAnchorFromOffsets(collected.text, boundaryOffset(container, range.startContainer, range.startOffset), boundaryOffset(container, range.endContainer, range.endOffset), blockIndexFor(container, range.startContainer));
-  const rect = anchor ? range.getBoundingClientRect() : null;
-  return anchor && rect && (rect.width || rect.height) ? { anchor, rect } : null;
+  try {
+    const range = selection.getRangeAt(0);
+    if (!container.contains(range.startContainer) || !container.contains(range.endContainer) || !container.contains(range.commonAncestorContainer)) return null;
+    if (isExcludedElement(nodeElement(range.startContainer)) || isExcludedElement(nodeElement(range.endContainer))) return null;
+    const collected = collectTextNodes(container);
+    const startOffset = boundaryOffset(container, range.startContainer, range.startOffset);
+    const endOffset = boundaryOffset(container, range.endContainer, range.endOffset);
+    const anchor = createAnchorFromOffsets(collected.text, startOffset, endOffset, blockIndexFor(container, range.startContainer));
+    if (!anchor) return null;
+    const measured = measureRangeRects(range);
+    return measured ? { anchor, ...measured } : null;
+  } catch {
+    return null;
+  }
 }
 let activeFlashTimer = 0;
 export function syncArticleHighlights(container: HTMLElement | null, items: ReaderHighlight[]): number {
   const g = globalThis as HighlightGlobal;
   if (!g.CSS?.highlights || !g.Highlight) return 0;
-  if (!container) { g.CSS.highlights.delete(HL_NAME); return 0; }
+  if (!container) {
+    if (typeof window !== "undefined") window.clearTimeout(activeFlashTimer);
+    activeFlashTimer = 0;
+    g.CSS.highlights.delete(HL_NAME);
+    g.CSS.highlights.delete(HL_ACTIVE);
+    return 0;
+  }
   const c = collectTextNodes(container), ranges: Range[] = [];
   for (const item of items) { const m = resolveAnchor(c.text, item.anchor), r = m && rangeFromOffsets(c, m.start, m.end); if (r) ranges.push(r); }
   if (ranges.length) g.CSS.highlights.set(HL_NAME, new g.Highlight(...ranges)); else g.CSS.highlights.delete(HL_NAME);
@@ -190,15 +308,28 @@ export function jumpToHighlight(container: HTMLElement, highlight: ReaderHighlig
   const block = range ? blockIndexFor(container, range.startContainer) : highlight.anchor.block;
   const target = (block !== undefined ? container.children[block] : null) as HTMLElement | null;
   if (!range && !target) return "missing";
-  const rect = (range || target!).getBoundingClientRect();
+  const measured = range ? measureRangeRects(range) : null;
+  const rect = measured?.rect ?? target!.getBoundingClientRect();
+  const top = Math.max(0, rect.top + window.scrollY - headerOffset - 16);
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - headerOffset - 16), behavior: reduce ? "instant" : "smooth" });
+  try {
+    window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+  } catch {
+    window.scrollTo(0, top);
+  }
   const g = globalThis as HighlightGlobal;
   if (range && g.CSS?.highlights && g.Highlight) {
     g.CSS.highlights.set(HL_ACTIVE, new g.Highlight(range));
     window.clearTimeout(activeFlashTimer);
     activeFlashTimer = window.setTimeout(() => g.CSS?.highlights?.delete(HL_ACTIVE), 1600);
   }
-  if (target) { target.tabIndex = -1; target.focus({ preventScroll: true }); }
+  if (target) {
+    const addedTabIndex = !target.hasAttribute("tabindex");
+    if (addedTabIndex) {
+      target.tabIndex = -1;
+      target.addEventListener("blur", () => { target.removeAttribute("tabindex"); }, { once: true });
+    }
+    target.focus({ preventScroll: true });
+  }
   return range ? "text" : "block";
 }
