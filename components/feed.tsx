@@ -397,7 +397,6 @@ function Feed({
   const effectiveInterestsKey = frozenInterests ?? interestsKey;
   const followedKey = JSON.stringify(followed);
   const stableInterests = useMemo<string[]>(() => JSON.parse(interestsKey), [interestsKey]);
-  const stableFollowed = useMemo<string[]>(() => JSON.parse(followedKey), [followedKey]);
   const lastPublication = useRef(publication),
     content = useRef({ data, social }),
     interestsRef = useRef(stableInterests),
@@ -411,11 +410,11 @@ function Feed({
   }, [data, social, stableInterests]);
   const load = useCallback(
     (index: number, fresh = false) =>
-      loadHomeFeed(feed, index, stableInterests, stableFollowed, fresh),
-    [feed, stableInterests, stableFollowed],
+      loadHomeFeed(feed, index, stableInterests, JSON.parse(followedKey), fresh),
+    [feed, stableInterests, followedKey],
   );
   useEffect(() => {
-    const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, stableFollowed]);
+    const key = JSON.stringify([feed, page, refresh, effectiveInterestsKey, followedKey]);
     const last = lastLoad.current;
     // Activity replays effects on reveal; keep recent loaded pages immediately usable.
     if (last?.key === key && (Date.now() - last.time < 60000 || !navigator.onLine)) return;
@@ -424,7 +423,7 @@ function Feed({
     loadInFlight.current = true;
     setLoading(!revalidating);
     setError("");
-    void loadHomeFeed(feed, revalidating ? 0 : page, interestsRef.current, stableFollowed, refresh > 0 || revalidating)
+    void loadHomeFeed(feed, revalidating ? 0 : page, interestsRef.current, JSON.parse(followedKey), refresh > 0 || revalidating)
       .then((d) => {
         if (!active) return;
         lastLoad.current = { key, time: Date.now() };
@@ -458,7 +457,7 @@ function Feed({
       active = false;
       loadInFlight.current = false;
     };
-  }, [feed, page, refresh, effectiveInterestsKey, stableFollowed]);
+  }, [feed, page, refresh, effectiveInterestsKey, followedKey]);
   // For you changes (not interested / show more / undo) are local and
   // immediate, but only for the post they target: hidden posts drop out (the
   // card has already collapsed itself), an undone post returns to its slot, and
