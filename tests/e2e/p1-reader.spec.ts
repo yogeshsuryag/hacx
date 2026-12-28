@@ -185,11 +185,11 @@ test("Bookmarks reopens offline articles and jumps to private highlights at 320p
   const library = page.locator(".reading-library");
   await library.getByRole("tab", {name:"Offline"}).click();
   await expect(library.locator(".offline-open")).toBeVisible();
-  const path = page.url();
   await page.route("**/api/reader?*", r => r.abort());
   await library.locator(".offline-open").click();
   await expect(reader.locator(".reader-content")).toContainText(quoteNeedle);
-  await page.goto(path);
+  await reader.getByRole("button", {name:"Back to post"}).click();
+  await expect(library.locator(".offline-open")).toBeVisible();
   await library.getByRole("tab", {name:"Highlights"}).click();
   await library.getByRole("button", {name:"Jump"}).click();
   await expect(reader.locator(".reader-content")).toContainText(quoteNeedle);
