@@ -21,6 +21,7 @@ export function useConnections(owner: string | undefined, active: boolean) {
   const generation = useRef(0);
   const inFlight = useRef<{ owner: string; token: number } | null>(null);
   const lastFetched = useRef<{ owner: string; at: number } | null>(null);
+  const rowsRef = useRef<{ owner: string; rows: Connection[] } | null>(null);
 
   const load = useCallback(async (force: boolean) => {
     if (!owner || isHidden()) return;
@@ -33,10 +34,12 @@ export function useConnections(owner: string | undefined, active: boolean) {
       );
       if (token !== generation.current) return;
       lastFetched.current = { owner, at: Date.now() };
+      rowsRef.current = { owner, rows: connections };
       setState({ owner, rows: connections });
     } catch (error) {
       if (token !== generation.current) return;
       const expired = (error as { status?: number }).status === 401;
+      if (expired) rowsRef.current = null;
       setState(prev => ({
         owner, rows: !expired && prev?.owner === owner ? prev.rows : undefined,
         error: expired ? "Sign in again to see your inbox." : "Couldn’t refresh your inbox.",
@@ -52,6 +55,7 @@ export function useConnections(owner: string | undefined, active: boolean) {
     generation.current++;
     inFlight.current = null;
     lastFetched.current = null;
+    rowsRef.current = null;
   }, [owner]);
 
   useEffect(() => {
@@ -96,19 +100,17 @@ export function useConnections(owner: string | undefined, active: boolean) {
 
   const change = useCallback((peer: string, connection: Connection | null) => {
     if (!owner) return;
+    const cur = rowsRef.current;
+    if (!cur || cur.owner !== owner) return;
+    const old = cur.rows.find(row => row.peer === peer);
+    if (connection && old && old.id === connection.id && old.updated > connection.updated) return;
+    const next = cur.rows.filter(row => row.peer !== peer);
+    if (connection) next.push(connection);
+    const sorted = next.sort((a, b) => b.updated - a.updated || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     ++generation.current;
     inFlight.current = null;
-    setState(prev => {
-      const rows = prev?.owner === owner ? prev.rows ?? [] : [];
-      const old = rows.find(row => row.peer === peer);
-      if (connection && old && old.id === connection.id && old.updated > connection.updated) return prev;
-      const next = rows.filter(row => row.peer !== peer);
-      if (connection) next.push(connection);
-      return {
-        owner,
-        rows: next.sort((a, b) => b.updated - a.updated || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-      };
-    });
+    rowsRef.current = { owner, rows: sorted };
+    setState(prev => prev?.owner === owner && prev.rows ? { owner, rows: sorted } : prev);
   }, [owner]);
 
   const current = owner && state?.owner === owner ? state : undefined;
