@@ -1,6 +1,7 @@
 "use client";
 import {
   Activity,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -63,6 +64,7 @@ export function TabPager<K extends string>({
   const [neighboursReady, setNeighboursReady] = useState(false);
   const [shown, setShown] = useState(current);
   const [outgoing, setOutgoing] = useState<K | null>(null);
+  const [swipeCommitted, setSwipeCommitted] = useState<K | null>(null);
   // Set right before a committed swipe selects its target: that change has
   // already been animated by the finger, so it must not slide a second time.
   const committed = useRef<K | null>(null);
@@ -72,17 +74,21 @@ export function TabPager<K extends string>({
   const animationGeneration = useRef(0);
   const interruptGesture = useRef<(() => void) | null>(null);
   const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  useLayoutEffect(() => {
+    tabsRef.current = tabs;
+    onSelectRef.current = onSelect;
+  }, [tabs, onSelect]);
 
   // Derived state: a change of the selected tab starts a slide from the panel
-  // that was showing (unless a swipe already carried it there).
+  // that was showing (unless a swipe already carried it there) and keeps the
+  // visited panel mounted.
   if (shown !== current) {
     setShown(current);
-    setOutgoing(committed.current === current || reducedMotion() || !tabs.includes(shown) ? null : shown);
+    setOutgoing(swipeCommitted === current || reducedMotion() || !tabs.includes(shown) ? null : shown);
+    if (swipeCommitted !== null) setSwipeCommitted(null);
+    if (!mounted.includes(current)) setMounted((list) => list.includes(current) ? list : [...list, current]);
   }
-  useEffect(() => setMounted((list) => list.includes(current) ? list : [...list, current]), [current]);
   useEffect(() => {
     const timer = setTimeout(() => setNeighboursReady(true), 300);
     return () => clearTimeout(timer);
@@ -98,21 +104,21 @@ export function TabPager<K extends string>({
   // How far the page is scrolled past the top of the panels (negative while
   // the panels start below the viewport top). Layout-stable, unlike the strip
   // position, which moves with the collapsing chrome.
-  const depth = () => -(pagerRef.current?.getBoundingClientRect().top ?? 0);
+  const depth = useCallback(() => -(pagerRef.current?.getBoundingClientRect().top ?? 0), []);
   // Window scroll that shows `tab` at its own remembered depth. A tab not seen
   // yet starts at its top: right under the strip if the page is scrolled past
   // it, otherwise the page stays where it is.
-  const scrollFor = (tab: K, currentDepth: number) => {
+  const scrollFor = useCallback((tab: K, currentDepth: number) => {
     const underStrip = -Math.max(0, stripRef.current?.getBoundingClientRect().bottom ?? 0);
     return window.scrollY + (scrollByTab.current.get(tab) ?? Math.min(currentDepth, underStrip)) - currentDepth;
-  };
+  }, [stripRef]);
 
-  const cancelAnimations = () => {
+  const cancelAnimations = useCallback(() => {
     animationGeneration.current++;
     animations.current.forEach((animation) => animation.cancel());
     animations.current = [];
-  };
-  const clearVisuals = () => {
+  }, []);
+  const clearVisuals = useCallback(() => {
     const pager = pagerRef.current;
     if (!pager) return;
     for (const panel of pager.querySelectorAll<HTMLElement>(":scope > .tab-pager-panel")) {
@@ -123,7 +129,7 @@ export function TabPager<K extends string>({
     line?.style.removeProperty("transition");
     line?.style.removeProperty("transform");
     line?.style.removeProperty("width");
-  };
+  }, [stripRef]);
 
   useLayoutEffect(() => {
     const pager = pagerRef.current;
@@ -189,7 +195,7 @@ export function TabPager<K extends string>({
       animation.addEventListener("cancel", done, { once: true });
     }
     return () => cancelAnimationFrame(frame);
-  }, [current]);
+  }, [cancelAnimations, clearVisuals, current, depth, scrollFor]);
   // Once a panel is no longer sliding out, drop that inline hide so the CSS
   // parking rules (and a later drag reveal) own its visibility again.
   useLayoutEffect(() => {
@@ -383,6 +389,7 @@ export function TabPager<K extends string>({
             animation.cancel();
           }
           committed.current = targetTab;
+          setSwipeCommitted(targetTab);
           onSelectRef.current(targetTab!);
           // If the selection was refused, do not leave the panels parked.
           clearRefusalTimer();
@@ -390,6 +397,7 @@ export function TabPager<K extends string>({
             refusalTimer = 0;
             if (committed.current === targetTab && previous.current !== targetTab) {
               committed.current = null;
+              setSwipeCommitted((tab) => tab === targetTab ? null : tab);
               clearVisuals();
             }
           }, 400);
@@ -436,7 +444,7 @@ export function TabPager<K extends string>({
       if (interruptGesture.current === interrupt) interruptGesture.current = null;
       cancelAnimations();
     };
-  }, [stripRef]);
+  }, [cancelAnimations, clearVisuals, depth, scrollFor, stripRef]);
 
   return (
     <div ref={pagerRef} className={`tab-pager ${className}`.trim()} data-at-start={tabs.indexOf(current) <= 0 ? "true" : undefined}>
