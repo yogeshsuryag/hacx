@@ -99,3 +99,62 @@ test("rate limits, note_blocks compatibility, surviving block deletion and no ar
   await assert.rejects(submitConnectionReport(db, "reporter", { id: over.id, reason: "spam", requestId: crypto.randomUUID() }, base + 100), /limit/i);
   assert.equal((await submitConnectionReport(db, "reporter", { id: over.id, reason: "spam", requestId: crypto.randomUUID() }, base + 86_400_000 + 1000)).status, "open");
 });
+
+test("mixed-case UUID aliases canonicalize for reads, idempotency, auth, and limits", async () => {
+  const { sql, db, optIn } = setup();
+  const now = 1_700_000_000_000;
+  const mixedCase = (id: string) => id.replace(/[a-f]/gi, (ch, i: number) => (i % 2 ? ch.toUpperCase() : ch.toLowerCase()));
+  optIn("bob"); optIn("carol");
+  const ab = await requestConnection(db, "alice", "bob", "intro from alice");
+  await acceptConnection(db, "bob", ab.id);
+  await sendMessage(db, "alice", ab.id, "incoming from alice", crypto.randomUUID());
+  const aliceMsg = sql.prepare("SELECT id FROM connection_messages WHERE connection_id = ? AND author = 'alice'").get(ab.id) as { id: number };
+  const connUpper = ab.id.toUpperCase();
+  const connMixed = mixedCase(ab.id);
+
+  // Authorization checks still apply on non-canonical connection UUIDs.
+  await assert.rejects(submitConnectionReport(db, "carol", { id: connUpper, reason: "spam", requestId: crypto.randomUUID().toUpperCase() }, now), (err: Error & { status?: number }) => err.status === 404 && /not found/i.test(err.message));
+  await assert.rejects(submitConnectionReport(db, "alice", { id: connMixed, reason: "spam", includeMessage: true, includeIntro: true, requestId: crypto.randomUUID().toUpperCase() }, now), /incoming introduction/i);
+  await assert.rejects(submitConnectionReport(db, "alice", { id: connUpper, reason: "harassment", includeMessage: true, messageId: aliceMsg.id, requestId: crypto.randomUUID().toUpperCase() }, now), /incoming message/i);
+
+  // First submission with uppercase/mixed-case IDs stores canonical lowercase UUIDs.
+  const reqId1 = crypto.randomUUID();
+  const first = await submitConnectionReport(db, "bob", {
+    id: connUpper, reason: "harassment", details: "  repeat  ", includeMessage: true, messageId: aliceMsg.id, requestId: reqId1.toUpperCase(),
+  }, now);
+  assert.equal(first.id, reqId1.toLowerCase());
+  assert.equal(first.connectionId, ab.id.toLowerCase());
+  assert.deepEqual(
+    { ...(sql.prepare("SELECT id, connection_id, reported_user, message_id FROM connection_reports WHERE id = ?").get(reqId1.toLowerCase()) as Record<string, unknown>) },
+    { id: reqId1.toLowerCase(), connection_id: ab.id.toLowerCase(), reported_user: "alice", message_id: aliceMsg.id },
+  );
+
+  // Lowercase and mixed-case retries replay idempotently without duplicating rows.
+  assert.deepEqual(await submitConnectionReport(db, "bob", {
+    id: ab.id.toLowerCase(), reason: "harassment", details: "repeat", includeMessage: true, messageId: aliceMsg.id, requestId: reqId1.toLowerCase(),
+  }, now + 50), first);
+  assert.deepEqual(await submitConnectionReport(db, "bob", {
+    id: connMixed, reason: "harassment", details: "repeat", includeMessage: true, messageId: aliceMsg.id, requestId: mixedCase(reqId1),
+  }, now + 90), first);
+  assert.equal((sql.prepare("SELECT count(*) AS n FROM connection_reports WHERE connection_id = ?").get(ab.id) as { n: number }).n, 1);
+
+  // Changed payload or reporter under a mixed-case requestId alias still conflicts (409).
+  await assert.rejects(submitConnectionReport(db, "bob", {
+    id: connMixed, reason: "scam", requestId: mixedCase(reqId1),
+  }, now + 100), (err: Error & { status?: number }) => err.status === 409 && /changed/.test(err.message));
+  await assert.rejects(submitConnectionReport(db, "alice", {
+    id: ab.id.toLowerCase(), reason: "harassment", details: "repeat", includeMessage: true, messageId: aliceMsg.id, requestId: reqId1.toUpperCase(),
+  }, now + 100), (err: Error & { status?: number }) => err.status === 409 && /changed/.test(err.message));
+
+  // Lowercase first submission also replays and conflicts against uppercase/mixed-case aliases.
+  const reqId2 = crypto.randomUUID();
+  const second = await submitConnectionReport(db, "bob", { id: ab.id.toLowerCase(), reason: "spam", requestId: reqId2.toLowerCase() }, now + 10);
+  assert.deepEqual(await submitConnectionReport(db, "bob", { id: connUpper, reason: "spam", requestId: reqId2.toUpperCase() }, now + 20), second);
+  await assert.rejects(submitConnectionReport(db, "bob", { id: connUpper, reason: "other", requestId: reqId2.toUpperCase() }, now + 20), (err: Error & { status?: number }) => err.status === 409 && /changed/.test(err.message));
+
+  // Mixed-case connection IDs share the same per-connection daily rate limit.
+  const reqId3 = crypto.randomUUID();
+  await submitConnectionReport(db, "bob", { id: connMixed, reason: "other", requestId: reqId3.toUpperCase() }, now + 30);
+  assert.equal((sql.prepare("SELECT count(*) AS n FROM connection_reports WHERE connection_id = ?").get(ab.id) as { n: number }).n, REPORTS_PER_CONNECTION_DAY);
+  await assert.rejects(submitConnectionReport(db, "bob", { id: connUpper, reason: "spam", requestId: crypto.randomUUID().toUpperCase() }, now + 40), (err: Error & { status?: number }) => err.status === 429 && /limit/i.test(err.message));
+});

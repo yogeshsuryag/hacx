@@ -43,7 +43,7 @@ export function ReportPanel({
   const [reason, setReason] = useState<ReportReason>("spam");
   const [details, setDetails] = useState("");
   const [includeMessage, setIncludeMessage] = useState(false);
-  const [pickedKey, setPickedKey] = useState(() => (target ? targetKey(target) : candidates[0] ? targetKey(candidates[0]) : ""));
+  const [pickedKey, setPickedKey] = useState(() => (target ? targetKey(target) : ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState<ConnectionReport | null>(null);
@@ -72,14 +72,24 @@ export function ReportPanel({
     if (sent) doneRef.current?.focus({ preventScroll: true });
   }, [sent]);
 
+  useEffect(() => {
+    if (target !== null || !pickedKey) return;
+    if (!candidates.some((c) => targetKey(c) === pickedKey)) setPickedKey("");
+  }, [target, candidates, pickedKey]);
+
   const setBusyState = useCallback((next: boolean) => {
     busyRef.current = next;
     onBusyChangeRef.current?.(next);
     if (mountedRef.current) setBusy(next);
   }, []);
 
-  const resolved = target ?? (candidates.find((c) => targetKey(c) === pickedKey) ?? candidates[0] ?? null);
-  const canInclude = target !== null || candidates.length > 0;
+  const resolved = target ?? (pickedKey ? (candidates.find((c) => targetKey(c) === pickedKey) ?? null) : null);
+  const canInclude = target !== null || candidates.length > 0 || includeMessage;
+  const selectionMissing = !sent && includeMessage && target === null && resolved === null;
+  const missingMessage = candidates.length > 0
+    ? "Selected message is no longer available. Select another message."
+    : "Selected message is no longer available. Uncheck sharing to send without it.";
+  const visibleError = error || (selectionMissing && !busy ? missingMessage : "");
   const checkboxLabel = target?.kind === "intro"
     ? "Include introduction"
     : target?.kind === "message"
@@ -89,6 +99,10 @@ export function ReportPanel({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busyRef.current || sent) return;
+    if (includeMessage && !resolved) {
+      setError(missingMessage);
+      return;
+    }
     const selected = includeMessage ? resolved : null;
     const payload = {
       owner, id: connectionId, reason, details: details.trim(), includeMessage: selected !== null,
@@ -115,7 +129,7 @@ export function ReportPanel({
 
   return (
     <div ref={rootRef} className="connection-report-body">
-      {error && <p className="connection-error" role="alert">{error}</p>}
+      {visibleError && <p className="connection-error" role="alert">{visibleError}</p>}
       {sent ? (
         <div className="connection-stage connection-report-done">
           <strong role="status">Report saved</strong>
@@ -141,16 +155,29 @@ export function ReportPanel({
               <label className={`connection-report-check${busy ? " is-disabled" : ""}`}>
                 <input
                   type="checkbox" checked={includeMessage} disabled={busy}
-                  onChange={(e) => setIncludeMessage(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIncludeMessage(checked);
+                    if (error) setError("");
+                    if (checked && target === null) {
+                      setPickedKey((current) =>
+                        current && candidates.some((c) => targetKey(c) === current)
+                          ? current
+                          : (candidates[0] ? targetKey(candidates[0]) : ""),
+                      );
+                    }
+                  }}
                 />
                 <span>{checkboxLabel}</span>
               </label>
               {includeMessage && target === null && candidates.length > 0 && (
                 <select
                   className="connection-report-select" aria-label="Message to include"
+                  aria-invalid={selectionMissing || undefined}
                   value={resolved ? targetKey(resolved) : ""} disabled={busy}
-                  onChange={(e) => setPickedKey(e.target.value)}
+                  onChange={(e) => { setPickedKey(e.target.value); if (error) setError(""); }}
                 >
+                  {!resolved && <option value="" disabled>Select a message</option>}
                   {candidates.map((c) => (
                     <option key={targetKey(c)} value={targetKey(c)}>{optionLabel(c)}</option>
                   ))}
@@ -177,7 +204,7 @@ export function ReportPanel({
             <span className="connection-count" aria-live="polite">{remaining <= 100 ? `${remaining} left` : ""}</span>
             <div className="connection-report-actions">
               <button type="button" className="connection-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-              <button type="submit" className="connection-primary" disabled={busy}>{busy ? "Sending…" : "Report"}</button>
+              <button type="submit" className="connection-primary" disabled={busy || selectionMissing}>{busy ? "Sending…" : "Report"}</button>
             </div>
           </div>
         </form>
