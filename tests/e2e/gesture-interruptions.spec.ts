@@ -76,6 +76,8 @@ test('canceled and off-bar nav drags leave no stuck state and keep dragging/tapp
     await expect(navButton(page, 'Home')).toHaveAttribute('aria-current', 'page');
 
     // Lifting off the nav bar before horizontal capture must not freeze future drags.
+    const scrolling = page.evaluate(() => new Promise<void>(resolve =>
+      document.addEventListener('scrollend', () => resolve(), { once: true })));
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: home.x, y: home.y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: home.x, y: home.y - 120 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -83,7 +85,8 @@ test('canceled and off-bar nav drags leave no stuck state and keep dragging/tapp
 
     // A vertical swipe scrolls the document and can collapse the bottom bar.
     // Bring it back before aiming the next gesture at the same coordinates.
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await scrolling;
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
