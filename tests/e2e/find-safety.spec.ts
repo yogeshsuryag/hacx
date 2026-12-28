@@ -205,11 +205,11 @@ test("signing out clears private inbox, saved profiles, and Find profile state",
 
   await page.getByRole("button", { name: "Account menu for fixture" }).click();
   await page.getByRole("menuitem", { name: "Sign out @fixture" }).click();
-  await expect(page.getByRole("button", { name: "Sign in with Hacker News" })).toBeVisible();
+  await expect(page.locator('.account-button[aria-label="Sign in with Hacker News"]')).toBeVisible();
   connectionsAfterSignOut = 0;
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Find" }).click();
-  await expect(page.getByRole("button", { name: "Join Find" })).toBeVisible();
+  await expect(page.locator(".find-head").getByRole("button", { name: "Join Find" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit profile" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Inbox" }).click();
