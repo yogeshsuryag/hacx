@@ -169,3 +169,27 @@ test("SaveOfflineButton saves locally, restores when /api/reader fails on reload
   const afterRemove = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), offlineKey);
   expect(afterRemove?.entries?.some((e: { id: number }) => e.id === 1987) ?? false).toBe(false);
 });
+
+test("Bookmarks reopens offline articles and jumps to private highlights at 320px", async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 730});
+  const reader = await openReader(page);
+  await reader.getByRole("button", {name:"Save article offline"}).click();
+  await expect(reader.getByRole("button", {name:"Remove offline copy"})).toBeVisible();
+  await selectBodyText(reader, quoteNeedle);
+  await page.getByRole("toolbar", {name:"Selection"}).getByRole("button", {name:"Highlight"}).click();
+  await expect(reader.getByRole("button", {name:/Highlights.*1/})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goto("/feed");
+  await page.locator(".mobile-nav").getByRole("button", {name:"Bookmarks"}).click();
+  const library = page.locator(".reading-library");
+  await library.getByRole("tab", {name:"Offline"}).click();
+  await expect(library.locator(".offline-open")).toBeVisible();
+  const path = page.url();
+  await page.route("**/api/reader?*", r => r.abort());
+  await library.locator(".offline-open").click();
+  await expect(reader.locator(".reader-content")).toContainText(quoteNeedle);
+  await page.goto(path);
+  await library.getByRole("tab", {name:"Highlights"}).click();
+  await library.getByRole("button", {name:"Jump"}).click();
+  await expect(reader.locator(".reader-content")).toContainText(quoteNeedle);
+});
