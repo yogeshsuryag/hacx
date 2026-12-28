@@ -13,8 +13,7 @@ const INTRO_MAX = 360, MESSAGE_MAX = 2000, POLL_MS = 5000;
 type Stage = "intro" | "sent" | "received" | "chat";
 type Control = "accept" | "decline" | "withdraw" | "disconnect" | "block";
 type Outgoing = { requestId: string; text: string; status: "sending" | "sent" | "failed"; error?: string };
-type LoadedMessage = DirectMessage & { requestId?: string };
-type Conversation = { connection: Connection; messages: LoadedMessage[]; more: boolean };
+type Conversation = { connection: Connection; messages: DirectMessage[]; more: boolean };
 
 const uuid = () => crypto.randomUUID();
 const same = (a: Connection, b: Connection) => (Object.keys(a) as (keyof Connection)[]).every(k => a[k] === b[k]);
@@ -39,7 +38,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   const [draft, setDraft] = useState(() => drafts.get(peer) || ""), [reply, setReply] = useState(() => drafts.get(initial?.id ?? "") || ""), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"disconnect" | "block" | null>(null), [menuOpen, setMenuOpen] = useState(false), [outbox, setOutbox] = useState<Outgoing[]>([]);
   const [report, setReport] = useState<{ target: ReportTarget | null } | null>(null);
-  const [messages, setMessages] = useState<LoadedMessage[]>([]), [more, setMore] = useState(false), [loaded, setLoaded] = useState(false);
+  const [messages, setMessages] = useState<DirectMessage[]>([]), [more, setMore] = useState(false), [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(""), [olderBusy, setOlderBusy] = useState(false), [olderError, setOlderError] = useState("");
   const [atBottom, setAtBottom] = useState(true), [missed, setMissed] = useState(false);
   const [prevOwner, setPrevOwner] = useState(owner);
@@ -56,7 +55,8 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
   const ownerRef = useRef(owner), connRef = useRef(conn), onChangeRef = useRef(onChange), onCloseRef = useRef(onClose), closed = useRef(false), busyRef = useRef<string | null>(null);
   useLayoutEffect(() => { onChangeRef.current = onChange; onCloseRef.current = onClose; });
   const introReq = useRef<{ id: string; text: string } | null>(null), readThrough = useRef<number | null>(null), confirmedRead = useRef<{ id: string; through: number } | null>(null), loadSeq = useRef(0), olderLoaded = useRef(false);
-  const messagesRef = useRef<LoadedMessage[]>([]);
+  const reportRef = useRef(false), reportBusyRef = useRef(false), reportReturnRef = useRef<HTMLElement | null>(null), reportScrollRef = useRef<{ top: number; stick: boolean } | null>(null);
+  const messagesRef = useRef<DirectMessage[]>([]);
   const lastId = useRef(0), stick = useRef(true), hadConfirm = useRef(false), anchor = useRef<{ height: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (ownerRef.current === owner) return;
@@ -74,7 +74,6 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
     anchor.current = null;
     stick.current = true;
   }, [owner, initial]);
-  const reportRef = useRef(false), reportBusyRef = useRef(false), reportReturnRef = useRef<HTMLElement | null>(null), reportScrollRef = useRef<{ top: number; stick: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null), logRef = useRef<HTMLDivElement>(null), textareaRef = useRef<HTMLTextAreaElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null), menuRef = useRef<HTMLDivElement>(null), optionsBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -172,7 +171,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
       const keep = olderLoaded.current && prev.length > 0 && result.messages.length > 0;
       const nextIds = keep ? new Set(result.messages.map(m => m.id)) : null;
       const overlaps = !!nextIds && prev.some(m => nextIds.has(m.id));
-      let next: LoadedMessage[];
+      let next: DirectMessage[];
       if (overlaps) {
         const oldest = result.messages[0].id;
         next = [...prev.filter(m => m.id < oldest), ...result.messages];
