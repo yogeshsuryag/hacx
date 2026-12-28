@@ -3,6 +3,38 @@ import { viewURL } from "./navigation.ts";
 
 const DEFAULT_TYPES = new Set(["story", "job", "poll"]);
 const TRACKING_PARAMS = new Set(["fbclid", "gclid", "mc_cid", "mc_eid", "igshid", "ref", "ref_src", "source"]);
+const CATCH_UP_STORAGE_PREFIX = "hacx-catch-up-v1:";
+const MAX_UNIX_SECONDS = 1e11;
+
+/** Minimum absence in Unix seconds before showing a catch-up summary. */
+export const CATCH_UP_MIN_AWAY_SEC = 30 * 60;
+/** Heartbeat write throttle in Unix seconds while actively viewing For You. */
+export const CATCH_UP_HEARTBEAT_SEC = 60;
+/** Dwell delay (ms) before advancing lastVisit for an uncommitted catch-up visit. */
+export const CATCH_UP_COMMIT_DELAY_MS = 15_000;
+/** Clock-skew allowance (seconds) when bounding story times during dismissal. */
+export const CATCH_UP_MAX_CLOCK_SKEW_SEC = 60 * 60;
+
+export type CatchUpRecord = {
+  v: 1;
+  /** Unix seconds matching HN Item.time. */
+  lastVisit: number;
+  /** Unix seconds up to which catch-up summaries were dismissed (0 if none). */
+  dismissedUntil: number;
+};
+
+export type CatchUpSession = {
+  ownerKey: string;
+  /** Unix seconds cutoff for unseen stories, or null when no catch-up should show. */
+  since: number | null;
+  dismissed: boolean;
+  /** Unix seconds when this owner was last active in the foreground on For You. */
+  lastActive: number;
+  /** True once `lastVisit` has been committed for the current visit. */
+  committed: boolean;
+};
+
+export type CatchUpStorage = Pick<Storage, "getItem" | "setItem">;
 
 export type CatchUpEntry = {
   id: number;
@@ -84,8 +116,145 @@ const compareEntries = (a: CatchUpEntry, b: CatchUpEntry) => b.score - a.score |
 const groupRank = (g: CatchUpGroup) => g.totalScore + g.totalComments * 0.5;
 const compareGroups = (a: CatchUpGroup, b: CatchUpGroup) => groupRank(b) - groupRank(a) || b.totalComments - a.totalComments || b.latestTime - a.latestTime || a.primary.id - b.primary.id;
 
+export function toUnixSeconds(ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  const sec = Math.floor(ms / 1000);
+  return sec < MAX_UNIX_SECONDS ? sec : 0;
+}
+
+export function sanitizeUnixSeconds(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value >= MAX_UNIX_SECONDS) return 0;
+  return Math.floor(value);
+}
+
+export function catchUpStorageKey(owner?: string): string {
+  const clean = typeof owner === "string" ? owner.trim().toLowerCase() : "";
+  return `${CATCH_UP_STORAGE_PREFIX}${clean ? `user:${encodeURIComponent(clean)}` : "guest"}`;
+}
+
+export function parseCatchUpRecord(raw: string | null): CatchUpRecord | null {
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return null;
+    const data = parsed as { v?: unknown; lastVisit?: unknown; dismissedUntil?: unknown };
+    if (data.v !== 1) return null;
+    const lastVisit = sanitizeUnixSeconds(data.lastVisit);
+    if (lastVisit <= 0) return null;
+    return { v: 1, lastVisit, dismissedUntil: sanitizeUnixSeconds(data.dismissedUntil) };
+  } catch {
+    return null;
+  }
+}
+
+export function readCatchUpRecord(storage: CatchUpStorage | null | undefined, ownerKey: string): CatchUpRecord | null {
+  if (!storage) return null;
+  try {
+    return parseCatchUpRecord(storage.getItem(ownerKey));
+  } catch {
+    return null;
+  }
+}
+
+export function writeCatchUpRecord(storage: CatchUpStorage | null | undefined, ownerKey: string, record: CatchUpRecord): boolean {
+  if (!storage) return false;
+  const lastVisit = sanitizeUnixSeconds(record.lastVisit);
+  if (lastVisit <= 0) return false;
+  const clean: CatchUpRecord = { v: 1, lastVisit, dismissedUntil: sanitizeUnixSeconds(record.dismissedUntil) };
+  try {
+    storage.setItem(ownerKey, JSON.stringify(clean));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function latestStoryTime(items: readonly Item[], maxTime = MAX_UNIX_SECONDS - 1): number {
+  const cap = Number.isFinite(maxTime) ? Math.min(maxTime, MAX_UNIX_SECONDS - 1) : MAX_UNIX_SECONDS - 1;
+  let latest = 0;
+  for (const item of items) {
+    if (!item || !Number.isSafeInteger(item.id) || item.id <= 0 || item.deleted || item.dead) continue;
+    if (!DEFAULT_TYPES.has(item.type)) continue;
+    const time = sanitizeUnixSeconds(item.time);
+    if (time > latest && time <= cap) latest = time;
+  }
+  return latest;
+}
+
+export function isDismissedByRecord(session: CatchUpSession, record: CatchUpRecord | null): boolean {
+  if (!record || session.since === null || session.dismissed) return false;
+  return record.dismissedUntil > session.since;
+}
+
+export function resolveCatchUpVisit(input: {
+  ownerKey: string;
+  record: CatchUpRecord | null;
+  nowSec: number;
+  minAwaySec?: number;
+  previous?: CatchUpSession | null;
+}): { session: CatchUpSession; seedRecord?: CatchUpRecord } {
+  const now = sanitizeUnixSeconds(input.nowSec);
+  const minAway = typeof input.minAwaySec === "number" && Number.isFinite(input.minAwaySec)
+    ? Math.max(0, Math.floor(input.minAwaySec))
+    : CATCH_UP_MIN_AWAY_SEC;
+  const prev = input.previous && input.previous.ownerKey === input.ownerKey ? input.previous : null;
+
+  if (now <= 0) {
+    return {
+      session: prev ?? { ownerKey: input.ownerKey, since: null, dismissed: false, lastActive: 0, committed: true },
+    };
+  }
+
+  if (!input.record) {
+    if (prev) return { session: prev };
+    return {
+      session: { ownerKey: input.ownerKey, since: null, dismissed: false, lastActive: now, committed: true },
+      seedRecord: { v: 1, lastVisit: now, dismissedUntil: 0 },
+    };
+  }
+
+  const record = input.record;
+  if (prev) {
+    if (isDismissedByRecord(prev, record)) {
+      return {
+        session: { ownerKey: input.ownerKey, since: null, dismissed: true, lastActive: Math.max(prev.lastActive, now), committed: true },
+      };
+    }
+    const reference = Math.max(prev.lastActive, record.lastVisit);
+    if (now - reference < minAway) {
+      const lastActive = Math.max(prev.lastActive, now);
+      return { session: lastActive === prev.lastActive ? prev : { ...prev, lastActive } };
+    }
+  }
+
+  const effectiveSince = Math.max(record.lastVisit, record.dismissedUntil);
+  if (effectiveSince <= 0 || now - effectiveSince < minAway) {
+    return {
+      session: { ownerKey: input.ownerKey, since: null, dismissed: false, lastActive: now, committed: true },
+    };
+  }
+
+  return {
+    session: { ownerKey: input.ownerKey, since: effectiveSince, dismissed: false, lastActive: now, committed: false },
+  };
+}
+
+export function buildDismissRecord(
+  existing: CatchUpRecord | null,
+  params: { since: number | null; items: readonly Item[]; nowSec: number },
+): CatchUpRecord {
+  const now = sanitizeUnixSeconds(params.nowSec);
+  const since = sanitizeUnixSeconds(params.since);
+  const latest = now > 0 ? latestStoryTime(params.items, now + CATCH_UP_MAX_CLOCK_SKEW_SEC) : latestStoryTime(params.items);
+  return {
+    v: 1,
+    lastVisit: Math.max(existing?.lastVisit ?? 0, now),
+    dismissedUntil: Math.max(existing?.dismissedUntil ?? 0, since, latest, now),
+  };
+}
+
 export function buildCatchUp(items: readonly Item[], options: CatchUpOptions): CatchUpSummary {
-  const since = Number.isFinite(options.since) ? Math.max(0, options.since) : 0;
+  const since = sanitizeUnixSeconds(options.since);
   const limit = typeof options.limit === "number" && Number.isFinite(options.limit) ? Math.max(0, Math.floor(options.limit)) : 5;
   const allowed = options.types ? new Set(options.types) : DEFAULT_TYPES;
 
@@ -100,7 +269,7 @@ export function buildCatchUp(items: readonly Item[], options: CatchUpOptions): C
       if (live && t >= live.time) byId.delete(item.id);
       continue;
     }
-    if (!Number.isFinite(item.time) || item.time <= since || !allowed.has(item.type)) continue;
+    if (!Number.isFinite(item.time) || item.time >= MAX_UNIX_SECONDS || item.time <= since || !allowed.has(item.type)) continue;
     const tomb = deadAt.get(item.id);
     if (tomb !== undefined && tomb >= item.time) continue;
     const prev = byId.get(item.id);

@@ -5,13 +5,13 @@
 .catch-up-heading strong { font-size: 15px; font-weight: 700; line-height: 20px; }
 .catch-up-summary { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .catch-up-dismiss { flex: 0 0 44px; width: 44px; min-height: 44px; display: inline-grid; place-items: center; color: var(--muted); }
-.catch-up-toggle:focus-visible, .catch-up-dismiss:focus-visible, .catch-up-more:focus-visible { outline-offset: -2px; }
+.catch-up-toggle:focus-visible, .catch-up-dismiss:focus-visible, .catch-up-more:focus-visible, .catch-up-title:focus-visible, .catch-up-dup-title:focus-visible, .catch-up-author:focus-visible, .catch-up-source:focus-visible, .catch-up-dup-toggle:focus-visible { outline-offset: -2px; }
 .catch-up-list, .catch-up-dups { list-style: none; margin: 0; padding: 0; }
-.catch-up-item { padding: var(--s3) var(--s4); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-.catch-up-title, .catch-up-dup-title { display: block; padding: var(--s1) 0; font-size: 15px; font-weight: 600; line-height: 1.32; color: var(--text); overflow-wrap: anywhere; }
+.catch-up-item { padding: var(--s2) var(--s4); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.catch-up-title, .catch-up-dup-title { display: flex; align-items: center; min-height: 44px; padding: var(--s1) 0; font-size: 15px; font-weight: 600; line-height: 1.32; color: var(--text); overflow-wrap: anywhere; }
 .catch-up-dup-title { font-size: 14px; }
-.catch-up-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.catch-up-author { font-weight: 600; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.catch-up-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-height: 44px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.catch-up-author { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
 .catch-up-links { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .catch-up-source, .catch-up-dup-toggle { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
 .catch-up-source { min-width: 0; }
