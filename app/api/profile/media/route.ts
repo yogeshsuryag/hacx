@@ -1,6 +1,13 @@
-import { apiError, database, requireOrigin, session } from "@/lib/account";
+import { apiError, database, session } from "@/lib/account";
+import { requireSameOrigin } from "@/lib/request-origin";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { MEDIA_MAX_BYTES, isMediaKind, validateMedia } from "@/lib/profile-media";
+import {
+  MEDIA_MAX_BYTES,
+  isMediaKind,
+  readMediaBytes,
+  validateMedia,
+  validateMediaHeader,
+} from "@/lib/profile-media";
 
 const NAME = /^[\w-]{1,32}$/;
 
@@ -35,12 +42,14 @@ export async function POST(req: Request) {
   try {
     const limited = await enforceRateLimit(req, "account");
     if (limited) return limited;
-    requireOrigin(req);
+    try { requireSameOrigin(req); } catch (e) { return apiError(e, 403); }
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to edit your profile."), 401);
-    if (Number(req.headers.get("content-length") || 0) > MEDIA_MAX_BYTES) throw new Error("Image is too large (150 KB max).");
-    const bytes = new Uint8Array(await req.arrayBuffer());
-    const kind = validateMedia(new URL(req.url).searchParams.get("kind"), req.headers.get("content-type"), bytes);
+    const url = new URL(req.url);
+    const contentType = req.headers.get("content-type");
+    validateMediaHeader(url.searchParams.get("kind"), contentType);
+    const bytes = await readMediaBytes(req, MEDIA_MAX_BYTES);
+    const kind = validateMedia(url.searchParams.get("kind"), contentType, bytes);
     const now = Date.now();
     await database()
       .prepare(
@@ -60,7 +69,7 @@ export async function DELETE(req: Request) {
   try {
     const limited = await enforceRateLimit(req, "account");
     if (limited) return limited;
-    requireOrigin(req);
+    try { requireSameOrigin(req); } catch (e) { return apiError(e, 403); }
     const s = await session(req);
     if (!s) return apiError(new Error("Sign in to edit your profile."), 401);
     const kind = new URL(req.url).searchParams.get("kind");

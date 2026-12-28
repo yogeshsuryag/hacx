@@ -1,6 +1,7 @@
 "use client";
 import {
   Activity,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -63,24 +64,31 @@ export function TabPager<K extends string>({
   const [neighboursReady, setNeighboursReady] = useState(false);
   const [shown, setShown] = useState(current);
   const [outgoing, setOutgoing] = useState<K | null>(null);
+  const [swipeCommitted, setSwipeCommitted] = useState<K | null>(null);
   // Set right before a committed swipe selects its target: that change has
   // already been animated by the finger, so it must not slide a second time.
   const committed = useRef<K | null>(null);
   const previous = useRef(current);
   const scrollByTab = useRef(new Map<K, number>());
   const animations = useRef<Animation[]>([]);
+  const animationGeneration = useRef(0);
+  const interruptGesture = useRef<(() => void) | null>(null);
   const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  useLayoutEffect(() => {
+    tabsRef.current = tabs;
+    onSelectRef.current = onSelect;
+  }, [tabs, onSelect]);
 
   // Derived state: a change of the selected tab starts a slide from the panel
-  // that was showing (unless a swipe already carried it there).
+  // that was showing (unless a swipe already carried it there) and keeps the
+  // visited panel mounted.
   if (shown !== current) {
     setShown(current);
-    setOutgoing(committed.current === current || reducedMotion() || !tabs.includes(shown) ? null : shown);
+    setOutgoing(swipeCommitted === current || reducedMotion() || !tabs.includes(shown) ? null : shown);
+    if (swipeCommitted !== null) setSwipeCommitted(null);
+    if (!mounted.includes(current)) setMounted((list) => list.includes(current) ? list : [...list, current]);
   }
-  useEffect(() => setMounted((list) => list.includes(current) ? list : [...list, current]), [current]);
   useEffect(() => {
     const timer = setTimeout(() => setNeighboursReady(true), 300);
     return () => clearTimeout(timer);
@@ -96,20 +104,21 @@ export function TabPager<K extends string>({
   // How far the page is scrolled past the top of the panels (negative while
   // the panels start below the viewport top). Layout-stable, unlike the strip
   // position, which moves with the collapsing chrome.
-  const depth = () => -(pagerRef.current?.getBoundingClientRect().top ?? 0);
+  const depth = useCallback(() => -(pagerRef.current?.getBoundingClientRect().top ?? 0), []);
   // Window scroll that shows `tab` at its own remembered depth. A tab not seen
   // yet starts at its top: right under the strip if the page is scrolled past
   // it, otherwise the page stays where it is.
-  const scrollFor = (tab: K, currentDepth: number) => {
+  const scrollFor = useCallback((tab: K, currentDepth: number) => {
     const underStrip = -Math.max(0, stripRef.current?.getBoundingClientRect().bottom ?? 0);
     return window.scrollY + (scrollByTab.current.get(tab) ?? Math.min(currentDepth, underStrip)) - currentDepth;
-  };
+  }, [stripRef]);
 
-  const cancelAnimations = () => {
+  const cancelAnimations = useCallback(() => {
+    animationGeneration.current++;
     animations.current.forEach((animation) => animation.cancel());
     animations.current = [];
-  };
-  const clearVisuals = () => {
+  }, []);
+  const clearVisuals = useCallback(() => {
     const pager = pagerRef.current;
     if (!pager) return;
     for (const panel of pager.querySelectorAll<HTMLElement>(":scope > .tab-pager-panel")) {
@@ -120,11 +129,12 @@ export function TabPager<K extends string>({
     line?.style.removeProperty("transition");
     line?.style.removeProperty("transform");
     line?.style.removeProperty("width");
-  };
+  }, [stripRef]);
 
   useLayoutEffect(() => {
     const pager = pagerRef.current;
     if (!pager || previous.current === current) return;
+    interruptGesture.current?.();
     const oldTab = previous.current;
     previous.current = current;
     const wasSwipe = committed.current === current;
@@ -146,7 +156,12 @@ export function TabPager<K extends string>({
     const leaving = pager.querySelector<HTMLElement>(':scope > .tab-pager-panel[data-pane="outgoing"]');
     if (wasSwipe || !incoming) return () => cancelAnimationFrame(frame);
     if (reducedMotion()) {
-      animations.current.push(incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "linear" }));
+      const generation = animationGeneration.current;
+      const animation = incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "linear" });
+      animations.current.push(animation);
+      const clear = () => { if (generation === animationGeneration.current) animations.current = []; };
+      animation.addEventListener("finish", clear, { once: true });
+      animation.addEventListener("cancel", clear, { once: true });
       return () => cancelAnimationFrame(frame);
     }
     const dir = tabsRef.current.indexOf(current) > tabsRef.current.indexOf(oldTab) ? 1 : -1;
@@ -165,18 +180,22 @@ export function TabPager<K extends string>({
       ));
     }
     let remaining = animations.current.length;
+    const generation = animationGeneration.current;
+    const done = () => {
+      if (generation !== animationGeneration.current) return;
+      if (--remaining) return;
+      // Hide the old panel in the same frame its slide ends; it would
+      // otherwise sit at rest under the new panel until React re-renders.
+      leaving?.style.setProperty("visibility", "hidden");
+      animations.current = [];
+      setOutgoing((tab) => tab === oldTab ? null : tab);
+    };
     for (const animation of animations.current) {
-      animation.addEventListener("finish", () => {
-        if (--remaining) return;
-        // Hide the old panel in the same frame its slide ends; it would
-        // otherwise sit at rest under the new panel until React re-renders.
-        leaving?.style.setProperty("visibility", "hidden");
-        animations.current = [];
-        setOutgoing((tab) => tab === oldTab ? null : tab);
-      });
+      animation.addEventListener("finish", done, { once: true });
+      animation.addEventListener("cancel", done, { once: true });
     }
     return () => cancelAnimationFrame(frame);
-  }, [current]);
+  }, [cancelAnimations, clearVisuals, current, depth, scrollFor]);
   // Once a panel is no longer sliding out, drop that inline hide so the CSS
   // parking rules (and a later drag reveal) own its visibility again.
   useLayoutEffect(() => {
@@ -202,7 +221,24 @@ export function TabPager<K extends string>({
     };
     let drag: Drag | null = null;
     let settle: (() => void) | null = null;
+    let cancelSettle: (() => void) | null = null;
     let suppressClick = false;
+    let suppressTimer = 0;
+    let refusalTimer = 0;
+    const clearSuppressClick = () => {
+      if (suppressTimer) { window.clearTimeout(suppressTimer); suppressTimer = 0; }
+      suppressClick = false;
+    };
+    const clearRefusalTimer = () => {
+      if (refusalTimer) { window.clearTimeout(refusalTimer); refusalTimer = 0; }
+    };
+    const interrupt = () => {
+      drag = null;
+      clearRefusalTimer();
+      cancelSettle?.();
+      clearVisuals();
+    };
+    interruptGesture.current = interrupt;
     const panel = (pane: Pane) => pager.querySelector<HTMLElement>(`:scope > .tab-pager-panel[data-pane="${pane}"]`);
     const indicator = () => stripRef.current?.querySelector<HTMLElement>(".tab-indicator") ?? null;
     const tabAt = (offset: number) => {
@@ -259,7 +295,7 @@ export function TabPager<K extends string>({
     };
     const finishSettle = () => { const end = settle; settle = null; end?.(); };
     const down = (event: GesturePoint) => {
-      suppressClick = false;
+      clearSuppressClick();
       if (drag || excluded(event.target)) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, locked: null, samples: [{ x: event.clientX, t: event.timeStamp }], width: pager.getBoundingClientRect().width || innerWidth, depth: 0, dir: 0, neighbour: null, ty: 0 };
     };
@@ -297,8 +333,11 @@ export function TabPager<K extends string>({
       // A dragged release never opens the card under the finger. The tap
       // (if any) comes after touchend in its own task, so hold the guard a
       // little; the next touch clears it.
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 350);
+      clearSuppressClick();
+      if (event.type !== "pointercancel") {
+        suppressClick = true;
+        suppressTimer = window.setTimeout(() => { suppressTimer = 0; suppressClick = false; }, 350);
+      }
       const targetTab = d.dx === 0 ? null : tabAt(d.dx < 0 ? 1 : -1);
       const reduced = reducedMotion();
       const hasTarget = !!targetTab && (reduced || !!d.neighbour);
@@ -317,7 +356,7 @@ export function TabPager<K extends string>({
       const timing: KeyframeAnimationOptions = { duration, easing: EASE_SETTLE, fill: "forwards" };
       const moving: Animation[] = [];
       const x0 = neighbour ? d.dx : rubberBand(d.dx);
-      const dir = d.dx < 0 ? -1 : 1;
+      const dir = !commit && neighbour ? d.dir : d.dx < 0 ? -1 : 1;
       if (currentPanel) moving.push(currentPanel.animate([
         { transform: `translate3d(${x0}px, 0, 0)` },
         { transform: `translate3d(${commit ? dir * d.width : 0}px, 0, 0)` },
@@ -340,6 +379,7 @@ export function TabPager<K extends string>({
         if (done) return;
         done = true;
         settle = null;
+        cancelSettle = null;
         if (commit) {
           // Keep the end positions until the new tab is committed; the layout
           // effect then clears them and restores the tab's scroll before paint.
@@ -349,33 +389,62 @@ export function TabPager<K extends string>({
             animation.cancel();
           }
           committed.current = targetTab;
+          setSwipeCommitted(targetTab);
           onSelectRef.current(targetTab!);
           // If the selection was refused, do not leave the panels parked.
-          setTimeout(() => { if (previous.current !== targetTab) { committed.current = null; clearVisuals(); } }, 400);
+          clearRefusalTimer();
+          refusalTimer = window.setTimeout(() => {
+            refusalTimer = 0;
+            if (committed.current === targetTab && previous.current !== targetTab) {
+              committed.current = null;
+              setSwipeCommitted((tab) => tab === targetTab ? null : tab);
+              clearVisuals();
+            }
+          }, 400);
         } else {
           moving.forEach((animation) => animation.cancel());
           clearVisuals();
         }
       };
       settle = end;
+      cancelSettle = () => {
+        done = true;
+        settle = null;
+        cancelSettle = null;
+        moving.forEach((animation) => animation.cancel());
+      };
       if (!moving.length) end();
-      else moving[moving.length - 1].addEventListener("finish", end);
+      else {
+        const last = moving[moving.length - 1];
+        last.addEventListener("finish", end, { once: true });
+        last.addEventListener("cancel", end, { once: true });
+      }
     };
     const click = (event: MouseEvent) => {
-      if (!suppressClick) return;
-      suppressClick = false;
+      if (!suppressClick || event.detail === 0) return;
+      clearSuppressClick();
       event.preventDefault();
       event.stopPropagation();
     };
+    const onBlur = () => {
+      if (!drag && !settle) return;
+      drag = null;
+      cancelSettle?.();
+      clearVisuals();
+    };
     surface.addEventListener("click", click, true);
+    window.addEventListener("blur", onBlur);
     const unbind = bindTouchGesture(surface, { down, move, up }, window);
     return () => {
       unbind();
       surface.removeEventListener("click", click, true);
-      finishSettle();
-      drag = null;
+      window.removeEventListener("blur", onBlur);
+      clearSuppressClick();
+      interrupt();
+      if (interruptGesture.current === interrupt) interruptGesture.current = null;
+      cancelAnimations();
     };
-  }, [stripRef]);
+  }, [cancelAnimations, clearVisuals, depth, scrollFor, stripRef]);
 
   return (
     <div ref={pagerRef} className={`tab-pager ${className}`.trim()} data-at-start={tabs.indexOf(current) <= 0 ? "true" : undefined}>

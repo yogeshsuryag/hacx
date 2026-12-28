@@ -22,6 +22,7 @@
   --hover: #f7f9f9;
   --orange: #ef622d;
   --tab-underline: var(--orange);
+  --heart: #ca205b;
   --orange-soft: #fff2eb;
   --panel: #ffffff;
   --shadow: 0 12px 48px #14231913;
@@ -43,6 +44,7 @@
   --hover: #16181c;
   --orange: #ef622d;
   --tab-underline: var(--orange);
+  --heart: #ff6796;
   --orange-soft: #302218;
   --panel: #000000;
   --shadow: 0 12px 48px #0005;
@@ -101,9 +103,10 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
-.story-meta, .story-meta time, .detail-timestamp, .comment-head, .comment-meta,
-.story-actions, .section-label, .profile-info .muted, .x-notifications-empty p,
-.article-byline-text span {
+.story-meta, .detail-timestamp, .comment-head, .comment-meta, .story-actions, .section-label {
+  font-variant-numeric: tabular-nums;
+}
+.profile-info .muted, .x-notifications-empty p, .article-byline-text span {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -757,9 +760,8 @@ select {
 }
 /* r13btn: the action tint now lives on the icon only (x-hover.css, pointer
    devices), so the whole 44px hit box stays transparent on hover. */
-.story-actions > button.liked,
-.liked {
-  color: #e85c61 !important;
+.vote-button.liked {
+  color: var(--heart) !important;
 }
 .story-actions > button.bookmarked {
   color: var(--orange);
@@ -1134,6 +1136,8 @@ kbd {
   letter-spacing: -0.4px;
   line-height: 24px;
 }
+.empty h2 + button { margin-top: 20px; }
+.empty button.outline, .settings-section > .outline { min-height: 44px; font-size: 14px; }
 .empty-description {
   font-size: 15px;
   line-height: 22px;
@@ -1634,15 +1638,6 @@ kbd {
   flex: 1;
   min-width: 0;
 }
-.notification p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin-top: 10px;
-}
-.notification p > span {
-  font-size: 11px;
-  color: var(--muted);
-}
 .notification .notification-context {
   border-left: 2px solid var(--line);
   padding-left: 9px;
@@ -1658,8 +1653,8 @@ kbd {
 }
 .setting-title {
   display: flex;
-  gap: 13px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 16px;
   align-items: flex-start;
 }
 .setting-title > svg {
@@ -1673,49 +1668,52 @@ kbd {
 }
 .setting-title p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   margin-top: 5px;
 }
 .interest-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .interest-grid > button {
-  padding: 13px;
+  min-height: 48px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 12px;
+  gap: 8px;
+  text-align: left;
+  line-height: 18px;
+  font-size: 14px;
 }
-.interest-grid > button > svg:last-child:not(:first-child) {
-  margin-left: auto;
-}
+.interest-grid > button > svg { flex: none; color: var(--muted); }
+.interest-grid > button.selected > svg,
+.theme-options > button.selected > svg { color: var(--orange); }
 .interest-grid > button.selected,
 .theme-options > button.selected {
   background: var(--orange-soft);
-  color: var(--orange);
+  color: var(--text);
   border-color: color-mix(in srgb, var(--orange) 35%, var(--line));
 }
 .theme-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 8px;
 }
 .theme-options > button {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 12px;
   align-items: center;
   position: relative;
-  font-size: 12px;
+  font-size: 14px;
 }
 .theme-options > button > svg:last-child:not(:first-child) {
   position: absolute;
@@ -1727,7 +1725,9 @@ kbd {
   align-items: center;
   gap: 20px;
   justify-content: space-between;
-  padding: 18px 0;
+  padding: 8px 0;
+  min-height: 60px;
+  cursor: pointer;
   border-bottom: 1px solid var(--line);
 }
 .setting-row:last-child {
@@ -1735,12 +1735,13 @@ kbd {
   padding-bottom: 0;
 }
 .setting-row strong {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
-.setting-row p,
+.setting-row small,
 .setting-note {
-  font-size: 11px;
+  display: block;
+  font-size: 14px;
   line-height: 1.65;
   color: var(--muted);
   margin-top: 5px;
@@ -1767,7 +1768,7 @@ kbd {
   width: 38px;
   height: 22px;
   border-radius: 15px;
-  background: var(--line);
+  background: color-mix(in srgb, var(--muted) 46%, var(--bg));
   transition: background 0.16s;
 }
 .toggle > span {
@@ -2570,11 +2571,9 @@ kbd {
     padding-inline: 18px;
   }
   .settings-section {
-    padding: 23px 18px;
+    padding: 20px 16px;
   }
-  .interest-grid > button {
-    font-size: 11px;
-  }
+  .interest-grid > button { padding-inline: 10px; }
   .theme-options > button {
     padding: 17px 12px;
   }
@@ -2653,9 +2652,6 @@ kbd {
   .notification {
     padding: 20px 18px;
     gap: 12px;
-  }
-  .notification p {
-    font-size: 12px;
   }
   .notification > svg:last-child {
     display: none;

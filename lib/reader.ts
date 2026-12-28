@@ -1,4 +1,5 @@
-import { parseFragment } from "parse5";
+import { plain } from "./hn.ts";
+import { type DefaultTreeAdapterMap, parseFragment } from "parse5";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -39,47 +40,106 @@ function safeRelativeReaderURL(target: string, base: string) {
   try { return safeReaderURL(new URL(target, base).href); } catch { return undefined; }
 }
 
+const articleBlocks = new Set(["p", "h1", "h2", "h3", "h4", "blockquote", "pre", "figure", "ul", "ol", "hr", "img"]);
+
 export function sanitizeArticle(html: string, base: string) {
+  return renderArticle(html, base, false);
+}
+
+function renderArticle(html: string, base: string, blocksOnly: boolean) {
   const allowed = new Set(["p", "h1", "h2", "h3", "h4", "blockquote", "ul", "ol", "li", "em", "strong", "b", "i", "a", "img", "figure", "figcaption", "pre", "code", "br", "hr"]);
-  const dropped = new Set(["script", "style", "iframe", "object", "svg", "math", "form", "noscript"]);
+  const dropped = new Set(["script", "style", "iframe", "object", "svg", "math", "form", "noscript", "nav", "footer", "aside", "template", "button"]);
   const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const root = parseFragment(html) as any;
-  const render = (child: any): string => {
-    if (child.nodeName === "#text") return escape(child.value);
-    if (dropped.has(child.tagName)) return "";
-    if (!child.tagName) return child.childNodes?.map(render).join("") || "";
-    const { tagName: name, attrs = [], childNodes = [] } = child;
+  const root = parseFragment(html);
+  type Node = DefaultTreeAdapterMap["childNode"];
+  const excluded = (node: DefaultTreeAdapterMap["element"]) =>
+    dropped.has(node.tagName) || node.attrs.some(attr =>
+      attr.name === "hidden" || (attr.name === "aria-hidden" && attr.value === "true"));
+  const render = (child: Node): string => {
+    if ("value" in child) return escape(child.value);
+    if (!("tagName" in child) || excluded(child)) return "";
+    const { tagName: name, attrs, childNodes } = child;
     const content = childNodes.map(render).join("");
     if (!allowed.has(name)) return content;
     if (name === "a") {
-      const target = attrs.find((attr: any) => attr.name === "href")?.value;
+      const target = attrs.find(attr => attr.name === "href")?.value;
       const safe = target && safeRelativeReaderURL(target, base);
       return safe ? `<a href="${safe.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" rel="noopener noreferrer">${content}</a>` : content;
     }
     if (name === "img") {
-      const target = attrs.find((attr: any) => attr.name === "src")?.value;
+      const target = attrs.find(attr => attr.name === "src")?.value;
       const safe = target && safeRelativeReaderURL(target, base);
       if (!safe) return "";
-      const alt = attrs.find((attr: any) => attr.name === "alt")?.value || "";
+      const alt = attrs.find(attr => attr.name === "alt")?.value || "";
+      if (blocksOnly && !alt.trim() && /\/(?:icons?\/|(?:icon|arrow|chevron|spacer|pixel)[-_.])/i.test(safe.pathname)) return "";
       return `<img src="${safe.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" alt="${escape(alt).replace(/\"/g, "&quot;")}" loading="lazy" referrerpolicy="no-referrer">`;
     }
     return ["br", "hr"].includes(name) ? `<${name}>` : `<${name}>${content}</${name}>`;
   };
-  return root.childNodes.map(render).join("");
+  if (!blocksOnly) return root.childNodes.map(render).join("");
+
+  // Pick outer blocks once. Rendering their descendants through the same
+  // allowlist preserves nested lists and captions without repeating them.
+  const blocks: string[] = [];
+  let hasBody = false;
+  const collect = (nodes: Node[]) => {
+    for (const node of nodes) {
+      if (!("tagName" in node) || excluded(node)) continue;
+      if (!articleBlocks.has(node.tagName)) {
+        collect(node.childNodes);
+        continue;
+      }
+      const block = render(node);
+      const text = plain(block);
+      if (!text && !block.includes("<img ") && block !== "<hr>") continue;
+      if (!node.tagName.startsWith("h") && text.length > 25) hasBody = true;
+      blocks.push(block);
+    }
+  };
+  // Publishers often put navigation, related stories and whole image grids
+  // inside <article>. Prefer a single marked prose region where available.
+  // Multiple regions may be successive sections, so keep the broader scan.
+  const bodies: Node[][] = [];
+  const findBodies = (nodes: Node[]) => {
+    for (const node of nodes) {
+      if (!("tagName" in node) || excluded(node) || articleBlocks.has(node.tagName)) continue;
+      const marked = node.attrs.some(attr =>
+        (attr.name === "itemprop" && attr.value.split(/\s+/).includes("articleBody")) ||
+        (attr.name === "class" && /(?:^|\s)(?:article-body|article__body|post-content|entry-content)(?:\s|$)/.test(attr.value)));
+      if (marked) bodies.push(node.childNodes);
+      else findBodies(node.childNodes);
+    }
+  };
+  findBodies(root.childNodes);
+  if (bodies.length === 1) collect(bodies[0]);
+  if (!hasBody) {
+    blocks.length = 0;
+    collect(root.childNodes);
+  }
+  return hasBody ? blocks.join("\n") : "";
+}
+
+function normalizeHeadline(value: string) {
+  return plain(value.replace(/&nbsp;/gi, " ")).toLowerCase();
+}
+
+/**
+ * Article view already renders the display title as an h1. Drop only a leading
+ * body h1 that repeats that headline; keep distinct or non-leading headings.
+ */
+export function dropMatchingLeadingH1(content: string, title: string) {
+  if (!content || !title) return content;
+  const match = content.match(/^\s*<h1>([\s\S]*?)<\/h1>\s*/i);
+  if (!match) return content;
+  if (normalizeHeadline(match[1]) !== normalizeHeadline(title)) return content;
+  return content.slice(match[0].length);
 }
 
 export function extract(html: string, base: string) {
   const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, "").trim() || "";
   const author = html.match(/<meta\b[^>]*(?:name|property)=["'](?:author|article:author)["'][^>]*content=["']([^"']+)/i)?.[1] || "";
   const content = html.match(/<(?:article|main)\b[^>]*>([\s\S]*?)<\/(?:article|main)\s*>/i)?.[1] || html;
-  const blocks = [...content.matchAll(/<(?:p|h[1-4]|blockquote|pre|figure)\b[^>]*>[\s\S]*?<\/(?:p|h[1-4]|blockquote|pre|figure)\s*>/gi)].map(m => m[0]);
-  // Subheads are short by nature: keep h2-h4 with any real text (X bolds them).
-  const useful = blocks.filter(block => {
-    const text = block.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    return /^<h[2-4]\b/i.test(block) ? text.length > 2 : text.length > 25;
-  });
-  if (!useful.length) return { title, author, content: "" };
-  return { title, author, content: sanitizeArticle(useful.join("\n"), base) };
+  return { title, author, content: renderArticle(content, base, true) };
 }
 
 export function charsetFromContentType(value?: string | null) {
@@ -160,6 +220,7 @@ export async function fetchArticle(input: string, fetcher: typeof fetch = fetch)
   if (!response.ok) throw new Error("The source could not be loaded.");
   if (!/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(response.headers.get("content-type") || "")) throw new Error("This source is not an HTML article.");
   const article = extract(await readBody(response), url.href);
-  if (!article.content) throw new Error("No readable article content was found.");
-  return { ...article, url: url.href };
+  const content = dropMatchingLeadingH1(article.content, article.title);
+  if (!content) throw new Error("No readable article content was found.");
+  return { ...article, content, url: url.href };
 }

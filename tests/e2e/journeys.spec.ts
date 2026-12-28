@@ -636,9 +636,9 @@ test('reader renders fixture article content and Back restores the post screen',
 
 test('bookmarks can be removed and restored with Undo', async ({ page }) => {
   await openApp(page);
-  await expect(page.getByText('Fixture story 1000').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Bookmark post' }).first().click();
-  await expect(page.getByRole('button', { name: 'Remove bookmark' }).first()).toBeVisible();
+  const story = page.getByRole('article').filter({ has: page.getByRole('button', { name: 'Fixture story 1000', exact: true }) });
+  await story.getByRole('button', { name: 'Bookmark post' }).click();
+  await expect(story.getByRole('button', { name: 'Remove bookmark' })).toBeVisible();
   await expect(page.locator('.toast')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Bookmarks' }).click();
   await expect(page.locator('main').getByRole('button', { name: 'Fixture story 1000', exact: true }).last()).toBeVisible();

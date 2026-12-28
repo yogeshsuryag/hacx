@@ -176,22 +176,29 @@ export function Loading({
   return (
     <div className="skeletons" aria-label={label} role="status">
       {[1, 2, 3, 4].map((n) => (
-        <div className={`x-skeleton-row${n % 2 ? " with-media" : ""}`} key={n}>
+        <div className="x-skeleton-row" key={n}>
           <i className="x-sk-avatar" aria-hidden="true" />
           <div className="x-sk-body">
             <div className="x-sk-meta" aria-hidden="true">
               <b className="x-sk-name" />
-              <b className="x-sk-handle" />
               <b className="x-sk-time" />
             </div>
-            <b className="x-sk-line" aria-hidden="true" />
-            <b className="x-sk-line x-sk-line-short" aria-hidden="true" />
-            <div className="x-sk-actions" aria-hidden="true">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((dot) => (
-                <i className={dot % 2 ? "wide" : ""} key={dot} />
-              ))}
+            <div className="x-sk-lines" aria-hidden="true">
+              {n % 2 ? (
+                <>
+                  <b className="x-sk-line" />
+                  <b className="x-sk-line x-sk-line-short" />
+                </>
+              ) : (
+                <b className="x-sk-line x-sk-line-medium" />
+              )}
             </div>
-            {n % 2 ? <div className="x-sk-media" aria-hidden="true" /> : null}
+            <div className="x-sk-actions" aria-hidden="true">
+              <b className="x-sk-action" />
+              <b className="x-sk-action x-sk-action-vote" />
+              <b className="x-sk-action x-sk-action-short" />
+              <b className="x-sk-action x-sk-action-short" />
+            </div>
           </div>
         </div>
       ))}
@@ -247,11 +254,11 @@ export function Toggle({
   busy?: boolean;
 }) {
   return (
-    <div className="setting-row">
-      <div>
+    <label className="setting-row">
+      <span>
         <strong>{title}</strong>
-        {description && <p>{description}</p>}
-      </div>
+        {description && <small>{description}</small>}
+      </span>
       <button
         type="button"
         role="switch"
@@ -264,7 +271,7 @@ export function Toggle({
       >
         <span />
       </button>
-    </div>
+    </label>
   );
 }
 
@@ -295,7 +302,7 @@ export function Dialog({
     syncViewport();
     viewport?.addEventListener("resize", syncViewport);
     viewport?.addEventListener("scroll", syncViewport);
-    el?.querySelector<HTMLElement>('input:not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly]),select:not([disabled]),form button:not([type="button"]):not([disabled])')?.focus({ preventScroll: true });
+    el?.querySelector<HTMLElement>(':is(input,textarea,select,form button:not([type="button"])):not([disabled],[readonly],[type="hidden"],[tabindex="-1"],[aria-hidden="true"] *)')?.focus({ preventScroll: true });
     if (openDialogs++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -335,13 +342,14 @@ export function Dialog({
 export function useDismissMenu(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open || !ref.current?.getClientRects().length) return;
+    const behindDialog = () => document.querySelector("dialog[open]") && !ref.current?.closest("dialog[open]");
     const pointer = (event: PointerEvent) => {
-      if (!document.querySelector("dialog[open]") && !ref.current?.contains(event.target as Node)) close();
+      if (!behindDialog() && !ref.current?.contains(event.target as Node)) close();
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (behindDialog()) return;
       if (event.key === "Escape") {
-        close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+        close(); ref.current?.querySelector<HTMLElement>("[aria-haspopup=menu], button[aria-expanded]")?.focus();
         event.preventDefault();
         return;
       }

@@ -40,7 +40,7 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ request
   const feedHead = feedHtml.slice(0, feedHtml.indexOf('</head>'));
   expect(feedHead).toContain('name="robots" content="noindex, follow"');
 
-  for (const path of ['/about', '/faq', '/install', '/privacy', '/guidelines']) {
+  for (const path of ['/about', '/faq', '/blog', '/connect', '/install', '/privacy', '/guidelines']) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     const body = await response.text();
@@ -55,20 +55,31 @@ test('SEO routes and homepage head tags are in the first HTML', async ({ request
   expect(faq).not.toMatch(/affiliated with/i);
 });
 
-test('the landing SEO details are visible and unclipped on /, and /feed serves the app directly', async ({ page }) => {
+test('the landing welcome screen ends at its footer with visible links to dedicated pages, and /feed serves the app directly', async ({ page }) => {
   await page.goto('/');
-  const details = page.locator('.landing-details');
-  await expect(details).toBeVisible();
-  const box = await details.evaluate(el => {
+  await expect(page.locator('.landing-hero-stage')).toBeVisible();
+  await expect(page.locator('.landing-details')).toHaveCount(0);
+  const footer = page.locator('.start-footer');
+  await expect(footer).toBeVisible();
+  for (const [name, href] of [
+    ['About', '/about'],
+    ['FAQ', '/faq'],
+    ['Blog', '/blog'],
+    ['Connect', '/connect'],
+  ] as const) {
+    const link = footer.getByRole('link', { name });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', href);
+  }
+  const box = await footer.evaluate(el => {
     const s = getComputedStyle(el);
     const b = el.getBoundingClientRect();
     return { display: s.display, width: b.width, height: b.height, clipPath: s.clipPath };
   });
   expect(box.display).not.toBe('none');
   expect(box.clipPath).toBe('none');
-  expect(box.width).toBeGreaterThan(200);
-  expect(box.height).toBeGreaterThan(100);
-  await expect(page.locator('.landing-hero-stage')).toBeVisible();
+  expect(box.width).toBeGreaterThan(100);
+  expect(box.height).toBeGreaterThan(10);
 
   await page.goto('/feed');
   await expect(page.locator('.home-feed-pane[data-pane="current"] article.story').first()).toBeVisible({ timeout: 15000 });

@@ -6,7 +6,7 @@ import { FAQ, pageMeta } from "@/lib/site";
 const meta = pageMeta(
   "/faq",
   "hacx FAQ: A Better Tech Twitter",
-  "Is it safe to sign in? How do you install hacx on iPhone or Android? Answers about hacx, a better tech Twitter for Hacker News.",
+  "Answers about hacx: Hacker News in an X-style feed, heart upvotes, Find introductions, Compare notes, sign-in safety and iPhone/Android install.",
 );
 
 export default function FaqPage() {
@@ -23,7 +23,7 @@ export default function FaqPage() {
         ))}
         <h2>Still have a question?</h2>
         <p>
-          Read <a href="/about">What is hacx?</a>, the <a href="/install">install guide</a> and the <a href="/privacy">privacy page</a>. The official Hacker News guidelines are at <a href="https://news.ycombinator.com/newsguidelines.html">news.ycombinator.com/newsguidelines.html</a>.
+          Read <a href="/about">What is hacx?</a>, the <a href="/connect">connect guide</a>, the <a href="/install">install guide</a> and the <a href="/privacy">privacy page</a>, or browse <a href="/feed?view=find">Find</a>. The official Hacker News guidelines are at <a href="https://news.ycombinator.com/newsguidelines.html">news.ycombinator.com/newsguidelines.html</a>.
         </p>
       </MarketingPage>
     </>

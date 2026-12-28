@@ -40,9 +40,9 @@ export async function POST(req: Request) {
     try { body = await readBody(req, 100000); } catch (error) { return apiError(error); }
     const { owner, deps } = await account(req, body.owner);
     if (body.action !== "edit" && body.action !== "delete") throw new ManagementError("Invalid author action.");
-    const command: ManagementCommand = {
-      action: body.action, fields: body.fields, original: body.original, confirmed: body.confirmed,
-    };
+    const command: ManagementCommand<unknown> = body.action === "delete"
+      ? { action: "delete", confirmed: body.confirmed === true }
+      : { action: "edit", fields: body.fields, original: body.original };
     const item = await updateOwnItem(owner, identifier(body.id), command, deps);
     return Response.json({ ok: true, item }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return failure(error); }

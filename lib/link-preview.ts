@@ -1,9 +1,10 @@
+import { requestInFlight } from "./request-inflight.ts";
 import { attributes } from "./hn-forms.ts";
 import { plain } from "./hn.ts";
 import { devFixtureURL, devFixtureValidator } from "./frame.ts";
 import { limitedHTML } from "./limited-html.ts";
 import { isChallengePage } from "./proxy.ts";
-import { extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
+import { dropMatchingLeadingH1, extract, fetchValidatedResponse, readBody, safeReaderURL } from "./reader.ts";
 import type { PersistentCache } from "./persistent-cache.ts";
 
 /**
@@ -22,12 +23,13 @@ export type LinkPreview = {
   image?: string;
   words?: number;
 };
-export type ArticleData = { title: string; author: string; content: string; url: string; site: string; image?: string; excerpt?: string };
+export type ArticleData = { title: string; author: string; content: string; url: string; site: string; words?: number; image?: string; excerpt?: string };
 /** `transient`: the fetch failed; cache briefly in memory only, never in D1 or at the edge. */
 export type LinkResult = { preview: LinkPreview; article?: ArticleData; transient?: boolean };
 
 /** A long read has clear main content of at least this many words. */
 export const ARTICLE_MIN_WORDS = 600;
+export const LINK_CACHE_VERSION = 3;
 // Hosts and paths that are apps, code, docs, video or files: always a compact
 // card and the in-app browser, however much text they carry.
 const NON_ARTICLE_HOST = /(^|\.)(github\.com|gitlab\.com|bitbucket\.org|sourcehut\.org|youtube\.com|youtu\.be|vimeo\.com|twitch\.tv|apps\.apple\.com|play\.google\.com|chromewebstore\.google\.com|npmjs\.com|pypi\.org|crates\.io|huggingface\.co|readthedocs\.io|x\.com|twitter\.com|reddit\.com|news\.ycombinator\.com)$/i;
@@ -160,17 +162,26 @@ export function readLink(html: string, url: string, allowImage: (href: string) =
   const blocks = (extracted.content.match(/<(p|h[1-4]|blockquote|pre|figure)>/g) || []).length;
   const kind = classifyLink({ url, words, blocks, ogType: m["og:type"] });
   const image = coverImage(html, m, base, allowImage, ld.image);
-  const title = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title).slice(0, 300) || undefined;
+  const headline = plain(m["og:title"] || m["twitter:title"] || ld.title || m.title || extracted.title);
+  // The source has a dedicated label in both the card and the reader.
+  const suffix = headline.match(/\s+\|\s+([^|]+)$/);
+  const brand = suffix?.[1].toLowerCase();
+  const repeated = brand && (brand === host || brand === plain(m["og:site_name"]).toLowerCase());
+  const title = (suffix && repeated ? headline.slice(0, suffix.index) : headline).slice(0, 300) || undefined;
   const description = plain(m["og:description"] || m.description || m["twitter:description"] || ld.description || "").slice(0, 300) || undefined;
   const preview: LinkPreview = { kind, url, site: host, ...(title ? { title } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), ...(words ? { words } : {}) };
-  const excerpt = description || plain(extracted.content).slice(0, 280);
-  const article = extracted.content ? { title: title || extracted.title || host, author: plain(m.author || m["article:author"] || ld.author || extracted.author || ""), content: extracted.content, url, site: host, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
+  const displayTitle = title || extracted.title || host;
+  // Classify on the full extract, then drop a title-matching leading h1 from the body only.
+  const body = extracted.content ? dropMatchingLeadingH1(extracted.content, displayTitle) : "";
+  const excerpt = description || plain(body || extracted.content).slice(0, 280);
+  const article = body ? { title: displayTitle, author: plain(m.author || m["article:author"] || ld.author || extracted.author || ""), content: body, url, site: host, words, ...(image ? { image } : {}), ...(excerpt ? { excerpt } : {}) } : undefined;
   return { preview, ...(article ? { article } : {}) };
 }
 
 /** Bounded per-post cache (same shape and TTL as the frame cache). */
-const cache = new Map<number, { value: LinkResult; expires: number }>();
-const inFlight = new Map<number, Promise<LinkResult>>();
+const cache = new Map<number, { value: LinkResult; expires: number; version: number }>();
+let cacheVersion = 0;
+let clearedAtVersion = 0;
 
 // Dev-only stand-ins: the offline fixture serves loopback pages for these ids.
 const devPages: Record<number, string> = { 1987: "/e2e/long-read", 1988: "/e2e/frame-ok", 1989: "/e2e/frame-deny" };
@@ -179,23 +190,27 @@ const LINK_TTL_MS = 6 * 60 * 60 * 1000;
 const TRANSIENT_TTL_MS = 10 * 60 * 1000;
 
 /** Test hook: forget the in-memory L1. */
-export function clearLinkCache() { cache.clear(); inFlight.clear(); }
+export function clearLinkCache() { cache.clear(); requestInFlight().links.clear(); clearedAtVersion = ++cacheVersion; }
 
-export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache): Promise<LinkResult> {
+export async function inspectLink(id: number, source: string, fetcher: typeof fetch = fetch, store?: PersistentCache, retryTransient = false): Promise<LinkResult> {
+  const inFlight = requestInFlight().links;
   const hit = cache.get(id);
-  if (hit && hit.expires > Date.now()) return hit.value;
+  if (hit && hit.expires > Date.now() && !(retryTransient && hit.value.transient)) return hit.value;
   const pending = inFlight.get(id);
-  if (pending) return pending;
+  if (pending) return pending as Promise<LinkResult>;
+  const version = ++cacheVersion;
   const run = (async () => {
     const devPage = import.meta.env?.DEV === true ? devPages[id] : undefined;
     const fixture = devPage ? devFixtureURL(source, devPage) : undefined;
     const fixtureOrigin = fixture ? new URL(fixture).origin : undefined;
     const remember = (value: LinkResult, ttl: number) => {
-      if (cache.size >= 500) cache.clear();
-      cache.set(id, { value, expires: Date.now() + ttl });
+      if (version > clearedAtVersion && (cache.get(id)?.version ?? 0) <= version) {
+        if (cache.size >= 500) cache.clear();
+        cache.set(id, { value, expires: Date.now() + ttl, version });
+      }
       return value;
     };
-    const persisted = await store?.get<LinkResult>(id, "link-v2");
+    const persisted = await store?.get<LinkResult>(id, `link-v${LINK_CACHE_VERSION}`);
     if (persisted?.preview) return remember(persisted, LINK_TTL_MS);
     let result: LinkResult;
     try {
@@ -225,9 +240,9 @@ export async function inspectLink(id: number, source: string, fetcher: typeof fe
       result = { preview: { kind: "link", url: source, site: site(source) }, transient: true };
       return remember(result, TRANSIENT_TTL_MS);
     }
-    await store?.put(id, "link-v2", result, LINK_TTL_MS);
+    await store?.put(id, `link-v${LINK_CACHE_VERSION}`, result, LINK_TTL_MS);
     return remember(result, LINK_TTL_MS);
-  })().finally(() => inFlight.delete(id));
+  })().finally(() => { if (inFlight.get(id) === run) inFlight.delete(id); });
   inFlight.set(id, run);
   return run;
 }

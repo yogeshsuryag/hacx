@@ -44,19 +44,24 @@ export async function POST(req: Request) {
       return apiError(new Error("Refresh reply alert settings and try again."));
     const revision = typeof suppliedRevision === "string" ? suppliedRevision.toLowerCase() : null;
     if (body.action === "disable") {
-      const registered = body.registered;
-      const empty = body.device === null && registered === null;
-      if (!empty && (typeof body.device !== "string" || !/^[a-f0-9]{64}$/.test(body.device) ||
-        typeof registered !== "number" || !Number.isSafeInteger(registered) || registered <= 0))
-        return apiError(new Error("Invalid device registration."));
-      await revokePushDevice(database(), owner, empty ? undefined : { id: body.device, registered }, revision);
+      const { device, registered } = body;
+      let target;
+      if (device !== null || registered !== null) {
+        if (typeof device !== "string" || !/^[a-f0-9]{64}$/.test(device) ||
+            typeof registered !== "number" || !Number.isSafeInteger(registered) || registered <= 0)
+          return apiError(new Error("Invalid device registration."));
+        target = { id: device, registered };
+      }
+      await revokePushDevice(database(), owner, target, revision);
       return json({ ok: true });
     }
     if (!configured()) return apiError(new Error("Closed-app reply alerts are not available yet."), 503);
     const heartbeat = await database().prepare("SELECT checked FROM push_state WHERE id = 'replies'").first<{ checked: number }>();
     if (!heartbeat || heartbeat.checked <= Date.now() - 300000)
       return apiError(new Error("Reply delivery is temporarily unavailable. Try again shortly."), 503);
-    const baseline = await upstream<number>("https://hacker-news.firebaseio.com/v0/maxitem.json", 0, true);
+    const baseline = await upstream<number | null>("https://hacker-news.firebaseio.com/v0/maxitem.json", 0, true);
+    if (typeof baseline !== "number" || !Number.isSafeInteger(baseline) || baseline < 1)
+      return apiError(new Error("Reply delivery is temporarily unavailable. Try again shortly."), 503);
     const device = await registerPushDevice(database(), owner, body.subscription, baseline, env.HN_SESSION_KEY!, Date.now(), revision);
     const registration = await sessionPushDevice(database(), owner);
     if (registration?.id !== device) throw new Error("Account registration changed.");

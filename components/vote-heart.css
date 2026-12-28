@@ -1,0 +1,15 @@
+/* HN upvotes use the same heart and confirmation feedback in every surface. */
+.vote-heart[data-confirmed] > svg {
+  animation: confirmed-heart 320ms cubic-bezier(.2, .75, .3, 1);
+}
+
+@keyframes confirmed-heart {
+  0% { transform: scale(1); }
+  32% { transform: scale(1.26); }
+  65% { transform: scale(.94); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-heart[data-confirmed] > svg { animation: none; }
+}

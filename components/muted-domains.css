@@ -1,0 +1,124 @@
+.muted-domains-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.muted-domains-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.muted-domains-host {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.muted-domains-btn {
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 140ms, transform 150ms var(--ease-out);
+}
+.muted-domains-btn::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--muted) 34%, transparent);
+  background: var(--bg);
+  transition: background-color 140ms;
+}
+.muted-domains-btn:focus-visible,
+.muted-domains-undo-btn:focus-visible,
+.muted-domains-dismiss:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+.muted-domains-undo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 2px 4px 2px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 13px;
+}
+.muted-domains-undo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.muted-domains-undo-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--orange);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 140ms, transform 150ms var(--ease-out);
+}
+.muted-domains-dismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 140ms, color 140ms;
+}
+@media (max-width: 360px) {
+  .muted-domains-row { gap: 8px; }
+  .muted-domains-btn { padding: 0 11px; }
+}
+@media (hover: hover) {
+  .muted-domains-btn:hover::before { background: var(--soft); }
+  .muted-domains-undo-btn:hover { opacity: 0.85; }
+  .muted-domains-dismiss:hover { background: var(--hover); color: var(--text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .muted-domains-btn:active,
+  .muted-domains-undo-btn:active { transform: scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .muted-domains-btn,
+  .muted-domains-btn::before,
+  .muted-domains-undo-btn,
+  .muted-domains-dismiss { transition: none; }
+}

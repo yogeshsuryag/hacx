@@ -64,13 +64,7 @@ export async function session(req: Request) {
     return null;
   }
 }
-export function requireOrigin(req: Request) {
-  const origin = req.headers.get("origin");
-  if (!origin || origin !== new URL(req.url).origin)
-    throw new Error("Please refresh Hacx and try again.");
-  if (!req.headers.get("content-type")?.includes("application/json"))
-    throw new Error("Expected JSON.");
-}
+export { requireOrigin } from "./request-origin";
 export async function discardUnreadBody(req: Request) {
   if (!req.body || req.bodyUsed) return;
   const reader = req.body.getReader();
@@ -87,7 +81,7 @@ export async function discardUnreadBody(req: Request) {
 export async function readBody(
   req: Request,
   limit: number,
-): Promise<Record<string, any>> {
+): Promise<Record<string, unknown>> {
   const reader = req.body?.getReader();
   if (!reader) throw new Error("Empty request.");
   const chunks: Uint8Array[] = [];

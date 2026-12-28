@@ -121,7 +121,7 @@ export async function POST(req: Request) {
         .run();
     } else if (b.action === "quote" || b.action === "repost") {
       if (
-        !Number.isSafeInteger(b.id) ||
+        typeof b.id !== "number" || !Number.isSafeInteger(b.id) ||
         b.id < 1 ||
         typeof b.text !== "string" ||
         b.text.length > 5000
@@ -141,11 +141,15 @@ export async function POST(req: Request) {
         .run();
     } else {
       if (
-        !["bookmark", "follow", "read", "hidden", "search"].includes(b.kind) ||
+        typeof b.kind !== "string" || !["bookmark", "follow", "read", "hidden", "search", "person"].includes(b.kind) ||
         typeof b.target !== "string" ||
         b.target.length > 300
       )
         throw new Error("Invalid library entry.");
+      if (b.kind === "person") {
+        if (!/^[\w-]{1,32}$/.test(b.target) || b.target === s.username) throw new Error("Invalid person.");
+        b.data = {};
+      }
       if (b.kind === "search") {
         b.target = b.target.trim();
         if (!b.target) throw new Error("Invalid search.");

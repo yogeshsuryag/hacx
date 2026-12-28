@@ -19,10 +19,12 @@ export type AppContext = {
   /** Opens a story's article in the in-app browser sheet. */
   openWeb: (item: Item, opener?: HTMLElement | null) => void;
   openFeedback: () => void;
+  openNotes?: (story: number, title: string, opener: HTMLElement) => void;
   notice: (s: string, action?: { label: string; undo: () => void }) => void;
   login: () => void;
   bookmark: (item: Item) => void;
   follow: (name: string) => void;
+  togglePerson: (name: string) => void;
   saveSearch: (query: string) => void;
   removeSearch: (target: string) => void;
   vote: (item: Item, undo?: boolean) => Promise<boolean>;

@@ -1,23 +1,28 @@
 "use client";
-import { useState, useEffect, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useId, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
   MessageCircle,
   ChevronDown,
+  Check,
   Sparkles,
 } from "lucide-react";
 import { type Item, type ThreadTree, plain } from "@/lib/hn";
-import { FeedResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
+import { ChildrenResponse, SearchResponse, cached, read, displayedItem, prefetchProfile } from "@/lib/client";
 import { trackSignal } from "@/lib/foryou/client";
 import { useApp } from "@/components/app-context";
-import { Avatar, Empty, Loading, Failure } from "@/components/common";
+import { Avatar, Loading, Failure } from "@/components/common";
+import { CompareNotes } from "@/components/compare-notes";
 import { Story, Comment, Poll, rememberedStory } from "@/components/stories";
 import dynamic from "next/dynamic";
 
 const Compose = dynamic(() => import("@/components/dialogs").then((m) => m.Compose));
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { captureScroll, restoreScroll, type ScrollPosition, getDiscussionUI, setDiscussionUI } from "@/lib/screen-cache";
+
+const SORT_OPTIONS = [["ranked", "HN ranking"], ["new", "Newest"], ["old", "Oldest"]] as const;
+const SORT_LABELS = { ranked: "Relevant", new: "Newest", old: "Oldest" } as const;
 
 export function Discussion({
   id,
@@ -38,8 +43,13 @@ export function Discussion({
   const lastPublication = useRef(publication);
   const expandTracked = useRef<number | null>(null);
   const pillRef = useRef<HTMLButtonElement>(null), inlineHostRef = useRef<HTMLDivElement>(null);
+  const sortWrapRef = useRef<HTMLDivElement>(null), sortTriggerRef = useRef<HTMLButtonElement>(null), sortMenuRef = useRef<HTMLDivElement>(null);
+  const sortFocus = useRef<"selected" | "first" | "last">("selected");
+  const sortMenuId = useId();
   const visible = useRef(active), anchor = useRef<ScrollPosition | null>(null);
-  visible.current = active;
+  useLayoutEffect(() => {
+    visible.current = active;
+  }, [active]);
   const resume = useRef(
     (
       saved.find((s) => s.kind === "read" && s.target === String(id))?.data as
@@ -57,20 +67,29 @@ export function Discussion({
     if (thread?.item) return { item: thread.item, comments: thread.children.map(child => child.item), thread };
     return seed ? { item: seed, comments: [], thread: { item: seed, children: [] } } : null;
   }),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(() => !cached(`/api/hn?action=thread&id=${id}`)),
+    [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null),
+    [settledKey, setSettledKey] = useState<string | null>(() => cached(`/api/hn?action=thread&id=${id}`) ? `${id}:0` : null),
     [attempt, setAttempt] = useState(0),
     [related, setRelated] = useState<Item[]>([]),
     [requested, setRequested] = useState<number[]>(() => getDiscussionUI(id).requested),
-    [sort, setSort] = useState("ranked"),
+    [sort, setSort] = useState<keyof typeof SORT_LABELS>("ranked"),
     [extra, setExtra] = useState(false),
     [inlineReply, setInlineReply] = useState(false),
-    [sortMenu, setSortMenu] = useState(false);
+    [sortMenu, setSortMenu] = useState(false),
+    [prevActive, setPrevActive] = useState(active);
+  const requestKey = `${id}:${attempt}`;
+  const error = errorState?.key === requestKey ? errorState.message : "";
+  const loading = settledKey !== requestKey;
+  const retry = () => {
+    const nextAttempt = attempt + 1;
+    setErrorState(null);
+    if (cached(`/api/hn?action=thread&id=${id}`)) setSettledKey(`${id}:${nextAttempt}`);
+    setAttempt(nextAttempt);
+  };
   useEffect(() => {
     let active = true;
-    setError("");
+    const requestKey = `${id}:${attempt}`;
     const threadUrl = `/api/hn?action=thread&id=${id}`;
-    if (!cached(threadUrl)) setLoading(true);
     if (seed?.by) prefetchProfile(seed.by);
     const relatedFrom = (title?: string) => {
       const words = plain(title || "")
@@ -80,7 +99,7 @@ export function Discussion({
         .slice(0, 4)
         .join(" ");
       if (!words) return;
-      void read<FeedResponse>(`/api/hn?action=search&q=${encodeURIComponent(words)}`)
+      void read<SearchResponse>(`/api/hn?action=search&q=${encodeURIComponent(words)}`)
         .then((r) => {
           if (active) setRelated(r.items.filter((i) => i.id !== id).slice(0, 4));
         })
@@ -97,10 +116,10 @@ export function Discussion({
         if (!knownTitle) relatedFrom(d.item.title);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) setErrorState({ key: requestKey, message: e.message });
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setSettledKey(requestKey);
       });
     return () => {
       active = false;
@@ -195,6 +214,60 @@ export function Discussion({
     trackSignal(item, "expand_comments");
   };
   useEffect(() => { expandTracked.current = null; }, [id]);
+  // The reply-sort menu belongs to the visible screen only: a cached post is
+  // kept mounted, so leaving it must dismiss the menu instead of restoring it.
+  if (prevActive !== active) {
+    setPrevActive(active);
+    if (!active && sortMenu) setSortMenu(false);
+  }
+  useEffect(() => {
+    if (!sortMenu) return;
+    const closeOutside = (event: Event) => {
+      if (!sortWrapRef.current?.contains(event.target as Node)) setSortMenu(false);
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, [sortMenu]);
+  useLayoutEffect(() => {
+    if (!sortMenu) return;
+    const options = Array.from(sortMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
+    if (!options.length) return;
+    const checked = options.findIndex(option => option.getAttribute("aria-checked") === "true");
+    const index = sortFocus.current === "first" ? 0 : sortFocus.current === "last" ? options.length - 1 : Math.max(checked, 0);
+    options[index].focus({ preventScroll: true });
+  }, [sortMenu]);
+  const openSortMenu = (focus: "selected" | "first" | "last" = "selected") => {
+    sortFocus.current = focus;
+    setSortMenu(true);
+  };
+  const closeSortMenu = (restoreFocus: boolean) => {
+    setSortMenu(false);
+    if (restoreFocus) sortTriggerRef.current?.focus({ preventScroll: true });
+  };
+  const onSortMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const options = Array.from(sortMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
+    if (!options.length) return;
+    const current = options.indexOf(document.activeElement as HTMLElement);
+    const moveTo = (index: number) => options[(index + options.length) % options.length].focus();
+    if (event.key === "ArrowDown") { event.preventDefault(); moveTo(current < 0 ? 0 : current + 1); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); moveTo(current < 0 ? options.length - 1 : current - 1); }
+    else if (event.key === "Home") { event.preventDefault(); moveTo(0); }
+    else if (event.key === "End") { event.preventDefault(); moveTo(options.length - 1); }
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSortMenu(true);
+    } else if (event.key === "Tab") {
+      // Focus the trigger before the menu unmounts so Tab continues from the
+      // trigger to the next control instead of falling back to the page top.
+      sortTriggerRef.current?.focus({ preventScroll: true });
+      setSortMenu(false);
+    }
+  };
   return (
     <div className={`x-detail${embedded ? " is-embedded" : ""}`} onClick={trackExpand}>
       {!embedded && <header className="page-header">
@@ -209,7 +282,7 @@ export function Discussion({
         <h1>Post</h1>
       </header>}
       {error && !data ? (
-        <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={() => setAttempt((x) => x + 1)} />
+        <Failure title="Discussion unavailable" retryLabel="Retry discussion" message={error} retry={retry} />
       ) : !data ? (
         <Loading label="Loading this discussion" />
       ) : (
@@ -234,17 +307,52 @@ export function Discussion({
             <Story item={item!} detail />
           )}
           {!!item?.parts?.length && <Poll ids={item.parts} />}
-          {/* X (x-article2): "Relevant ⌄" sort on the left, the count on the right. */}
           <div className="section-label">
-            <div className="detail-sort">
-              <button className="pressable" aria-label="Sort replies" aria-haspopup="menu" aria-expanded={sortMenu} onClick={() => setSortMenu(!sortMenu)}>
-                {sort === "ranked" ? "Relevant" : sort === "new" ? "Newest" : "Oldest"}<ChevronDown size={16} />
+            <div className="detail-sort" ref={sortWrapRef}>
+              <button
+                ref={sortTriggerRef}
+                type="button"
+                className="pressable"
+                aria-label={`Sort replies: ${SORT_LABELS[sort]}`}
+                aria-haspopup="menu"
+                aria-expanded={sortMenu}
+                aria-controls={sortMenu ? sortMenuId : undefined}
+                onClick={() => (sortMenu ? closeSortMenu(false) : openSortMenu("selected"))}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                  event.preventDefault();
+                  openSortMenu(event.key === "ArrowDown" ? "first" : "last");
+                }}
+              >
+                {SORT_LABELS[sort]}<ChevronDown size={16} aria-hidden="true" />
               </button>
-              {sortMenu && <div className="popover" role="menu">
-                {[ ["ranked", "HN ranking"], ["new", "Newest"], ["old", "Oldest"] ].map(([value, label]) => <button role="menuitemradio" aria-checked={sort === value} key={value} onClick={() => { setSort(value); setSortMenu(false); }}>{label}</button>)}
-              </div>}
+              {sortMenu && (
+                <div
+                  ref={sortMenuRef}
+                  id={sortMenuId}
+                  className="popover"
+                  role="menu"
+                  aria-label="Sort replies"
+                  onKeyDown={onSortMenuKeyDown}
+                >
+                  {SORT_OPTIONS.map(([value, label]) => (
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={sort === value}
+                      tabIndex={-1}
+                      key={value}
+                      onClick={() => { setSort(value); closeSortMenu(true); }}
+                    >
+                      <span>{label}</span>
+                      {sort === value && <Check size={16} aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <strong>{(loading ? (item?.descendants ?? data.comments.length) : data.comments.length)} {(loading ? (item?.descendants ?? data.comments.length) : data.comments.length) === 1 ? "reply" : "replies"}</strong>
+            {item?.type === "story" && item.title && !item.dead && !item.deleted && (!embedded || showDock) &&
+              <CompareNotes key={id} story={id} title={plain(item.title)} />}
           </div>
           {loading && !data.comments.length && (item?.descendants ?? 0) > 0 ? (
             <ReplySkeletons />
@@ -252,12 +360,10 @@ export function Discussion({
             [...data.comments]
               .sort((a, b) => sort === "new" ? (b.time || 0) - (a.time || 0) : sort === "old" ? (a.time || 0) - (b.time || 0) : 0)
               .map((c) => <Comment key={c.id} item={c} postId={id} initialThread={data.thread?.children.find(node => node.item.id === c.id)} />)
-          ) : (
-            <Empty icon={MessageCircle} title="No replies yet">
-              Be the first to reply.
-            </Empty>
-          )}
-          {error && <Failure message={error} retry={() => setAttempt((x) => x + 1)} />}
+          ) : !error && !loading && !remaining.length && !data.thread?.more ? (
+            <div className="discussion-empty">{item?.descendants ? "No visible replies" : "No replies yet"}</div>
+          ) : null}
+          {error && <Failure message={error} retry={retry} />}
           {(remaining.length > 0 || data.thread?.more) && (
             <button
               className="load-more"
@@ -272,15 +378,15 @@ export function Discussion({
                     setData(d => d ? { ...d, thread: { ...d.thread!, children: [...d.thread!.children, ...branch.children], more: branch.more }, comments: mergeRetainedItems(d.comments, loaded) } : d);
                   } else {
                     const ids = remaining.slice(0, 30);
-                    const r = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+                    const r = await read<ChildrenResponse>(`/api/hn?action=children&ids=${ids.join(",")}`);
                     loaded = r.items;
                     setData(d => d ? { ...d, comments: mergeRetainedItems(d.comments, loaded) } : d);
                     setRequested(previous => [...new Set([...previous, ...ids])]);
                   }
                   setRequested(previous => [...new Set([...previous, ...loaded.map(comment => comment.id)])]);
-                  setError("");
+                  setErrorState(null);
                 } catch (e) {
-                  setError((e as Error).message);
+                  setErrorState({ key: requestKey, message: (e as Error).message });
                 }
                 setExtra(false);
               }}

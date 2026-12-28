@@ -143,6 +143,8 @@ export function LandingActions({ year }: { year: number }) {
           Get the app
         </a>
         <a href="/faq">FAQ</a>
+        <a href="/blog">Blog</a>
+        <a href="/connect">Connect</a>
         <a href="/guidelines">Community guidelines</a>
         <a href="https://www.ycombinator.com/legal/#tou" target="_blank" rel="noreferrer">Terms</a>
         <a href="/privacy">Privacy</a>

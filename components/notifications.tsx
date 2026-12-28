@@ -1,15 +1,17 @@
 "use client";
+import { NoteInbox } from "@/components/compare-notes";
 import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Settings, MessageCircle, ArrowBigUp, Share2 } from "lucide-react";
+import { Settings, MessageCircle, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
-import { read, viewURL } from "@/lib/client";
+import { read, viewURL, type BriefItemResponse } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
 import { mergeReplyItems, type ReplyCursor } from "@/lib/notification-types";
 import { loadNotificationContexts } from "@/lib/notification-context";
 import { useApp } from "@/components/app-context";
 import { Avatar, Loading, Failure } from "@/components/common";
 import { Timestamp } from "@/components/time";
+import { VoteButton } from "@/components/vote-button";
 
 export function Notifications({ active = true }: { active?: boolean }) {
   const { user, nav, login, vote, votes, notice } = useApp();
@@ -25,6 +27,13 @@ export function Notifications({ active = true }: { active?: boolean }) {
   const owner = useRef(user?.id);
   const loaded = useRef(-1);
   const failedCursor = useRef<ReplyCursor | undefined>(undefined);
+  const [prevActive, setPrevActive] = useState(active);
+  const [prevUserId, setPrevUserId] = useState(user?.id);
+  if (prevActive !== active || prevUserId !== user?.id) {
+    setPrevActive(active);
+    setPrevUserId(user?.id);
+    if (!active || !user) setLoading(false);
+  }
   useEffect(() => {
     if (owner.current === user?.id) return;
     owner.current = user?.id;
@@ -41,7 +50,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
     const parents = items.map(item => item.parent).filter((id): id is number => id !== undefined);
     let current = true;
     void loadNotificationContexts(parents, new Set(Object.keys(contexts).map(Number)), contextRequests.current,
-      async id => (await read<{ item: Item }>(`/api/hn?action=item&id=${id}&brief=1`)).item,
+      async id => (await read<BriefItemResponse>(`/api/hn?action=item&id=${id}&brief=1`)).item,
       (id, item) => { if (current && owner.current === user?.id) setContexts(previous => ({ ...previous, [id]: item })); });
     return () => { current = false; };
   }, [items]);
@@ -78,10 +87,8 @@ export function Notifications({ active = true }: { active?: boolean }) {
     return () => removeEventListener("hacx-refresh-feed", refreshNotifications);
   }, [active, user?.id]);
   useEffect(() => {
-    if (!active) return;
-    if (!user) { setLoading(false); return; }
+    if (!active || !user) return;
     if (loaded.current !== refresh) void load();
-    else setLoading(false);
     return () => request.current?.abort();
   }, [active, user?.id, refresh, load]);
   async function share(item: Item) {
@@ -107,6 +114,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
         </section>
       ) : (
         <>
+          <NoteInbox key={user.id} owner={user.id} active={active} />
           <div className="x-notifications-list" aria-busy={loading}>
             {items.map(item => (
               <article className="notification" data-item-id={item.id} key={item.id}>
@@ -122,7 +130,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
                   </button>
                   <div className="notification-actions" aria-label="Reply actions">
                     <button aria-label="Reply" onClick={() => nav({ screen: "post", id: item.parent || item.id })}><MessageCircle size={18} /></button>
-                    <button aria-label={votes[item.id]?.liked ? "Upvoted" : "Upvote"} aria-pressed={!!votes[item.id]?.liked} onClick={() => void vote(item, !!votes[item.id]?.liked)}><ArrowBigUp size={18} fill={votes[item.id]?.liked ? "currentColor" : "none"} /></button>
+                    <VoteButton liked={!!votes[item.id]?.liked} onVote={() => vote(item, !!votes[item.id]?.liked)} />
                     <button aria-label="Share reply" onClick={() => void share(item)}><Share2 size={18} /></button>
                   </div>
                 </div>

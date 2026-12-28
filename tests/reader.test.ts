@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
+import { dropMatchingLeadingH1, extract, fetchArticle, readBody, safeReaderURL, sanitizeArticle } from "../lib/reader.ts";
 
 const html = `<!doctype html><html><head><title>Useful story</title></head><body><nav>Navigation stuff</nav><article><h1>A useful article</h1><p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p><script>alert(1)</script><style>body{display:none}</style><p onclick="evil()">${"Unsafe attributes must not survive. ".repeat(2)}<a href="javascript:alert(1)">bad link</a><img src="https://images.example.org/a.jpg" onerror="evil()" alt="Photo"></p></article></body></html>`;
 const response = (body: string, type = "text/html") => new Response(body, { headers: { "content-type": type } });
@@ -66,4 +66,90 @@ test("readBody decodes Content-Type charsets and falls back safely on unknown en
 
   const weird = new Response(new Uint8Array([0x48, 0x69]), { headers: { "content-type": "text/html; charset=nonexistent-encoding" } });
   assert.equal(await readBody(weird), "Hi");
+});
+
+test("drops only a leading h1 that matches the displayed title", async () => {
+  const headline = "A long enough duplicate headline for the reader";
+  const body = `<p>${"Readable article text, with useful details. ".repeat(4)}</p><p>Another paragraph with enough readable text to pass extraction heuristics.</p>`;
+  const match = await fetchArticle("https://example.com/story", async () => response(
+    `<html><head><title>${headline}</title></head><body><article><h1>${headline}</h1>${body}<h1>${headline}</h1><p>${"Trailing section that stays after a later matching heading. ".repeat(2)}</p></article></body></html>`,
+  ));
+  assert.doesNotMatch(match.content, new RegExp(`^<h1>${headline}</h1>`));
+  assert.match(match.content, /Readable article text/);
+  assert.match(match.content, new RegExp(`<h1>${headline}</h1>`), "non-leading matching h1 is kept");
+
+  const distinct = await fetchArticle("https://example.com/story", async () => response(
+    `<html><head><title>${headline}</title></head><body><article><h1>A different long enough section heading here</h1>${body}</article></body></html>`,
+  ));
+  assert.match(distinct.content, /^<h1>A different long enough section heading here<\/h1>/);
+
+  const kept = dropMatchingLeadingH1(`<h2>${headline}</h2>\n<p>Body copy that is long enough to remain.</p>`, headline);
+  assert.match(kept, /^<h2>/, "matching h2 is not treated as a duplicate title");
+});
+
+test("preserves lists, short paragraphs, sections, code and isolated images", () => {
+  const long = "Readable article text, with useful details about the topic at hand.";
+  const html = `<article><h2>Section</h2><p>${long}</p><p>Short.</p><ul><li>Alpha</li><li>Beta <strong>bold</strong></li></ul><ol><li>First</li><li>Second</li></ol><pre><code>const x = 1;\nconsole.log(x);</code></pre><img src="https://images.example.org/solo.jpg" alt="Solo"><figure><img src="https://images.example.org/fig.jpg" alt="Fig"><figcaption>Caption text</figcaption></figure></article>`;
+  const { content } = extract(html, "https://example.com/");
+  assert.match(content, /<h2>Section<\/h2>/);
+  assert.match(content, /<p>Short\.<\/p>/);
+  assert.match(content, /<ul><li>Alpha<\/li><li>Beta <strong>bold<\/strong><\/li><\/ul>/);
+  assert.match(content, /<ol><li>First<\/li><li>Second<\/li><\/ol>/);
+  assert.match(content, /<pre><code>const x = 1;/);
+  assert.match(content, /<img src="https:\/\/images\.example\.org\/solo\.jpg" alt="Solo"/);
+  assert.match(content, /<figure><img src="https:\/\/images\.example\.org\/fig\.jpg"/);
+  assert.match(content, /<figcaption>Caption text<\/figcaption>/);
+});
+
+test("does not duplicate nested blocks inside figure or list items", () => {
+  const long = "Readable article text, with useful details about the topic at hand.";
+  const html = `<article><p>${long}</p><figure><img src="https://images.example.org/a.jpg" alt="A"><figcaption><p>Nested caption paragraph kept once.</p></figcaption></figure><ul><li><p>Nested list paragraph</p></li><li>Plain item</li></ul></article>`;
+  const { content } = extract(html, "https://example.com/");
+  assert.equal([...content.matchAll(/Nested caption paragraph kept once/g)].length, 1);
+  assert.equal([...content.matchAll(/<figure>/g)].length, 1);
+  assert.doesNotMatch(content, /<\/figure>\s*<p>Nested caption/);
+  assert.equal([...content.matchAll(/Nested list paragraph/g)].length, 1);
+  assert.match(content, /<ul><li><p>Nested list paragraph<\/p><\/li><li>Plain item<\/li><\/ul>/);
+});
+
+test("short-only chrome still fails closed while mixed short body is kept", () => {
+  assert.equal(extract("<article><p>Subscribe to continue</p><ul><li>a</li></ul></article>", "https://example.com/").content, "");
+  const mixed = extract(
+    `<article><p>${"Readable article text, with useful details. ".repeat(2)}</p><p>Ok.</p><p><img src="https://images.example.org/wrap.jpg" alt=""></p><img src="https://images.example.org/x.jpg" alt=""></article>`,
+    "https://example.com/",
+  );
+  assert.match(mixed.content, /<p>Ok\.<\/p>/);
+  assert.match(mixed.content, /<img src="https:\/\/images\.example\.org\/wrap\.jpg"/);
+  assert.match(mixed.content, /<img src="https:\/\/images\.example\.org\/x\.jpg"/);
+});
+
+test("reader keeps short article content without importing navigation menus or hidden blocks", () => {
+  const result = extract(`<main><nav><ol><li>Account links</li></ol></nav>
+    <article><p>Here is a complete paragraph about the topic of the article.</p>
+    <section><h2>UI</h2><p>Try this.</p></section>
+    <p hidden>Hidden text</p><form><input><p>Join now</p></form></article></main>`, "https://example.com/");
+  assert.doesNotMatch(result.content, /Account links|Hidden text|Join now/);
+  assert.match(result.content, /<h2>UI<\/h2>\s*<p>Try this.<\/p>/);
+});
+
+test("uses a publisher's marked prose without navigation, recommendations or hidden variants", () => {
+  const body = "<p>A real article with enough detail to fill the first paragraph.</p><h2>Results</h2><p>Short.</p>";
+  for (const marker of ['itemprop="articleBody"', 'class="main article-body"']) {
+    const html = `<article><a><img src="/icon-arrow.svg"></a><h1>Page heading</h1>
+      <div aria-hidden="true"><div ${marker}>Hidden copy</div></div>
+      <div ${marker}>${body}<button>Share</button></div>
+      <section><p>More articles on this topic.</p><img src="/more.jpg"></section></article>`;
+    assert.equal(extract(html, "https://example.com").content, body.replaceAll("><", ">\n<"));
+  }
+});
+
+test("keeps split sections, genuine diagrams and unmarked prose when a body marker is empty", () => {
+  const body = "<p>The first substantial paragraph with more than a few words.</p>";
+  const page = `<article><img src="/icon-arrow-right.svg" alt=""><div class="article-body"></div>
+    ${body}<img src="/diagram.svg" alt="Topology"></article>`;
+  const result = extract(page, "https://example.com").content;
+  assert.match(result, /Topology/);
+  assert.doesNotMatch(result, /arrow-right/);
+  const split = `<article><div class="article-body">${body}</div><div class="article-body"><p>Conclusion</p></div></article>`;
+  assert.match(extract(split, "https://example.com").content, /first substantial[\s\S]*Conclusion/);
 });

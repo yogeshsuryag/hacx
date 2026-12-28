@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 // Round 19: link cards open the link (X); the old card image viewer is gone.
 
-test("feed skeleton shows the avatar circle and media block while loading", async ({
+test("feed skeleton matches the feed rhythm with a 40px avatar and restrained bars", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -24,16 +24,61 @@ test("feed skeleton shows the avatar circle and media block while loading", asyn
   const status = page.locator('[data-feed="new"] [role="status"]').first();
   await expect(status).toBeVisible();
   await expect(status).toHaveAttribute("aria-label", /Loading/);
-  const avatar = status.locator(".x-sk-avatar").first(),
-    media = status.locator(".x-sk-media").first();
+  const row = status.locator(".x-skeleton-row").first();
+  const avatar = row.locator(".x-sk-avatar");
   await expect(avatar).toBeVisible();
-  await expect(media).toBeVisible();
   expect(await avatar.evaluate((el) => getComputedStyle(el).borderRadius)).toBe(
     "50%",
   );
+  const geometry = await row.evaluate((el) => {
+    const avatar = el.querySelector(".x-sk-avatar")!;
+    const body = el.querySelector(".x-sk-body")!;
+    const line = el.querySelector(".x-sk-line")!;
+    const actions = el.querySelector(".x-sk-actions")!;
+    const a = avatar.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    const l = line.getBoundingClientRect();
+    const rowStyle = getComputedStyle(el);
+    const actionBoxes = Array.from(actions.children).map((child) =>
+      child.getBoundingClientRect(),
+    );
+    return {
+      avatar: { width: Math.round(a.width), height: Math.round(a.height) },
+      gap: Math.round(b.left - a.right),
+      padding: [
+        Math.round(parseFloat(rowStyle.paddingTop)),
+        Math.round(parseFloat(rowStyle.paddingLeft)),
+      ],
+      lineHeight: Math.round(l.height),
+      actionCount: actionBoxes.length,
+      actionsHeight: Math.round(actions.getBoundingClientRect().height),
+      actionWidths: actionBoxes.map((box) => Math.round(box.width)),
+      actionBarsHeight: actionBoxes.map((box) => Math.round(box.height)),
+    };
+  });
+  expect(geometry.avatar).toEqual({ width: 40, height: 40 });
+  expect(geometry.gap).toBe(12);
+  expect(geometry.padding).toEqual([12, 16]);
+  expect(geometry.lineHeight).toBeLessThanOrEqual(14);
+  expect(geometry.actionCount).toBe(4);
+  expect(geometry.actionsHeight).toBe(44);
+  expect(Math.min(...geometry.actionWidths)).toBeGreaterThanOrEqual(16);
+  expect(Math.max(...geometry.actionWidths)).toBeLessThanOrEqual(40);
+  expect(geometry.actionBarsHeight.every((height) => height <= 14)).toBe(true);
+  await expect(status.locator(".x-sk-media")).toHaveCount(0);
+
+  const firstLine = row.locator(".x-sk-line").first();
   expect(
-    await media.evaluate((el) => getComputedStyle(el).aspectRatio),
-  ).toContain("16");
+    await firstLine.evaluate(
+      (el) => getComputedStyle(el, "::after").animationName,
+    ),
+  ).toBe("x-skeleton-shimmer");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(
+    await firstLine.evaluate(
+      (el) => getComputedStyle(el, "::after").animationName,
+    ),
+  ).toBe("none");
 });
 
 test("splash is hidden in a normal tab but carries the 1.98s hard cap", async ({

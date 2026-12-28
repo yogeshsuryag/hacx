@@ -7,10 +7,12 @@
 }
 .x-article { position: relative; min-height: 100dvh; }
 .x-article > .post-sheet-layer { position: fixed; inset: 0; z-index: 35; }
-/* The Article back arrow is z-index 31; keep it clickable while docked
-   (the layer is pointer-events: none) and hide it once the Post top bar is on. */
-html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow > .article-back,
-html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
+/* A fixed box with automatic inline insets keeps the reading column's x position. */
+@media (min-width: 601px) {
+  .x-article { container-type: inline-size; }
+  .x-article > .post-sheet-layer { inset-inline: auto; width: 100cqi; }
+}
+.x-article:has(.post-sheet[data-peek="open"]) .article-toprow {
   visibility: hidden;
   pointer-events: none;
 }
@@ -65,7 +67,7 @@ html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
   will-change: transform;
   background: #000;
   color: #e7e9ea;
-  /* The sheet stays dark in every theme, so inherited light --text/--xd-text cannot wash out. */
+  /* The in-app browser uses dark chrome around external pages. */
   --bg: #000;
   --text: #e7e9ea;
   --muted: #71767b;
@@ -143,6 +145,33 @@ html:has(.x-article .post-sheet[data-peek="open"]) .article-toprow::before {
   background: linear-gradient(180deg, transparent, #000 18px);
 }
 .post-sheet:not([data-peek="open"]) .detail-reply-dock { display: none; }
+/* The reader and its discussion share the active Hacx theme. */
+.x-article .post-sheet {
+  --bg: inherit;
+  --text: inherit;
+  --muted: inherit;
+  --line: inherit;
+  --xd-bg: var(--bg);
+  --xd-text: var(--text);
+  --xd-muted: var(--muted);
+  --xd-line: var(--line);
+  box-shadow: 0 -4px 20px rgb(0 0 0 / 9%);
+  border-top: 1px solid var(--line);
+}
+.x-article .post-sheet,
+.x-article .post-sheet-thread,
+.x-article .post-sheet > .article-bar-handle {
+  color: var(--text);
+  background: var(--bg);
+}
+.x-article .post-sheet .x-detail.is-embedded {
+  --xd-bg: var(--bg);
+  --xd-text: var(--text);
+  --xd-muted: var(--muted);
+  --xd-line: var(--line);
+}
+.x-article .post-sheet .detail-reply-dock { background: linear-gradient(transparent, var(--bg) 18px); }
+.x-article .post-sheet > .article-bar-handle span { background: color-mix(in srgb, var(--muted) 55%, transparent); }
 .post-sheet {
   transition: border-radius 200ms var(--ease-out, cubic-bezier(.23, 1, .32, 1));
 }

@@ -7,15 +7,17 @@ import { test, expect } from '@playwright/test';
 test.describe('phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
 
-  test('a long read gets the article card (no cover; in post detail: title and a 3-line excerpt, X x-article2) and opens the Article view', async ({ page }) => {
+  test('a long read gets the article card (no cover; in post detail: attribution and a 3-line excerpt) and opens the Article view', async ({ page }) => {
     await page.goto('/feed?post=1987');
     const card = page.locator('.story-detail .x-card-large');
     await expect(card).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.reader-open')).toHaveCount(0);
     await expect(card.locator('img, .x-card-cover')).toHaveCount(0);
-    await expect(card.locator('.x-card-title')).toHaveText('Long read fixture essay');
+    await expect(page.locator('.story-detail .story-title')).toHaveText('Long read fixture essay');
+    await expect(card.locator('.x-card-title')).toHaveCount(0);
+    await expect(card.locator('.x-card-duration')).toContainText('4 min read');
     expect(await card.locator('.x-card-excerpt').evaluate(el => getComputedStyle(el).webkitLineClamp)).toBe('3');
-    await expect(card.locator('.x-card-site')).toBeHidden();
+    await expect(card.locator('.x-card-site')).toHaveText('example.test');
     await card.click();
     await expect(page.locator('.reader-screen')).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'In-app browser' })).toHaveCount(0);

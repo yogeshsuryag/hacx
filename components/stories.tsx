@@ -3,7 +3,8 @@ import { HacxName } from "@/components/hacx-name";
 import { AuthorActions } from "./author-actions";
 import { DetailTime, Timestamp } from "./time";
 import { SourcePreview } from "./source-preview";
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { VoteButton } from "./vote-button";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -12,7 +13,6 @@ import {
   ArrowUpRight,
   MessageCircle,
   Repeat2,
-  ArrowBigUp,
   Share2,
   Check,
   ExternalLink,
@@ -20,15 +20,18 @@ import {
   Trash2,
   LoaderCircle,
   EyeOff,
+  CircleHelp,
+  VolumeX,
   ThumbsUp,
 } from "lucide-react";
-import { type Item, type ThreadNode, plain, safeUrl } from "@/lib/hn";
+import { type Item, type ThreadNode, type ThreadTree, type ItemResponse, type ChildrenResponse, plain, safeUrl, domain } from "@/lib/hn";
 import { trackSignal, undoNotInterestedSignal } from "@/lib/foryou/client";
 import { useForYouDwell } from "@/hooks/use-foryou-signals";
 import { collapseOut } from "@/lib/motion";
-import { HacxPost, api, prefetchDiscussion, read, displayedItem } from "@/lib/client";
+import { HacxPost, api, prefetchDiscussion, read, displayedItem, type Saved } from "@/lib/client";
 import { useApp } from "@/components/app-context";
-import { Avatar, Rich, useDismissMenu } from "@/components/common";
+import "./recommendations.css";
+import { Avatar, Dialog, Rich, useDismissMenu } from "@/components/common";
 import { mergeRetainedItems, remainingIds } from "@/lib/retained-items";
 import { runOwnedVoteOperation, type VoteSession } from "@/lib/vote-operation";
 import { getDiscussionUI, setCommentCollapsed } from "@/lib/screen-cache";
@@ -37,6 +40,36 @@ import { viewURL } from "@/lib/client";
 const seenStories = new Map<number, Item>();
 export function rememberedStory(id: number) {
   return seenStories.get(id);
+}
+
+type SavedIndex = {
+  bookmarked: Set<string>;
+  hidden: Set<string>;
+  read: Set<string>;
+  followed: string[];
+  followedSet: Set<string>;
+};
+const savedIndexes = new WeakMap<readonly Saved[], SavedIndex>();
+export function savedLookup(saved: readonly Saved[]): SavedIndex {
+  const cached = savedIndexes.get(saved);
+  if (cached) return cached;
+  const bookmarked = new Set<string>();
+  const hidden = new Set<string>();
+  const read = new Set<string>();
+  const followed: string[] = [];
+  const followedSet = new Set<string>();
+  for (const entry of saved) {
+    if (entry.kind === "bookmark") bookmarked.add(entry.target);
+    else if (entry.kind === "hidden") hidden.add(entry.target);
+    else if (entry.kind === "read") read.add(entry.target);
+    else if (entry.kind === "follow" && !followedSet.has(entry.target)) {
+      followedSet.add(entry.target);
+      followed.push(entry.target);
+    }
+  }
+  const index = { bookmarked, hidden, read, followed, followedSet };
+  savedIndexes.set(saved, index);
+  return index;
 }
 
 export function MenuPopover({ close, closing, children, role = "menu", label, className, modal }: {
@@ -170,28 +203,17 @@ export function useMenuSheet(open: boolean, setOpen: (value: boolean) => void) {
   return { closing, close, pointerClosed, toggle, show };
 }
 
-const POP_BURST_ANGLES = [0, 60, 120, 180, 240, 300];
-
-function PopIcon({ on, burst = false, children }: { on: boolean; burst?: boolean; children: ReactNode }) {
+function PopIcon({ on, children }: { on: boolean; children: ReactNode }) {
   const [pop, setPop] = useState(false);
   const wasOn = useRef(on);
   useEffect(() => {
-    // Pop only when the state turns ON; un-toggling stays calm.
     if (on && !wasOn.current) setPop(true);
     wasOn.current = on;
   }, [on]);
-  // Ignore animationend from the burst dots (they bubble); only the wrapper's
-  // own 280ms pop clears the flag.
-  return (
-    <span className="pop-icon" data-pop={pop || undefined} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setPop(false); }}>
-      {children}
-      {burst && (
-        <span className="pop-burst" aria-hidden="true">
-          {POP_BURST_ANGLES.map((angle) => <i key={angle} style={{ "--a": `${angle}deg` } as CSSProperties} />)}
-        </span>
-      )}
-    </span>
-  );
+  return <span className="pop-icon" data-pop={pop || undefined}
+    onAnimationEnd={event => { if (event.target === event.currentTarget) setPop(false); }}>
+    {children}
+  </span>;
 }
 
 /* Count roll: only a genuine value change triggers the 200ms translate/opacity
@@ -221,26 +243,27 @@ function CountRoll({ value }: { value: number }) {
 export function Story({
   item: original,
   detail = false,
+  reason,
+  muteSource,
   trackDwell = false,
 }: {
   item: Item;
   detail?: boolean;
   reason?: string;
+  muteSource?: (url: string) => void;
   trackDwell?: boolean;
 }) {
   const { nav, saved, bookmark, vote, compose, notice, votes, itemUpdates } = useApp();
   const item = displayedItem(original, itemUpdates[original.id]);
   const liked = votes[item.id]?.liked || false;
-  const [voting, setVoting] = useState(false),
-    [more, setMore] = useState(false);
+  const [more, setMore] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const menu = useMenuSheet(more, setMore);
   const menuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   useForYouDwell(cardRef, item, trackDwell && !detail);
   useDismissMenu(more, menu.close, menuRef);
-  const isSaved = saved.some(
-    (s) => s.kind === "bookmark" && s.target === String(item.id),
-  );
+  const isSaved = savedLookup(saved).bookmarked.has(String(item.id));
   const open = () => {
     trackSignal(item, "open_post");
     nav({ screen: "post", id: item.id });
@@ -257,11 +280,9 @@ export function Story({
     />
   );
   async function like() {
-    if (voting) return;
-    setVoting(true);
     const succeeded = await vote(item, liked);
     if (succeeded && !liked) trackSignal(item, "upvote");
-    setVoting(false);
+    return succeeded;
   }
   async function share() {
     const url = `${location.origin}${viewURL({ screen: "post", id: item.id })}`;
@@ -367,6 +388,14 @@ export function Story({
                       Show more like this
                     </button>
                   </>}
+                  {trackDwell && <button role="menuitem" onClick={() => {
+                    menu.close();
+                    setExplaining(true);
+                  }}><CircleHelp size={16} />Why this post?</button>}
+                  {url && muteSource && <button role="menuitem" onClick={() => {
+                    menu.close();
+                    muteSource(url);
+                  }}><VolumeX size={16} /><span className="story-mute-label">Mute {domain(url)}</span></button>}
                   <ItemAccountActions item={item} close={menu.close} />
                   <button
                     role="menuitem"
@@ -413,9 +442,7 @@ export function Story({
           {item.text && (
             <Rich html={item.text} className={detail ? "" : "story-excerpt"} />
           )}
-          {url && <>
-            <SourcePreview item={item} />
-          </>}
+          {url && <SourcePreview key={item.id} item={item} detail={detail} />}
           {detail && (
             <div className="detail-timestamp">
               <DetailTime time={item.time} />
@@ -430,21 +457,9 @@ export function Story({
               <MessageCircle size={19} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
             </button>
-            <button
-              className={liked ? "liked" : ""}
-              disabled={voting}
-              aria-pressed={liked}
-              aria-label={liked ? "Upvoted" : "Upvote"}
-              data-kbd="vote"
-              onClick={() => void like()}
-            >
-              {/* Keep PopIcon mounted while the vote is in flight: unmounting it
-                  for the spinner loses the false->true transition and the pop. */}
-              <PopIcon on={liked} burst>
-                {voting ? <LoaderCircle size={18} className="spin" /> : <ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} />}
-              </PopIcon>
+            <VoteButton liked={liked} keyboard onVote={like}>
               <CountRoll value={votes[item.id]?.score ?? item.score ?? 0} />
-            </button>
+            </VoteButton>
             <div className="story-actions-end">
               <button
                 className={isSaved ? "bookmarked" : ""}
@@ -464,30 +479,46 @@ export function Story({
           </div>
         </div>
       </div>
+      {explaining && <Dialog label="Why this post?" className="feed-explanation" close={() => setExplaining(false)}>
+        <h2>Why this post?</h2>
+        <p>{reason === "Something different" ? "A different topic from your usual reading." : reason || "A recent Hacker News story picked using points, replies and age."}</p>
+        <p>For You uses your followed topics and reading activity on this device. We mix in other sources and authors.</p>
+        <div>
+          <button type="button" onClick={() => { setExplaining(false); nav({screen: "settings"}); }}>Manage topics</button>
+          <button type="button" onClick={() => setExplaining(false)}>Done</button>
+        </div>
+      </Dialog>}
     </article>
   );
 }
 
 function ItemAccountActions({ item, close }: { item: Item; close: () => void }) {
-  const { user, notice } = useApp();
+  const { user } = useApp();
+  if (!user || item.deleted) return null;
+  return <ItemAccountActionsInner key={`${user.id}:${item.id}`} userId={user.id} item={item} close={close} />;
+}
+
+function ItemAccountActionsInner({ userId, item, close }: { userId: string; item: Item; close: () => void }) {
+  const { notice } = useApp();
   const [actions, setActions] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState("");
   useEffect(() => {
     if (!confirm) return;
     const timer = setTimeout(() => setConfirm(""), 4000);
     return () => clearTimeout(timer);
   }, [confirm]);
-  const current = useRef({ owner: user?.id || "", epoch: 0 }), pending = useRef(false);
-  if (current.current.owner !== (user?.id || "")) current.current = { owner: user?.id || "", epoch: current.current.epoch + 1 };
+  const current = useRef<VoteSession>({ owner: "", epoch: 0 }), pending = useRef(false);
   useEffect(() => {
-    if (!user || item.deleted) { setActions({}); return; }
     let active = true;
-    setActions({});
-    void api<{ actions: Record<string, string> }>(`/api/account/actions?owner=${encodeURIComponent(user.id)}&id=${item.id}`)
-      .then(result => { if (active && current.current.owner === user.id) setActions(result.actions); })
+    const session = { owner: userId, epoch: current.current.epoch + 1 };
+    current.current = session;
+    void api<{ actions: Record<string, string> }>(`/api/account/actions?owner=${encodeURIComponent(userId)}&id=${item.id}`)
+      .then(result => { if (active && current.current.owner === userId) setActions(result.actions); })
       .catch(() => {});
-    return () => { active = false; current.current.epoch++; };
-  }, [user?.id, item.id, item.deleted]);
-  if (!user || item.deleted) return null;
+    return () => {
+      active = false;
+      current.current = { owner: "", epoch: session.epoch + 1 };
+    };
+  }, [userId, item.id]);
   const path = (action: string) => Object.values(actions).find(href => { try { return new URL(href).pathname === action; } catch { return false; } });
   const entries = [
     ["favorite", "/fave", "/unfave", "Favorite", "Remove favorite"],
@@ -569,19 +600,24 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     return () => observer.disconnect();
   }, [children.length]);
   const lastPublication = useRef(publication);
-  const loaded = useRef({ children, requested });
-  loaded.current = { children, requested };
+  const originalRef = useRef(original);
+  const hasRequested = useRef(requested.length > 0);
+  useEffect(() => {
+    originalRef.current = original;
+    hasRequested.current = requested.length > 0;
+  }, [original, requested.length]);
   useDismissMenu(more, menu.close, menuRef);
   useEffect(() => {
     if (lastPublication.current === publication) return;
     lastPublication.current = publication;
     if (detail || publicationParent !== original.id) return;
+    const source = originalRef.current;
     let active = true;
-    void read<{ item: Item; comments: Item[]; loaded?: number }>(`/api/hn?action=item&id=${original.id}`, true)
+    void read<ItemResponse>(`/api/hn?action=item&id=${original.id}`, true)
       .then(result => {
         if (!active) return;
-        setFresh({ source: original, item: result.item });
-        if (loaded.current.requested.length) {
+        setFresh({ source, item: result.item });
+        if (hasRequested.current) {
           setChildren(previous => mergeRetainedItems(previous, result.comments));
           setRequested(previous => [...new Set([...previous, ...(result.item.kids || []).slice(0, result.loaded ?? 30)])]);
         }
@@ -594,14 +630,14 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
     setError("");
     try {
       if (threadMore) {
-        const d = await read<ThreadNode & { more?: string }>(`/api/hn?action=thread&cursor=${encodeURIComponent(threadMore)}`);
+        const d = await read<ThreadTree>(`/api/hn?action=thread&cursor=${encodeURIComponent(threadMore)}`);
         setChildren(x => mergeRetainedItems(x, d.children.map(node => node.item)));
         setThreadNodes(nodes => [...nodes, ...d.children]);
         setThreadMore(d.more);
         setRequested(previous => [...new Set([...previous, ...d.children.map(node => node.item.id)])]);
       } else {
         const ids = remaining.slice(0, 15);
-        const d = await read<{ items: Item[] }>(`/api/hn?action=children&ids=${ids.join(",")}`);
+        const d = await read<ChildrenResponse>(`/api/hn?action=children&ids=${ids.join(",")}`);
         setChildren(x => mergeRetainedItems(x, d.items));
         setRequested(previous => [...new Set([...previous, ...ids])]);
       }
@@ -647,7 +683,7 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
           {item.deleted ? <p className="muted">Comment deleted</p> : <Rich html={item.text} />}
           {!item.deleted && <div className="comment-actions">
             <button aria-label="Reply" data-kbd="reply" onClick={() => compose(item)}><MessageCircle size={18} /></button>
-            <button aria-label={liked ? "Upvoted" : "Upvote"} data-kbd="vote" aria-pressed={liked} className={liked ? "liked" : ""} onClick={async () => { await vote(item, liked); }}><PopIcon on={liked} burst><ArrowBigUp size={18} fill={liked ? "currentColor" : "none"} /></PopIcon></button>
+            <VoteButton liked={liked} keyboard onVote={() => vote(item, liked)} />
             <button aria-label="Share reply" onClick={async () => { const url = new URL(viewURL({ screen: "post", id: item.id }), location.origin).href; try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); notice("Copied to clipboard"); } } catch (error) { if ((error as DOMException).name !== "AbortError") notice((error as Error).message || "Could not share reply"); } }}><Share2 size={18} /></button>
             <button aria-label="More reply options" onClick={menu.show}><MoreHorizontal size={18} /></button>
           </div>}
@@ -683,15 +719,22 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
 
 export function Poll({ ids }: { ids: number[] }) {
   const { vote, votes, user } = useApp();
-  const [items, setItems] = useState<Item[]>([]),
+  const [result, setResult] = useState<{ key: string; items: Item[]; error: string }>({
+    key: "",
+    items: [],
+    error: "",
+  }),
     [busy, setBusy] = useState<string[]>([]),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
     [reload, setReload] = useState(0);
   const pending = useRef(new Set<string>());
   const firstChoice = useRef<HTMLButtonElement>(null), retryFocus = useRef(false);
   const owner = user?.id || "guest";
   const idsKey = ids.join(",");
+  const requestKey = `${idsKey}:${reload}`;
+  const isCurrent = result.key === requestKey;
+  const items = idsKey && isCurrent ? result.items : [];
+  const error = idsKey && isCurrent ? result.error : "";
+  const loading = Boolean(idsKey) && !isCurrent;
   useLayoutEffect(() => {
     if (loading || error || !retryFocus.current) return;
     retryFocus.current = false;
@@ -699,28 +742,17 @@ export function Poll({ ids }: { ids: number[] }) {
       firstChoice.current.focus({ preventScroll: true });
   }, [loading, error]);
   useEffect(() => {
+    if (!idsKey) return;
     let active = true;
-    const optionIds = idsKey;
-    setItems([]);
-    setLoading(true);
-    setError("");
-    if (!optionIds) {
-      setLoading(false);
-      return () => { active = false; };
-    }
-    void read<{ items: Item[] }>(`/api/hn?action=children&ids=${optionIds}`)
+    void read<ChildrenResponse>(`/api/hn?action=children&ids=${idsKey}`)
       .then((d) => {
-        if (!active) return;
-        setItems(d.items);
+        if (active) setResult({ key: requestKey, items: d.items, error: "" });
       })
       .catch((e) => {
-        if (active) setError((e as Error).message || "Could not load poll options");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setResult({ key: requestKey, items: [], error: (e as Error).message || "Could not load poll options" });
       });
     return () => { active = false; };
-  }, [idsKey, reload]);
+  }, [idsKey, requestKey]);
   const scores = items.map((item) => votes[item.id]?.score ?? item.score ?? 0);
   const total = scores.reduce((sum, score) => sum + score, 0);
   async function choose(item: Item) {

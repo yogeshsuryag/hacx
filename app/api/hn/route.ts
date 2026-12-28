@@ -1,5 +1,23 @@
 import { notificationResponse } from "@/lib/notification-api";
-import { continueThread, getItem, getItems, getThread, upstream } from "@/lib/hn";
+import {
+  continueThread,
+  getItem,
+  getItems,
+  getThread,
+  isAlgoliaSearchResponse,
+  isHNUser,
+  upstream,
+  type AlgoliaSearchResponse,
+  type BriefItemResponse,
+  type ChildrenResponse,
+  type FeedPageResponse,
+  type FollowingResponse,
+  type HNUser,
+  type ItemResponse,
+  type SearchResponse,
+  type ThreadTree,
+  type UserResponse,
+} from "@/lib/hn";
 import { canonicalSearchResults } from "@/lib/search-results";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { EDGE_FEED, EDGE_ITEM, withEdgeCache } from "@/lib/edge-cache";
@@ -23,7 +41,15 @@ async function read(req: Request) {
     const itemsById = (ids: number[]) => getItems(ids, fresh);
     const commentsById = (ids: number[]) => getItems(ids, fresh, { includeDeletedComments: true });
     const source = <T>(url: string) => upstream<T>(url, 60000, fresh);
-    let result: unknown;
+    let result:
+      | ThreadTree
+      | ItemResponse
+      | BriefItemResponse
+      | ChildrenResponse
+      | UserResponse
+      | FollowingResponse
+      | SearchResponse
+      | FeedPageResponse;
     if (action === "thread") {
       const cursor = p.get("cursor");
       const id = Number(p.get("id"));
@@ -51,13 +77,13 @@ async function read(req: Request) {
       // Reader, notifications and the in-app browser only need the story.
       // Skipping the 30-comment follow-up removes a second upstream wave.
       if (p.get("brief") === "1") {
-        result = { item };
+        result = { item } satisfies BriefItemResponse;
       } else {
         result = {
           item,
           comments: await commentsById((item.kids || []).slice(0, 30)),
           loaded: Math.min(30, item.kids?.length || 0),
-        };
+        } satisfies ItemResponse;
       }
     } else if (action === "children") {
       const ids = (p.get("ids") || "")
@@ -65,12 +91,12 @@ async function read(req: Request) {
         .map(Number)
         .filter((n) => Number.isSafeInteger(n) && n > 0)
         .slice(0, 30);
-      result = { items: await commentsById(ids) };
+      result = { items: await commentsById(ids) } satisfies ChildrenResponse;
     } else if (action === "user") {
       const name = p.get("name") || "";
       if (!/^[\w-]{1,32}$/.test(name))
         return Response.json({ error: "Invalid username." }, { status: 400 });
-      const user = await source<{ id: string; submitted: number[] } | null>(
+      const user = await source<HNUser | null>(
         `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
       );
       if (!user)
@@ -78,14 +104,17 @@ async function read(req: Request) {
           { error: "This user was not found." },
           { status: 404 },
         );
-      const page = Math.max(0, Math.min(1000, Number(p.get("page")) || 0));
+      if (!isHNUser(user))
+        throw new Error("Hacker News is temporarily unavailable. Try again.");
+      const page = Math.max(0, Math.min(1000, Math.floor(Number(p.get("page")) || 0)));
+      const submitted = Array.isArray(user.submitted) ? user.submitted : [];
       result = {
         user,
         items: await itemsById(
-          (user.submitted || []).slice(page * 24, (page + 1) * 24),
+          submitted.slice(page * 24, (page + 1) * 24),
         ),
-        more: (user.submitted || []).length > (page + 1) * 24,
-      };
+        more: submitted.length > (page + 1) * 24,
+      } satisfies UserResponse;
     } else if (action === "following") {
       const names = (p.get("names") || "")
         .split(",")
@@ -93,24 +122,24 @@ async function read(req: Request) {
         .slice(0, 100);
       const authors = await Promise.all(
         names.map((name) =>
-          source<{ submitted: number[] } | null>(
+          source<HNUser | null>(
             `https://hacker-news.firebaseio.com/v0/user/${name}.json`,
           ),
         ),
       );
-      const page = Math.max(0, Math.min(20, Number(p.get("page")) || 0));
-      const ids = [...new Set(authors.flatMap((u) => u?.submitted || []))].sort(
+      const page = Math.max(0, Math.min(20, Math.floor(Number(p.get("page")) || 0)));
+      const ids = [...new Set(authors.flatMap((u) => Array.isArray(u?.submitted) ? u.submitted : []))].sort(
         (a, b) => b - a,
       );
       result = {
         items: await itemsById(ids.slice(page * 24, (page + 1) * 24)),
         more: ids.length > (page + 1) * 24,
-      };
+      } satisfies FollowingResponse;
     } else if (action === "notifications") {
       return notificationResponse(req);
     } else if (action === "search") {
       const q = (p.get("q") || "").slice(0, 300),
-        page = Math.max(0, Math.min(100, Number(p.get("page")) || 0)),
+        page = Math.max(0, Math.min(100, Math.floor(Number(p.get("page")) || 0))),
         tags = p.get("type") === "comment" ? "comment" : "story";
       const params = new URLSearchParams({
           query: q,
@@ -124,30 +153,31 @@ async function read(req: Request) {
           "numericFilters",
           `created_at_i>${Math.floor(Date.now() / 1000) - (period === "day" ? 86400 : period === "week" ? 604800 : 31536000)}`,
         );
-      const data = await source<{
-        hits: Record<string, unknown>[];
-        nbPages: number;
-        nbHits: number;
-      }>(
+      const data = await source<AlgoliaSearchResponse | null>(
         `https://hn.algolia.com/api/v1/${p.get("sort") === "new" ? "search_by_date" : "search"}?${params}`,
       );
+      if (!isAlgoliaSearchResponse(data))
+        throw new Error("Hacker News search is temporarily unavailable. Try again.");
       result = {
         items: await canonicalSearchResults(data.hits, itemsById),
         pages: data.nbPages,
         total: data.nbHits,
-      };
+      } satisfies SearchResponse;
     } else {
       const feed = p.get("feed") || "top";
       if (!["top", "new", "best", "ask", "show", "job"].includes(feed))
         return Response.json({ error: "Unknown feed." }, { status: 400 });
-      const page = Math.max(0, Math.min(20, Number(p.get("page")) || 0)),
-        ids = await source<number[]>(
+      const page = Math.max(0, Math.min(20, Math.floor(Number(p.get("page")) || 0))),
+        ids = await source<number[] | null>(
           `https://hacker-news.firebaseio.com/v0/${feed}stories.json`,
         );
+      if (!Array.isArray(ids))
+        throw new Error("Hacker News is temporarily unavailable. Try again.");
       result = {
         items: await itemsById(ids.slice(page * 24, (page + 1) * 24)),
         more: ids.length > (page + 1) * 24,
-      };
+        pages: Math.ceil(ids.length / 24),
+      } satisfies FeedPageResponse;
     }
     return Response.json(result, {
       headers: {
