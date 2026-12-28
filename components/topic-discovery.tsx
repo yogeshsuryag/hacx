@@ -71,12 +71,7 @@ export function TopicDiscovery({
   const followedSet = new Set(followed);
   const followedCount = items.reduce((count, topic) => count + (followedSet.has(topic) ? 1 : 0), 0);
 
-  useEffect(() => {
-    if (!active && open) {
-      hadOpenRef.current = false;
-      setOpen(false);
-    }
-  }, [active, open]);
+  if (!active && open) setOpen(false);
 
   useEffect(() => {
     if (open) {
