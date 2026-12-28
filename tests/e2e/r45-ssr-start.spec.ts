@@ -15,7 +15,11 @@ test('the landing page is server-rendered at / and hydrates without warnings', a
   expect(html).toContain('class="landing-page"');
   expect(html).toContain('A Better Tech Twitter');
   expect(html).toContain('Public Beta · v0.1.0');
-  expect(html).toContain('class="landing-details"');
+  expect(html).not.toContain('class="landing-details"');
+  expect(html).toContain('class="start-footer"');
+  for (const href of ['/about', '/faq', '/blog', '/connect']) {
+    expect(html).toContain(`href="${href}"`);
+  }
   const head = html.slice(0, html.indexOf('</head>'));
   expect(head).not.toContain('noindex');
   expect(response.headers()['x-robots-tag'] ?? '').not.toContain('noindex');
