@@ -188,3 +188,81 @@ test("withdrawals cannot bypass the rolling daily introduction limit", async () 
   }
   await assert.rejects(requestConnection(db, "alice", "bob", "Again"), /limit/);
 });
+
+test("blocks hide connection reads, messages, and read mutations in both directions", async () => {
+  const { sql, db, optIn, blockInNotes } = setup();
+  optIn("bob");
+  optIn("carol");
+
+  const ab = await requestConnection(db, "alice", "bob", "secret intro");
+  await acceptConnection(db, "bob", ab.id);
+  await sendMessage(db, "alice", ab.id, "secret message", crypto.randomUUID());
+
+  const ac = await requestConnection(db, "alice", "carol", "other intro");
+  await acceptConnection(db, "carol", ac.id);
+  await sendMessage(db, "alice", ac.id, "other message", crypto.randomUUID());
+
+  blockInNotes("bob", "alice");
+  assert.deepEqual((await listConnections(db, "alice")).map(c => c.id), [ac.id]);
+  assert.deepEqual((await listConnections(db, "bob")).map(c => c.id), []);
+  assert.equal(await getConnection(db, "alice", ab.id), null);
+  assert.equal(await getConnection(db, "bob", ab.id), null);
+  await assert.rejects(getConversation(db, "alice", ab.id), /not found/);
+  await assert.rejects(getConversation(db, "bob", ab.id), /not found/);
+  await assert.rejects(readConnection(db, "bob", ab.id, Number.MAX_SAFE_INTEGER), /changed/);
+  const bobUnread = sql.prepare("SELECT recipient_unread FROM connections WHERE id = ?").get(ab.id) as { recipient_unread: number };
+  assert.equal(bobUnread.recipient_unread, 1);
+
+  sql.prepare("INSERT INTO connection_blocks (owner, peer) VALUES (?, ?)").run("alice", "carol");
+  assert.deepEqual(await listConnections(db, "alice"), []);
+  assert.deepEqual(await listConnections(db, "carol"), []);
+  assert.equal(await getConnection(db, "carol", ac.id), null);
+  await assert.rejects(getConversation(db, "carol", ac.id), /not found/);
+});
+
+test("UUID canonicalization prevents case-variant duplicates and keeps cooldowns monotonic", async () => {
+  const { sql, db, optIn } = setup();
+  optIn("bob");
+  const reqId = "550e8400-e29b-41d4-a716-446655440000";
+  const upperReqId = reqId.toUpperCase();
+
+  const sent = await requestConnection(db, "alice", "bob", "hello", upperReqId);
+  assert.equal(sent.id, reqId);
+  assert.deepEqual(await requestConnection(db, "alice", "bob", "hello", reqId), sent);
+  await assert.rejects(requestConnection(db, "alice", "bob", "different", reqId), /changed/);
+
+  const accepted = await acceptConnection(db, "bob", upperReqId);
+  assert.equal(accepted.state, "connected");
+  const msgReq = "660e8400-e29b-41d4-a716-446655440000";
+  await sendMessage(db, "alice", upperReqId, "once only", msgReq.toUpperCase());
+  await sendMessage(db, "alice", reqId, "once only", msgReq);
+  await assert.rejects(sendMessage(db, "alice", reqId, "tampered", msgReq.toUpperCase()), /changed/);
+  const thread = await getConversation(db, "alice", upperReqId);
+  assert.equal(thread.messages.length, 1);
+  assert.equal(thread.messages[0].text, "once only");
+
+  // Declining when a longer cooldown already exists must not shorten it.
+  optIn("carol");
+  const futureUntil = Date.now() + 90 * 86400000;
+  sql.prepare("INSERT INTO connection_cooldowns (requester, recipient, until) VALUES (?, ?, ?)").run("alice", "carol", futureUntil);
+  sql.prepare("INSERT INTO connections (id, requester, recipient, pair_low, pair_high, intro, state, updated) VALUES (?, 'alice', 'carol', 'alice', 'carol', 'hi', 'pending', ?)").run("770e8400-e29b-41d4-a716-446655440000", Date.now());
+  await endConnection(db, "carol", "770E8400-E29B-41D4-A716-446655440000", "decline");
+  const row = sql.prepare("SELECT until FROM connection_cooldowns WHERE requester = 'alice' AND recipient = 'carol'").get() as { until: number };
+  assert.equal(row.until, futureUntil);
+});
+
+test("requestConnection reports conflict when a concurrent receipt mismatches", async () => {
+  const { sql, db, optIn } = setup();
+  optIn("bob");
+  const reqId = crypto.randomUUID();
+  const wrapped = {
+    prepare: (query: string) => db.prepare(query),
+    async batch(statements: Parameters<D1Database["batch"]>[0]) {
+      // Simulate another caller claiming the same requestId with a different owner before our batch runs.
+      sql.prepare("INSERT OR IGNORE INTO connection_requests (id, owner, peer, fingerprint, created) VALUES (?, ?, ?, ?, ?)")
+        .run(reqId, "mallory", "bob", "other-fingerprint", Date.now());
+      return db.batch(statements);
+    },
+  } as unknown as D1Database;
+  await assert.rejects(requestConnection(wrapped, "alice", "bob", "hello", reqId), /changed/);
+});
