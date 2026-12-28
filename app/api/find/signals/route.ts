@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     const limited = await enforceRateLimit(req, "account");
     if (limited) return limited;
     try { requireOrigin(req); } catch { throw new FindError("Refresh Hacx and try again.", 403); }
-    const body = await readBody(req, 1024).catch(() => { throw new FindError("Invalid signal.", 400); });
+    const body = await readBody(req, 1536).catch(() => { throw new FindError("Invalid signal.", 400); });
     const user = await session(req);
     if (!user) throw new FindError("Sign in to update your signal.", 401);
     return json(await writeFindSignal(database(), user.username, body));
