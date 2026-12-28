@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bookmark, Check, ChevronRight, Link2, Mail, PencilLine, Search, Send, Share, SlidersHorizontal, UserRoundPlus, UsersRound, X } from "lucide-react";
+import { Bookmark, Check, Mail, PencilLine, Search, Send, Share, SlidersHorizontal, UserRoundPlus, UsersRound, X } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { Avatar } from "@/components/common";
 import { TabPager } from "@/components/tab-pager";
 import { useTabIndicator } from "@/components/tab-indicator";
 import { FindEditor } from "@/components/find-editor";
 import { ConnectionDialog } from "@/components/connection-dialog";
+import { DailyMatches } from "@/components/daily-matches";
+import { FindLinks } from "@/components/find-links";
+import { FindSignals } from "@/components/find-signals";
+import { InboxList } from "@/components/inbox-list";
+import { InterestButton, useInterests } from "@/components/mutual-interest";
+import { WarmIntroductions, useWarmIntros } from "@/components/warm-intros";
+import { SIGNAL_INTENTIONS, SIGNAL_LABELS, type FindSignal } from "@/lib/find-signals";
 import type { Inbox } from "@/hooks/use-connections";
 import { api } from "@/lib/client";
 import type { Connection } from "@/lib/connections";
@@ -20,10 +27,11 @@ const tabs = ["people", "saved", "inbox"] as const;
 type Tab = typeof tabs[number];
 const labels = { people: "People", saved: "Saved", inbox: "Inbox" };
 const actions = { sent: "Requested", received: "Respond", connected: "Message" };
-type Result = { profiles: FindProfile[]; more: boolean };
+type Listing = FindProfile & { signal?: FindSignal };
+type Result = { profiles: Listing[]; more: boolean };
 type Props = { active: boolean; initialQuery: string; initialTab?: string; inbox: Inbox; tools: HTMLElement | null; accountChecked: boolean };
-type Filters = { role: string; topic: string; stage: string; match: boolean };
-const all: Filters = { role: "", topic: "", stage: "", match: false };
+type Filters = { role: string; topic: string; stage: string; intent: string; match: boolean };
+const all: Filters = { role: "", topic: "", stage: "", intent: "", match: false };
 
 function useDirectory(query: string | null, active: boolean, revision: number) {
   const [result, setResult] = useState<Result & { query: string; page: number }>();
@@ -56,7 +64,12 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
     if (!active || query == null) return;
     const last = fresh.current;
     const retained = last && last.query === query && last.revision === revision && Date.now() - last.at < 60000;
-    const timer = retained ? undefined : window.setTimeout(() => void load(), 0);
+    const timer = window.setTimeout(() => {
+      if (retained) {
+        setPending(false);
+        setError("");
+      } else void load();
+    }, 0);
     const online = () => void load();
     window.addEventListener("online", online);
     return () => {
@@ -65,15 +78,16 @@ function useDirectory(query: string | null, active: boolean, revision: number) {
       window.removeEventListener("online", online);
     };
   }, [active, load, query, revision, cancel]);
-  return { result: query === null ? undefined : result, error, pending, load };
+  return { result: result?.query === query ? result : undefined, error, pending, load };
 }
 
-function Person({ profile, mine, connection, saved, open, share, edit }: {
-  profile: FindProfile; mine: FindProfile | null; connection?: Connection;
+function Person({ profile, mine, connection, saved, open, share, edit, interests }: {
+  interests: ReturnType<typeof useInterests>;
+  profile: Listing; mine: FindProfile | null; connection?: Connection;
   saved: boolean; open: () => void; share: () => void; edit: () => void;
 }) {
   const { user, togglePerson, nav } = useApp();
-  const { username, role, company, location, headline, lookingFor, url, topics, stages } = profile;
+  const { username, role, company, location, headline, lookingFor, topics, stages } = profile;
   const self = username === user?.id;
   const view = () => nav({ screen: "profile", name: username });
   const common = new Set([...(mine?.topics ?? []), ...(mine?.stages ?? [])]);
@@ -92,12 +106,15 @@ function Person({ profile, mine, connection, saved, open, share, edit }: {
       </div>
       <p className="find-headline">{headline}</p>
       <p className="find-ask"><strong>Looking for</strong> {lookingFor}</p>
+      {profile.signal && <FindSignals username={username} signal={profile.signal} />}
       <div className="find-tags">
         {[...topics, ...stages].map(tag => <span key={tag} data-shared={!self && common.has(tag) || undefined}>{tag}</span>)}
       </div>
       <footer>
-        {url && <a href={url} rel="noopener noreferrer nofollow ugc" target="_blank"><Link2 size={15} /> <span>{new URL(url).hostname.replace(/^www\./, "")}</span></a>}
+        <FindLinks profile={profile} />
         <div className="find-row-tools">
+          {!self && !connection && mine && <InterestButton peer={username} busy={!!interests.busy}
+            entry={interests.entries.find(e => e.peer === username)} onToggle={() => interests.toggle(username)} />}
           {!self && <button className="find-icon" aria-label={saved ? `Unsave @${username}` : `Save @${username}`} aria-pressed={saved} onClick={() => togglePerson(username)}>
             <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
           </button>}
@@ -116,19 +133,6 @@ function Blank({ title, action, onClick, icon: Icon }: {
   </div>;
 }
 
-function MailRow({ row, open }: { row: Connection; open: () => void }) {
-  const time = new Date(row.updated);
-  return <button className="find-mail" onClick={open} data-unread={row.unread || undefined}>
-    <Avatar name={row.peer} size={42} />
-    <span><strong>@{row.peer}</strong>
-      {row.state !== "connected" && <em>{row.state === "received" ? "Request" : "Sent"}</em>}
-      <span>{row.lastText || row.intro}</span>
-    </span>
-    <time dateTime={time.toISOString()}>{time.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
-    {row.unread ? <i className="find-dot" aria-label="Unread" /> : <ChevronRight size={16} />}
-  </button>;
-}
-
 export function Find(props: Props) {
   const { user } = useApp();
   return <Directory key={user?.id || "guest"} {...props} />;
@@ -141,10 +145,13 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
   const [search, setSearch] = useState(initialQuery);
   const [filters, setFilters] = useState(all);
   const [expanded, setExpanded] = useState(false);
-  const [mine, setMine] = useState<FindProfile | null>(null);
+  const [mine, setMine] = useState<Listing | null>(null);
   const [mineError, setMineError] = useState(false);
   const [editor, setEditor] = useState(false);
   const [peer, setPeer] = useState<string>();
+  const [suggested, setSuggested] = useState<FindProfile>();
+  const interests = useInterests(mine ? owner : undefined, active);
+  const warm = useWarmIntros(owner, active);
   const [revision, setRevision] = useState(0);
   const [synced, setSynced] = useState(initialQuery);
   const [drafts] = useState(() => new Map<string, string>());
@@ -175,7 +182,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
   useEffect(() => {
     if (!owner || !active) return;
     let current = true;
-    void api<{ profile: FindProfile | null }>("/api/find?user=" + encodeURIComponent(owner), undefined, true)
+    void api<{ profile: Listing | null }>("/api/find?user=" + encodeURIComponent(owner), undefined, true)
       .then(({ profile }) => { if (current) { setMine(profile); setMineError(false); setOwnerLoaded(true); } })
       .catch(() => { if (current) setMineError(true); });
     return () => { current = false; };
@@ -183,11 +190,13 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
 
   const params = new URLSearchParams();
   if (initialQuery) params.set("q", initialQuery);
-  for (const key of ["role", "topic", "stage"] as const) if (filters[key]) params.set(key, filters[key]);
+  for (const key of ["role", "topic", "stage", "intent"] as const) if (filters[key]) params.set(key, filters[key]);
   if (filters.match && mine) params.set("match", mine.username);
   const people = useDirectory(params.toString(), active && tab === "people", revision);
   const shortlist = useDirectory(savedNames.length ? "users=" + savedNames.join(",") : null, active && tab === "saved", revision);
   const byPeer = new Map(inbox.rows?.map(row => [row.peer, row]));
+  const contacts = inbox.rows?.filter(row => row.state === "connected").map(row => row.peer) ?? [];
+  const mutual = interests.entries.filter(e => e.mutual && !byPeer.has(e.peer));
   const checking = !accountChecked || !!(owner && !ownerLoaded && !mineError);
   const edit = () => {
     if (checking) return;
@@ -211,7 +220,16 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
       if ((err as Error).name !== "AbortError") notice("Couldn’t share the link. Try again.");
     }
   }
-  const intro = (name: string) => owner ? setPeer(name) : login();
+  const intro = (name: string, profile?: FindProfile) => {
+    if (!owner) return login();
+    setSuggested(profile);
+    setPeer(name);
+  };
+  const openListing = (name: string) => {
+    setFilters(all);
+    setExpanded(false);
+    show("people", "@" + name);
+  };
   function reset() {
     setSearch("");
     setFilters(all);
@@ -219,7 +237,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
     show("people", "");
   }
   const apply = (patch: Partial<Filters>) => setFilters(prev => ({ ...prev, ...patch }));
-  const filterCount = [filters.stage, filters.topic, filters.match].filter(Boolean).length;
+  const filterCount = [filters.stage, filters.topic, filters.intent, filters.match].filter(Boolean).length;
   const empty = (title: string, action: string, onClick: () => void, icon = UsersRound) =>
     <Blank title={title} action={action} onClick={onClick} icon={icon} />;
   const retry = (message: string, onClick: () => void) =>
@@ -237,7 +255,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
     return <div aria-busy={pending} className="find-rows">
       {error && retry(error, () => void load())}
       {rows.filter(p => !isSaved || savedNames.includes(p.username)).map(profile => <Person
-        key={profile.username} profile={profile} mine={mine} connection={byPeer.get(profile.username)}
+        key={profile.username} interests={interests} profile={profile} mine={mine} connection={byPeer.get(profile.username)}
         saved={savedNames.includes(profile.username)} open={() => intro(profile.username)} edit={edit}
         share={() => void share(profile.username)} />)}
       {missing.map(name => <div key={name} className="find-retry">@{name} is no longer listed<button onClick={() => togglePerson(name)}>Unsave</button></div>)}
@@ -250,8 +268,14 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
   };
   const inboxPanel = !owner ? empty("Your introductions", "Sign in", login, Mail) : <>
     {inbox.error && retry(inbox.error, inbox.refresh)}
-    {inbox.rows?.map(row => <MailRow key={row.id} row={row} open={() => intro(row.peer)} />)}
-    {!inbox.error && (inbox.rows ? !inbox.rows.length && empty("No introductions yet", "Find people", () => choose("people"), Send) : loading)}
+    {inbox.rows && <InboxList rows={inbox.rows} open={intro} />}
+    {mutual.map(({ peer: name }) => <div key={name} className="find-mutual">
+      <Avatar name={name} size={42} onClick={() => openListing(name)} />
+      <button className="find-name" onClick={() => openListing(name)}>@{name}<span>Mutual interest</span></button>
+      <button className="find-action" aria-label={`Connect with @${name}`} onClick={() => intro(name)}>Connect</button>
+    </div>)}
+    <WarmIntroductions owner={owner} contacts={contacts} data={warm} openProfile={openListing} />
+    {!inbox.error && !warm.loading && !warm.error && !warm.introductions.length && !mutual.length && contacts.length < 2 && (inbox.rows ? !inbox.rows.length && empty("No introductions yet", "Find people", () => choose("people"), Send) : loading)}
   </>;
   const editorAction = <button className="find-icon" disabled={checking} aria-label={mine ? "Edit Find profile" : "Join Find"} onClick={edit}>
     {mine ? <PencilLine size={19} /> : <UserRoundPlus size={21} />}
@@ -307,15 +331,32 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
                   <option value="">All stages</option>{FIND_STAGES.map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
-              {mine && <button className="find-match" aria-pressed={filters.match} onClick={() => apply({ match: !filters.match })}>
-                <span>{filters.match && <Check size={15} />}</span>Shared topics and stage
+              <div className="find-selects">
+                <select aria-label="Signal" value={filters.intent} onChange={e => apply({ intent: e.target.value })}>
+                  <option value="">Any signal</option>
+                  {SIGNAL_INTENTIONS.map(id => <option key={id} value={id}>{SIGNAL_LABELS[id]}</option>)}
+                </select>
+              {mine && <button className="find-match" aria-label="Shared topics and stage" aria-pressed={filters.match} onClick={() => apply({ match: !filters.match })}>
+                <span>{filters.match && <Check size={15} />}</span>Shared focus
               </button>}
+              </div>
             </div>
           </div>
           {!expanded && filterCount > 0 && <button className="find-reset" onClick={() => setFilters(all)}>
-            {[filters.topic, filters.stage, filters.match && "Shared focus"].filter(Boolean).join(" · ")} <X size={14} />
+            {[filters.topic, filters.stage, filters.intent && SIGNAL_LABELS[filters.intent as keyof typeof SIGNAL_LABELS], filters.match && "Shared focus"].filter(Boolean).join(" · ")} <X size={14} />
           </button>}
         </div>
+        {owner && mine && !params.size && !search && <>
+          <div className="find-availability">
+            <FindSignals owner={owner} username={owner} signal={mine.signal} onChange={signal => {
+              setMine({ ...mine, signal: signal ?? undefined });
+              setRevision(n => n + 1);
+            }} />
+          </div>
+          <DailyMatches key={revision} owner={owner} active={active && tab === "people"}
+            onProfile={openListing} onConnect={p => intro(p.username, p)} excluded={[...byPeer.keys()]} />
+        </>}
+        {interests.error && retry(interests.error, interests.refresh)}
         {renderRows(false)}
         <button className="find-more" onClick={() => void share(mine?.username)}><Share size={16} />{mine ? "Share my profile" : "Invite someone"}</button>
       </>} />
@@ -329,7 +370,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
       }} />}
     {active && peer && owner && <ConnectionDialog key={peer} owner={owner} peer={peer} initial={byPeer.get(peer) ?? null}
       drafts={drafts} viewProfile={() => { setPeer(undefined); nav({ screen: "profile", name: peer }); }}
-      lookingFor={(tab === "saved" ? shortlist : people).result?.profiles.find(p => p.username === peer)?.lookingFor}
+      lookingFor={suggested?.lookingFor ?? (tab === "saved" ? shortlist : people).result?.profiles.find(p => p.username === peer)?.lookingFor}
       onChange={next => inbox.change(peer, next)} onClose={() => { setPeer(undefined); void inbox.refresh(); }} />}
   </section>;
 }

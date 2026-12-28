@@ -17,12 +17,12 @@ async function directory(page: Page) {
   });
   await publish("alice", "Founder");
   await publish("bob", "Investor", "Health");
-  await page.route("**/api/find**", async route => {
+  await page.route(url => url.pathname === "/api/find", async route => {
     const req = route.request();
     const json = req.method() === "POST" ? await writeFind(db, account, req.postDataJSON()) : await readFind(db, new URL(req.url()).searchParams);
     await route.fulfill({ json });
   });
-  await page.route("**/api/connections**", async route => {
+  await page.route(url => url.pathname === "/api/connections", async route => {
     const req = route.request();
     const params = new URL(req.url()).searchParams;
     if (req.method() === "GET") {
