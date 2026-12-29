@@ -262,18 +262,18 @@ export function HighlightsLibrary({
                   />
                   <div className="rh-editor-actions">
                     <button type="button" className="rh-btn" onClick={() => cancelEdit(item.id)}>Cancel</button>
-                    <button type="submit" className="rh-btn rh-btn-primary"><Check size={15} aria-hidden="true" />Save</button>
+                    <button type="submit" className="rh-btn rh-btn-primary"><Check size={14} aria-hidden="true" />Save</button>
                   </div>
                 </form>
               ) : item.note && <p className="rh-note">{item.note}</p>}
               <div className="rh-actions">
                 {onJump ? (
                   <button type="button" className="rh-action" data-rh-row-action-id={item.id} onClick={() => onJump(item)}>
-                    <ArrowUpRight size={15} aria-hidden="true" />Jump
+                    <ArrowUpRight size={14} aria-hidden="true" />Jump
                   </button>
                 ) : item.url && (
                   <a className="rh-action" data-rh-row-action-id={item.id} href={item.url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink size={15} aria-hidden="true" />Source
+                    <ExternalLink size={14} aria-hidden="true" />Source
                   </a>
                 )}
                 {onQuote && (
@@ -653,7 +653,7 @@ function ReaderHighlightsContent({
           setOpen(true);
         }}
       >
-        <Bookmark size={17} aria-hidden="true" />
+        <Bookmark size={18} aria-hidden="true" />
         {current.length > 0 && <span className="rh-trigger-count">{current.length}</span>}
       </button>
       {active && !open && !quoteDraft && pill && typeof document !== "undefined" && createPortal(
@@ -673,7 +673,7 @@ function ReaderHighlightsContent({
             onTouchStart={startInteract}
             onClick={saveSelection}
           >
-            <Bookmark size={15} aria-hidden="true" />
+            <Bookmark size={14} aria-hidden="true" />
             Highlight
           </button>
           <button
@@ -684,7 +684,7 @@ function ReaderHighlightsContent({
             onTouchStart={startInteract}
             onClick={quoteSelection}
           >
-            <Quote size={15} aria-hidden="true" />
+            <Quote size={14} aria-hidden="true" />
             Quote
           </button>
         </div>,

@@ -16,14 +16,14 @@
 .find-signals-form h2 { font-size: 17px; font-weight: 700; margin: 0; }
 .find-signals-body { display: grid; gap: var(--s4); padding: 14px 18px; min-width: 0; }
 .find-signals-choices, .find-signals-ttls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.find-signals-choices button, .find-signals-ttls button { min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 550; }
+.find-signals-choices button, .find-signals-ttls button { min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 500; }
 .find-signals-choices button[aria-pressed="true"], .find-signals-ttls button[aria-pressed="true"], .find-signals-save { background: var(--text); color: var(--bg); border-color: var(--text); }
 .find-signals-field { display: grid; gap: var(--s2); font-size: 14px; font-weight: 600; min-width: 0; }
 .find-signals-field input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--text); font-size: 16px; font-weight: 400; }
 .find-signals-field input:focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
 .find-signals-error { display: flex; align-items: center; gap: var(--s2); color: var(--heart); font-size: 13px; margin: 0; }
 .find-signals-form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; padding: 9px 18px max(9px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-.find-signals-form footer button { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); font-size: 14px; font-weight: 650; color: var(--text); }
+.find-signals-form footer button { min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); font-size: 14px; font-weight: 600; color: var(--text); }
 .find-signals-form footer .find-signals-save { padding: 0 18px; color: var(--bg); }
 .find-signals-form footer .find-signals-danger { margin-right: auto; color: var(--heart); }
 .find-signals-trigger:focus-visible, .find-signals-form button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }

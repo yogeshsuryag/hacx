@@ -24,10 +24,7 @@
   min-height: 44px;
 }
 
-.library-panel .rh-empty {
-  min-height: 120px;
-  padding: 32px 16px;
-}
+
 
 /* Clear horizontal scroll affordance on narrow viewports so clipped tabs invite scrolling. */
 @media (max-width: 600px) {

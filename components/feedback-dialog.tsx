@@ -163,7 +163,7 @@ export function FeedbackDialog({ close }: { close: () => void }) {
                   disabled={busy}
                   onClick={() => setKind(option)}
                 >
-                  <Icon size={15} aria-hidden="true" />
+                  <Icon size={14} aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               );
@@ -219,7 +219,7 @@ export function FeedbackDialog({ close }: { close: () => void }) {
               className="primary"
               disabled={busy || message.trim().length < FEEDBACK_MESSAGE_MIN}
             >
-              {busy ? <LoaderCircle size={17} className="spin" /> : "Send feedback"}
+              {busy ? <LoaderCircle size={18} className="spin" /> : "Send feedback"}
             </button>
             <a className="feedback-github-link" href={prefillHref} target="_blank" rel="noopener noreferrer">
               Open on GitHub

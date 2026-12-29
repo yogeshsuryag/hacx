@@ -35,7 +35,7 @@
   background: none;
   color: var(--text);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: opacity 140ms, transform 150ms var(--ease-out);

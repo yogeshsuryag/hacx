@@ -64,7 +64,7 @@ function Byline({ author, url, site, words }: Partial<Article>) {
       {href && (
         <a className="reader-source-link" href={href} target="_blank" rel="noopener noreferrer">
           <span>{host || domain(href)}</span>
-          <ExternalLink size={13} aria-hidden="true" />
+          <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}
       {readingTime(words) && <span className="reader-duration">{readingTime(words)}</span>}
@@ -368,10 +368,10 @@ function ArticleView({ id, active, item, onBack }: { id: number; active: boolean
           <p>{error}</p>
           <div className="reader-error-actions">
             <button type="button" className="reader-retry" onClick={() => { setError(""); setAttempt(n => n + 1); }}>
-              <RotateCw size={15} aria-hidden="true" />Retry
+              <RotateCw size={14} aria-hidden="true" />Retry
             </button>
             <a className="reader-source-action" href={source || `https://news.ycombinator.com/item?id=${id}`} target="_blank" rel="noopener noreferrer">
-              {source ? "Open source" : "Open on HN"}<ExternalLink size={15} aria-hidden="true" />
+              {source ? "Open source" : "Open on HN"}<ExternalLink size={14} aria-hidden="true" />
             </a>
           </div>
         </div>}

@@ -233,10 +233,10 @@ export function SourcePreview({ item, detail }: { item: Item; detail: boolean })
   const sourceOnly = compact || (!showTitle && !excerpt && (article || !image));
   const source = (
     <span className="x-card-origin">
-      {article && <BookOpen size={15} aria-hidden="true" />}
+      {article && <BookOpen size={14} aria-hidden="true" />}
       <span className="x-card-site">{site}</span>
       {duration && <span className="x-card-duration">· {duration}</span>}
-      {!article && <ArrowUpRight size={15} aria-hidden="true" />}
+      {!article && <ArrowUpRight size={14} aria-hidden="true" />}
     </span>
   );
   const handlers = {

@@ -509,20 +509,20 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
         data-active={barOpen || undefined}
         onClick={onTriggerClick}
       >
-        <Headphones size={17} aria-hidden="true" />
+        <Headphones size={18} aria-hidden="true" />
         <span className="reader-narration-label">Listen</span>
       </button>
       {barOpen && (
         <div ref={barRef} className="reader-narration-bar" role="region" aria-label="Article narration" onKeyDown={onKeyDown}>
           <div className="reader-narration-inner">
             <button type="button" className="reader-narration-btn" aria-label="Previous paragraph" disabled={index <= 0} onClick={e => seekTo(index - 1, e.currentTarget)}>
-              <SkipBack size={16} aria-hidden="true" />
+              <SkipBack size={18} aria-hidden="true" />
             </button>
             <button ref={toggleRef} type="button" className="reader-narration-btn is-primary" aria-label={status === "playing" ? "Pause" : "Resume"} onClick={togglePlayback}>
-              {status === "playing" ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+              {status === "playing" ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             </button>
             <button type="button" className="reader-narration-btn" aria-label="Next paragraph" disabled={index >= total - 1} onClick={e => seekTo(index + 1, e.currentTarget)}>
-              <SkipForward size={16} aria-hidden="true" />
+              <SkipForward size={18} aria-hidden="true" />
             </button>
             {total > 1 && (
               <div className="reader-narration-seek-wrap">
@@ -562,7 +562,7 @@ export function ReaderNarration({ article, active }: { article: RefObject<HTMLEl
                 <span>Retry</span>
               </button>
               <button type="button" className="reader-narration-btn" aria-label="Dismiss narration error" onClick={() => dismissError(true)}>
-                <X size={16} aria-hidden="true" />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
           </div>

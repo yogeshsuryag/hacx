@@ -111,7 +111,7 @@ export function Login({
           <button className="primary" disabled={busy}>
             {busy ? (
               <>
-                <LoaderCircle size={17} className="spin" />
+                <LoaderCircle size={18} className="spin" />
                 Signing in…
               </>
             ) : (
@@ -136,7 +136,7 @@ export function Login({
             rel="noopener noreferrer"
           >
             Create an HN account
-            <ArrowUpRight size={13} />
+            <ArrowUpRight size={14} />
           </a>
         </div>
       </div>
@@ -394,7 +394,7 @@ export function Compose({
               <span className="composer-heading-title">{quote ? "Quote" : item ? "Reply" : "New Post"}</span>
               <div className="composer-heading-actions">
                 {draftsAvailable.length > 0 && <button type="button" className="composer-drafts" onClick={restoreDraft}>Drafts</button>}
-                <span className="composer-audience"><Globe2 size={15} aria-hidden="true" /><span><span className="sr-only">Posting to </span>Hacker News</span></span>
+                <span className="composer-audience"><Globe2 size={14} aria-hidden="true" /><span><span className="sr-only">Posting to </span>Hacker News</span></span>
                 <button type="button" className="icon-button composer-x" aria-label="Close" onClick={requestClose}><X size={20} /></button>
               </div>
             </>
@@ -479,7 +479,7 @@ export function Compose({
                   requestAnimationFrame(() => urlRef.current?.focus());
                 }}
               >
-                <Link2 size={16} aria-hidden="true" />
+                <Link2 size={18} aria-hidden="true" />
                 <span>Link</span>
               </button>
               <button
@@ -493,7 +493,7 @@ export function Compose({
                   requestAnimationFrame(() => textareaRef.current?.focus());
                 }}
               >
-                <FileText size={16} aria-hidden="true" />
+                <FileText size={18} aria-hidden="true" />
                 <span>Text</span>
               </button>
             </>}
@@ -509,7 +509,7 @@ export function Compose({
                 (!attempt && Boolean(item && !quote) && !text.trim())
               }
             >
-              {busy ? <LoaderCircle size={17} className="spin" /> : attempt ? "Check status" : "Post"}
+              {busy ? <LoaderCircle size={18} className="spin" /> : attempt ? "Check status" : "Post"}
             </button>
           </div>
         </div>}
@@ -526,7 +526,7 @@ export function Compose({
             }
           >
             {busy ? (
-              <LoaderCircle size={17} className="spin" />
+              <LoaderCircle size={18} className="spin" />
             ) : attempt ? (
               "Check status"
             ) : quote ? (

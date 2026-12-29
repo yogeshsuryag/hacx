@@ -348,7 +348,7 @@ export function Story({
                 aria-expanded={more}
                 onClick={menu.toggle}
               >
-                <MoreHorizontal size={19} />
+                <MoreHorizontal size={18} />
               </button>
               {more && (
                 <MenuPopover close={menu.close} closing={menu.closing}>
@@ -357,10 +357,10 @@ export function Story({
                     role="menuitem"
                     onClick={() => { compose(item, true); menu.close(); }}
                   >
-                    <Repeat2 size={16} />
+                    <Repeat2 size={18} />
                     Repost or quote
                   </button>
-                  {url && <button role="menuitem" onClick={() => { openReader(); menu.close(); }}><BookOpen size={16} />Read in Hacx</button>}
+                  {url && <button role="menuitem" onClick={() => { openReader(); menu.close(); }}><BookOpen size={18} />Read in Hacx</button>}
                   {!detail && <>
                     <button
                       role="menuitem"
@@ -373,7 +373,7 @@ export function Story({
                         else trackSignal(item, "not_interested");
                       }}
                     >
-                      <EyeOff size={16} />
+                      <EyeOff size={18} />
                       Not interested in this post
                     </button>
                     <button
@@ -384,18 +384,18 @@ export function Story({
                         notice("Got it — more like this in For you");
                       }}
                     >
-                      <ThumbsUp size={16} />
+                      <ThumbsUp size={18} />
                       Show more like this
                     </button>
                   </>}
                   {trackDwell && <button role="menuitem" onClick={() => {
                     menu.close();
                     setExplaining(true);
-                  }}><CircleHelp size={16} />Why this post?</button>}
+                  }}><CircleHelp size={18} />Why this post?</button>}
                   {url && muteSource && <button role="menuitem" onClick={() => {
                     menu.close();
                     muteSource(url);
-                  }}><VolumeX size={16} /><span className="story-mute-label">Mute {domain(url)}</span></button>}
+                  }}><VolumeX size={18} /><span className="story-mute-label">Mute {domain(url)}</span></button>}
                   <ItemAccountActions item={item} close={menu.close} />
                   <button
                     role="menuitem"
@@ -405,7 +405,7 @@ export function Story({
                       menu.close();
                     }}
                   >
-                    <Bookmark size={16} />
+                    <Bookmark size={18} />
                     {isSaved ? "Remove bookmark" : "Bookmark"}
                   </button>
                   <a
@@ -415,7 +415,7 @@ export function Story({
                     rel="noopener noreferrer"
                     onClick={() => trackSignal(item, "open_post")}
                   >
-                    <ExternalLink size={16} />
+                    <ExternalLink size={18} />
                     View on Hacker News
                   </a>
                   <button
@@ -425,7 +425,7 @@ export function Story({
                       menu.close();
                     }}
                   >
-                    <Link2 size={16} />
+                    <Link2 size={18} />
                     Share post
                   </button>
                 </MenuPopover>
@@ -454,7 +454,7 @@ export function Story({
               aria-label={`${item.descendants || 0} replies. Open discussion`}
               onClick={open}
             >
-              <MessageCircle size={19} />
+              <MessageCircle size={18} />
               <span>{item.descendants ?? (item.kids?.length || "")}</span>
             </button>
             <VoteButton liked={liked} keyboard onVote={like}>
@@ -473,7 +473,7 @@ export function Story({
                 <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
               </button>
               <button aria-label="Share post" onClick={() => void share()}>
-                <Share2 size={17} />
+                <Share2 size={18} />
               </button>
             </div>
           </div>
@@ -662,8 +662,8 @@ export function Comment({ item: original, depth = 0, detail = false, postId, ini
         </button>}
         {item.time > 0 && <span>· <Timestamp time={item.time} /></span>}
         {!item.deleted && <div className="story-menu comment-menu" ref={menuRef}>
-          <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={menu.toggle}><MoreHorizontal size={17} /></button>
-          {more && <MenuPopover close={menu.close} closing={menu.closing}><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); menu.close(); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={menu.close} /><ItemAccountActions item={item} close={menu.close} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />View on Hacker News</a></MenuPopover>}
+          <button className="icon-button" aria-label="Reply options" aria-haspopup="menu" aria-expanded={more} onClick={menu.toggle}><MoreHorizontal size={18} /></button>
+          {more && <MenuPopover close={menu.close} closing={menu.closing}><button role="menuitem" onClick={() => { const next = !collapsed; setCollapsed(next); if (postId) setCommentCollapsed(postId, item.id, next); menu.close(); }}>{collapsed ? "Show thread" : "Collapse thread"}</button><AuthorActions item={item} close={menu.close} /><ItemAccountActions item={item} close={menu.close} /><a role="menuitem" href={`https://news.ycombinator.com/item?id=${item.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} />View on Hacker News</a></MenuPopover>}
         </div>}
         <button
           className="comment-collapse"
@@ -860,7 +860,7 @@ export function SocialPost({
           onClick={() => nav({ screen: "post", id: post.item_id })}
         >
           View original post
-          <ArrowUpRight size={15} />
+          <ArrowUpRight size={14} />
         </button>
       )}
     </article>

@@ -1,7 +1,7 @@
 .warm-intros { border-bottom: 1px solid var(--line); color: var(--text); font-size: 15px; line-height: 1.35; }
 .warm-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px;
-  font-size: 14px; font-weight: 650; color: var(--text); text-align: left;
+  font-size: 14px; font-weight: 600; color: var(--text); text-align: left;
   transition: background-color 140ms, transform 150ms var(--ease-out);
 }
 .warm-trigger svg { flex: none; color: var(--muted); }
@@ -21,14 +21,14 @@
 }
 .warm-by, .warm-state, .warm-meta time { font-size: 13px; color: var(--muted); }
 .warm-row[data-state="received"] .warm-state, .warm-row[data-state="ready"] .warm-state {
-  color: var(--orange); font-weight: 650;
+  color: var(--orange); font-weight: 600;
 }
 .warm-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .warm-row-error { margin: 6px 0 0; font-size: 13px; color: var(--heart); overflow-wrap: anywhere; }
 .warm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .warm-btn {
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 650;
+  min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600;
   color: var(--text); white-space: nowrap;
   transition: color 140ms, opacity 140ms, transform 150ms var(--ease-out);
 }

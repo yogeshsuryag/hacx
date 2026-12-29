@@ -161,7 +161,7 @@ export function TopicDiscovery({
         aria-controls={open ? dialogId : undefined}
         onClick={toggleOpen}
       >
-        <Hash size={19} aria-hidden="true" />
+        <Hash size={18} aria-hidden="true" />
         {followedCount > 0 && <span className="topic-discovery-dot" aria-hidden="true" />}
       </button>
       {open && (
@@ -203,7 +203,7 @@ export function TopicDiscovery({
                       aria-current={isActive ? "true" : undefined}
                       onClick={() => handleBrowse(topic)}
                     >
-                      <Hash size={17} aria-hidden="true" />
+                      <Hash size={18} aria-hidden="true" />
                       <span>{topic}</span>
                     </button>
                     <button

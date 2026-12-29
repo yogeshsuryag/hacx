@@ -17,7 +17,7 @@ export function CompareNotes({ story, title }: Story) {
   const { openNotes } = useApp();
   return <button type="button" className="notes-open" aria-haspopup="dialog" disabled={!openNotes}
     onClick={event => openNotes?.(story, title, event.currentTarget)}>
-    <MessagesSquare size={17} aria-hidden="true" />Compare notes
+    <MessagesSquare size={18} aria-hidden="true" />Compare notes
   </button>;
 }
 
@@ -195,7 +195,7 @@ function NoteDialog({ owner, story, title, close, drafts }: Story & Session & { 
   return (
     <Dialog label="Compare notes" close={close} className="notes-dialog">
       <header className="notes-heading">
-        <h2>Compare notes</h2><LockKeyhole size={16} aria-label="Private" />
+        <h2>Compare notes</h2><LockKeyhole size={18} aria-label="Private" />
         {peer && !busy && !confirm && <ExchangeOptions choose={setConfirm} />}
       </header>
       <p className="notes-story">{pair?.title || title}</p>
@@ -213,7 +213,7 @@ function NoteDialog({ owner, story, title, close, drafts }: Story & Session & { 
             </div>
             {peer && <div className="notes-entry notes-peer">
               <button onClick={() => { close(); nav({ screen: "profile", name: peer }); }}>
-                <Avatar name={peer} size={24} />@{peer}<ArrowUpRight size={15} aria-hidden="true" />
+                <Avatar name={peer} size={24} />@{peer}<ArrowUpRight size={14} aria-hidden="true" />
               </button>
               <p dir="auto">{pair.theirs}</p>
             </div>}
@@ -264,7 +264,7 @@ function NoteDialog({ owner, story, title, close, drafts }: Story & Session & { 
         </div>
       </div>}
       {pair && !peer && !confirm && <div className="notes-actions">
-        <button onClick={copyStory}><Copy size={15} aria-hidden="true" />{copied ? "Link copied" : "Copy story link"}</button>
+        <button onClick={copyStory}><Copy size={14} aria-hidden="true" />{copied ? "Link copied" : "Copy story link"}</button>
         <button disabled={busy} onClick={() => setConfirm("leave")}>Withdraw note</button>
       </div>}
     </Dialog>
@@ -311,12 +311,12 @@ export function NoteInbox({ owner, active }: { owner: string; active: boolean })
     <h2>Compare notes</h2>
     {error && <div className="notes-error" role="alert"><span>{error}</span><button onClick={() => setRefresh(n => n + 1)}>Retry</button></div>}
     {notes.slice(0, expanded ? notes.length : 3).map(note => <button className="notes-row" key={note.id} aria-haspopup="dialog" onClick={event => openNotes?.(note.story, note.title, event.currentTarget)}>
-      {note.peer ? <Avatar name={note.peer} size={36} /> : <MessagesSquare size={22} aria-hidden="true" />}
+      {note.peer ? <Avatar name={note.peer} size={32} /> : <MessagesSquare size={20} aria-hidden="true" />}
       <span>
         <strong>{note.title}</strong>
         <span>{note.peer ? `@${note.peer} · ${note.version > MAX_TURNS ? "Complete" : !note.lastBy ? "Notes exchanged" : note.lastBy === owner ? "Waiting for a reply" : "Your turn"}` : "Waiting for another reader"}</span>
       </span>
-      <ChevronRight size={17} aria-hidden="true" />
+      <ChevronRight size={18} aria-hidden="true" />
     </button>)}
     {notes.length > 3 && <button className="notes-more" onClick={() => setExpanded(!expanded)}>{expanded ? "Show less" : `All ${notes.length} exchanges`}</button>}
   </section>;

@@ -41,7 +41,7 @@
 .find-link-add { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
 .find-editor footer, .find-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .find-editor footer { position: sticky; bottom: 0; padding: 9px 18px max(9px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); font-size: 14px; }
-.find-editor footer button { min-height: 44px; font-weight: 650; }
+.find-editor footer button { min-height: 44px; font-weight: 600; }
 .find-editor .find-cta { border-radius: var(--r-pill); padding: 0 18px; }
 .find-editor footer small { flex: 1; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .find-editor .find-danger, .find-editor [role="alert"] { color: var(--heart); }

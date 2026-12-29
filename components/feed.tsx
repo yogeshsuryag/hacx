@@ -314,7 +314,7 @@ export function HomeFeed({
         onPointerDown={() => { void import("@/components/settings"); }}
         onClick={() => nav({ screen: "settings" })}
       >
-        <SlidersHorizontal size={19} />
+        <SlidersHorizontal size={18} />
       </button>
     </header>
     <HomeFeedTabs feed={feed} setFeed={selectFeed} active={active} focusToken={focusToken} tabs={tabs} onTabsChange={changeTabs} />
@@ -611,7 +611,7 @@ function Feed({
           className="new-posts home-new-posts"
           onClick={refreshNewPosts}
         >
-          <ArrowUp size={15} aria-hidden="true" />
+          <ArrowUp size={14} aria-hidden="true" />
           {newAuthors.length > 0 && <span className="home-new-posts-avatars" aria-hidden="true">{newAuthors.map(name => <Avatar key={name} name={name} size={20} />)}</span>}
           <span>{newCount} new {newCount === 1 ? "story" : "stories"}</span>
         </button>
@@ -908,7 +908,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
           nav({ screen: "explore", q });
         }}
       >
-        <Search size={19} />
+        <Search size={18} />
         <input
           type="search"
           enterKeyHint="search"
@@ -927,7 +927,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
           <h2>Sign in</h2>
           <button className="primary" onClick={onLogin}>
             Sign in with Hacker News
-            <ArrowUpRight size={16} />
+            <ArrowUpRight size={18} />
           </button>
         </section>
       )}
@@ -976,7 +976,7 @@ export function RightRail({ onLogin }: { onLogin: () => void }) {
               onClick={() => nav({ screen: "explore", q: topicQuery[t] })}
             >
               {t}
-              <ArrowUpRight size={12} />
+              <ArrowUpRight size={14} />
             </button>
           ))}
         </div>
@@ -1017,7 +1017,7 @@ function TabsHint() {
   return (
     <div className="home-tabs-hint" role="status">
       <button className="home-tabs-hint-add" onClick={() => { retire(); dispatchEvent(new Event("hacx-open-tabs-sheet")); }}>Add Show HN, Ask HN or Jobs tabs here</button>
-      <button className="home-tabs-hint-close" aria-label="Dismiss tabs hint" onClick={retire}><X size={16} aria-hidden="true" /></button>
+      <button className="home-tabs-hint-close" aria-label="Dismiss tabs hint" onClick={retire}><X size={18} aria-hidden="true" /></button>
     </div>
   );
 }

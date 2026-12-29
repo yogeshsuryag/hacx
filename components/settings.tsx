@@ -87,7 +87,7 @@ export function PreferencesScreen({
                 })
               }
             >
-              {prefs.interests.includes(t) ? <Check size={16} aria-hidden /> : <Hash size={16} aria-hidden />}
+              {prefs.interests.includes(t) ? <Check size={18} aria-hidden /> : <Hash size={18} aria-hidden />}
               {t}
             </button>
           ))}
@@ -115,9 +115,9 @@ export function PreferencesScreen({
                 className={prefs.theme === id ? "selected" : ""}
                 onClick={() => update({ theme: id as Preferences["theme"] })}
               >
-                <Component size={23} />
+                <Component size={24} />
                 <span>{label as string}</span>
-                {prefs.theme === id && <Check size={15} />}
+                {prefs.theme === id && <Check size={14} />}
               </button>
             );
           })}
@@ -142,7 +142,7 @@ export function PreferencesScreen({
         </div>
         {hasInstallPrompt() && (
           <button className="outline" onClick={install}>
-            <Download size={16} />
+            <Download size={18} />
             Install app
           </button>
         )}
@@ -161,7 +161,7 @@ export function PreferencesScreen({
           </div>
         </div>
         <button className="outline" onClick={exportData}>
-          <Download size={16} />
+          <Download size={18} />
           Export library
         </button>
         {!user && (
@@ -187,7 +187,7 @@ export function PreferencesScreen({
           onPointerDown={() => { void import("@/components/feedback-dialog"); }}
           onClick={openFeedback}
         >
-          <MessageSquare size={16} />
+          <MessageSquare size={18} />
           Send feedback
         </button>
       </section>
@@ -243,7 +243,7 @@ export function About() {
             rel="noopener noreferrer"
           >
             HN guidelines
-            <ArrowUpRight size={15} />
+            <ArrowUpRight size={14} />
           </a>
           <a
             href="https://github.com/HackerNews/API"
@@ -251,7 +251,7 @@ export function About() {
             rel="noopener noreferrer"
           >
             HN API
-            <ArrowUpRight size={15} />
+            <ArrowUpRight size={14} />
           </a>
           <button
             type="button"
@@ -259,7 +259,7 @@ export function About() {
             onClick={openFeedback}
           >
             Send feedback
-            <MessageSquare size={15} />
+            <MessageSquare size={14} />
           </button>
           <a
             href="https://github.com/yogeshsuryag/hacx/issues"
@@ -267,7 +267,7 @@ export function About() {
             rel="noopener noreferrer"
           >
             GitHub Issues
-            <ArrowUpRight size={15} />
+            <ArrowUpRight size={14} />
           </a>
         </div>
       </div>

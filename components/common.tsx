@@ -136,7 +136,7 @@ export function Empty({
   return (
     <div className="empty">
       <div className="empty-icon">
-        <Icon size={30} />
+        <Icon size={24} />
       </div>
       {title && <h2>{title}</h2>}
       {children && <div className="empty-description">{children}</div>}
@@ -226,7 +226,7 @@ export function Failure({
       action={
         <>
           <button className="outline" onClick={retry}>
-            <RefreshCw size={16} />
+            <RefreshCw size={18} />
             {retryLabel}
           </button>
           {action}
@@ -330,7 +330,7 @@ export function Dialog({
           onClick={close}
           aria-label="Close dialog"
         >
-          <X size={21} />
+          <X size={20} />
         </button>
         {children}
       </div>

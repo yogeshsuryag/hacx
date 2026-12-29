@@ -95,7 +95,7 @@ export function MutedDomains({ owner }: MutedDomainsProps) {
             aria-label="Dismiss"
             onClick={() => setUndone(null)}
           >
-            <X size={16} aria-hidden />
+            <X size={18} aria-hidden />
           </button>
         </div>
       )}

@@ -39,10 +39,10 @@ export function AuthorActions({ item, close }: { item: Item; close?: () => void 
   }
   return (
     <>
-      {!permissions && !error && <span className="author-actions-loading" role="status" aria-label="Checking author permissions"><LoaderCircle size={16} className="spin" /></span>}
+      {!permissions && !error && <span className="author-actions-loading" role="status" aria-label="Checking author permissions"><LoaderCircle size={18} className="spin" /></span>}
       {error && !mode && <><p className="author-action-error" role="alert">{error}</p><button onClick={() => setAttempt(value => value + 1)}>Try again</button></>}
-      {permissions?.canEdit && <button onClick={() => { setError(""); setMode("edit"); }}><Pencil size={16} />Edit</button>}
-      {permissions?.canDelete && <button className="danger-text" onClick={() => { setError(""); setMode("delete"); }}><Trash2 size={16} />Delete</button>}
+      {permissions?.canEdit && <button onClick={() => { setError(""); setMode("edit"); }}><Pencil size={18} />Edit</button>}
+      {permissions?.canDelete && <button className="danger-text" onClick={() => { setError(""); setMode("delete"); }}><Trash2 size={18} />Delete</button>}
       {mode === "edit" && <EditItem key={`${user.id}:${item.id}`} item={item} owner={user.id}
         close={() => setMode(null)} done={() => { setMode(null); close?.(); }} />}
       {mode === "delete" && (
@@ -54,7 +54,7 @@ export function AuthorActions({ item, close }: { item: Item; close?: () => void 
             <div className="author-confirm-actions">
               <button className="outline" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
               <button className="primary danger-button" disabled={busy} onClick={() => void remove()}>
-                {busy ? <LoaderCircle size={17} className="spin" /> : "Delete"}
+                {busy ? <LoaderCircle size={18} className="spin" /> : "Delete"}
               </button>
             </div>
           </div>
@@ -101,7 +101,7 @@ function EditItem({ item, owner, close, done }: { item: Item; owner: string; clo
     <Dialog label="Edit on Hacker News" close={() => { if (!busy) close(); }}>
       <form className="composer" onSubmit={submit}>
         <div className="composer-heading"><span>Edit {item.type === "comment" ? "reply" : "post"}</span></div>
-        {!original && !error && <div className="author-editor-loading" role="status" aria-label="Loading original post"><LoaderCircle size={22} className="spin" /></div>}
+        {!original && !error && <div className="author-editor-loading" role="status" aria-label="Loading original post"><LoaderCircle size={20} className="spin" /></div>}
         {original && <div className="compose-inputs">
           {fields.title !== undefined && <input className="compose-title" aria-label="Post title" value={fields.title} maxLength={80} required
             onChange={e => setFields(value => ({ ...value, title: e.target.value }))} />}
@@ -119,7 +119,7 @@ function EditItem({ item, owner, close, done }: { item: Item; owner: string; clo
         {error && <p className="inline-error" role="alert">{error}</p>}
         <div className="composer-bottom">
           {!original && error ? <button className="outline" type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button> : <span />}
-          <button className="primary" disabled={busy || !original || Boolean(conflict)}>{busy ? <LoaderCircle size={17} className="spin" /> : "Save"}</button>
+          <button className="primary" disabled={busy || !original || Boolean(conflict)}>{busy ? <LoaderCircle size={18} className="spin" /> : "Save"}</button>
         </div>
       </form>
     </Dialog>

@@ -129,7 +129,7 @@ export function CatchUp({ items, since, limit = 5, defaultOpen = true, onOpenSto
                           {meta(entry)}
                           {entry.url && entry.domain && entry.url !== primary.url && (
                             <a className="catch-up-source" href={entry.url} target="_blank" rel="noopener noreferrer" title={entry.url} aria-label={`${entry.domain} (opens in new tab)`}>
-                              <ExternalLink size={13} aria-hidden="true" /><span>{entry.domain}</span>
+                              <ExternalLink size={14} aria-hidden="true" /><span>{entry.domain}</span>
                             </a>
                           )}
                         </li>

@@ -4,6 +4,15 @@
   --font-sans: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* 7-Step Type Scale (hacx wordmark remains 34px; reader uses --reader-size) */
+  --t-xs: 12px;
+  --t-sm: 13px;
+  --t-md: 14px;
+  --t-base: 15px;
+  --t-lg: 17px;
+  --t-xl: 20px;
+  --t-2xl: 24px;
+
   /* 4px Spacing Scale (--s1..--s6 preserved for density contracts; --s7..--s9 extend) */
   --s1: 4px;
   --s2: 8px;
@@ -139,7 +148,7 @@ body {
 .story-meta, .detail-timestamp, .comment-head, .comment-meta, .story-actions, .section-label {
   font-variant-numeric: tabular-nums;
 }
-.profile-info .muted, .x-notifications-empty p, .article-byline-text span {
+.profile-info .muted, .article-byline-text span {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -284,8 +293,8 @@ select {
   gap: var(--s4);
   width: fit-content;
   max-width: 100%;
-  font-size: 19px;
-  font-weight: 450;
+  font-size: var(--t-lg);
+  font-weight: 400;
   min-height: var(--ctrl-lg);
   padding: var(--s2) var(--s4);
   border-radius: var(--r-pill);
@@ -320,15 +329,15 @@ select {
 }
 .small-note {
   display: flex;
-  gap: 10px;
+  gap: var(--s2);
   align-items: center;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--t-xs);
   line-height: 1.6;
   padding: 15px 12px 24px;
 }
 .small-note strong {
-  font-weight: 450;
+  font-weight: 400;
 }
 .hn-badge {
   display: grid;
@@ -899,7 +908,7 @@ kbd {
   background: var(--surface-1);
 }
 .tiny-label {
-  font-size: 7px;
+  font-size: var(--t-xs);
   letter-spacing: 1.35px;
   display: flex;
   gap: 6px;
@@ -915,14 +924,14 @@ kbd {
   border-radius: 50%;
 }
 .join-card h2 {
-  font-size: 23px;
+  font-size: var(--t-xl);
   font-weight: 700;
   letter-spacing: -0.9px;
   line-height: 1.25;
   margin-top: 15px;
 }
 .join-card p {
-  font-size: 11px;
+  font-size: var(--t-sm);
   color: var(--muted);
   line-height: 1.6;
   margin-top: 10px;
@@ -947,7 +956,7 @@ kbd {
   justify-content: space-between;
 }
 .join-card > small {
-  font-size: 9px;
+  font-size: var(--t-xs);
   color: var(--muted);
   display: block;
   text-align: center;
@@ -980,7 +989,7 @@ kbd {
   background: var(--hover);
 }
 .trend-index {
-  font-size: 10px;
+  font-size: var(--t-xs);
   color: var(--muted);
   padding-top: 2px;
   font-family: monospace;
@@ -1165,7 +1174,7 @@ kbd {
   background: var(--surface-2);
   color: var(--orange);
 }
-.empty-icon svg { width: 40px; height: 40px; }
+.empty-icon svg { width: 24px; height: 24px; }
 .empty h2 {
   font-size: 20px;
   font-weight: 700;
@@ -1497,7 +1506,7 @@ kbd {
 }
 .related-heading p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--t-sm);
   margin-top: 3px;
 }
 .poll {
@@ -1529,7 +1538,7 @@ kbd {
 }
 .poll small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--t-xs);
 }
 .explore-search {
   padding: 15px 24px 2px;
@@ -1941,7 +1950,7 @@ kbd {
   font-size: 35px;
 }
 .login-content h2 {
-  font-size: 26px;
+  font-size: var(--t-2xl);
   font-weight: 700;
   letter-spacing: -1px;
 }
@@ -2140,7 +2149,7 @@ kbd {
   box-shadow: var(--shadow);
   background: var(--text);
   color: var(--bg);
-  font-size: 11px;
+  font-size: var(--t-sm);
   z-index: 100;
   max-width: min(320px, calc(100% - 48px));
   width: max-content;
@@ -2181,7 +2190,7 @@ kbd {
   background: var(--orange-soft);
   color: var(--orange);
   padding: 12px 18px;
-  font-size: 11px;
+  font-size: var(--t-sm);
 }
 .compact .story {
   padding-block: 16px 7px;
@@ -2260,7 +2269,7 @@ kbd {
     font-size: 14px;
   }
   .account-button strong {
-    font-size: 10px;
+    font-size: var(--t-xs);
   }
   .welcome h2 {
     font-size: 25px;
@@ -2362,7 +2371,7 @@ kbd {
     padding-right: 13px;
   }
   .header-status {
-    font-size: 11px;
+    font-size: var(--t-sm);
   }
 }
 @media (max-width: 600px) {
@@ -2546,7 +2555,7 @@ kbd {
   }
   .toast {
     bottom: calc(140px + env(safe-area-inset-bottom));
-    font-size: 11px;
+    font-size: var(--t-sm);
   }
   .comment {
     padding: 18px;
@@ -2574,7 +2583,7 @@ kbd {
     padding-inline: 18px;
   }
   .story-detail .story-title {
-    font-size: 21px;
+    font-size: var(--t-xl);
   }
   .story-detail .story-layout > .avatar {
     display: none;
@@ -2664,7 +2673,7 @@ kbd {
     margin-bottom: 12px;
   }
   .login-content h2 {
-    font-size: 25px;
+    font-size: var(--t-2xl);
   }
   .login-content input {
     font-size: 16px;
@@ -2679,7 +2688,7 @@ kbd {
     font-size: 14px;
   }
   .composer-bottom small {
-    font-size: 8px;
+    font-size: var(--t-xs);
     max-width: 160px;
   }
   .composer-destination {
@@ -2972,4 +2981,118 @@ kbd {
   line-height: 1.2;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* ============================================================================
+   UNIFIED EMPTY, SIGN-IN & ERROR STATE PLACEMENT (Mobile & Desktop)
+   Centers every full-screen empty / sign-in / error surface vertically and
+   horizontally in the available content area between top header & bottom nav.
+   ============================================================================ */
+.empty,
+.x-notifications-empty,
+.signed-out-profile-body,
+.inbox-empty,
+.offline-empty,
+.library-panel .rh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  padding: var(--s7) var(--s6);
+  gap: var(--s3);
+  min-height: calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* Header-only screens (no tab bar above empty state) get taller centering box so content sits dead-center. */
+.x-notifications-empty,
+.signed-out-profile-body {
+  min-height: calc(100dvh - 144px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+@media (min-width: 601px) {
+  .empty,
+  .inbox-empty,
+  .offline-empty,
+  .library-panel .rh-empty {
+    min-height: calc(100dvh - 240px);
+  }
+  .x-notifications-empty,
+  .signed-out-profile-body {
+    min-height: calc(100dvh - 120px);
+  }
+}
+
+.empty-icon,
+.guest-avatar.signed-out-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto var(--s1);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  color: var(--orange);
+  flex: none;
+}
+
+.empty h2,
+.x-notifications-empty h1,
+.signed-out-profile-body h2 {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.empty-description,
+.x-notifications-empty p,
+.signed-out-profile-body p {
+  margin: 0;
+  max-width: 300px;
+  font-family: var(--font-sans);
+  font-size: var(--t-base);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.empty .primary,
+.empty button.primary,
+.x-notifications-empty .primary,
+.signed-out-profile-body .primary,
+.empty .outline {
+  margin-top: var(--s2);
+  min-height: var(--ctrl-lg);
+  height: var(--ctrl-lg);
+  min-width: 200px;
+  padding: 0 var(--s6);
+  border-radius: var(--r-pill);
+  font-size: var(--t-base);
+  font-weight: 600;
+}
+
+/* Inline empty states (below a post or inside a sheet) stay compact, not 100dvh. */
+.discussion-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--s8) var(--s4);
+  color: var(--muted);
+  font-size: var(--t-md);
+}
+
+/* Guard against horizontal overflow at 360px & 390px across all mobile screens. */
+@media (max-width: 600px) {
+  .main-column,
+  .screen-motion {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
 }

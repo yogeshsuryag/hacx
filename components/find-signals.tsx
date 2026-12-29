@@ -140,7 +140,7 @@ export function FindSignals({
         <Radio size={14} aria-hidden="true" className="find-signals-icon" />
         <span className="find-signals-list">
           {active.intentions.map((item) => <span key={item} className="find-signals-chip">{SIGNAL_LABELS[item]}</span>)}
-          {active.openHours && <span className="find-signals-hours" dir="auto"><Clock size={13} aria-hidden="true" />{active.openHours}</span>}
+          {active.openHours && <span className="find-signals-hours" dir="auto"><Clock size={14} aria-hidden="true" />{active.openHours}</span>}
           {expiry && <span className="find-signals-expiry">{expiry}</span>}
         </span>
       </div>}
@@ -167,7 +167,7 @@ export function FindSignals({
             {SIGNAL_TTLS.map((days) => <button key={days} type="button" aria-pressed={ttlDays === days}
               disabled={busy} onClick={() => setTtlDays(days)}>{days === 1 ? "24h" : `${days}d`}</button>)}
           </div>
-          {error && <p className="find-signals-error" role="alert"><CircleAlert size={15} aria-hidden="true" />{error}</p>}
+          {error && <p className="find-signals-error" role="alert"><CircleAlert size={14} aria-hidden="true" />{error}</p>}
         </div>
         <footer>
           {active && <button type="button" className="find-signals-danger" disabled={busy} onClick={() => void save("clear")}>Clear</button>}

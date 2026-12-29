@@ -195,7 +195,7 @@ export function ReadingLibrary() {
             />
             {filter && (
               <button type="button" aria-label="Clear library search" className="library-clear" onClick={clear}>
-                <X size={17} aria-hidden />
+                <X size={18} aria-hidden />
               </button>
             )}
           </div>

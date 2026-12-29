@@ -2,7 +2,7 @@
 import { NoteInbox } from "@/components/compare-notes";
 import { HacxName } from "@/components/hacx-name";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Settings, MessageCircle, Share2 } from "lucide-react";
+import { Bell, Settings, MessageCircle, Share2 } from "lucide-react";
 import { type Item, plain } from "@/lib/hn";
 import { read, viewURL, type BriefItemResponse } from "@/lib/client";
 import { loadNotificationPage } from "@/lib/notifications-client";
@@ -103,11 +103,12 @@ export function Notifications({ active = true }: { active?: boolean }) {
       <header className="notification-header">
         <h1 className="notification-title">Notifications</h1>
         <button className="notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}>
-          <Settings size={21} />
+          <Settings size={20} />
         </button>
       </header>
       {!user ? (
         <section className="x-notifications-empty" aria-labelledby="notifications-empty-title">
+          <div className="empty-icon" aria-hidden="true"><Bell size={24} strokeWidth={1.75} /></div>
           <h1 id="notifications-empty-title">Nothing to see here — yet</h1>
           <p>When there’s activity, it’ll show up here.</p>
           <button className="primary notification-signin" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={login}>Sign in with Hacker News</button>
@@ -145,6 +146,7 @@ export function Notifications({ active = true }: { active?: boolean }) {
           ) : <Loading label="Checking your HN comments for replies" />)}
           {error && <Failure message={error} retry={() => void load(failedCursor.current)} />}
           {!loading && !error && !items.length && !next && <section className="x-notifications-empty">
+            <div className="empty-icon" aria-hidden="true"><Bell size={24} strokeWidth={1.75} /></div>
             <h1>No notifications yet</h1><p>Replies to your Hacker News conversations will show up here.</p>
           </section>}
           {!loading && !error && next && (

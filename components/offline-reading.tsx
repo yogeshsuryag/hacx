@@ -87,7 +87,7 @@ export function SaveOfflineButton({ id, article, compact = false }: { id: number
     <div className="offline-save-wrap">
       <button type="button" className={`offline-save-btn${saved ? " is-saved" : ""}${compact ? " is-compact" : ""}`}
         aria-label={saved ? "Remove offline copy" : "Save article offline"} disabled={!article && !saved} onClick={toggle}>
-        {saved ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+        {saved ? <Check size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
         {!compact && <span>{saved ? "Saved offline" : "Save offline"}</span>}
       </button>
       {error && <span className="offline-save-error" role="alert">{error}</span>}
@@ -126,7 +126,7 @@ export function OfflineReadingQueue({ onOpen }: { onOpen?: (entry: OfflineArticl
                   ? <button type="button" className="offline-open" onClick={() => onOpen(entry)}>{body}</button>
                   : <a className="offline-open" href={`/feed?article=${entry.id}`}>{body}</a>}
                 <button type="button" className="offline-remove" aria-label={`Remove ${entry.title} from offline reading`} onClick={() => onRemove(entry.id)}>
-                  <Trash2 size={16} aria-hidden="true" />
+                  <Trash2 size={18} aria-hidden="true" />
                 </button>
               </li>
             );

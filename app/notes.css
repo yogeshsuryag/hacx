@@ -125,7 +125,7 @@
   color: var(--bg);
   background: var(--text);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   padding: 8px 18px;
   border-radius: var(--r-pill);
 }
@@ -181,7 +181,7 @@
   text-align: start;
 }
 .notes-entry + .notes-entry { border-top: 1px solid var(--line); }
-.notes-entry strong, .notes-entry button { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.notes-entry strong, .notes-entry button { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
 .notes-entry button { min-height: 44px; margin-block: -10px; word-break: break-word; }
 .notes-entry p { margin-top: 5px; white-space: pre-wrap; }
 .notes-turn { padding: 10px 0; font-size: 15px; }

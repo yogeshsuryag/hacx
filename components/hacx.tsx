@@ -1702,7 +1702,7 @@ export default function Hacx({
                 onClick={() => nav(id === "profile" ? profileDestination(user) : { screen: id })}
               >
                 <Icon
-                  size={25}
+                  size={24}
                   fill={
                     view.screen === id && id === "home"
                       ? "currentColor"
@@ -1722,13 +1722,13 @@ export default function Hacx({
               onPointerDown={() => { void import("@/components/settings"); }}
               onClick={() => setMoreOpen(!moreOpen)}
             >
-              <MoreHorizontal size={25} />
+              <MoreHorizontal size={24} />
               <span>More</span>
             </button>
             {moreOpen && <div className="popover more-menu" role="menu">
-              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={16} />Settings</button>
-              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={16} />About</button>
-              <button role="menuitem" onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={openFeedback}><MessageSquare size={16} />Feedback</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "settings" }); }}><Settings size={18} />Settings</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => { setMoreOpen(false); nav({ screen: "about" }); }}><Info size={18} />About</button>
+              <button role="menuitem" onPointerDown={() => { void import("@/components/feedback-dialog"); }} onClick={openFeedback}><MessageSquare size={18} />Feedback</button>
             </div>}
           </nav>
           <button
@@ -1738,7 +1738,7 @@ export default function Hacx({
             onClick={() => compose()}
           >
             <span>Post</span>
-            <PenLine size={22} />
+            <PenLine size={20} />
           </button>
           <div className="sidebar-foot">
             <div className="account-wrap" ref={accountMenuRef}>
@@ -1754,21 +1754,21 @@ export default function Hacx({
                 onPointerDown={() => { if (user) void import("@/components/settings"); else void import("@/components/dialogs"); }}
                 onClick={() => (user ? setMenu(!menu) : setLogin(true))}
               >
-                <Avatar name={user?.id || "you"} size={38} />
+                <Avatar name={user?.id || "you"} size={40} />
                 <span>
                   <strong>{user?.id || "Sign in"}</strong>
                   {user && <small>@{user.id}</small>}
                 </span>
-                <MoreHorizontal size={19} />
+                <MoreHorizontal size={18} />
               </button>
               {menu && (
                 <div className="popover account-menu" role="menu">
                   <button role="menuitem" onClick={() => { setMenu(false); nav({ screen: "settings" }); }}>
-                    <Settings size={16} />
+                    <Settings size={18} />
                     Settings
                   </button>
                   <button role="menuitem" onClick={() => { setMenu(false); void logout(); }}>
-                    <LogOut size={16} />
+                    <LogOut size={18} />
                     Sign out @{user?.id}
                   </button>
                 </div>
@@ -1779,7 +1779,7 @@ export default function Hacx({
         <main id="main" tabIndex={-1} ref={main} className="main-column">
           {!online && (
             <div className="offline-banner">
-              <WifiOff size={15} />
+              <WifiOff size={14} />
               Offline
             </div>
           )}
@@ -1828,10 +1828,10 @@ export default function Hacx({
       </div>
       {["home", "explore", "find", "notifications", "bookmarks"].includes(view.screen) && <div className={`mobile-topbar ${view.screen === "home" ? "mobile-topbar-home" : ""}`}>
         <button ref={drawerTrigger} className="mobile-avatar-trigger" aria-label="Open navigation menu" onClick={() => setDrawerOpen(true)}>
-          {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={19} /></span>}
+          {user ? <Avatar name={user.id} size={32} /> : <span className="guest-avatar"><UserRound size={18} /></span>}
         </button>
         <strong>{view.screen === "home" ? <HacxWordmark cap={24} loader title="hacx" /> : ({ explore: "Search", find: "Find", notifications: "Notifications", bookmarks: "Bookmarks" }[view.screen])}</strong>
-        {view.screen === "find" ? <div id="find-mobile-tools" ref={setFindTools} /> : view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={21} /></button> : <span className="mobile-topbar-spacer" />}
+        {view.screen === "find" ? <div id="find-mobile-tools" ref={setFindTools} /> : view.screen === "notifications" ? <button className="mobile-notification-settings" aria-label="Notification settings" onPointerDown={() => { void import("@/components/settings"); }} onClick={() => nav({ screen: "settings" })}><Settings size={20} /></button> : <span className="mobile-topbar-spacer" />}
       </div>}
       <nav
         ref={navDrag.ref}
@@ -1866,8 +1866,8 @@ export default function Hacx({
                 if (document.documentElement.dataset.chrome === "hidden") expandChrome();
               }}
             >
-              <span className="nav-ico-outline" aria-hidden="true"><Icon size={26} fill="none" strokeWidth={1.75} /></span>
-              <span className="nav-ico-fill" aria-hidden="true"><Icon size={26} fill="currentColor" strokeWidth={2.25} /></span>
+              <span className="nav-ico-outline" aria-hidden="true"><Icon size={24} fill="none" strokeWidth={1.75} /></span>
+              <span className="nav-ico-fill" aria-hidden="true"><Icon size={24} fill="currentColor" strokeWidth={2} /></span>
               {id === "find" && unread && <i className="nav-unread" aria-hidden="true" />}
             </button>
           );
@@ -1880,7 +1880,7 @@ export default function Hacx({
         onPointerDown={() => { void import("@/components/dialogs"); }}
         onClick={() => { expandChrome(); compose(); }}
       >
-        <Plus size={22} />
+        <Plus size={20} />
       </button>
       <Toast key={toast?.id} message={toast?.message || ""} id={toast?.id} action={toast?.action} dismiss={() => setToast(null)} />
       {login && (
