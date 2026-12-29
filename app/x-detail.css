@@ -32,7 +32,7 @@ html[data-theme="dark"] .x-detail { --xd-bg: var(--bg); --xd-text: var(--text); 
 .x-detail .story-detail .x-card.x-card-source { margin: calc(-1 * var(--s2)) 0; }
 .x-detail .story-detail .detail-timestamp { font-size:14px; line-height:20px; color:var(--xd-muted); margin:0; }
 .x-detail .story-detail .detail-timestamp a { color:inherit; }
-.x-detail .story-detail .story-actions { max-width: none; border-top: 1px solid var(--xd-line); border-bottom: 1px solid var(--xd-line); margin: var(--s1) calc(-1 * var(--page-gutter)) 0; padding: 0 var(--s2); min-height: var(--touch-min); }
+.x-detail .story-detail .story-actions { max-width: none; border-top: 1px solid var(--xd-line); border-bottom: 1px solid var(--xd-line); margin: var(--s4) calc(-1 * var(--page-gutter)) 0; padding: 0 var(--s2); min-height: var(--touch-min); }
 .x-detail .story-detail .story-actions button { color:var(--xd-muted); min-height:44px; }
 .x-detail .story-detail .story-actions svg { width: 18px; height: 18px; stroke-width: 1.75; }
 /* Match the feed: reply and upvote stay on the left, bookmark and share form
