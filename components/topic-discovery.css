@@ -84,7 +84,7 @@
   width: 7px;
   height: 7px;
   border: 1.5px solid var(--bg);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--orange);
   pointer-events: none;
 }
@@ -124,7 +124,7 @@
     max-height: min(72dvh, 480px);
     padding: 10px 12px 12px;
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: var(--r-lg);
     background: var(--panel, var(--bg));
     box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
     transform-origin: top right;
@@ -192,7 +192,7 @@
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -232,13 +232,13 @@
 .topic-discovery-browse {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
   padding: 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text);
   font-size: 15px;
@@ -297,7 +297,7 @@
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -322,7 +322,7 @@
   min-height: 34px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--text);
   font-size: 13px;

@@ -28,3 +28,12 @@
   min-height: 120px;
   padding: 32px 16px;
 }
+
+/* Clear horizontal scroll affordance on narrow viewports so clipped tabs invite scrolling. */
+@media (max-width: 600px) {
+  .library-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+    padding-right: var(--s6);
+  }
+}

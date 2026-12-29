@@ -39,7 +39,7 @@
   margin: 14px 0 0;
   padding: 4px 12px;
   border: 1px solid #2f3336;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.04);
   font-size: 12px; line-height: 16px;
   font-weight: 600; letter-spacing: .01em;
@@ -75,7 +75,7 @@
   align-items: center;
   justify-content: center;
   width: 100%; height: 52px; min-height: 52px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 16px; font-weight: 600; letter-spacing: -.01em;
   text-decoration: none;
   transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;

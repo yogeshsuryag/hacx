@@ -38,13 +38,13 @@
 .x-profile-back { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; width: 32px; height: 32px; }
 .x-profile-tools { position: absolute; top: max(6px, env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; }
 .x-profile-menu-wrap { position: relative; }
-.x-profile-menu { position: absolute; z-index: 20; top: 42px; right: 0; width: max-content; min-width: 210px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow); }
+.x-profile-menu { position: absolute; z-index: 20; top: 42px; right: 0; width: max-content; min-width: 210px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); }
 .x-profile-menu a, .x-profile-menu button { display: flex; width: 100%; min-height: 48px; padding: 0 var(--s4); align-items: center; justify-content: space-between; gap: 20px; text-align: left; font-weight: 600; }
 .x-profile-menu a:hover, .x-profile-menu button:hover { background: var(--hover); }
 .profile-info { padding: 0 var(--s4) var(--s2); }
 .profile-top { margin-top: -42px; margin-bottom: 8px; min-height: 80px; }
 .profile-top .avatar { font-size: 27px; }
-.profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 var(--s4); border-radius: 999px; font-weight: 700; }
+.profile-top > button:last-child { margin-top: 48px; min-height: 36px; padding: 0 var(--s4); border-radius: var(--r-pill); font-weight: 700; }
 .profile-info h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -.35px; }
 .profile-info > .muted { margin: 0 0 4px; font-size: 15px; }
 .x-profile-bio { margin: 8px 0 10px; line-height: 20px; overflow-wrap: anywhere; font-weight: 400; }
@@ -70,7 +70,7 @@
 .profile-showhn { display: flex; flex-direction: column; gap: 2px; padding: 10px var(--s4); border-bottom: 1px solid var(--line); }
 .profile-showhn > strong { font-size: 12px; letter-spacing: .02em; color: #ef622d; }
 .profile-showhn button { text-align: left; padding: 4px 0; font-size: 14px; line-height: 19px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-editor textarea { border: 1px solid var(--line); border-radius: 10px; width: 100%; padding: 13px; font-size: 16px; resize: none; font-family: inherit; box-sizing: border-box; }
+.profile-editor textarea { border: 1px solid var(--line); border-radius: var(--r-sm); width: 100%; padding: 13px; font-size: 16px; resize: none; font-family: inherit; box-sizing: border-box; }
 .profile-editor-count { align-self: flex-end; font-size: 12px; font-weight: 400; color: var(--muted); }
 .profile-editor.login-content { padding: 15px 24px 32px; }
 .profile-editor-hint { font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -89,7 +89,7 @@
 /* The editor's default banner reuses the profile banner; keep its X white over the login-content orange rule. */
 .login-content .profile-media-banner .x-profile-mark .slash,
 .login-content .profile-media-banner .x-profile-mark .backslash { fill: #fff; }
-.profile-media-banner { position: relative; height: 84px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.profile-media-banner { position: relative; height: 84px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); }
 .profile-media-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile-media-row { display: flex; align-items: center; gap: 12px; }
 .profile-media-avatar { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line); flex: none; background: var(--hover); }
@@ -103,7 +103,7 @@
 .profile-media-avatar > .profile-media-edit svg { width: 13px; height: 13px; }
 .profile-media-banner:focus-within, .profile-media-avatar:focus-within { outline: 2px solid var(--orange); outline-offset: 2px; }
 .profile-media-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.profile-media-actions button, .profile-media-actions label { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; }
+.profile-media-actions button, .profile-media-actions label { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: transparent; color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; cursor: pointer; }
 .profile-media-actions input { display: none; }
 .profile-media-actions label { flex-direction: row; gap: 0; font-size: 13px; }
 

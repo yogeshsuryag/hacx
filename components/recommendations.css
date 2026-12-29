@@ -5,7 +5,7 @@ dialog.feed-explanation { width: min(390px, calc(100vw - 24px)); padding: 22px; 
 .feed-explanation p + p { color: var(--muted); font-size: 14px; }
 .feed-explanation > div { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
 .feed-explanation button { min-height: 44px; font-size: 15px; font-weight: 650; }
-.feed-explanation button:last-child { padding-inline: 20px; border-radius: 999px; background: var(--text); color: var(--bg); }
+.feed-explanation button:last-child { padding-inline: 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); }
 @media (prefers-reduced-motion: no-preference) {
  .feed-explanation button { transition: transform 140ms var(--ease-out); }
  .feed-explanation button:active { transform: scale(.96); }

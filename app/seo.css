@@ -13,7 +13,7 @@
 }
 .marketing-top { padding-top: max(16px, env(safe-area-inset-top)); }
 .marketing-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; text-decoration: none; letter-spacing: -.03em; }
-.marketing-brand img { border-radius: 8px; }
+.marketing-brand img { border-radius: var(--r-sm); }
 .marketing-top nav { display: flex; gap: 16px; margin-left: auto; }
 .marketing-top nav a { color: #e7e9ea; text-decoration: none; font-weight: 600; }
 .marketing-main { max-width: 760px; margin: 0 auto; padding: 12px 24px 64px; }
@@ -33,7 +33,7 @@
   min-height: 52px;
   height: 52px;
   padding: 0 24px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--orange, #ef622d);
   color: #fff !important;
   font-size: 16px;

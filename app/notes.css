@@ -64,7 +64,7 @@
   top: 44px;
   width: max-content;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-md);
   background: var(--bg);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -100,7 +100,7 @@
 }
 .notes-compose {
   border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   padding: 12px;
   margin-top: 16px;
 }
@@ -127,7 +127,7 @@
   font-size: 15px;
   font-weight: 650;
   padding: 8px 18px;
-  border-radius: 99px;
+  border-radius: var(--r-pill);
 }
 .notes-submit:disabled { opacity: .48; }
 .notes-send, .notes-actions, .notes-error {
@@ -138,8 +138,8 @@
   margin-top: 10px;
 }
 .notes-send > span { font-size: 13px; color: var(--muted); }
-.notes-error, .notes-actions .notes-danger { color: #cc2943; }
-:root[data-theme="dark"] :is(.notes-error, .notes-actions .notes-danger) { color: #ff8094; }
+.notes-error, .notes-actions .notes-danger { color: var(--danger); }
+:root[data-theme="dark"] :is(.notes-error, .notes-actions .notes-danger) { color: var(--danger); }
 .notes-confirm h3 { font-size: 17px; font-weight: 700; margin: 20px 0 8px; }
 .notes-history-wrap {
   position: relative;
@@ -157,7 +157,7 @@
   min-width: 44px;
   min-height: 44px;
   padding-inline: 12px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--bg);
   background: var(--text);
   box-shadow: var(--shadow);

@@ -3,22 +3,22 @@
 .find-editor .dialog-close { top: 6px; left: 8px; z-index: 2; }
 .find-editor form > header { display: grid; place-items: center; height: 56px; border-bottom: 1px solid var(--line); }
 .find-editor h2 { font-size: 17px; font-weight: 700; }
-.find-fields { display: grid; gap: 14px; min-width: 0; padding: 14px 18px 6px; }
+.find-fields { display: grid; gap: var(--s4); min-width: 0; padding: 14px 18px 6px; }
 .find-fields label, .find-fields legend, .find-fields summary { font-size: 14px; font-weight: 600; }
 .find-fields legend span { color: var(--muted); margin-left: 4px; font-size: 12px; font-weight: 400; }
 .find-fields label { display: grid; gap: 5px; }
 .find-fields :is(input,textarea) {
-  width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line);
-  background: var(--bg); color: var(--text); border-radius: 12px; font-size: 16px; line-height: 1.35;
+  width: 100%; min-width: 0; min-height: 44px; padding: var(--s2) var(--s3); border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); border-radius: var(--r-md); font-size: 16px; line-height: 1.35;
   font-weight: 400; transition: border-color 140ms, box-shadow 140ms; resize: vertical;
 }
 .find-fields :is(input,textarea):focus { outline: 0; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
 .find-role, .find-options { display: flex; gap: 5px; }
-.find-role { padding: 3px; background: var(--soft); border-radius: 99px; }
-.find-role button { flex: 1; min-height: 40px; color: var(--muted); font-size: 14px; border-radius: 99px; font-weight: 600; }
+.find-role { padding: 3px; background: var(--soft); border-radius: var(--r-pill); }
+.find-role button { flex: 1; min-height: 40px; color: var(--muted); font-size: 14px; border-radius: var(--r-pill); font-weight: 600; }
 .find-role button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0002; }
 .find-options { margin-top: 6px; flex-wrap: wrap; }
-.find-options button { min-height: 36px; font-weight: 500; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); font-size: 14px; }
+.find-options button { min-height: 36px; font-weight: 500; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line); font-size: 14px; }
 .find-options button[aria-pressed="true"], .find-editor .find-cta { background: var(--text); color: var(--bg); border-color: var(--text); }
 .find-editor button { transition: background 150ms, color 150ms, opacity 150ms, transform 150ms; }
 .find-editor button:active { transform: scale(.96); }
@@ -27,9 +27,9 @@
 .find-fields summary::-webkit-details-marker { display: none; }
 .find-fields summary svg { transition: transform 180ms; }
 .find-fields details[open] summary svg { transform: rotate(180deg); }
-.find-company-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.find-company-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); margin: 4px 0 10px; }
 .find-links-editor { min-width: 0; }
-.find-links-fields { display: grid; gap: 10px; margin-top: 6px; min-width: 0; }
+.find-links-fields { display: grid; gap: var(--s3); margin-top: 6px; min-width: 0; }
 .find-link-input { position: relative; display: flex; align-items: center; min-width: 0; }
 .find-link-input input { padding-right: 44px; }
 .find-link-clear {
@@ -42,10 +42,10 @@
 .find-editor footer, .find-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .find-editor footer { position: sticky; bottom: 0; padding: 9px 18px max(9px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); font-size: 14px; }
 .find-editor footer button { min-height: 44px; font-weight: 650; }
-.find-editor .find-cta { border-radius: 99px; padding: 0 18px; }
+.find-editor .find-cta { border-radius: var(--r-pill); padding: 0 18px; }
 .find-editor footer small { flex: 1; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .find-editor .find-danger, .find-editor [role="alert"] { color: var(--heart); }
-.find-editor [role="alert"] { width: 100%; display: flex; align-items: center; gap: 6px; }
+.find-editor [role="alert"] { width: 100%; display: flex; align-items: center; gap: var(--s2); }
 .find-confirm { width: 100%; justify-content: flex-end; }
 .find-confirm strong { flex: 1 1 175px; }
 @media (hover:hover) {
@@ -74,7 +74,7 @@
 }
 .find-link svg { flex: none; }
 .find-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.find-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
+.find-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: var(--r-xs); }
 @media (hover:hover) { .find-link:hover { color: var(--text); text-decoration: underline; } }
 @media (prefers-reduced-motion:reduce) {
   .find-fields :is(input,textarea), .find-fields summary svg, .find-editor button, .find-link { transition: none; }

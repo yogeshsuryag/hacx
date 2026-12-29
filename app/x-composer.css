@@ -22,7 +22,7 @@
   inset: auto 0 0 0;
   margin: 0;
   border: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--composer-surface);
   color: var(--text);
   overflow: hidden;
@@ -107,7 +107,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   min-height: 32px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -151,7 +151,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   min-width: 66px;
   min-height: 38px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--text);
   color: var(--bg);
   font-size: 15px;
@@ -181,7 +181,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
@@ -219,13 +219,13 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   width: 100%;
   gap: 8px;
   padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--panel);
   animation: menu-sheet-in var(--dur-sheet-in) var(--ease-emph);
 }
 .composer-action-sheet button {
   min-height: 54px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   font-size: 17px;
   font-weight: 600;
 }

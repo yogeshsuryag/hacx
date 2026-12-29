@@ -64,7 +64,7 @@
 .interest-confirm-btn {
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 14px;
   font-weight: 650;
   white-space: nowrap;
