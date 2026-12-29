@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { FEED_PATH, homeFeed, viewFromSearchParams } from "@/lib/navigation";
+import { isFixedTopSection } from "@/lib/top-feed";
 import Hacx from "@/components/hacx";
 import { ClockProvider } from "@/components/time";
 import { getItem, getItems, upstream, plain } from "@/lib/hn";
@@ -66,7 +67,7 @@ export default async function FeedPage({
   // For you is ranked on the device (follows + local signals), so server HTML
   // in HN order would be reshuffled right after hydration (a visible layout
   // shift). It starts from the loading state instead; other feeds stay SSR'd.
-  const initialItems = initialView.screen !== "home" || initialFeed === "following" || initialFeed === "foryou"
+  const initialItems = initialView.screen !== "home" || initialFeed === "following" || initialFeed === "foryou" || isFixedTopSection(initialFeed)
     ? []
     : await upstream<number[] | null>(`https://hacker-news.firebaseio.com/v0/${initialFeed}stories.json`, 30000)
           .then((ids) => (Array.isArray(ids) ? getItems(ids.slice(0, 24)) : []))

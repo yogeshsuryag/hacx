@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { isTopSortableSection, type SectionOrder, type TopSortableSection } from "@/lib/top-feed";
+import { canToggleSectionSort, isFixedTopSection, type SectionOrder, type TopSortableSection } from "@/lib/top-feed";
 import { labelForHomeTab } from "@/lib/home-tabs";
 
 import styles from "./feed-sort.module.css";
@@ -11,7 +11,8 @@ const unsaved = new Map<string, SectionOrder>();
 
 // A null server snapshot avoids starting the wrong sort before hydration.
 export function useSectionOrder(feed: string) {
-  const key = isTopSortableSection(feed) ? `hacx-feed-sort-${feed}` : "";
+  const fixedTop = isFixedTopSection(feed);
+  const key = canToggleSectionSort(feed) ? `hacx-feed-sort-${feed}` : "";
   const subscribe = useCallback((notify: () => void) => {
     if (!key) return () => {};
     const onStorage = (event: StorageEvent) => {
@@ -27,12 +28,13 @@ export function useSectionOrder(feed: string) {
     };
   }, [key]);
   const order = useSyncExternalStore(subscribe, (): SectionOrder => {
+    if (fixedTop) return "top";
     if (!key) return "default";
     const fallback = unsaved.get(key);
     if (fallback) return fallback;
     try { return localStorage.getItem(key) === "top" ? "top" : "default"; }
     catch { return "default"; }
-  }, () => null);
+  }, () => (fixedTop ? "top" : null));
   const changeOrder = (next: SectionOrder) => {
     if (!key || next === order) return;
     try {

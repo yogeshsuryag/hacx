@@ -22,7 +22,7 @@ import { dismissTabsHint, readTabsHint, TABS_HINT_DONE } from "@/lib/tabs-hint";
 import { FeedPageResponse, HacxPost, read } from "@/lib/client";
 import { loadHomeFeed, type HomeFeedPage } from "@/lib/feed-source";
 import { FeedSort, useSectionOrder } from "@/components/feed-sort";
-import { isTopSortableSection, type SectionOrder } from "@/lib/top-feed";
+import { canToggleSectionSort, isFixedTopSection, isTopSortableSection, type SectionOrder } from "@/lib/top-feed";
 import { FORYOU_CHANGED, isHiddenForYou } from "@/lib/foryou/client";
 import { mergeRetainedItems, refreshRetainedItems } from "@/lib/retained-items";
 import { useApp } from "@/components/app-context";
@@ -367,8 +367,9 @@ function Feed({
 }) {
   const { prefs, saved, nav, user, publication, notice } = useApp();
   const sortable = isTopSortableSection(feed);
+  const showSortControl = canToggleSectionSort(feed);
   const [preference, changeOrder] = useSectionOrder(feed);
-  const order = preference ?? "default";
+  const order = preference ?? (isFixedTopSection(feed) ? "top" : "default");
   // Jobs with equal scores are ranked using the reader's selected topics.
   const sortKey = feed === "job" && order === "top" ? JSON.stringify(prefs.interests) : order;
   const mutes = useMutedDomains(user?.id);
@@ -616,7 +617,7 @@ function Feed({
           <span>{newCount} new {newCount === 1 ? "story" : "stories"}</span>
         </button>
       )}
-      {sortable && (
+      {showSortControl && (
         <FeedSort
           feed={feed}
           order={order}
