@@ -1,4 +1,4 @@
-.x-article .article-toprow { gap: clamp(1px, 1vw, 8px); }
+.x-article .article-toprow { gap: clamp(1px, 1vw, var(--s2)); } /* spacing-ok: optical hairline alignment */
 .x-article .article-toprow .article-back { margin-inline-end: auto; }
 .x-article .article-toprow > .reader-outline,
 .x-article .article-toprow > .reader-jump { flex: 0 1 auto; min-width: 44px; }

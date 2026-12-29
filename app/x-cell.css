@@ -74,7 +74,7 @@
 }
 .story:not(.story-detail) .story-title {
   margin: 0;
-  padding: 2px 0 0;
+  padding: 2px 0 0; /* spacing-ok: optical hairline alignment */
   color: var(--text);
   font-size: 15px;
   font-weight: 600;

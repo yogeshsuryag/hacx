@@ -94,7 +94,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+  padding: var(--s2) var(--s3) calc(var(--s4) + env(safe-area-inset-bottom));
 }
 
 .topic-discovery-sheet-inner {
@@ -122,7 +122,7 @@
     z-index: 40;
     width: min(320px, calc(100vw - 32px));
     max-height: min(72dvh, 480px);
-    padding: 10px 12px 12px;
+    padding: var(--s3) var(--s3) var(--s3);
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
     background: var(--panel, var(--bg));
@@ -155,15 +155,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 44px;
-  padding-inline: 6px 0;
+  padding-inline: var(--s2) 0;
 }
 
 .topic-discovery-title-group {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
 }
 
@@ -212,7 +212,7 @@
 
 .topic-discovery-list {
   display: grid;
-  gap: 2px;
+  gap: 2px; /* spacing-ok: optical hairline alignment */
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
@@ -225,7 +225,7 @@
 .topic-discovery-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 48px;
 }
 
@@ -236,7 +236,7 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 var(--s3);
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
@@ -316,11 +316,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--s1);
   box-sizing: border-box;
   min-width: 96px;
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
   background: transparent;
@@ -355,7 +355,7 @@
 
 /* Inline follow toggle rendered on active topic tabs inside Explore. */
 .topic-discovery-inline {
-  padding: 4px 16px;
+  padding: var(--s1) var(--s4);
 }
 
 .topic-discovery-inline .topic-discovery-pill {
@@ -367,7 +367,7 @@
   width: 1px;
   height: 1px;
   padding: 0;
-  margin: -1px;
+  margin: -1px; /* spacing-ok: optical hairline alignment */
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;

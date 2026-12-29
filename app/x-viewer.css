@@ -124,8 +124,8 @@
 .x-viewer-open-link {
   right: 12px;
   display: flex;
-  gap: 7px;
-  padding: 0 16px;
+  gap: var(--s2);
+  padding: 0 var(--s4);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;

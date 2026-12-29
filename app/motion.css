@@ -204,7 +204,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     width: 100%;
     max-width: none;
     max-height: min(70dvh, 520px);
-    padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
+    padding: 6px 8px calc(10px + env(safe-area-inset-bottom)); /* spacing-ok: preserved motion/transition geometry */
     border: 0;
     border-radius: 24px 24px 0 0;
     background: var(--menu-sheet-surface);
@@ -228,7 +228,7 @@ html .screen-motion[data-outgoing="true"] { visibility: visible; }
     display: block;
     width: 36px;
     height: 4px;
-    margin: 2px auto 8px;
+    margin: 2px auto 8px; /* spacing-ok: preserved motion/transition geometry */
     border-radius: 999px;
     background: var(--line);
   }

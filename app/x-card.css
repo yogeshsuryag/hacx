@@ -5,7 +5,7 @@
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
-  margin-top: 12px;
+  margin-top: var(--s3);
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
   border-radius: var(--r-lg);
@@ -23,7 +23,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  gap: 4px;
+  gap: var(--s1);
 }
 .x-card-title, .x-card-excerpt {
   display: -webkit-box;
@@ -38,7 +38,7 @@
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  gap: 5px;
+  gap: var(--s1);
   overflow: hidden;
   color: var(--muted);
   font-size: 13px;
@@ -60,7 +60,7 @@
 .story-detail .x-card-large .x-card-excerpt { font-size: 16px; line-height: 23px; -webkit-line-clamp: 3; }
 
 /* Inset thumbnails stay square when text wraps to a second line. */
-.x-card-compact { border-radius: var(--r-md); padding: var(--s2) var(--s3); gap: 12px; }
+.x-card-compact { border-radius: var(--r-md); padding: var(--s2) var(--s3); gap: var(--s3); }
 .x-card-compact:has(.x-card-thumb) { padding-left: var(--s2); }
 .x-card-thumb {
   position: relative;

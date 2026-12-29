@@ -1,11 +1,11 @@
 .story-mute-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-dialog.feed-explanation { width: min(390px, calc(100vw - 24px)); padding: 22px; }
+dialog.feed-explanation { width: min(390px, calc(100vw - 24px)); padding: var(--s6); }
 .feed-explanation h2 { font-size: var(--t-xl); font-weight: 700; letter-spacing: -.025em; }
-.feed-explanation p { margin-top: 12px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.feed-explanation p { margin-top: var(--s3); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .feed-explanation p + p { color: var(--muted); font-size: 14px; }
-.feed-explanation > div { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+.feed-explanation > div { display: flex; justify-content: space-between; align-items: center; margin-top: var(--s5); }
 .feed-explanation button { min-height: 44px; font-size: 15px; font-weight: 600; }
-.feed-explanation button:last-child { padding-inline: 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); }
+.feed-explanation button:last-child { padding-inline: var(--s5); border-radius: var(--r-pill); background: var(--text); color: var(--bg); }
 @media (prefers-reduced-motion: no-preference) {
  .feed-explanation button { transition: transform 140ms var(--ease-out); }
  .feed-explanation button:active { transform: scale(.96); }

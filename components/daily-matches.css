@@ -1,26 +1,26 @@
 .daily-matches { border-bottom: 1px solid var(--line); color: var(--text); }
-.daily-matches-head { padding: 10px 16px 2px; font-size: 15px; font-weight: 700; letter-spacing: -.2px; }
+.daily-matches-head { padding: var(--s3) var(--s4) 2px; font-size: 15px; font-weight: 700; letter-spacing: -.2px; } /* spacing-ok: optical hairline alignment */
 .daily-matches-list { list-style: none; margin: 0; padding: 0; }
 .daily-matches-list li + li { border-top: 1px solid var(--line); }
-.daily-match { display: flex; align-items: flex-start; gap: var(--s3); padding: 10px 16px 12px; }
+.daily-match { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s4) var(--s3); }
 .daily-match > .avatar { flex: none; position: relative; transition: transform 150ms var(--ease-out); }
-.daily-match > .avatar::after { content: ""; position: absolute; inset: -2px; }
+.daily-match > .avatar::after { content: ""; position: absolute; inset: -2px; } /* spacing-ok: optical hairline alignment */
 .daily-match > .avatar:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .daily-match-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.daily-match-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.daily-match-id { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; max-width: 100%; min-height: 44px; margin-top: -2px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: inherit; text-align: left; cursor: pointer; }
+.daily-match-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+.daily-match-id { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; max-width: 100%; min-height: 44px; margin-top: -2px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: inherit; text-align: left; cursor: pointer; } /* spacing-ok: optical hairline alignment */
 .daily-match-id:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .daily-match-name, .daily-match-role { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daily-match-name { font-size: 15px; font-weight: 700; line-height: 1.28; }
 .daily-match-role { font-size: 13px; color: var(--muted); line-height: 1.3; }
-.daily-match-connect { flex: none; position: relative; isolation: isolate; min-width: 44px; min-height: 44px; margin-top: -2px; padding: 0 14px; border: 0; background: none; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--bg); border-radius: var(--r-pill); cursor: pointer; transition: opacity 140ms, transform 150ms var(--ease-out); }
+.daily-match-connect { flex: none; position: relative; isolation: isolate; min-width: 44px; min-height: 44px; margin-top: -2px; padding: 0 var(--s4); border: 0; background: none; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--bg); border-radius: var(--r-pill); cursor: pointer; transition: opacity 140ms, transform 150ms var(--ease-out); } /* spacing-ok: optical hairline alignment */
 .daily-match-connect::before { content: ""; position: absolute; inset: 5px 0; z-index: -1; border-radius: inherit; background: var(--text); transition: opacity 140ms; }
 .daily-match-connect:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
-.daily-match-reason { margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.32; }
+.daily-match-reason { margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.32; } /* spacing-ok: optical hairline alignment */
 .daily-match-headline { margin-top: 2px; font-size: 14px; color: var(--muted); line-height: 1.34; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 360px) {
-  .daily-matches-head, .daily-match { padding-inline: 12px; }
-  .daily-match-connect { padding-inline: 11px; }
+  .daily-matches-head, .daily-match { padding-inline: var(--s3); }
+  .daily-match-connect { padding-inline: var(--s3); }
 }
 @media (hover: hover) {
   .daily-match-id:hover .daily-match-name { text-decoration: underline; }

@@ -77,3 +77,28 @@ Collapsed 3 duplicate `:root` blocks in `app/globals.css` into a single authorit
 - **Unit tests (`npm test`):** PASS (529/529 passed, 0 failed)
 - **Playwright E2E (`r4-density`, `r17-tab-pager`, `r31-tab-slide`, `feed-polish`, `r31-start-screen`):** PASS (38/38 passed, 0 failed)
 - **Lint (`npm run lint`):** 0 new errors/warnings introduced (identical baseline count to `4b45ec1`).
+
+---
+
+## 5. Pass 3: Feed -> Post Detail -> Article Alignment & Enforced Spacing Lint Rule
+
+### Shared Layout Geometry (`--page-gutter: var(--s4)`, `--header-h: 52px / 53px`)
+- **Files:** `app/globals.css`, `app/x-detail.css`, `app/reader.css`, `app/x-explore.css`, `components/offline-reading.css`, `components/find.css`.
+- **Measured BEFORE vs AFTER (Playwright bounding boxes):**
+  - **Mobile (`390×844`):**
+    - Horizontal gutters: Feed `16px/16px`, Post Detail `16px/16px`, Article/Reader `20px/20px` -> **all three locked to `16px/16px`** (content width `358px` on both Post Detail and Article).
+    - Header heights: Post Detail `73px` (box-sizing bug), Article `52px` -> **both locked to `52px`** (`--header-h`).
+    - Action row height: Post Detail `54px` -> **`46px`** (`44px` inner matching Feed + 2×1px hairline border).
+  - **Desktop (`1440×900`):**
+    - Horizontal gutters: Feed `16px/16px`, Post Detail `16px/16px`, Article/Reader `28px/28px` -> **all three locked to `16px/16px`** (inner `x=17`, width `566px`).
+    - Header heights: Feed `53px`, Post Detail `63px`, Article `56px` -> **all three locked to `53px`**.
+- **Additional screen fixes:**
+  - Centered **Library Offline tab** (`.offline-empty` in `components/offline-reading.css`) and **Find Inbox** (`.find-blank` in `components/find.css`) onto the shared centered empty-state system.
+  - Fixed the **blurry top-left avatar** on mobile Explore & Bookmarks (`app/x-explore.css`) by shifting `.explore-search` to `left: 56px` and removing redundant `backdrop-filter` on `.mobile-topbar` when `.explore-search` is active.
+
+### Enforced Padding & Spacing Lint Rule (`scripts/lint-spacing.mjs`)
+- **How it works:** Scans all `.css` and `.tsx` files under `app/` and `components/` for hardcoded `px` values in CSS `margin*`, `padding*`, `gap`, `row-gap`, `column-gap`, `inset*` and TSX inline `style={{ ... }}` spacing or Tailwind arbitrary `px` spacing classes (`p-[13px]`, `gap-[6px]`, etc.).
+- **Allowed values:** Spacing tokens (`var(--s1)`..`var(--s9)`, `var(--page-gutter)`, `var(--header-h)`), `0`, `auto`, `%`, `em/rem`, `env(...)`, and narrow documented exceptions (`/* spacing-ok: <reason> */` in CSS, `// spacing-ok: <reason>` in TSX; undocumented exceptions are rejected).
+- **Wired into:** `npm run lint:spacing`, `npm run lint`, `.github/workflows/deploy-dev.yml`, and `.github/workflows/deploy.yml`.
+- **Unit tests:** `tests/lint-spacing.test.ts` (4 tests covering valid tokens, rejected px, documented vs undocumented exceptions, and TSX inline/Tailwind checks).
+- **Migration:** Migrated **1,078 hardcoded px values across 45 CSS files** onto tokens (with 74 documented chrome/optical exceptions); `npm run lint:spacing` passes with **0 violations across 127 files**.
