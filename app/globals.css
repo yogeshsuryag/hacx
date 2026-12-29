@@ -414,8 +414,28 @@ select {
   font-weight: 700;
   letter-spacing: -0.6px;
 }
+.page-header > .icon-button:first-child {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 var(--s2);
+  margin-left: calc(-1 * var(--s2));
+}
 .page-header > .icon-button:last-child {
   margin-left: auto;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--s2);
+  margin-right: calc(-1 * var(--s2));
 }
 .page-header > .muted {
   margin-left: auto;
@@ -1697,7 +1717,7 @@ kbd {
   font-weight: 600;
 }
 .settings-section {
-  padding: var(--s6);
+  padding: var(--s5) var(--page-gutter);
   border-bottom: 1px solid var(--border-subtle);
 }
 .setting-title {
@@ -2397,10 +2417,10 @@ kbd {
     scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
   .page-header {
-    min-height: 60px;
-    padding: var(--s3) var(--s5);
-    gap: var(--s4);
-    padding-top: max(var(--s3), env(safe-area-inset-top));
+    height: calc(var(--header-h) + env(safe-area-inset-top));
+    min-height: calc(var(--header-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) var(--page-gutter) 0;
+    gap: var(--s3);
     top: 0;
   }
   .page-header h1,
@@ -2411,7 +2431,7 @@ kbd {
     font-size: 10px;
   }
   .feed-tabs {
-    top: 60px;
+    top: calc(var(--header-h) + env(safe-area-inset-top));
   }
   .welcome {
     margin: var(--s4) var(--s4) 0;
@@ -2499,12 +2519,12 @@ kbd {
   }
   .story-actions > button {
     gap: var(--s1);
-    font-size: 12px;
-    padding: var(--s2) var(--s1);
+    font-size: 13px;
+    padding: 0 var(--s2);
   }
   .story-actions svg {
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
   }
   .story-reason {
     font-size: 9px;
@@ -2629,7 +2649,7 @@ kbd {
     padding: var(--s2);
   }
   .profile-info {
-    padding-inline: var(--s5);
+    padding-inline: var(--page-gutter);
   }
   .settings-section {
     padding: var(--s5) var(--s4);
@@ -2756,10 +2776,11 @@ kbd {
 }
 @media (max-width: 600px) {
   .page-header {
-    min-height: calc(60px + env(safe-area-inset-top));
+    height: calc(var(--header-h) + env(safe-area-inset-top));
+    min-height: calc(var(--header-h) + env(safe-area-inset-top));
   }
   .feed-tabs {
-    top: calc(60px + env(safe-area-inset-top));
+    top: calc(var(--header-h) + env(safe-area-inset-top));
   }
   .story-actions > button {
     min-height: 44px;
@@ -3047,7 +3068,9 @@ kbd {
 
 .empty h2,
 .x-notifications-empty h1,
-.signed-out-profile-body h2 {
+.signed-out-profile-body h2,
+.find-blank h2,
+.offline-empty h2 {
   margin: 0;
   font-size: var(--t-xl);
   font-weight: 700;

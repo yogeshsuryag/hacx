@@ -72,7 +72,7 @@ export function ArticleBar({
     {title ? <p className="article-bar-title">{title}</p> : null}
     <div className="article-bar-actions">
     <BarButton label="Replies" onClick={onOpenPost}><MessageCircle size={18} /><span>{item?.descendants ?? 0}</span></BarButton>
-    <VoteButton liked={liked} disabled={!item} size={20} className="article-bar-button" onVote={() => item ? vote(item, liked) : Promise.resolve(false)}><span>{score}</span></VoteButton>
+    <VoteButton liked={liked} disabled={!item} size={18} className="article-bar-button" onVote={() => item ? vote(item, liked) : Promise.resolve(false)}><span>{score}</span></VoteButton>
     <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={18} /></BarButton>
     <BarButton label="Share" onClick={() => void share()}><Share size={18} /></BarButton>
     </div>

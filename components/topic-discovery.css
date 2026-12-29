@@ -31,7 +31,7 @@
 
 @media (max-width: 600px) {
   .explore-topics-bar {
-    top: calc(54px + env(safe-area-inset-top));
+    top: calc(var(--header-h) + env(safe-area-inset-top));
     background: color-mix(in srgb, var(--bg) 90%, transparent);
   }
 }

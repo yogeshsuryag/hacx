@@ -63,7 +63,7 @@
 .profile-tabs { top: 52px; }
 @media (prefers-reduced-motion: reduce) { .x-profile-collapse { transition: none; } }
 /* hacx user mark (see components/hacx-name.tsx) */
-.hacx-tick { display: inline-block; width: .82em; height: .7em; margin-left: .28em; color: #ef622d; vertical-align: -.03em; flex: none; }
+.hacx-tick { display: inline-block; width: .82em; height: .7em; margin-left: .28em; color: #ef622d; vertical-align: -.03em; flex: none; } /* spacing-ok: inline mark scales with text em */
 .hacx-tick svg { display: block; width: 100%; height: 100%; }
 /* profile customisation */
 .profile-handle { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); }

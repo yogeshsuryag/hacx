@@ -20,7 +20,7 @@
 .marketing-main h1 { font-size: 32px; line-height: 1.2; letter-spacing: -.03em; color: #fff; margin: 12px 0 20px; }
 .marketing-main h2 { font-size: 20px; color: #fff; margin: var(--s7) 0 var(--s3); }
 .marketing-main p, .marketing-main li { font-size: 16px; line-height: 1.55; margin: 0 0 var(--s3); }
-.marketing-main ul { padding-left: 1.2em; margin: 0 0 var(--s4); }
+.marketing-main ul { padding-left: var(--s5); margin: 0 0 var(--s4); }
 .marketing-fine { color: #71767b; font-size: 14px; margin-top: var(--s8); }
 .marketing-foot { color: #71767b; font-size: 13px; padding-bottom: max(var(--s6), env(safe-area-inset-bottom)); border-top: 1px solid #2f3336; }
 .marketing-foot a { color: inherit; }

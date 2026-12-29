@@ -20,8 +20,9 @@
   /* The title header and every tab strip form one sticky unit. The JS may still
      toggle chrome-hidden, but on desktop it must not move the header away. */
   .page-header {
+    height: var(--desk-header-h);
     min-height: var(--desk-header-h);
-    padding: var(--s2) var(--s4);
+    padding: 0 var(--page-gutter);
     background: var(--desk-chrome-bg);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);

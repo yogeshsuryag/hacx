@@ -70,6 +70,10 @@
   height: 44px;
   min-width: 44px;
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--s2);
   color: var(--muted);
 }
 .story:not(.story-detail) .story-title {
@@ -138,8 +142,8 @@
   line-height: 16px;
 }
 .story:not(.story-detail) .story-actions {
-  margin: 0 calc(-1 * var(--s2)) calc(-1 * var(--s2));
-  max-width: 425px;
+  margin: var(--s1) calc(-1 * var(--s2)) calc(-1 * var(--s2));
+  max-width: none;
   color: var(--muted);
 }
 .story:not(.story-detail) .story-actions > button,
@@ -169,6 +173,11 @@
 .story:not(.story-detail) .story-actions-end > button {
   flex: 0 0 44px;
   justify-content: center;
+  padding: 0;
+}
+.story:not(.story-detail) .story-actions-end > button:last-child {
+  justify-content: flex-end;
+  padding: 0 var(--s2);
 }
 .story:not(.story-detail) .story-actions svg {
   stroke-width: 1.75;

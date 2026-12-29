@@ -128,8 +128,8 @@ function Person({ profile, mine, connection, saved, open, share, edit, interests
 function Blank({ title, action, onClick, icon: Icon }: {
   title: string; action: string; onClick: () => void; icon: typeof UsersRound;
 }) {
-  return <div className="find-blank"><Icon aria-hidden="true" size={32} strokeWidth={1.75} />
-    <h2>{title}</h2><button className="find-action" onClick={onClick}>{action}</button>
+  return <div className="find-blank"><div className="empty-icon"><Icon aria-hidden="true" size={24} strokeWidth={1.75} /></div>
+    <h2>{title}</h2><button className="primary" onClick={onClick}>{action}</button>
   </div>;
 }
 

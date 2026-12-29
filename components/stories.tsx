@@ -449,7 +449,7 @@ export function Story({
               {typeof item.score === "number" && <> · <b>{item.score.toLocaleString()}</b> points</>}
             </div>
           )}
-          <div className="story-actions">
+          {detail && <div className="story-actions">
             <button
               aria-label={`${item.descendants || 0} replies. Open discussion`}
               onClick={open}
@@ -476,9 +476,38 @@ export function Story({
                 <Share2 size={18} />
               </button>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
+      {!detail && <div className="story-actions">
+        <button
+          data-kbd="reply"
+          aria-label={`${item.descendants ?? (item.kids?.length || 0)} replies`}
+          onClick={open}
+        >
+          <MessageCircle size={18} />
+          <span>{item.descendants ?? (item.kids?.length || "")}</span>
+        </button>
+        <VoteButton liked={liked} keyboard onVote={like}>
+          <CountRoll value={votes[item.id]?.score ?? item.score ?? 0} />
+        </VoteButton>
+        <div className="story-actions-end">
+          <button
+            className={isSaved ? "bookmarked" : ""}
+            aria-label={isSaved ? "Remove bookmark" : "Bookmark post"}
+            aria-pressed={isSaved}
+            onClick={() => {
+              if (!isSaved) trackSignal(item, "bookmark");
+              bookmark(item);
+            }}
+          >
+            <PopIcon on={isSaved}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></PopIcon>
+          </button>
+          <button aria-label="Share post" onClick={() => void share()}>
+            <Share2 size={18} />
+          </button>
+        </div>
+      </div>}
       {explaining && <Dialog label="Why this post?" className="feed-explanation" close={() => setExplaining(false)}>
         <h2>Why this post?</h2>
         <p>{reason === "Something different" ? "A different topic from your usual reading." : reason || "A recent Hacker News story picked using points, replies and age."}</p>

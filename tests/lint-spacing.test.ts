@@ -52,3 +52,20 @@ test("lintSpacingContent catches hardcoded inline style spacing and arbitrary Ta
   assert.equal(violations.length, 4);
   assert.deepEqual(violations.map(v => v.property), ["paddingLeft", "marginTop", "className", "className"]);
 });
+
+test("lintSpacingContent rejects hardcoded rem and em values in CSS and TSX", () => {
+  const css = `.bad {
+    padding: 0.75rem 1.25rem;
+    margin-top: 1.5em;
+    gap: 0.5rem;
+  }`;
+  const violations = lintSpacingContent(css, "components/bad-rem.css");
+  assert.equal(violations.length, 3);
+  assert.deepEqual(violations.map(v => v.property), ["padding", "margin-top", "gap"]);
+
+  const tsx = `export function Demo() {
+    return <div className="p-[1.25rem] gap-[0.6em]" style={{ marginBottom: "1.1rem", paddingInline: "0.75em" }} />;
+  }`;
+  const tsxViolations = lintSpacingContent(tsx, "components/bad-rem.tsx");
+  assert.equal(tsxViolations.length, 4);
+});

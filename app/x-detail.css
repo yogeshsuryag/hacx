@@ -25,18 +25,22 @@ html[data-theme="dark"] .x-detail { --xd-bg: var(--bg); --xd-text: var(--text); 
 .x-detail .story-detail .story-main > :not(.story-meta) { grid-column: 1 / -1; min-width: 0; }
 .x-detail .story-detail .story-meta { min-height:40px; gap:var(--s2); font-size:15px; color:var(--xd-muted); }
 .x-detail .story-detail .story-meta .author { color:var(--xd-text); font-size:15px; font-weight:700; }
-.x-detail .story-detail .story-menu { margin-left:auto; }
-.x-detail .story-detail .story-title { font-size:19px; line-height:25px; letter-spacing:-.02em; font-weight:700; padding:2px 0; overflow-wrap:anywhere; color:var(--xd-text); } /* spacing-ok: optical hairline alignment */
+.x-detail .story-detail .story-menu { margin-left: auto; margin-right: calc(-1 * var(--s2)); }
+.x-detail .story-detail .story-menu .icon-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: flex-end; padding: 0 var(--s2); }
+.x-detail .story-detail .story-title { font-size:19px; line-height:25px; letter-spacing:-.02em; font-weight:700; padding:0; overflow-wrap:anywhere; color:var(--xd-text); }
 .x-detail .story-detail .x-card { margin-top:0; }
-.x-detail .story-detail .detail-timestamp { font-size:14px; line-height:20px; color:var(--xd-muted); margin:var(--s1) 0; }
+.x-detail .story-detail .x-card.x-card-source { margin: calc(-1 * var(--s2)) 0; }
+.x-detail .story-detail .detail-timestamp { font-size:14px; line-height:20px; color:var(--xd-muted); margin:0; }
 .x-detail .story-detail .detail-timestamp a { color:inherit; }
-.x-detail .story-detail .story-actions { max-width: none; border-top: 1px solid var(--xd-line); border-bottom: 1px solid var(--xd-line); margin: 0 calc(-1 * var(--page-gutter)); padding: 0 var(--s2); min-height: var(--touch-min); }
+.x-detail .story-detail .story-actions { max-width: none; border-top: 1px solid var(--xd-line); border-bottom: 1px solid var(--xd-line); margin: var(--s1) calc(-1 * var(--page-gutter)) 0; padding: 0 var(--s2); min-height: var(--touch-min); }
 .x-detail .story-detail .story-actions button { color:var(--xd-muted); min-height:44px; }
+.x-detail .story-detail .story-actions svg { width: 18px; height: 18px; stroke-width: 1.75; }
 /* Match the feed: reply and upvote stay on the left, bookmark and share form
    one fixed group pinned to the right edge of the action row. */
-.x-detail .story-detail .story-actions > button { flex:1 1 0; justify-content:flex-start; }
+.x-detail .story-detail .story-actions > button { flex:1 1 0; justify-content:flex-start; padding: 0 var(--s2); gap: var(--s1); font-size: 13px; }
 .x-detail .story-detail .story-actions-end { display:flex; flex:0 0 auto; align-items:center; margin-left:auto; gap:0; }
-.x-detail .story-detail .story-actions-end > button { display:flex; align-items:center; justify-content:center; flex:0 0 44px; min-width:44px; min-height:44px; gap:var(--s2); padding:var(--s2); border-radius: var(--r-pill); font-size:12px; }
+.x-detail .story-detail .story-actions-end > button { display:flex; align-items:center; justify-content:center; flex:0 0 44px; min-width:44px; min-height:44px; gap:var(--s1); padding:0; border-radius: var(--r-pill); font-size:13px; }
+.x-detail .story-detail .story-actions-end > button:last-child { justify-content: flex-end; padding: 0 var(--s2); }
 /* r13btn: hover tint lives on the icon in x-hover.css; only the saved state
    keeps its orange colour here. */
 .x-detail .story-detail .story-actions-end > button.bookmarked { color:var(--orange); }

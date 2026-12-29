@@ -114,7 +114,7 @@ export function OfflineReadingQueue({ onOpen }: { onOpen?: (entry: OfflineArticl
       </header>
       {error && <div className="offline-queue-error" role="alert">{error}</div>}
       {!articles.length ? (
-        <div className="offline-empty"><CloudOff size={20} aria-hidden="true" /><span>No saved articles</span></div>
+        <div className="offline-empty"><div className="empty-icon"><CloudOff size={24} aria-hidden="true" /></div><h2>No saved articles</h2><p className="empty-description">Save articles from the reader to read them offline.</p></div>
       ) : (
         <ul className="offline-list">
           {articles.map(entry => {

@@ -13,9 +13,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CSS_PROP_RE = /(?:^|[;{\s])((?:margin|padding|inset)(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|(?:row-|column-)?gap)\s*:\s*([^;{}]+)(?:;|(?=\}))/gi;
-const HARDCODED_PX_RE = /(?<![\w-])(-?(?:\d+\.?\d*|\.\d+))px\b/gi;
-const TSX_STYLE_SPACING_RE = /\b(margin(?:Top|Right|Bottom|Left|Inline|Block)?|padding(?:Top|Right|Bottom|Left|Inline|Block)?|gap|rowGap|columnGap|inset(?:Top|Right|Bottom|Left|Inline|Block)?)\s*:\s*(?:(["'`])([^"'`]*?\d+px[^"'`]*?)\2|(-?[1-9]\d*(?:\.\d+)?))(?=[,\s}])/g;
-const TW_ARBITRARY_SPACING_RE = /\b(?:p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y)-\[[^\]]*px[^\]]*\]/g;
+const HARDCODED_UNIT_RE = /(?<![\w-])(-?(?:\d+\.?\d*|\.\d+))(?:px|rem|em)\b/gi;
+const TSX_STYLE_SPACING_RE = /\b(margin(?:Top|Right|Bottom|Left|Inline|Block)?|padding(?:Top|Right|Bottom|Left|Inline|Block)?|gap|rowGap|columnGap|inset(?:Top|Right|Bottom|Left|Inline|Block)?)\s*:\s*(?:(["'`])([^"'`]*?(?:\d+\.?\d*|\.\d+)(?:px|rem|em)\b[^"'`]*?)\2|(-?[1-9]\d*(?:\.\d+)?))(?=[,\s}])/gi;
+const TW_ARBITRARY_SPACING_RE = /\b(?:p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y|inset|inset-x|inset-y)-\[[^\]]*(?:px|rem|em)[^\]]*\]/gi;
 
 function hasValidException(lines, lineIdx, isTsx) {
   const cur = lines[lineIdx] || "";
@@ -49,7 +49,7 @@ export function lintSpacingContent(source, filePath) {
     while ((m = CSS_PROP_RE.exec(masked)) !== null) {
       const prop = m[1].toLowerCase();
       const val = m[2].trim();
-      const pxMatches = [...val.matchAll(HARDCODED_PX_RE)].filter((pm) => parseFloat(pm[1]) !== 0);
+      const pxMatches = [...val.matchAll(HARDCODED_UNIT_RE)].filter((pm) => parseFloat(pm[1]) !== 0);
       if (pxMatches.length === 0) continue;
 
       const line = lineNumberAt(masked, m.index + m[0].indexOf(prop));
@@ -61,7 +61,7 @@ export function lintSpacingContent(source, filePath) {
         property: prop,
         value: val,
         found: pxMatches.map((pm) => pm[0]),
-        message: `Hardcoded pixel spacing "${pxMatches.map((pm) => pm[0]).join(", ")}" in "${prop}: ${val}". Use --s1..--s9 / --page-gutter tokens, 0/auto, or add /* spacing-ok: <reason> */.`,
+        message: `Hardcoded spacing "${pxMatches.map((pm) => pm[0]).join(", ")}" in "${prop}: ${val}". Use --s1..--s9 / --page-gutter tokens, 0/auto, or add /* spacing-ok: <reason> */.`,
       });
     }
   } else if (ext === ".tsx" || ext === ".ts" || ext === ".jsx") {
@@ -93,7 +93,7 @@ export function lintSpacingContent(source, filePath) {
         property: "className",
         value: m[0],
         found: [m[0]],
-        message: `Arbitrary pixel spacing class "${m[0]}". Use spacing tokens (--s1..--s9) or add // spacing-ok: <reason>.`,
+        message: `Arbitrary spacing class "${m[0]}". Use spacing tokens (--s1..--s9) or add // spacing-ok: <reason>.`,
       });
     }
   }
