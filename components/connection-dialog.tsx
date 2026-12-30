@@ -429,7 +429,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
           )}
           {!report && stage === "received" && conn && (
             <div className="connection-stage">
-              <div className="connection-row is-peer"><Avatar name={peer} size={36} /><p className="connection-bubble" dir="auto">{conn.intro}</p></div>
+              <div className="connection-row is-peer"><Avatar name={peer} size={32} /><p className="connection-bubble" dir="auto">{conn.intro}</p></div>
               {confirmBar || <>
                 <form className="connection-accept" onSubmit={e => { e.preventDefault(); void act("accept"); }}>
                   <button type="submit" className="connection-primary" disabled={!!busy}>{busy === "accept" ? "Accepting…" : "Accept"}</button>
@@ -460,7 +460,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                     ? <><span role="alert">{olderError}</span><button type="button" onClick={() => void loadOlder()}>Try again</button></>
                     : <button type="button" disabled={olderBusy} onClick={() => void loadOlder()}>{olderBusy ? "Loading…" : "Show earlier"}</button>}</div>}
                   {!more && <div className={`connection-message ${conn.startedBy === owner ? "is-own" : "is-peer"}`}>
-                    {conn.startedBy !== owner && <Avatar name={peer} size={28} />}
+                    {conn.startedBy !== owner && <Avatar name={peer} size={32} />}
                     <div className="connection-message-body">
                       <p className="connection-bubble" dir="auto">{conn.intro}</p>
                       <span className="connection-intro-label">Introduction</span>
@@ -475,7 +475,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                     const own = message.by === owner;
                     return (
                       <div key={message.id} className={`connection-message ${own ? "is-own" : "is-peer"}`}>
-                        {!own && <Avatar name={peer} size={28} />}
+                        {!own && <Avatar name={peer} size={32} />}
                         <div className="connection-message-body">
                           <p className="connection-bubble" dir="auto">{message.text}</p>
                           <MessageTime at={message.at} />
@@ -500,7 +500,7 @@ export function ConnectionDialog({ owner, peer, initial, onChange, onClose, look
                   {!confirm && !atBottom && (
                     <button type="button" className={`connection-jump${missed ? " is-new" : ""}`} aria-label={missed ? "New message — jump to latest" : "Jump to latest"}
                       onClick={() => { const log = logRef.current; if (log) { log.scrollTop = log.scrollHeight; log.focus({ preventScroll: true }); } stick.current = true; setAtBottom(true); setMissed(false); }}>
-                      <ArrowDown size={16} aria-hidden="true" />{missed && <span>New</span>}
+                      <ArrowDown size={18} aria-hidden="true" />{missed && <span>New</span>}
                     </button>
                   )}
                 </div>

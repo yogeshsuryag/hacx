@@ -13,7 +13,7 @@
 .catch-up-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-height: 44px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .catch-up-author { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
 .catch-up-links { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-.catch-up-source, .catch-up-dup-toggle { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+.catch-up-source, .catch-up-dup-toggle { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s1); font-size: 13px; color: var(--muted); }
 .catch-up-source { min-width: 0; }
 .catch-up-source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .catch-up-dup-toggle { flex: none; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }

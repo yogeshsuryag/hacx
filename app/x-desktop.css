@@ -20,8 +20,9 @@
   /* The title header and every tab strip form one sticky unit. The JS may still
      toggle chrome-hidden, but on desktop it must not move the header away. */
   .page-header {
+    height: var(--desk-header-h);
     min-height: var(--desk-header-h);
-    padding: 8px 16px;
+    padding: 0 var(--page-gutter);
     background: var(--desk-chrome-bg);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
@@ -64,12 +65,12 @@
     margin-inline: auto;
   }
   .sidebar {
-    padding: 25px 30px 18px 12px;
+    padding: var(--s6) var(--s7) var(--s5) var(--s3);
   }
   .nav-item {
     font-size: 20px;
     min-height: 52px;
-    padding: 12px;
+    padding: var(--s3);
   }
   .post-button {
     min-height: 52px;
@@ -109,7 +110,7 @@
 /* Shared icon-only sidebar for the narrower desktop ranges above. */
 @media (min-width: 601px) and (max-width: 1264px) {
   .sidebar {
-    padding: 25px 10px 15px 0;
+    padding: var(--s6) var(--s3) var(--s4) 0;
     align-items: center;
   }
   .sidebar > .brand {
@@ -125,12 +126,12 @@
     font-size: 32px;
   }
   .sidebar nav {
-    margin-top: 32px;
-    gap: 14px;
+    margin-top: var(--s7);
+    gap: var(--s4);
     align-items: center;
   }
   .nav-item {
-    padding: 13px;
+    padding: var(--s3);
     border-radius: 50%;
     gap: 0;
   }
@@ -155,7 +156,7 @@
     display: none;
   }
   .account-button {
-    padding: 8px;
+    padding: var(--s2);
     width: 55px;
   }
   .account-button > span:not(.avatar),
@@ -163,7 +164,7 @@
     display: none;
   }
   .sidebar-foot {
-    padding-top: 15px;
+    padding-top: var(--s4);
   }
   .account-menu {
     left: 0;

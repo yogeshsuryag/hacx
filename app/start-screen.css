@@ -18,7 +18,7 @@
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   text-align: center;
-  padding: 24px 32px 16px;
+  padding: var(--s6) var(--s7) var(--s4);
   animation: start-enter .4s cubic-bezier(.16, 1, .3, 1) both;
 }
 .start-wordmark {
@@ -28,7 +28,7 @@
   color: #fff;
 }
 .start-brand {
-  margin: 16px 0 0;
+  margin: var(--s4) 0 0;
   font-size: 15px; line-height: 22px;
   font-weight: 500; letter-spacing: -.01em;
   color: #8b98a5;
@@ -36,10 +36,10 @@
 .start-version {
   display: inline-flex;
   align-items: center;
-  margin: 14px 0 0;
-  padding: 4px 12px;
+  margin: var(--s4) 0 0;
+  padding: var(--s1) var(--s3);
   border: 1px solid #2f3336;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(255, 255, 255, 0.04);
   font-size: 12px; line-height: 16px;
   font-weight: 600; letter-spacing: .01em;
@@ -49,14 +49,14 @@
   flex: 0 0 auto;
   width: 100%; max-width: 412px;
   margin: 0 auto;
-  padding: 8px 32px max(20px, env(safe-area-inset-bottom));
+  padding: var(--s2) var(--s7) max(var(--s5), env(safe-area-inset-bottom));
   box-sizing: border-box;
   animation: start-enter .5s cubic-bezier(.16, 1, .3, 1) .06s both;
 }
 .start-actions {
   display: flex; flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: var(--s3);
   width: 100%;
 }
 
@@ -75,7 +75,7 @@
   align-items: center;
   justify-content: center;
   width: 100%; height: 52px; min-height: 52px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 16px; font-weight: 600; letter-spacing: -.01em;
   text-decoration: none;
   transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
@@ -98,19 +98,19 @@
   align-items: center;
   justify-content: center;
   margin: 0;
-  min-height: 44px; padding: 10px 16px;
+  min-height: 44px; padding: var(--s3) var(--s4);
   border: 0; background: none;
   color: #8b98a5; font-size: 15px; font-weight: 500;
   text-decoration: none;
 }
 .start-footer {
   width: 100%;
-  margin-top: 24px;
+  margin-top: var(--s6);
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  gap: 8px 16px;
+  gap: var(--s2) var(--s4);
   font-size: 12px; font-weight: 500; line-height: 16px; color: #6e767d;
 }
 .start-footer > * {
   color: inherit; text-decoration: none; border: 0; background: none;
-  padding: 6px 0; font-size: 12px; font: inherit;
+  padding: var(--s2) 0; font-size: 12px; font: inherit;
 }

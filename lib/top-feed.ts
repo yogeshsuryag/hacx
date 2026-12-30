@@ -14,6 +14,7 @@ export const TOP_FEED_CONCURRENCY = 2;
 export const TOP_FEED_TTL_MS = 60_000;
 
 const TOP_SECTIONS = new Set<string>(["show", "ask", "job"]);
+const FIXED_TOP_SECTIONS = new Set<string>(["show", "ask"]);
 const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : -Infinity);
 const desc = (a: number, b: number) => (a === b ? 0 : b > a ? 1 : -1);
 const clampPage = (p: number) => (Number.isFinite(p) ? Math.max(0, Math.floor(p)) : 0);
@@ -21,6 +22,9 @@ const pageCount = (r: FeedResponse) =>
   typeof r.pages === "number" && Number.isInteger(r.pages) && r.pages >= 0 ? r.pages : undefined;
 
 export const isTopSortableSection = (feed: string): feed is TopSortableSection => TOP_SECTIONS.has(feed);
+export const isFixedTopSection = (feed: string): feed is "show" | "ask" => FIXED_TOP_SECTIONS.has(feed);
+export const canToggleSectionSort = (feed: string): feed is TopSortableSection =>
+  isTopSortableSection(feed) && !isFixedTopSection(feed);
 
 /** Rank by score desc (missing scores last without inventing votes), newest time desc, then id desc. */
 export const compareTopItems = (a: Item, b: Item): number =>

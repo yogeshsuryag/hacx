@@ -24,9 +24,9 @@ export function ProfileLinks({ profile }: { profile: PublicProfile }) {
       {x && <Link href={`https://x.com/${encodeURIComponent(x)}`} label={`X: @${x}`} icon={<Logo d={X_PATH} />}><span className="profile-handle-text">@{x}</span></Link>}
       {github && <Link href={`https://github.com/${encodeURIComponent(github)}`} label={`GitHub: @${github}`} icon={<Logo d={GITHUB_PATH} />}><span className="profile-handle-text">@{github}</span></Link>}
       {linkedin && <Link href={`https://www.linkedin.com/in/${encodeURIComponent(linkedin)}`} label={`LinkedIn: ${linkedin}`} icon={<Logo d={LINKEDIN_PATH} />}><span className="profile-handle-text">{linkedin}</span></Link>}
-      {website && <Link href={website} label={`Website: ${websiteLabel(website)}`} icon={<Globe size={16} aria-hidden="true" />}><span>{websiteLabel(website)}</span></Link>}
-      {email && <button type="button" className="profile-link" aria-label="Email" onClick={() => { location.href = `mailto:${email}`; }}><Mail size={16} aria-hidden="true" /><span>{email.split("@")[0]}<i>@</i>{email.split("@")[1]}</span></button>}
-      {phone && <button type="button" className="profile-link" aria-label="Phone" onClick={() => { location.href = `tel:${phone}`; }}><Phone size={16} aria-hidden="true" /><span>{phone}</span></button>}
+      {website && <Link href={website} label={`Website: ${websiteLabel(website)}`} icon={<Globe size={18} aria-hidden="true" />}><span>{websiteLabel(website)}</span></Link>}
+      {email && <button type="button" className="profile-link" aria-label="Email" onClick={() => { location.href = `mailto:${email}`; }}><Mail size={18} aria-hidden="true" /><span>{email.split("@")[0]}<i>@</i>{email.split("@")[1]}</span></button>}
+      {phone && <button type="button" className="profile-link" aria-label="Phone" onClick={() => { location.href = `tel:${phone}`; }}><Phone size={18} aria-hidden="true" /><span>{phone}</span></button>}
     </div>
   );
 }

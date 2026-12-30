@@ -9,6 +9,8 @@ import {
   TOP_FEED_MAX_PAGES,
   TOP_FEED_PAGE_SIZE,
   createTopFeedLoader,
+  canToggleSectionSort,
+  isFixedTopSection,
   isTopSortableSection,
   rankTopItems,
   resetTopFeedCache,
@@ -312,4 +314,15 @@ test("loadHomeFeed sorts only show/ask/job when order is top and forwards intere
     memory.clear();
     resetTopFeedCache();
   }
+});
+
+test("Show and Ask HN are fixed to Top order while only Jobs exposes a user sort toggle", () => {
+  assert.deepEqual(
+    ["show", "ask", "job", "top", "new", "best", "foryou", "following"].map(isFixedTopSection),
+    [true, true, false, false, false, false, false, false],
+  );
+  assert.deepEqual(
+    ["show", "ask", "job", "top", "new", "best", "foryou", "following"].map(canToggleSectionSort),
+    [false, false, true, false, false, false, false, false],
+  );
 });

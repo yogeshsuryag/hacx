@@ -277,7 +277,7 @@ export function Discussion({
           aria-label="Go back"
           onClick={() => goBack()}
         >
-          <ArrowLeft size={21} />
+          <ArrowLeft size={20} />
         </button>
         <h1>Post</h1>
       </header>}
@@ -290,7 +290,7 @@ export function Discussion({
           {item?.type === "comment" ? (
             <>
               <div className="context-note">
-                <MessageCircle size={15} /> A reply in a Hacker News
+                <MessageCircle size={14} /> A reply in a Hacker News
                 conversation{" "}
                 {item.parent && (
                   <button
@@ -324,7 +324,7 @@ export function Discussion({
                   openSortMenu(event.key === "ArrowDown" ? "first" : "last");
                 }}
               >
-                {SORT_LABELS[sort]}<ChevronDown size={16} aria-hidden="true" />
+                {SORT_LABELS[sort]}<ChevronDown size={18} aria-hidden="true" />
               </button>
               {sortMenu && (
                 <div
@@ -345,7 +345,7 @@ export function Discussion({
                       onClick={() => { setSort(value); closeSortMenu(true); }}
                     >
                       <span>{label}</span>
-                      {sort === value && <Check size={16} aria-hidden="true" />}
+                      {sort === value && <Check size={18} aria-hidden="true" />}
                     </button>
                   ))}
                 </div>

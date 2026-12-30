@@ -171,11 +171,11 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
           ))}
         </div>
         <footer className="quote-footer">
-          {error && <p className="quote-error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+          {error && <p className="quote-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</p>}
           <div className="quote-actions">
             {quote.url && (
               <button type="button" className="quote-btn-ghost" onClick={() => void runCopyLink()} disabled={busy} aria-label={status === "Link copied" ? "Copied link" : "Copy link"}>
-                {status === "Link copied" ? <Check size={17} aria-hidden="true" /> : <Link2 size={17} aria-hidden="true" />}
+                {status === "Link copied" ? <Check size={18} aria-hidden="true" /> : <Link2 size={18} aria-hidden="true" />}
                 <span>{status === "Link copied" ? "Copied" : "Copy link"}</span>
               </button>
             )}
@@ -183,7 +183,7 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
             <div className="quote-actions-primary">
               {activeCard?.nativeShare && (
                 <button type="button" className="quote-btn-ghost" onClick={runDownload} disabled={busy || isRendering} aria-label="Save quote image">
-                  <Download size={17} aria-hidden="true" /><span>Save</span>
+                  <Download size={18} aria-hidden="true" /><span>Save</span>
                 </button>
               )}
               <button
@@ -193,7 +193,7 @@ export function QuoteCard({ text, author, sourceTitle, url, timestamp, initialTh
                 disabled={!activeCard || busy || isRendering}
                 aria-label={activeCard?.nativeShare ? "Share quote image" : "Save quote image"}
               >
-                {activeCard?.nativeShare ? <Share2 size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
+                {activeCard?.nativeShare ? <Share2 size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
                 <span>{activeCard?.nativeShare ? "Share" : "Save image"}</span>
               </button>
             </div>

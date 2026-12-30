@@ -128,8 +128,8 @@ function Person({ profile, mine, connection, saved, open, share, edit, interests
 function Blank({ title, action, onClick, icon: Icon }: {
   title: string; action: string; onClick: () => void; icon: typeof UsersRound;
 }) {
-  return <div className="find-blank"><Icon aria-hidden="true" size={32} strokeWidth={1.65} />
-    <h2>{title}</h2><button className="find-action" onClick={onClick}>{action}</button>
+  return <div className="find-blank"><div className="empty-icon"><Icon aria-hidden="true" size={24} strokeWidth={1.75} /></div>
+    <h2>{title}</h2><button className="primary" onClick={onClick}>{action}</button>
   </div>;
 }
 
@@ -271,7 +271,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
     {inbox.error && retry(inbox.error, inbox.refresh)}
     {inbox.rows && <InboxList rows={inbox.rows} open={intro} />}
     {mutual.map(({ peer: name }) => <div key={name} className="find-mutual">
-      <Avatar name={name} size={42} onClick={() => openListing(name)} />
+      <Avatar name={name} size={40} onClick={() => openListing(name)} />
       <button className="find-name" onClick={() => openListing(name)}>@{name}<span>Mutual interest</span></button>
       <button className="find-action" aria-label={`Connect with @${name}`} onClick={() => intro(name)}>Connect</button>
     </div>)}
@@ -279,7 +279,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
     {!inbox.error && !warm.loading && !warm.error && !warm.introductions.length && !mutual.length && contacts.length < 2 && (inbox.rows ? !inbox.rows.length && empty("No introductions yet", "Find people", () => choose("people"), Send) : loading)}
   </>;
   const editorAction = <button className="find-icon" disabled={checking} aria-label={mine ? "Edit Find profile" : "Join Find"} onClick={edit}>
-    {mine ? <PencilLine size={19} /> : <UserRoundPlus size={21} />}
+    {mine ? <PencilLine size={18} /> : <UserRoundPlus size={20} />}
   </button>;
 
   return <section className="find-screen" aria-label="Find">
@@ -312,10 +312,10 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
               <Search size={18} />
               <input ref={input} type="search" placeholder="People, companies, topics" aria-label="Search people" value={search}
                 maxLength={100} onChange={e => setSearch(e.target.value)} autoComplete="off" autoCapitalize="none" />
-              {search && <button type="button" aria-label="Clear search" onClick={() => { setSearch(""); input.current?.focus(); }}><X size={16} /></button>}
+              {search && <button type="button" aria-label="Clear search" onClick={() => { setSearch(""); input.current?.focus(); }}><X size={18} /></button>}
             </form>
             <button className="find-icon" aria-expanded={expanded} aria-label="Filter people" aria-pressed={!!filterCount}
-              onClick={() => setExpanded(v => !v)}><SlidersHorizontal size={19} />{filterCount > 0 && <i className="find-dot" />}</button>
+              onClick={() => setExpanded(v => !v)}><SlidersHorizontal size={18} />{filterCount > 0 && <i className="find-dot" />}</button>
           </div>
           <div className="find-facets" role="group" aria-label="Roles">
             {["", ...FIND_ROLES].map(role => <button key={role} aria-pressed={role === filters.role} onClick={() => apply({ role })}>
@@ -338,7 +338,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
                   {SIGNAL_INTENTIONS.map(id => <option key={id} value={id}>{SIGNAL_LABELS[id]}</option>)}
                 </select>
               {mine && <button className="find-match" aria-label="Shared topics and stage" aria-pressed={filters.match} onClick={() => apply({ match: !filters.match })}>
-                <span>{filters.match && <Check size={15} />}</span>Shared focus
+                <span>{filters.match && <Check size={14} />}</span>Shared focus
               </button>}
               </div>
             </div>
@@ -359,7 +359,7 @@ function Directory({ active, initialQuery, initialTab, inbox, tools, accountChec
         </>}
         {interests.error && retry(interests.error, interests.refresh)}
         {renderRows(false)}
-        <button className="find-more" onClick={() => void share(mine?.username)}><Share size={16} />{mine ? "Share my profile" : "Invite someone"}</button>
+        <button className="find-more" onClick={() => void share(mine?.username)}><Share size={18} />{mine ? "Share my profile" : "Invite someone"}</button>
       </>} />
     {active && editor && owner && <FindEditor owner={owner} initial={mine} onClose={() => setEditor(false)}
       onSaved={profile => {

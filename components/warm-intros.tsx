@@ -141,7 +141,7 @@ function IntroDialog({ owner, contacts, onSaved, onClose }: {
                 }
               }} />
           </label>
-          {error && <p className="warm-dialog-error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+          {error && <p className="warm-dialog-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</p>}
         </div>
         <footer>
           <span className="warm-count">{text.length}/{INTRO_MAX}</span>
@@ -185,7 +185,7 @@ export function WarmIntroductions({ owner, contacts, data, openProfile }: {
 
   return (
     <section className="warm-intros" aria-label="Introductions" aria-busy={data.loading}>
-      {canPropose && <button type="button" className="warm-trigger" onClick={() => setOpen(true)}><UsersRound size={17} aria-hidden="true" /><span>Introduce two people</span></button>}
+      {canPropose && <button type="button" className="warm-trigger" onClick={() => setOpen(true)}><UsersRound size={18} aria-hidden="true" /><span>Introduce two people</span></button>}
       {data.error && <div className="warm-error" role="alert"><span>{data.error}</span><button type="button" className="warm-btn" onClick={data.refresh}>Retry</button></div>}
       {data.introductions.map(item => {
         const isProposer = item.by === owner;

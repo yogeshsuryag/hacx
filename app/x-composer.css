@@ -4,7 +4,7 @@
   width: 1px;
   height: 1px;
   padding: 0;
-  margin: -1px;
+  margin: -1px; /* spacing-ok: optical hairline alignment */
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
@@ -22,7 +22,7 @@
   inset: auto 0 0 0;
   margin: 0;
   border: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--composer-surface);
   color: var(--text);
   overflow: hidden;
@@ -61,7 +61,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   height: auto;
   min-height: 0;
   max-height: calc(100dvh - 16px);
-  padding: 0 16px env(safe-area-inset-bottom);
+  padding: 0 var(--s4) env(safe-area-inset-bottom);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -72,16 +72,16 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
   min-height: calc(56px + env(safe-area-inset-top));
-  margin: 0 -16px 8px;
-  padding: env(safe-area-inset-top) 16px 0;
+  margin: 0 calc(-1 * var(--s4)) var(--s2);
+  padding: env(safe-area-inset-top) var(--s4) 0;
   background: var(--composer-surface);
 }
 .composer-heading-title {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
   color: var(--text);
   font-size: 16px;
   font-weight: 700;
@@ -90,7 +90,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .composer-heading-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   min-width: 0;
 }
 .composer-drafts {
@@ -103,22 +103,22 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .composer-audience {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   min-height: 32px;
-  padding: 0 10px;
+  padding: 0 var(--s3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 .composer-x { width: 36px; height: 36px; color: var(--text); }
-.dialog.composer-dialog .compose-body { gap: 12px; align-items: flex-start; }
+.dialog.composer-dialog .compose-body { gap: var(--s3); align-items: flex-start; }
 .dialog.composer-dialog .compose-body > .avatar { flex: 0 0 40px; width: 40px !important; height: 40px !important; }
 .dialog.composer-dialog .compose-inputs > .compose-title {
   min-height: 60px;
-  padding: 8px 0 12px;
+  padding: var(--s2) 0 var(--s3);
   border: 0;
   background: transparent;
   color: var(--text);
@@ -128,7 +128,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 }
 .dialog.composer-dialog .compose-inputs > input:not(.compose-title) {
   min-height: 44px;
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -140,7 +140,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .dialog.composer-dialog .compose-inputs > textarea:focus { outline: none; box-shadow: none; }
 .dialog.composer-dialog .compose-inputs > textarea {
   min-height: 100px;
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -150,8 +150,8 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .dialog.composer-dialog .composer-post {
   min-width: 66px;
   min-height: 38px;
-  padding: 0 18px;
-  border-radius: 999px;
+  padding: 0 var(--s5);
+  border-radius: var(--r-pill);
   background: var(--text);
   color: var(--bg);
   font-size: 15px;
@@ -165,23 +165,23 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 60px;
-  margin: 12px -16px 0;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  margin: var(--s3) calc(-1 * var(--s4)) 0;
+  padding: var(--s2) var(--s4) calc(var(--s2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--composer-surface);
 }
-.composer-tools { display: flex; align-items: center; gap: 8px; }
+.composer-tools { display: flex; align-items: center; gap: var(--s2); }
 .composer-tools > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--s2);
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--s3);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
@@ -191,7 +191,7 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
   background: rgba(239, 98, 45, 0.14);
 }
 .composer-tools > button:disabled { opacity: 0.5; }
-.composer-tools-tail { display: flex; align-items: center; gap: 12px; }
+.composer-tools-tail { display: flex; align-items: center; gap: var(--s3); }
 .composer-counter {
   display: grid;
   place-items: center;
@@ -217,15 +217,15 @@ html[data-composer="closing"] .dialog.composer-dialog::backdrop {
 .composer-action-sheet {
   display: grid;
   width: 100%;
-  gap: 8px;
-  padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
-  border-radius: 24px 24px 0 0;
+  gap: var(--s2);
+  padding: var(--s2) var(--s2) calc(var(--s3) + env(safe-area-inset-bottom));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--panel);
   animation: menu-sheet-in var(--dur-sheet-in) var(--ease-emph);
 }
 .composer-action-sheet button {
   min-height: 54px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   font-size: 17px;
   font-weight: 600;
 }
@@ -275,6 +275,6 @@ html[data-composer="open"] .mobile-compose {
     border-radius: 24px;
     animation: x-compose-desktop-in 180ms ease-out;
   }
-  .dialog.composer-dialog .composer { max-height: none; padding-top: 8px; }
+  .dialog.composer-dialog .composer { max-height: none; padding-top: var(--s2); }
   .dialog.composer-dialog .composer-toolbar { margin-bottom: 0; }
 }

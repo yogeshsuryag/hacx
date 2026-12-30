@@ -114,7 +114,7 @@ export function SideDrawer({ open, user, prefs, close, nav, login, logout, feedb
   return <div className={`side-drawer-layer${open ? " is-open" : " is-closing"}`} aria-hidden={!open}>
     <button className="side-drawer-scrim" aria-label="Close menu" onClick={close} />
     <aside className="side-drawer" inert={!open} role="dialog" aria-modal="true" aria-label="Account menu" ref={panel}>
-      <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={21} /></button>
+      <button className="side-drawer-close" aria-label="Close menu" onClick={close}><X size={20} /></button>
       <div className="drawer-account">{user ? <><Avatar name={user.id} size={40} /><strong>{user.id}</strong><span>@{user.id}</span></> : <button className="drawer-sign-in" onPointerDown={() => { void import("@/components/dialogs"); }} onClick={() => { close(); login(); }}><LogIn size={20} />Sign in</button>}</div>
       <nav aria-label="Account menu">
         <button onClick={() => go({ screen: "profile", name: user?.id })}>

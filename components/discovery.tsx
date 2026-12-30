@@ -117,7 +117,7 @@ function TrendRow({ item, context, bookmarked, menu, onOpen, onBookmark, onToggl
         <div className="explore-trend-meta">{(item.score || 0).toLocaleString()} points · {(item.descendants || item.kids?.length || 0).toLocaleString()} comments</div>
       </button>
       <div className="explore-trend-menu" ref={menuRef}>
-        <button className="icon-button" aria-label="Trend options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
+        <button className="icon-button" aria-label="Trend options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={18} /></button>
         {menu && (
           <div className="popover" role="menu">
             <button role="menuitem" onClick={onOpen}>Open post</button>
@@ -145,10 +145,10 @@ function SavedSearchRow({ target, menu, onOpen, onToggleMenu, onRemove, onClose 
       <button className="saved-search-hit" onClick={onOpen}>
         <Search size={18} />
         <span>{target}</span>
-        <ChevronRight size={17} />
+        <ChevronRight size={18} />
       </button>
       <div className="saved-search-menu" ref={menuRef}>
-        <button className="icon-button" aria-label="Search options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={19} /></button>
+        <button className="icon-button" aria-label="Search options" aria-haspopup="menu" aria-expanded={menu} onClick={onToggleMenu}><MoreHorizontal size={18} /></button>
         {menu && (
           <div className="popover" role="menu">
             <button role="menuitem" onClick={onOpen}>Open search</button>
@@ -276,7 +276,7 @@ function ExploreList({ q, trending, type, sort, period, browse, tab, active, cur
         {!loading && !error && page + 1 < pages && (
           <button className="load-more" onClick={() => setPage((x) => x + 1)}>
             More results
-            <ChevronDown size={16} />
+            <ChevronDown size={18} />
           </button>
         )}
       </div>
@@ -466,7 +466,7 @@ export function Explore({ initialQuery = "", initialTab, initialType, initialSor
                 searchInput.current?.focus({ preventScroll: true });
               }}
             >
-              <X size={17} />
+              <X size={18} />
             </button>
           )}
         </form>
@@ -588,7 +588,7 @@ function ProfileFindLink({ name, active }: { name: string; active: boolean }) {
   }, [active, name]);
   if (listed !== name) return null;
   return <button className="find-profile-link" onClick={() => nav({ screen: "find", q: "@" + name, tab: "people" })}>
-    {user?.id === name ? "My Find profile" : "Open to introductions"}<ChevronRight size={16} />
+    {user?.id === name ? "My Find profile" : "Open to introductions"}<ChevronRight size={18} />
   </button>;
 }
 
@@ -772,7 +772,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
       {editing && <ProfileEditor username={name} initial={custom ?? emptyProfile} close={() => setEditing(false)} saved={(next, about) => { setCustom(next); if (about !== undefined) { invalidatePublicReads(); setData((d) => d && { ...d, user: { ...d.user, about: aboutToHtml(about) } }); } }} />}
       <header className={`x-profile-collapse${profileScrolled ? " is-visible" : ""}`} aria-hidden={!profileScrolled}>
         <button className="icon-button" data-back aria-label="Go back" tabIndex={profileScrolled ? 0 : -1} onClick={() => goBack()}>
-          <ArrowLeft size={21} />
+          <ArrowLeft size={20} />
         </button>
         <div><strong>{name}</strong>{data && <span>{(data.user.submitted || []).length.toLocaleString()} submissions</span>}</div>
       </header>
@@ -781,14 +781,14 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
           {custom?.banner_v ? <img className="x-profile-banner-img" src={mediaUrl(name, "banner", custom.banner_v)} alt="" /> : <HacxWordmark className="x-profile-mark" cap={64} title="hacx" />}
           <button className="x-profile-round x-profile-back" data-back aria-label="Go back" onClick={() => goBack()}><ArrowLeft size={20} /></button>
           <div className="x-profile-tools">
-            <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={19} /></button>
+            <button className="x-profile-round" aria-label="Search Hacker News" onClick={() => nav({ screen: "explore" })}><Search size={18} /></button>
             <div className="x-profile-menu-wrap" ref={menuRef} onBlur={event => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setProfileMenu(false);
             }}>
-              <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={21} /></button>
+              <button className="x-profile-round" aria-label="More profile options" aria-expanded={profileMenu} onClick={() => setProfileMenu(value => !value)}><MoreHorizontal size={20} /></button>
               {profileMenu && <div className="x-profile-menu">
-                <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={16} /></a>
-                <button onClick={shareProfile}>Share profile <Share2 size={16} /></button>
+                <a href={`https://news.ycombinator.com/user?id=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" onClick={() => setProfileMenu(false)}>View on Hacker News <ArrowUpRight size={18} /></a>
+                <button onClick={shareProfile}>Share profile <Share2 size={18} /></button>
               </div>}
             </div>
           </div>
@@ -796,7 +796,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
         <div className="profile-info">
           <div className="profile-top">
             {custom?.avatar_v ? <span className="avatar" style={{ width: 80, height: 80 }}><img className="avatar-photo" src={mediaUrl(name, "avatar", custom.avatar_v)} alt="" /></span> : <Avatar name={name} size={80} />}
-            {own ? <button className="outline" onPointerDown={() => { void import("@/components/profile-editor"); }} onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={16} />Following</> : "Follow"}</button>}
+            {own ? <button className="outline" onPointerDown={() => { void import("@/components/profile-editor"); }} onClick={() => setEditing(true)}>Edit profile</button> : <button className={following ? "outline" : "primary"} onClick={() => follow(name)}>{following ? <><Check size={18} />Following</> : "Follow"}</button>}
           </div>
           <h2>{custom?.display_name || name}</h2>
           <p className="muted profile-handle">
@@ -892,7 +892,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
                 setFavorites(previous => mergeRetainedItems(previous, next.items)); setFavoritesPage(page); setFavoritesMore(Boolean(next.more));
               } catch (e) { notice((e as Error).message); }
               setLoadingMore(false);
-            }}>{loadingMore ? "Loading…" : "More favorites"}<ChevronDown size={16} /></button>
+            }}>{loadingMore ? "Loading…" : "More favorites"}<ChevronDown size={18} /></button>
           )}
           {tab !== "hacx" && tab !== "favorites" && remaining.length > 0 && (
             <button
@@ -919,7 +919,7 @@ export function Profile({ name, active = true }: { name: string; active?: boolea
               }}
             >
               {loadingMore ? "Loading…" : "More activity"}
-              <ChevronDown size={16} />
+              <ChevronDown size={18} />
             </button>
           )}
           </>}

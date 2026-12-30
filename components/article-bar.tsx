@@ -11,7 +11,7 @@ export function FollowPill({ name }: { name: string }) {
   const { saved, follow } = useApp();
   const on = saved.some(s => s.kind === "follow" && s.target === name);
   return <button className={`x-follow${on ? " is-on" : ""}`} aria-pressed={on} aria-label={on ? `Unfollow ${name}` : `Follow ${name}`} onClick={() => follow(name)}>
-    {!on && <UserPlus size={17} strokeWidth={2.25} aria-hidden="true" />}{on ? "Following" : "Follow"}
+    {!on && <UserPlus size={18} strokeWidth={2} aria-hidden="true" />}{on ? "Following" : "Follow"}
   </button>;
 }
 
@@ -71,10 +71,10 @@ export function ArticleBar({
     </div>
     {title ? <p className="article-bar-title">{title}</p> : null}
     <div className="article-bar-actions">
-    <BarButton label="Replies" onClick={onOpenPost}><MessageCircle size={19} /><span>{item?.descendants ?? 0}</span></BarButton>
-    <VoteButton liked={liked} disabled={!item} size={20} className="article-bar-button" onVote={() => item ? vote(item, liked) : Promise.resolve(false)}><span>{score}</span></VoteButton>
-    <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={19} /></BarButton>
-    <BarButton label="Share" onClick={() => void share()}><Share size={19} /></BarButton>
+    <BarButton label="Replies" onClick={onOpenPost}><MessageCircle size={18} /><span>{item?.descendants ?? 0}</span></BarButton>
+    <VoteButton liked={liked} disabled={!item} size={18} className="article-bar-button" onVote={() => item ? vote(item, liked) : Promise.resolve(false)}><span>{score}</span></VoteButton>
+    <BarButton label={isSaved ? "Remove bookmark" : "Bookmark"} active={isSaved} onClick={() => { if (item) bookmark(item); }}><Bookmark size={18} /></BarButton>
+    <BarButton label="Share" onClick={() => void share()}><Share size={18} /></BarButton>
     </div>
   </nav>;
 }

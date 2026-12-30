@@ -5,34 +5,34 @@
 .connection-shell { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .connection-head {
   position: relative; display: flex; flex: none; align-items: center; justify-content: center;
-  gap: 6px; height: 56px; padding: 0 56px; border-bottom: 1px solid var(--line);
+  gap: var(--s2); height: 56px; padding: 0 56px; border-bottom: 1px solid var(--line); /* spacing-ok: fixed chrome/column offset */
 }
 .connection-head h2 { font-size: 17px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .connection-head > svg { flex: none; color: var(--muted); }
 .connection-options { position: absolute; top: 6px; right: 8px; z-index: 3; }
 .connection-options .icon-button { width: 44px; height: 44px; }
 .connection-menu {
-  position: absolute; top: 46px; right: 0; min-width: 190px; padding: 4px 0; overflow: hidden;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow);
+  position: absolute; top: 46px; right: 0; min-width: 190px; padding: var(--s1) 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow);
   transform-origin: top right; animation: connection-menu-in 140ms var(--ease-out) both;
 }
-.connection-menu button { display: block; width: 100%; min-height: 48px; padding: 0 16px; font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; }
+.connection-menu button { display: block; width: 100%; min-height: 48px; padding: 0 var(--s4); font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; }
 .connection-menu button:hover { background: var(--hover); }
 .connection-error {
-  flex: none; padding: 10px 20px; color: #cc2943; background: color-mix(in srgb, #cc2943 8%, transparent);
+  flex: none; padding: var(--s3) var(--s5); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent);
   font-size: 14px; font-weight: 500; overflow-wrap: anywhere; animation: connection-fade 160ms var(--ease-out) both;
 }
-.connection-dialog .is-danger { color: #cc2943; }
+.connection-dialog .is-danger { color: var(--danger); }
 :root[data-theme="dark"] .connection-error,
 :root[data-theme="dark"] .connection-dialog .is-danger,
-:root[data-theme="dark"] .connection-failed { color: #ff8094; }
+:root[data-theme="dark"] .connection-failed { color: var(--danger); }
 .connection-body {
   display: flex; flex: 1; flex-direction: column; min-height: 0;
   animation: connection-stage-in var(--dur-release, 220ms) var(--ease-out) both;
 }
 .connection-dialog textarea:focus-visible { outline: none; }
-.connection-intro { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 20px; }
-.connection-to { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; }
+.connection-intro { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5) var(--s5); }
+.connection-to { display: flex; align-items: center; gap: var(--s3); min-width: 0; font-size: 15px; }
 .connection-to > div { overflow-wrap: anywhere; min-width: 0; }
 .connection-to > div > span, .connection-intro-label { color: var(--muted); }
 .connection-intro-label { font-size: 12px; }
@@ -40,16 +40,16 @@
 .connection-head h2 button:hover { text-decoration: underline; }
 .connection-to strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
 .connection-field {
-  width: 100%; min-height: 116px; max-height: 40dvh; padding: 14px 16px; resize: none;
-  border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--text);
+  width: 100%; min-height: 116px; max-height: 40dvh; padding: var(--s4); resize: none;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); color: var(--text);
   font: 400 16px/1.45 var(--font-sans); transition: border-color 120ms ease;
 }
 .connection-field:focus { border-color: var(--text); }
-.connection-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.connection-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
 .connection-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .connection-primary, .connection-secondary {
   display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 44px;
-  padding: 0 22px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap;
+  padding: 0 var(--s6); border-radius: var(--r-pill); font-size: 15px; font-weight: 700; white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease, scale 120ms var(--ease-out);
 }
 .connection-primary { background: var(--text); color: var(--bg); }
@@ -57,110 +57,110 @@
 .connection-primary:disabled, .connection-secondary:disabled, .connection-send:disabled { opacity: .45; cursor: default; }
 .connection-primary:active:not(:disabled), .connection-secondary:active:not(:disabled),
 .connection-send:active:not(:disabled), .connection-jump:active { scale: .96; }
-.connection-dialog .connection-primary.is-danger { border-color: transparent; background: #cc2943; color: #fff; }
-:root[data-theme="dark"] .connection-dialog .connection-primary.is-danger { background: #ff8094; color: #0f1419; }
-.connection-stage { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
-.connection-row { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.connection-dialog .connection-primary.is-danger { border-color: transparent; background: var(--danger); color: #fff; }
+:root[data-theme="dark"] .connection-dialog .connection-primary.is-danger { background: var(--danger); color: #0f1419; }
+.connection-stage { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); }
+.connection-row { display: flex; align-items: flex-end; gap: var(--s2); min-width: 0; }
 .connection-row.is-own { justify-content: flex-end; }
 .connection-row .avatar, .connection-message .avatar { flex: none; }
 .connection-bubble {
-  min-width: 0; max-width: 100%; margin: 0; padding: 10px 14px; border-radius: 20px 20px 20px 4px;
+  min-width: 0; max-width: 100%; margin: 0; padding: var(--s3) var(--s4); border-radius: 20px 20px 20px 4px;
   background: var(--soft); color: var(--text); font-size: 15px; line-height: 1.42;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .connection-row.is-own .connection-bubble,
 .connection-message.is-own .connection-bubble { border-radius: 20px 20px 4px 20px; background: var(--text); color: var(--bg); }
 .connection-row .connection-bubble { max-width: 84%; }
-.connection-pending { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.connection-pending { display: flex; align-items: center; justify-content: center; gap: var(--s2); color: var(--muted); font-size: 14px; font-weight: 600; }
 .connection-pending i { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: connection-pulse 1.4s ease-in-out infinite; }
 .connection-stage > .connection-secondary, .connection-accept { width: 100%; }
 .connection-accept { display: flex; }
 .connection-accept .connection-primary { width: 100%; }
-.connection-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.connection-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .connection-confirm {
-  display: flex; flex: none; flex-direction: column; gap: 12px; padding: 14px 20px 16px;
+  display: flex; flex: none; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5) var(--s4);
   border-top: 1px solid var(--line); background: var(--panel); animation: connection-rise 200ms var(--ease-out) both;
 }
 .connection-stage .connection-confirm { padding: 0; border: 0; background: none; animation: connection-fade 180ms var(--ease-out) both; }
 .connection-confirm strong { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-.connection-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.connection-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .dialog.connection-mode-chat { overflow: hidden; }
 .connection-mode-chat .dialog-inner { height: min(620px, calc(100dvh - 64px)); }
 .connection-chat { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .connection-chat[hidden] { display: none; }
 .connection-report-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .connection-report-done strong { font-size: 15px; font-weight: 700; text-align: center; }
-.connection-report-form { gap: 14px; }
-.connection-report-consent { display: flex; flex-direction: column; gap: 10px; }
+.connection-report-form { gap: var(--s4); }
+.connection-report-consent { display: flex; flex-direction: column; gap: var(--s3); }
 .connection-report-check {
-  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 2px;
+  display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 2px; /* spacing-ok: optical hairline alignment */
   color: var(--text); font-size: 15px; font-weight: 500; cursor: pointer;
 }
 .connection-report-check.is-disabled { opacity: .55; cursor: default; }
 .connection-report-check input { width: 20px; height: 20px; min-width: 20px; accent-color: var(--orange); cursor: inherit; }
 .connection-report-select {
-  width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px;
+  width: 100%; min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--bg); color: var(--text); font: 400 16px/1.3 var(--font-sans);
   transition: border-color 120ms ease;
 }
 .connection-report-select:focus { border-color: var(--text); outline: none; }
 .connection-report-select:disabled { opacity: .55; }
-.connection-report-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; animation: connection-fade 160ms var(--ease-out) both; }
+.connection-report-preview { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); animation: connection-fade 160ms var(--ease-out) both; }
 .connection-report-preview .connection-bubble { max-height: 96px; width: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.connection-report-preview time, .connection-report-preview .connection-intro-label { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.connection-report-preview time, .connection-report-preview .connection-intro-label { padding: 0 var(--s1); color: var(--muted); font-size: 11px; }
 .connection-report-details { min-height: 88px; }
 .connection-report-foot { flex-wrap: wrap; }
-.connection-report-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.connection-report-actions { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; }
 .connection-report-link {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px;
-  border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; min-height: 44px;
+  border-radius: var(--r-pill); color: var(--muted); font-size: 14px; font-weight: 600;
   transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 .connection-report-link:disabled { opacity: .45; cursor: default; }
 .connection-msg-report {
   display: inline-flex; flex: none; align-items: center; justify-content: center;
-  width: 44px; height: 44px; margin-bottom: 10px; border-radius: 50%; color: var(--muted);
+  width: 44px; height: 44px; margin-bottom: var(--s3); border-radius: 50%; color: var(--muted);
   transition: background-color 120ms ease, color 120ms ease, opacity 140ms ease;
 }
 .connection-msg-report:focus-visible { opacity: 1; background: var(--hover); color: var(--text); }
 .connection-state {
-  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  min-height: 180px; padding: 24px; color: var(--muted); font-size: 14px; text-align: center;
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3);
+  min-height: 180px; padding: var(--s6); color: var(--muted); font-size: 14px; text-align: center;
 }
 .connection-state p { color: var(--text); overflow-wrap: anywhere; }
 .connection-log {
-  display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; padding: 14px 16px 10px;
+  display: flex; flex: 1; flex-direction: column; gap: var(--s2); min-height: 0; padding: var(--s4) var(--s4) var(--s3);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -3px;
 }
-.connection-older { display: flex; flex: none; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
-.connection-older button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.connection-older { display: flex; flex: none; align-items: center; justify-content: center; gap: var(--s3); margin-bottom: var(--s2); color: var(--muted); font-size: 13px; }
+.connection-older button { min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--muted); font-size: 13px; font-weight: 600; }
 .connection-older button:hover { background: var(--hover); color: var(--text); }
 .connection-empty { margin: auto; color: var(--muted); font-size: 14px; text-align: center; }
-.connection-message { display: flex; flex: none; align-items: flex-end; gap: 8px; max-width: 100%; animation: connection-bubble-in 200ms var(--ease-out) both; }
+.connection-message { display: flex; flex: none; align-items: flex-end; gap: var(--s2); max-width: 100%; animation: connection-bubble-in 200ms var(--ease-out) both; }
 .connection-message.is-own { justify-content: flex-end; }
-.connection-message-body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; max-width: 80%; }
+.connection-message-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); min-width: 0; max-width: 80%; }
 .connection-message.is-own .connection-message-body { align-items: flex-end; }
-.connection-message-body time, .connection-meta { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.connection-message-body time, .connection-meta { padding: 0 var(--s1); color: var(--muted); font-size: 11px; }
 .connection-bubble.is-sending { opacity: .6; }
-.connection-failed { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #cc2943; font-size: 12px; }
-.connection-failed button { min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--soft); color: var(--text); font-size: 13px; font-weight: 700; }
+.connection-failed { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s2); color: var(--danger); font-size: 12px; }
+.connection-failed button { min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); background: var(--soft); color: var(--text); font-size: 13px; font-weight: 700; }
 .connection-jump {
   position: sticky; bottom: 6px; z-index: 2; align-self: flex-end; display: inline-flex; flex: none; align-items: center; justify-content: center;
-  gap: 5px; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--text); color: var(--bg);
+  gap: var(--s1); min-width: 44px; min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); background: var(--text); color: var(--bg);
   font-size: 13px; font-weight: 700; box-shadow: var(--shadow); animation: connection-pop 180ms var(--ease-pop) both;
 }
 .connection-compose {
-  display: flex; flex: none; align-items: flex-end; gap: 6px; margin: 8px 14px 12px; padding: 6px 6px 6px 16px;
+  display: flex; flex: none; align-items: flex-end; gap: var(--s2); margin: var(--s2) var(--s4) var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4);
   border: 1px solid color-mix(in srgb, var(--muted) 38%, transparent); border-radius: 28px; background: var(--bg);
   transition: border-color 120ms ease;
 }
 .connection-compose[hidden] { display: none; }
 .connection-compose:focus-within { border-color: var(--text); }
 .connection-compose textarea {
-  flex: 1; min-width: 0; min-height: 24px; max-height: 128px; margin: 10px 0; padding: 0; resize: none;
+  flex: 1; min-width: 0; min-height: 24px; max-height: 128px; margin: var(--s3) 0; padding: 0; resize: none;
   border: 0; border-radius: 0; background: transparent; color: var(--text); font: 400 16px/24px var(--font-sans); overflow-y: auto;
 }
-.connection-dialog .connection-compose .connection-count { padding-bottom: 12px; }
+.connection-dialog .connection-compose .connection-count { padding-bottom: var(--s3); }
 .connection-send {
   display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px;
   border-radius: 50%; background: var(--orange); color: #fff;
@@ -170,7 +170,7 @@
   .connection-primary:not(:disabled):hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
   .connection-secondary:not(:disabled):hover { background: var(--hover); }
   .connection-dialog .connection-primary.is-danger:not(:disabled):hover { background: #b3243a; }
-  :root[data-theme="dark"] .connection-dialog .connection-primary.is-danger:not(:disabled):hover { background: color-mix(in srgb, #ff8094 88%, #000); }
+  :root[data-theme="dark"] .connection-dialog .connection-primary.is-danger:not(:disabled):hover { background: color-mix(in srgb, var(--danger) 88%, #000); }
   .connection-send:not(:disabled):hover { background: color-mix(in srgb, var(--orange) 86%, #000); }
   .connection-report-link:not(:disabled):hover { background: var(--hover); color: var(--text); }
   .connection-msg-report { opacity: 0; }
@@ -182,13 +182,13 @@
   .connection-msg-report { opacity: .62; }
 }
 @media (max-width: 600px) {
-  .dialog.connection-dialog { width: 100%; max-width: 100%; margin: auto 0 0; padding-bottom: 0; border-bottom: 0; border-radius: 22px 22px 0 0; }
+  .dialog.connection-dialog { width: 100%; max-width: 100%; margin: auto 0 0; padding-bottom: 0; border-bottom: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
   .connection-dialog .dialog-close { top: 3px; left: 4px; }
-  .connection-head { height: 50px; padding: 0 52px; }
+  .connection-head { height: 50px; padding: 0 var(--s9); }
   .connection-options { top: 3px; right: 4px; }
   .connection-menu { top: 42px; }
   .connection-dialog .dialog-inner { padding-bottom: env(safe-area-inset-bottom); }
-  .connection-error, .connection-intro, .connection-stage { padding-inline: 16px; }
+  .connection-error, .connection-intro, .connection-stage { padding-inline: var(--s4); }
   .connection-field { min-height: 100px; }
   .connection-stage .connection-confirm { padding: 0; }
   .dialog.connection-mode-chat .dialog-inner { height: 100%; padding-bottom: 0; }
@@ -197,9 +197,9 @@
     max-height: calc(var(--vv-height, 100dvh) - env(safe-area-inset-top) - 8px);
     overflow: hidden;
   }
-  .connection-log { padding: 12px 12px 8px; }
-  .connection-compose { margin: 6px 12px max(8px, env(safe-area-inset-bottom)); }
-  .connection-chat > .connection-confirm { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .connection-log { padding: var(--s3) var(--s3) var(--s2); }
+  .connection-compose { margin: var(--s2) var(--s3) max(var(--s2), env(safe-area-inset-bottom)); }
+  .connection-chat > .connection-confirm { padding: var(--s3) var(--s4) max(var(--s3), env(safe-area-inset-bottom)); }
 }
 @keyframes connection-stage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes connection-bubble-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }

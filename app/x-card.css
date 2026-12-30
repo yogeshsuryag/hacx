@@ -5,10 +5,10 @@
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
-  margin-top: 12px;
+  margin-top: var(--s3);
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   color: var(--text);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
@@ -23,7 +23,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  gap: 4px;
+  gap: var(--s1);
 }
 .x-card-title, .x-card-excerpt {
   display: -webkit-box;
@@ -38,7 +38,7 @@
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  gap: 5px;
+  gap: var(--s1);
   overflow: hidden;
   color: var(--muted);
   font-size: 13px;
@@ -49,26 +49,26 @@
 .x-card-duration { font-variant-numeric: tabular-nums; }
 .x-card-site { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .x-card-excerpt { color: var(--text); font-size: 14px; line-height: 20px; }
-.x-card-large { padding: 12px 14px; background: color-mix(in srgb, var(--soft) 48%, transparent); }
+.x-card-large { padding: var(--s3) var(--s4); background: color-mix(in srgb, var(--soft) 48%, transparent); }
 :root[data-theme="dark"] .x-card-large { background: color-mix(in srgb, var(--soft) 72%, transparent); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .x-card-large { background: color-mix(in srgb, var(--soft) 72%, transparent); }
 }
-.x-card-large .x-card-body { gap: 6px; }
+.x-card-large .x-card-body { gap: var(--s2); }
 .x-card-large .x-card-origin { order: -1; }
 .x-card[data-kind="article"] .x-card-origin svg { color: var(--orange); }
 .story-detail .x-card-large .x-card-excerpt { font-size: 16px; line-height: 23px; -webkit-line-clamp: 3; }
 
 /* Inset thumbnails stay square when text wraps to a second line. */
-.x-card-compact { border-radius: 12px; padding: 9px 12px; gap: 12px; }
-.x-card-compact:has(.x-card-thumb) { padding-left: 9px; }
+.x-card-compact { border-radius: var(--r-md); padding: var(--s2) var(--s3); gap: var(--s3); }
+.x-card-compact:has(.x-card-thumb) { padding-left: var(--s2); }
 .x-card-thumb {
   position: relative;
   flex: none;
   width: 60px;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--soft);
 }
 .x-card-thumb::after {

@@ -67,13 +67,13 @@ export function InboxList({ rows, open }: Props) {
   return <div className="inbox-list" ref={listRef} onKeyDown={onListKeyDown}>
     {showTools && <div className="inbox-tools">
       <div className="inbox-search">
-        <Search size={15} aria-hidden="true" />
+        <Search size={14} aria-hidden="true" />
         <input ref={inputRef} type="search" value={query} placeholder="Filter handle or message"
           aria-label="Filter inbox by handle or message" maxLength={100}
           autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => { if (e.key === "Escape" && query) { e.stopPropagation(); setQuery(""); } }} />
-        {query && <button type="button" aria-label="Clear inbox filter" onClick={() => { setQuery(""); inputRef.current?.focus(); }}><X size={15} /></button>}
+        {query && <button type="button" aria-label="Clear inbox filter" onClick={() => { setQuery(""); inputRef.current?.focus(); }}><X size={14} /></button>}
       </div>
       <div className="inbox-filters" role="group" aria-label="Filter conversations">
         {filters.map(({ id, label }) => <button key={id} type="button" aria-pressed={activeFilter === id} onClick={() => setFilter(id)}>
@@ -90,7 +90,7 @@ export function InboxList({ rows, open }: Props) {
           const name = `@${row.peer}, ${stateText[row.state]}${row.unread ? ", unread" : ""}, ${stamp.full}`;
           return <button key={row.id} type="button" className="find-mail" data-state={row.state}
             data-unread={row.unread || undefined} aria-label={name} onClick={() => open(row.peer)}>
-            <Avatar name={row.peer} size={42} />
+            <Avatar name={row.peer} size={40} />
             <span className="inbox-body">
               <span className="inbox-meta">
                 <strong>@{row.peer}</strong>
@@ -99,7 +99,7 @@ export function InboxList({ rows, open }: Props) {
               </span>
               <span className="inbox-preview">{preview}</span>
             </span>
-            <span className="inbox-end" aria-hidden="true">{row.unread ? <i className="find-dot" /> : <ChevronRight size={15} />}</span>
+            <span className="inbox-end" aria-hidden="true">{row.unread ? <i className="find-dot" /> : <ChevronRight size={14} />}</span>
           </button>;
         })}
       </section>;

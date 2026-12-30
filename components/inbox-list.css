@@ -1,36 +1,36 @@
 .inbox-list { display: flex; flex-direction: column; min-width: 0; }
-.inbox-tools { display: grid; gap: 2px; padding: 10px 16px 4px; border-bottom: 1px solid var(--line); }
-.inbox-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--soft); color: var(--muted); border: 1px solid transparent; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.inbox-tools { display: grid; gap: 2px; padding: var(--s3) var(--s4) var(--s1); border-bottom: 1px solid var(--line); } /* spacing-ok: optical hairline alignment */
+.inbox-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: var(--r-pill); background: var(--soft); color: var(--muted); border: 1px solid transparent; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
 .inbox-search:focus-within { border-color: var(--orange); background: var(--bg); color: var(--orange); }
 .inbox-search input { flex: 1; min-width: 0; height: 100%; background: none; color: var(--text); font-size: 16px; outline: none; appearance: none; }
 .inbox-search input::placeholder { color: var(--muted); }
 .inbox-search input::-webkit-search-cancel-button { appearance: none; }
-.inbox-search button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 50%; color: var(--muted); }
-.inbox-filters { display: flex; align-items: center; gap: 6px; }
-.inbox-filters button { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text); white-space: nowrap; }
-.inbox-filters button::before { content: ""; position: absolute; inset: 7px 0; z-index: -1; border-radius: inherit; background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 32%, transparent); transition: background-color 140ms ease, border-color 140ms ease; }
+.inbox-search button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: calc(-1 * var(--s3)); border-radius: 50%; color: var(--muted); }
+.inbox-filters { display: flex; align-items: center; gap: var(--s2); }
+.inbox-filters button { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-pill); font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.inbox-filters button::before { content: ""; position: absolute; inset: var(--s2) 0; z-index: -1; border-radius: inherit; background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 32%, transparent); transition: background-color 140ms ease, border-color 140ms ease; }
 .inbox-filters button[aria-pressed="true"] { color: var(--bg); }
 .inbox-filters button[aria-pressed="true"]::before { background: var(--text); border-color: transparent; }
 .inbox-count { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .78; }
-.inbox-section { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 16px 4px; font-size: 12px; font-weight: 700; letter-spacing: .01em; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
+.inbox-section { display: flex; align-items: center; gap: var(--s2); margin: 0; padding: var(--s2) var(--s4) var(--s1); font-size: 12px; font-weight: 700; letter-spacing: .01em; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
 .inbox-section span { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .8; }
-.inbox-list .find-mail { grid-template-columns: 42px minmax(0, 1fr) 12px; gap: 10px; min-height: 64px; padding: 11px 16px; }
+.inbox-list .find-mail { grid-template-columns: 42px minmax(0, 1fr) 12px; gap: var(--s3); min-height: 64px; padding: var(--s3) var(--s4); }
 .inbox-list .find-mail:focus-visible, .inbox-filters button:focus-visible, .inbox-search button:focus-visible, .inbox-empty button:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
-.inbox-list .find-mail .inbox-body { display: grid; gap: 2px; min-width: 0; }
-.inbox-list .find-mail > .inbox-body > .inbox-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--text); }
+.inbox-list .find-mail .inbox-body { display: grid; gap: 2px; min-width: 0; } /* spacing-ok: optical hairline alignment */
+.inbox-list .find-mail > .inbox-body > .inbox-meta { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; color: var(--text); }
 .inbox-list .find-mail[data-unread] > .inbox-body > .inbox-meta { color: var(--text); }
-.inbox-list .find-mail strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 620; }
-.inbox-list .find-mail[data-unread] strong { font-weight: 760; }
-.inbox-list .find-mail em { flex: none; margin: 0; font-size: 11px; font-weight: 650; line-height: 1.2; color: var(--muted); }
-.inbox-list .find-mail[data-state="received"] em { padding: 1px 6px; border-radius: 999px; background: var(--orange-soft); color: color-mix(in srgb, var(--orange) 72%, var(--text)); }
+.inbox-list .find-mail strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.inbox-list .find-mail[data-unread] strong { font-weight: 700; }
+.inbox-list .find-mail em { flex: none; margin: 0; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.inbox-list .find-mail[data-state="received"] em { padding: 1px var(--s2); border-radius: var(--r-pill); background: var(--orange-soft); color: color-mix(in srgb, var(--orange) 72%, var(--text)); } /* spacing-ok: optical hairline alignment */
 .inbox-list .find-mail time { flex: none; margin-left: auto; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
 .inbox-list .find-mail[data-unread] time { color: var(--text); font-weight: 600; }
 .inbox-list .find-mail .inbox-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--muted); }
 .inbox-list .find-mail[data-unread] .inbox-preview { color: var(--text); font-weight: 600; }
 .inbox-list .find-mail .inbox-end { display: grid; place-items: center; width: 12px; color: var(--muted); }
-.inbox-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px; color: var(--muted); font-size: 14px; }
-.inbox-empty button { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text); }
-@media (max-width: 360px) { .inbox-tools, .inbox-section, .inbox-list .find-mail, .inbox-empty { padding-inline: 12px; } }
+.inbox-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4); color: var(--muted); font-size: 14px; }
+.inbox-empty button { min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-pill); font-size: 14px; font-weight: 600; color: var(--text); }
+@media (max-width: 360px) { .inbox-tools, .inbox-section, .inbox-list .find-mail, .inbox-empty { padding-inline: var(--s3); } }
 @media (hover: hover) {
   .inbox-filters button[aria-pressed="false"]:hover::before { background: var(--soft); }
   .inbox-search button:hover, .inbox-empty button:hover { background: var(--hover); }

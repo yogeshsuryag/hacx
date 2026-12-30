@@ -219,7 +219,7 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
     {saved ? (
       <button type="button" className="reader-jump" aria-label={`Resume reading at ${saved.percent}%`}
         onClick={() => jump(article.current?.querySelector(".reader-content")?.children[saved.block], saved.fraction)}>
-        <Bookmark size={15} aria-hidden="true" /><span>Resume · {saved.percent}%</span>
+        <Bookmark size={14} aria-hidden="true" /><span>Resume · {saved.percent}%</span>
       </button>
     ) : sections.length > 0 && (
       <div className="reader-outline" ref={container} onKeyDown={onMenuKeyDown} onBlur={event => {
@@ -233,9 +233,9 @@ export function ReaderNavigation({ id, length, active, article, header, open, on
           aria-expanded={open}
           onClick={onToggle}
         >
-          <List className={section < 0 ? undefined : "reader-section-icon"} size={17} aria-hidden="true" />
+          <List className={section < 0 ? undefined : "reader-section-icon"} size={18} aria-hidden="true" />
           <span>{currentLabel || "Contents"}</span>
-          <ChevronDown size={15} aria-hidden="true" />
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
         {open && (
           <div ref={menuRef} role="menu" aria-label="Article contents">

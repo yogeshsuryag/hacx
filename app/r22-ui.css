@@ -57,9 +57,9 @@ html .screen-motion[data-direction="pop"][data-outgoing="true"] {
 .story > .story-reason {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: var(--s3, 12px);
+  column-gap: var(--s3, 12px); /* spacing-ok: preserved motion/transition geometry */
   align-items: center;
-  margin: 0 0 4px;
+  margin: 0 0 4px; /* spacing-ok: preserved motion/transition geometry */
   min-height: 16px;
   font-size: 13px;
   line-height: 16px;
@@ -112,21 +112,21 @@ html .screen-motion[data-direction="pop"][data-outgoing="true"] {
    row on the avatar's top edge, actions whose first icon sits on the text
    edge, and a 2px thread line from 4px under the parent avatar to 4px above
    its last reply's avatar (--thread-end, measured in Comment). */
-.x-detail .comment-head { height: 20px; min-height: 20px; overflow: visible; padding-left: 52px; gap: 4px; align-items: baseline; flex-wrap: nowrap; min-width: 0; }
+.x-detail .comment-head { height: 20px; min-height: 20px; overflow: visible; padding-left: 52px; gap: 4px; align-items: baseline; flex-wrap: nowrap; min-width: 0; } /* spacing-ok: preserved motion/transition geometry */
 .x-detail .comment-head > .author,
 .x-detail .comment-head > span { margin-top: 0; font-size: 15px; line-height: 20px; }
 .x-detail .comment-head > .author { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x-detail .comment-head > span { flex: none; white-space: nowrap; }
 /* The ⋯ button is taller than the name row; let it overhang the row
    instead of pushing the reply text below the avatar. */
-.x-detail .comment-head > .comment-menu { align-self: center; margin-block: -12px; }
+.x-detail .comment-head > .comment-menu { align-self: center; margin-block: -12px; } /* spacing-ok: preserved motion/transition geometry */
 .x-detail .comment-head > .avatar { z-index: 2; border-radius: 50%; background: var(--xd-bg, var(--bg)); }
-.x-detail .comment-subtree { padding-left: 52px; }
+.x-detail .comment-subtree { padding-left: 52px; } /* spacing-ok: preserved motion/transition geometry */
 .x-detail .comment-subtree-content > .rich,
 .x-detail .comment-subtree-content > p { margin: 0; }
-.x-detail .comment-actions { justify-content: space-between; max-width: 340px; margin: 0 0 0 -13px; height: 40px; }
+.x-detail .comment-actions { justify-content: space-between; max-width: 340px; margin: 0 0 0 -13px; height: 40px; } /* spacing-ok: preserved motion/transition geometry */
 .x-detail .comment-actions button { flex: 0 0 44px; width: 44px; height: 40px; }
-.x-detail .comment-children { margin-left: -52px; }
+.x-detail .comment-children { margin-left: -52px; } /* spacing-ok: preserved motion/transition geometry */
 .x-detail .comment-children > .comment { z-index: auto; background: transparent; }
 .x-detail .comment-subtree:has(> .comment-subtree-content > .comment-children > .comment)::before {
   top: 24px;

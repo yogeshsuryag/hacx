@@ -49,7 +49,7 @@ export function BrowserIsland({
   return (
     <div className={`browser-island${hidden ? " is-hidden" : ""}`} data-collapsed={collapsed || undefined}>
       <button ref={closeRef} className="browser-island-close" aria-label="Close browser" onClick={onClose}>
-        <X size={20} strokeWidth={2.4} />
+        <X size={20} strokeWidth={2} />
       </button>
       <div className="browser-island-center" ref={wrap}>
         <button
@@ -61,7 +61,7 @@ export function BrowserIsland({
           onClick={() => setMenu(open => !open)}
         >
           <span className="browser-island-domain">{domain || "hacx"}</span>
-          <MoreVertical size={16} strokeWidth={2.2} aria-hidden="true" />
+          <MoreVertical size={18} strokeWidth={2} aria-hidden="true" />
         </button>
         {menu && (
           <div className="browser-island-menu" role="menu">
@@ -75,7 +75,7 @@ export function BrowserIsland({
         )}
       </div>
       <button className="browser-island-reload" aria-label="Reload page" onClick={onReload}>
-        <RotateCw size={18} strokeWidth={2.4} />
+        <RotateCw size={18} strokeWidth={2} />
       </button>
     </div>
   );

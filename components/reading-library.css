@@ -13,18 +13,24 @@
 
 .library-panel .rh-head {
   min-height: 52px;
-  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  padding: 0 max(var(--s4), env(safe-area-inset-right)) 0 max(var(--s4), env(safe-area-inset-left));
 }
 
 .library-panel .rh-row {
-  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  padding-inline: max(var(--s4), env(safe-area-inset-left)) max(var(--s4), env(safe-area-inset-right));
 }
 
 .library-panel .rh-btn {
   min-height: 44px;
 }
 
-.library-panel .rh-empty {
-  min-height: 120px;
-  padding: 32px 16px;
+
+
+/* Clear horizontal scroll affordance on narrow viewports so clipped tabs invite scrolling. */
+@media (max-width: 600px) {
+  .library-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+    padding-right: var(--s6);
+  }
 }

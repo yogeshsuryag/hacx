@@ -14,9 +14,9 @@ function LinkIcon({ kind }: { kind: FindLinkKind }) {
       </svg>
     );
   }
-  if (kind === "portfolio") return <Globe size={15} aria-hidden="true" />;
-  if (kind === "product") return <ArrowUpRight size={15} aria-hidden="true" />;
-  return <Link2 size={15} aria-hidden="true" />;
+  if (kind === "portfolio") return <Globe size={14} aria-hidden="true" />;
+  if (kind === "product") return <ArrowUpRight size={14} aria-hidden="true" />;
+  return <Link2 size={14} aria-hidden="true" />;
 }
 
 /** Compact row of safe, self-reported public links for a Find listing. */

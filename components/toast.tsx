@@ -58,8 +58,8 @@ export function Toast({ message, id, action, dismiss }: { message: string; id?: 
 
   if (!display) return null;
   return <div className={`toast${leaving ? " is-leaving" : ""}`} role="status" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}>
-    <Check size={17} aria-hidden="true" /> <span>{display}</span>
+    <Check size={18} aria-hidden="true" /> <span>{display}</span>
     {action && <button className="toast-action" onClick={() => runToastUndo(action.undo, requestDismiss)}>{action.label}</button>}
-    <button aria-label="Dismiss message" onClick={requestDismiss}><X size={15} /></button>
+    <button aria-label="Dismiss message" onClick={requestDismiss}><X size={14} /></button>
   </div>;
 }

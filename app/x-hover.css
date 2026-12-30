@@ -36,11 +36,11 @@
     background-color: rgba(29, 155, 240, 0.1);
     box-shadow: 0 0 0 8px rgba(29, 155, 240, 0.1);
     border-radius: 50%;
-    color: #1d9bf0;
+    color: var(--orange);
   }
   .story:not(.story-detail) .story-actions > button:first-child:hover > span,
   .x-detail .story-detail .story-actions > button:first-child:hover > span {
-    color: #1d9bf0;
+    color: var(--orange);
   }
 
   /* Upvote — heart; the roll/count follows the same accent. */
@@ -71,7 +71,7 @@
     background-color: rgba(29, 155, 240, 0.1);
     box-shadow: 0 0 0 8px rgba(29, 155, 240, 0.1);
     border-radius: 50%;
-    color: #1d9bf0;
+    color: var(--orange);
   }
 
   /* The rest of the desktop chrome already matches X; fill in the one control

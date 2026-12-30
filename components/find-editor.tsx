@@ -178,7 +178,7 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
                         linkInputs.current[key]?.focus({ preventScroll: true });
                       }}
                     >
-                      <X size={16} aria-hidden="true" />
+                      <X size={18} aria-hidden="true" />
                     </button>
                   )}
                 </span>
@@ -211,7 +211,7 @@ export function FindEditor({ owner, initial, onSaved, onClose }: {
         </details>
       </fieldset>
       <footer>
-        {error && <p role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+        {error && <p role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</p>}
         {confirm ? <div className="find-confirm" role="group" aria-label="Confirm changes">
           <strong>{confirm === "remove" ? "Remove your public profile? Your inbox stays." : "Discard your changes?"}</strong>
           <button type="button" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button>

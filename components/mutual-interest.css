@@ -36,8 +36,8 @@
 }
 .interest-confirm {
   display: grid;
-  gap: 12px;
-  padding: 10px 24px max(22px, env(safe-area-inset-bottom));
+  gap: var(--s3);
+  padding: var(--s3) var(--s6) max(var(--s6), env(safe-area-inset-bottom));
   color: var(--text);
 }
 .interest-confirm-icon {
@@ -45,7 +45,7 @@
 }
 .interest-confirm h2 {
   font-size: 19px;
-  font-weight: 740;
+  font-weight: 700;
   letter-spacing: -0.4px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -58,15 +58,15 @@
 .interest-confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--s2);
+  margin-top: var(--s2);
 }
 .interest-confirm-btn {
   min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
+  padding: 0 var(--s5);
+  border-radius: var(--r-pill);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   background: var(--text);
   color: var(--bg);
