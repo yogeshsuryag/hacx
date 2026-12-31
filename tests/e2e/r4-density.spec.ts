@@ -147,6 +147,29 @@ test("action row has four X actions; repost lives in the overflow sheet", async 
   await page.keyboard.press("Escape");
 });
 
+test("feed reply icon aligns with the author without shrinking action targets", async ({ page }) => {
+  await openApp(page);
+  const first = page.locator('.home-feed-pane[data-pane="current"] .story:not(.story-detail)').first();
+  await expect(first).toBeVisible({ timeout: 15000 });
+  for (const width of [320, 412, 1280]) {
+    await page.setViewportSize({ width, height: 915 });
+    const author = (await first.locator(".story-meta .author").boundingBox())!;
+    const reply = first.getByRole("button", { name: /replies\. Open discussion/ });
+    const glyph = (await reply.locator("svg").boundingBox())!;
+    expect(Math.abs(glyph.x - author.x)).toBeLessThanOrEqual(1);
+    const actions = await first.locator(".story-actions button").all();
+    const boxes = await Promise.all(actions.map(action => action.boundingBox()));
+    for (const box of boxes) {
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    for (let i = 1; i < boxes.length; i++) {
+      expect(boxes[i]!.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test("feed loader spinner runs forever with a unique keyframe while loading", async ({ page }) => {
   await throttleNextPage(page);
   await openApp(page);

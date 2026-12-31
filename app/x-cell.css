@@ -1,5 +1,7 @@
 /* X-style feed cells. Keep the 12px top inset for the 44px options target. */
 .story:not(.story-detail) {
+  --feed-avatar-size: 40px;
+  --feed-column-gap: var(--s3);
   padding: var(--s3) var(--s4) var(--s2);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   contain: content;
@@ -15,19 +17,19 @@
   background: var(--hover);
 }
 .story:not(.story-detail) .story-layout {
-  gap: var(--s3);
+  gap: var(--feed-column-gap);
 }
 .story:not(.story-detail) .story-side {
   position: relative;
   display: flex;
-  flex: 0 0 40px;
+  flex: 0 0 var(--feed-avatar-size);
   flex-direction: column;
   align-items: center;
   gap: var(--s2);
 }
 .story:not(.story-detail) .story-side > .avatar {
-  width: 40px !important;
-  height: 40px !important;
+  width: var(--feed-avatar-size) !important;
+  height: var(--feed-avatar-size) !important;
 }
 .story:not(.story-detail) .story-meta {
   position: relative;
@@ -142,7 +144,9 @@
   line-height: 16px;
 }
 .story:not(.story-detail) .story-actions {
+  /* The reply glyph starts at the username column; keep the full touch target. */
   margin: var(--s1) calc(-1 * var(--s2)) calc(-1 * var(--s2));
+  margin-left: calc(var(--feed-avatar-size) + var(--feed-column-gap) - var(--s2));
   max-width: none;
   color: var(--muted);
 }
