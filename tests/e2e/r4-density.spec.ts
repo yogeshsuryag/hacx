@@ -96,7 +96,8 @@ test("spacing tokens and feed cells use consistent spacing at 412x915", async ({
   ).toBe(true);
 });
 
-test("links are X cards: domain-only compact, compact with a 1:1 image, and a text-only article card", async ({ page }) => {
+test("non-compact feed links support domain-only, image, and text-only article cards", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hacx-preferences", JSON.stringify({ compact: false })));
   await openApp(page);
   const story = page.locator(".story:not(.story-detail)").filter({ has: page.locator(".x-card-compact.is-bare", { hasText: "example.test" }) }).first();
   const bare = story.locator(".x-card-compact.is-bare");

@@ -32,7 +32,7 @@ test('compact link cards render a real preview image, not just the web icon', as
 test('swipe-up from Article opens the post immediately, with no loading flash', async ({ page }) => {
   await openHome(page);
   await page.getByRole('tab', { name: 'Top' }).click();
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();
@@ -90,7 +90,7 @@ test('back from Post and from Article returns to Home with no loading and the sa
   expect(await page.locator('.home-feed-pane[data-pane="current"] .story-title').allTextContents()).toEqual(titles);
 
   await page.getByRole('tab', { name: 'Top' }).click();
-  const articleCard = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const articleCard = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(articleCard).toBeVisible({ timeout: 15000 });
   await articleCard.scrollIntoViewIfNeeded();
   const mid = await page.evaluate(() => scrollY);

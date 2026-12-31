@@ -64,7 +64,7 @@ test('expand-to-post from the in-app browser collapses the nav and drops the rep
 test('expand-to-post from the article reader collapses the nav and drops the reply bar', async ({ page }) => {
   await openHome(page);
   await page.getByRole('tab', { name: 'Top' }).click();
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();

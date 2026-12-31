@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a narrow feed shows a single headline and a single, tappable source domain", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hacx-preferences", JSON.stringify({ compact: false })));
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/feed");
   const article = page.locator(current + ' .story[data-item-id="1987"]');
@@ -28,11 +29,11 @@ test("a narrow feed shows a single headline and a single, tappable source domain
   await expect(source).toBeFocused();
 });
 
-test("compact feed keeps the reader link without the article excerpt", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("hacx-preferences", JSON.stringify({ compact: true })));
+test("fresh feed defaults to compact and keeps the reader link without the article excerpt", async ({ page }) => {
   await page.goto("/feed");
   const card = page.locator(current + ' .story[data-item-id="1987"] [data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".app-shell")).toHaveClass(/compact/);
   await expect(card.locator(".x-card-excerpt")).toBeHidden();
   await card.focus();
   await page.keyboard.press("Enter");
@@ -49,14 +50,15 @@ test("a failed trending request offers a working retry", async ({ page }) => {
 });
 
 test("a publisher headline variation does not compete with the story and excerpt", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hacx-preferences", JSON.stringify({ compact: false })));
   await page.route("**/api/preview?id=1987", route => route.fulfill({ json: {
     kind: "article", site: "example.test", title: "A long read fixture essay | Example",
     description: "New details about the subject.", words: 880,
   } }));
   await page.goto("/feed");
   const story = page.locator(current + ' .story[data-item-id="1987"]');
-  await expect(story.locator(".story-title")).toHaveText("Long read fixture essay");
-  await expect(story.locator(".x-card-excerpt")).toHaveText("New details about the subject.");
+  await expect(story.locator(".story-title")).toHaveText("Long read fixture essay", { timeout: 15000 });
+  await expect(story.locator(".x-card-excerpt")).toHaveText("New details about the subject.", { timeout: 15000 });
   await expect(story.locator(".x-card-title")).toHaveCount(0);
   await expect(story.locator(".x-card")).toHaveAccessibleName(/A long read fixture essay .*Example .*example.test .*4 min read/);
 });
