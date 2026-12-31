@@ -370,8 +370,7 @@ function Feed({
   const showSortControl = canToggleSectionSort(feed);
   const [preference, changeOrder] = useSectionOrder(feed);
   const order = preference ?? (isFixedTopSection(feed) ? "top" : "default");
-  // Jobs with equal scores are ranked using the reader's selected topics.
-  const sortKey = feed === "job" && order === "top" ? JSON.stringify(prefs.interests) : order;
+  const sortKey = order;
   const mutes = useMutedDomains(user?.id);
   const muteSource = (url: string) => {
     const name = normalizeMutedDomain(url);

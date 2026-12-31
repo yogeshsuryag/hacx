@@ -1,11 +1,10 @@
 import type { FeedResponse } from "./client.ts";
-import { matchedTopics } from "./foryou/classify.ts";
 import type { Item } from "./hn.ts";
 
 export type SectionOrder = "default" | "top";
 export type TopSortableSection = "show" | "ask" | "job";
 export type TopFeedReader = <T>(path: string, fresh?: boolean) => Promise<T>;
-export type TopFeedOptions = { read: TopFeedReader; fresh?: boolean; interests?: readonly string[] };
+export type TopFeedOptions = { read: TopFeedReader; fresh?: boolean };
 
 export const TOP_FEED_PAGE_SIZE = 24;
 export const TOP_FEED_MAX_ITEMS = 200;
@@ -14,7 +13,6 @@ export const TOP_FEED_CONCURRENCY = 2;
 export const TOP_FEED_TTL_MS = 60_000;
 
 const TOP_SECTIONS = new Set<string>(["show", "ask", "job"]);
-const FIXED_TOP_SECTIONS = new Set<string>(["show", "ask"]);
 const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : -Infinity);
 const desc = (a: number, b: number) => (a === b ? 0 : b > a ? 1 : -1);
 const clampPage = (p: number) => (Number.isFinite(p) ? Math.max(0, Math.floor(p)) : 0);
@@ -22,7 +20,7 @@ const pageCount = (r: FeedResponse) =>
   typeof r.pages === "number" && Number.isInteger(r.pages) && r.pages >= 0 ? r.pages : undefined;
 
 export const isTopSortableSection = (feed: string): feed is TopSortableSection => TOP_SECTIONS.has(feed);
-export const isFixedTopSection = (feed: string): feed is "show" | "ask" => FIXED_TOP_SECTIONS.has(feed);
+export const isFixedTopSection = isTopSortableSection;
 export const canToggleSectionSort = (feed: string): feed is TopSortableSection =>
   isTopSortableSection(feed) && !isFixedTopSection(feed);
 
@@ -43,32 +41,10 @@ export function rankTopItems(items: readonly Item[]): Item[] {
   return out.sort(compareTopItems);
 }
 
-/** For jobs only, break equal-score ties by explicit title-matched interests before time/id. */
-function orderJobsForInterests(items: readonly Item[], interests?: readonly string[]): readonly Item[] {
-  const wanted = new Set(interests?.filter(Boolean));
-  if (!wanted.size) return items;
-  const weights = new Map<number, number>();
-  for (const item of items) {
-    const w = matchedTopics({ type: "job", title: item.title }).reduce(
-      (sum, m) => sum + (wanted.has(m.topic) ? m.weight : 0),
-      0,
-    );
-    if (w > 0) weights.set(item.id, w);
-  }
-  if (!weights.size) return items;
-  return items.slice().sort(
-    (a, b) =>
-      desc(num(a.score), num(b.score)) ||
-      desc(weights.get(a.id) ?? 0, weights.get(b.id) ?? 0) ||
-      compareTopItems(a, b),
-  );
-}
-
-function slicePage(items: readonly Item[], page: number, section: TopSortableSection, interests?: readonly string[]): FeedResponse {
-  const list = section === "job" ? orderJobsForInterests(items, interests) : items;
+function slicePage(items: readonly Item[], page: number): FeedResponse {
   const start = page * TOP_FEED_PAGE_SIZE;
   const end = start + TOP_FEED_PAGE_SIZE;
-  return { items: list.slice(start, end), more: list.length > end, total: list.length, pages: Math.ceil(list.length / TOP_FEED_PAGE_SIZE) };
+  return { items: items.slice(start, end), more: items.length > end, total: items.length, pages: Math.ceil(items.length / TOP_FEED_PAGE_SIZE) };
 }
 
 function assertFeed(res: unknown): asserts res is FeedResponse {
@@ -161,7 +137,7 @@ export function createTopFeedLoader(config: { ttlMs?: number; now?: () => number
   async function loadPage(section: TopSortableSection, page: number, options: TopFeedOptions): Promise<FeedResponse> {
     const safePage = clampPage(page);
     const state = stateFor(section);
-    const slice = (items: readonly Item[]) => slicePage(items, safePage, section, options.interests);
+    const slice = (items: readonly Item[]) => slicePage(items, safePage);
     if (options.fresh && safePage === 0) {
       while (state.inFlight && !state.inFlight.fresh) await state.inFlight.task.catch(() => {});
       return slice(await (state.inFlight?.task ?? startScan(state, section, options.read, true)));
