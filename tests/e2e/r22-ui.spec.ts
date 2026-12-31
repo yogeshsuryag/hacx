@@ -40,7 +40,10 @@ test('opening a post keeps the feed exactly where the reader left it', async ({ 
     };
     requestAnimationFrame(tick);
   });
-  await page.locator('.home-feed-pane[data-pane="current"] .story-title').nth(5).click();
+  // Open the post without Playwright's actionability scroll: after the wheel
+  // the 6th title sits under the stuck tab strip (or just above the viewport
+  // in compact mode), so a real click would first scroll it into view.
+  await page.locator('.home-feed-pane[data-pane="current"] .story-title').nth(5).evaluate(el => (el as HTMLElement).click());
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'post');
   await page.waitForTimeout(700);
   const tops = await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops);

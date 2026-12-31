@@ -119,7 +119,7 @@
   /* X: the top bar slides off and the tabs stay stuck to the top edge (they
      take the bar's place below the status-bar inset). */
   .app-shell.chrome-hidden .home-feed-tabs {
-    transform: translateY(-44px);
+    transform: translateY(calc(-1 * var(--header-h)));
   }
   .home-feed-tabs > a:focus-visible { outline: 2px solid var(--orange); outline-offset: -3px; }
 }

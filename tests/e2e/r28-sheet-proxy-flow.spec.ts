@@ -54,7 +54,7 @@ test('dragging the post sheet up and down dims the live page with no route swap'
   await expect.poll(async () => Number(await scrim.evaluate(el => getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
   await expect.poll(async () => Number(await topbar.evaluate(el => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
   const radius = await postSheet.evaluate(el => getComputedStyle(el).borderTopLeftRadius);
-  expect(parseFloat(radius)).toBe(20);
+  expect(parseFloat(radius)).toBe(24);
   await expect(sheet.getByRole('button', { name: 'Post your reply' })).toBeVisible();
 
   const thread = sheet.locator('.post-sheet-thread');

@@ -107,8 +107,12 @@ test('closing the in-app browser returns to Home with no loading and the same sc
   await openHome(page);
   const card = page.locator('.story[data-item-id="1988"] .x-card').first();
   await card.scrollIntoViewIfNeeded();
-  const before = await page.evaluate(() => scrollY);
-  expect(before).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  // Link previews that resolve above the fold grow their rows and the browser's
+  // scroll anchoring shifts scrollY while the feed stays visually still, so
+  // compare where the opened story sits in the viewport.
+  const anchorTop = async () => Math.round((await page.locator('.story[data-item-id="1988"]').first().boundingBox())!.y);
+  const anchorBefore = await anchorTop();
   await card.click();
   const sheet = page.getByRole('dialog', { name: 'In-app browser' });
   await expect(sheet).toBeVisible();
@@ -117,5 +121,5 @@ test('closing the in-app browser returns to Home with no loading and the same sc
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'home');
   await expect(page.locator('.home-feed-pane[data-pane="current"] .loading, .home-feed-pane[data-pane="current"] [aria-label="Loading Hacker News stories"]')).toHaveCount(0);
-  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(40);
+  expect(Math.abs((await anchorTop()) - anchorBefore)).toBeLessThan(40);
 });
