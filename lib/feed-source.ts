@@ -25,7 +25,7 @@ export async function loadHomeFeed(
     return { ...data, posts: social.posts, more: Boolean(data.more || social.more) };
   }
   if (order === "top" && isTopSortableSection(feed)) {
-    return loadTopSectionPage(feed, page, { read, fresh, interests });
+    return loadTopSectionPage(feed, page, { read, fresh });
   }
   if (feed !== "foryou") return read<FeedPageResponse>(`/api/hn?feed=${feed}&page=${page}`, fresh);
   // For you: live top/best/new/show/ask ranked locally by lib/foryou (followed

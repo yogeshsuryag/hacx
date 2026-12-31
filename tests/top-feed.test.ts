@@ -233,41 +233,23 @@ test("failures and malformed responses never publish partial snapshots", async (
   assert.deepEqual((await loader.loadPage("ask", 0, { read: badRefresh })).items.map((i) => i.id), [2, 1]);
 });
 
-test("jobs break equal-score ties by matched title interests without mutating the snapshot or refetching", async () => {
-  const loader = createTopFeedLoader();
-  const jobs: Item[] = [
+test("Jobs use the same score, time and id ranking as Show and Ask", async () => {
+  const jobs = [
     item(1, { type: "job", score: 1, time: 100, title: "Acme hiring Rust Engineer" }),
-    item(2, { type: "job", score: 1, time: 300, title: "Beta hiring Chef", url: "https://ycombinator.com/jobs" }),
-    item(3, { type: "job", score: 1, time: 200, title: "Gamma hiring Security Engineer" }),
+    item(2, { type: "job", score: 1, time: 300, title: "Beta hiring Chef" }),
+    item(3, { type: "job", score: 1, time: 300, title: "Gamma hiring Security Engineer" }),
     item(4, { type: "job", score: 5, time: 50, title: "Delta hiring Operations" }),
   ];
-  const { read, calls } = paginatedReader({ job: [jobs] }, true);
-
-  // Higher score always wins; among score=1 jobs, explicit title match beats time/id.
-  const sec = await loader.loadPage("job", 0, { read, interests: ["Security"] });
-  assert.deepEqual(sec.items.map((i) => i.id), [4, 3, 2, 1]);
-
-  // Changing interests reorders a copy of the same snapshot with zero extra requests.
-  const prog = await loader.loadPage("job", 0, { read, interests: ["Programming"] });
-  assert.deepEqual(prog.items.map((i) => i.id), [4, 1, 2, 3]);
-
-  // Unmatched title gets no fallback Programming or URL-domain boost.
-  const startups = await loader.loadPage("job", 0, { read, interests: ["Startups"] });
-  assert.deepEqual(startups.items.map((i) => i.id), [4, 2, 3, 1]);
-  assert.equal(calls.length, 1);
-
-  // Non-job feeds ignore interests for equal-score ties.
-  const show = paginatedReader({
-    show: [[
-      item(10, { score: 5, time: 100, title: "Show HN: Security tool" }),
-      item(11, { score: 5, time: 200, title: "Show HN: Kitchen timer" }),
-    ]],
-  }, true);
-  const showRes = await loader.loadPage("show", 0, { read: show.read, interests: ["Security"] });
-  assert.deepEqual(showRes.items.map((i) => i.id), [11, 10]);
+  const { read, calls } = paginatedReader({ job: [jobs], show: [jobs], ask: [jobs] }, true);
+  const loader = createTopFeedLoader();
+  for (const section of ["show", "ask", "job"] as const) {
+    const result = await loader.loadPage(section, 0, { read });
+    assert.deepEqual(result.items.map((i) => i.id), [4, 3, 2, 1]);
+  }
+  assert.equal(calls.length, 3);
 });
 
-test("loadHomeFeed sorts only show/ask/job when order is top and forwards interests", async () => {
+test("loadHomeFeed sorts only show/ask/job when order is top and ignores interests in Jobs", async () => {
   const originalFetch = globalThis.fetch;
   const requested: string[] = [];
   globalThis.fetch = async (input) => {
@@ -292,7 +274,7 @@ test("loadHomeFeed sorts only show/ask/job when order is top and forwards intere
   memory.clear();
   try {
     const progJobs = await loadHomeFeed("job", 0, ["Programming"], [], false, "top");
-    assert.deepEqual(progJobs.items.map((i) => i.id), [1, 2]);
+    assert.deepEqual(progJobs.items.map((i) => i.id), [2, 1]);
     assert.deepEqual(requested, ["/api/hn?feed=job&page=0"]);
 
     requested.length = 0;
@@ -316,13 +298,13 @@ test("loadHomeFeed sorts only show/ask/job when order is top and forwards intere
   }
 });
 
-test("Show and Ask HN are fixed to Top order while only Jobs exposes a user sort toggle", () => {
+test("Show, Ask and Jobs are fixed to Top order without user sort controls", () => {
   assert.deepEqual(
     ["show", "ask", "job", "top", "new", "best", "foryou", "following"].map(isFixedTopSection),
-    [true, true, false, false, false, false, false, false],
+    [true, true, true, false, false, false, false, false],
   );
   assert.deepEqual(
     ["show", "ask", "job", "top", "new", "best", "foryou", "following"].map(canToggleSectionSort),
-    [false, false, true, false, false, false, false, false],
+    [false, false, false, false, false, false, false, false],
   );
 });

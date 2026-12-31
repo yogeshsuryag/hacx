@@ -51,7 +51,6 @@ const activeScreen = (page: Page) => page.locator('.screen-motion[data-active="t
 const activePane = (page: Page, feed: SectionFeed) => activeScreen(page).locator(`.home-feed-pane[data-pane="current"][data-feed="${feed}"]`);
 const homeTabs = (page: Page) => activeScreen(page).locator(".home-feed-tabs").last();
 const sortGroup = (page: Page, s: Section) => activeScreen(page).getByRole("group", { name: s.group, exact: true });
-const sortBtn = (group: Locator, name: "HN order" | "Top") => group.getByRole("button", { name, exact: true });
 const isFeedReq = (url: URL, feed: string, pageNum?: string) =>
   url.pathname === "/api/hn" && url.searchParams.get("feed") === feed && (pageNum === undefined || url.searchParams.get("page") === pageNum);
 const fulfillPage = (route: Route, s: Section, pageIndex: number) => route.fulfill({
@@ -74,21 +73,6 @@ async function openWithAccount(page: Page, url?: string) {
   await account;
 }
 
-async function expectSort(group: Locator, pressed: "HN order" | "Top") {
-  await expect(group).toBeVisible();
-  await expect(group.locator("button")).toHaveText(["HN order", "Top"]);
-  await expect(sortBtn(group, "HN order")).toHaveAttribute("aria-pressed", String(pressed === "HN order"));
-  await expect(sortBtn(group, "Top")).toHaveAttribute("aria-pressed", String(pressed === "Top"));
-}
-
-async function expectHnOrder(pane: Locator, s: Section) {
-  await expect(pane.locator(`article.story[data-item-id="${s.hnIds[0]}"]`)).toBeVisible({ timeout: 15000 });
-  await expect.poll(async () => {
-    const ids = await storyIds(pane);
-    return ids.length >= PAGE_SIZE && ids.every((id, i) => id === s.hnIds[i]);
-  }).toBe(true);
-}
-
 async function expectTopOrder(pane: Locator, s: Section) {
   await expect(pane.locator(`article.story[data-item-id="${s.winnerId}"]`)).toBeVisible({ timeout: 15000 });
   await expect.poll(() => storyIds(pane).then((ids) => ids.slice(0, s.topPrefix.length))).toEqual(s.topPrefix);
@@ -104,18 +88,6 @@ async function switchTab(page: Page, name: string) {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
-async function expectMobileFit(page: Page, group: Locator, maxRight = 390, min = 44) {
-  for (const name of ["HN order", "Top"] as const) {
-    const box = await sortBtn(group, name).boundingBox();
-    expect(box).toBeTruthy();
-    expect(box!.width).toBeGreaterThanOrEqual(min);
-    expect(box!.height).toBeGreaterThanOrEqual(min);
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(maxRight + 0.5);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-}
-
 test.beforeEach(async ({ page }) => {
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -127,7 +99,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-for (const section of SECTIONS.filter((s) => s.feed === "show" || s.feed === "ask")) {
+for (const section of SECTIONS) {
   test(`${section.tab} deep link defaults to Top order with no sort control and ignores stale HN-order storage`, async ({ page }) => {
     const writes: string[] = [];
     page.on("request", (req) => {
@@ -144,122 +116,68 @@ for (const section of SECTIONS.filter((s) => s.feed === "show" || s.feed === "as
   });
 }
 
-test("Jobs deep link defaults to HN order, sorts Top across page 2, and restores HN order", async ({ page }) => {
-  const job = DATASETS.get("job")!;
-  const writes: string[] = [];
-  page.on("request", (req) => {
-    if (new URL(req.url()).pathname === "/api/hn" && req.method() !== "GET") writes.push(`${req.method()} ${req.url()}`);
-  });
-  await openWithAccount(page, "/feed?feed=job");
-  const pane = activePane(page, "job");
-  const group = sortGroup(page, job);
-
-  await expectSort(group, "HN order");
-  await expectHnOrder(pane, job);
-  await sortBtn(group, "Top").click();
-  await expectSort(group, "Top");
-  await expectTopOrder(pane, job);
-  await sortBtn(group, "HN order").click();
-  await expectSort(group, "HN order");
-  await expectHnOrder(pane, job);
-  expect(writes).toEqual([]);
-});
-
-test("Show and Ask stay Top with no sort toggle, while Jobs sort persists across tab switches and reload", async ({ page }) => {
+test("All three fixed Top sections stay ranked after tab switches and reload", async ({ page }) => {
+  // This journey verifies three sections twice across a full reload.
+  test.setTimeout(90_000);
   await seedOptionalTabs(page);
   const [show, ask, job] = SECTIONS;
   const noSort = () => expect(activeScreen(page).getByRole("group", { name: /^Sort (Show|Ask|Jobs)$/ })).toHaveCount(0);
   await openWithAccount(page, "/feed");
   await expect(homeTabs(page).getByRole("tab")).toHaveText(["For you", "Latest", "Top", "Ask", "Show", "Jobs"]);
   for (const name of ["For you", "New", "Top"]) { await switchTab(page, name); await noSort(); }
-
-  await switchTab(page, show.tab);
-  await noSort();
-  await expectTopOrder(activePane(page, "show"), show);
-
-  await switchTab(page, ask.tab);
-  await noSort();
-  await expectTopOrder(activePane(page, "ask"), ask);
-
-  await switchTab(page, job.tab);
-  await expectSort(sortGroup(page, job), "HN order");
-  await expectHnOrder(activePane(page, "job"), job);
-  await sortBtn(sortGroup(page, job), "Top").click();
-  await expectTopOrder(activePane(page, "job"), job);
-
-  await switchTab(page, "For you"); await noSort();
+  for (const s of [show, ask, job]) {
+    await switchTab(page, s.tab);
+    await noSort();
+    await expectTopOrder(activePane(page, s.feed), s);
+  }
+  await switchTab(page, "For you");
   await openWithAccount(page);
-  await switchTab(page, show.tab); await noSort(); await expectTopOrder(activePane(page, "show"), show);
-  await switchTab(page, ask.tab); await noSort(); await expectTopOrder(activePane(page, "ask"), ask);
-  await switchTab(page, job.tab); await expectSort(sortGroup(page, job), "Top"); await expectTopOrder(activePane(page, "job"), job);
-  await switchTab(page, "New"); await noSort();
+  for (const s of [show, ask, job]) {
+    await switchTab(page, s.tab);
+    await noSort();
+    await expectTopOrder(activePane(page, s.feed), s);
+  }
+  await switchTab(page, "New");
+  await noSort();
 });
 
-test("Mobile viewport, 44px touch targets, reduced motion, and keyboard toggle work cleanly on Jobs", async ({ page }) => {
+test("Jobs fixed Top fits a mobile viewport and ignores stale local HN order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await seedOptionalTabs(page);
+  await page.addInitScript(() => localStorage.setItem("hacx-feed-sort-job", "default"));
   const job = DATASETS.get("job")!;
   await openWithAccount(page, "/feed?feed=job");
-  const group = sortGroup(page, job), pane = activePane(page, "job");
-  const [hnBtn, topBtn] = [sortBtn(group, "HN order"), sortBtn(group, "Top")];
-  await expectSort(group, "HN order");
-  await expectHnOrder(pane, job);
-  await expectMobileFit(page, group);
-  await hnBtn.focus();
-  await page.keyboard.press("Tab");
-  await expect(topBtn).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expectSort(group, "Top");
-  await expectTopOrder(pane, job);
-  await page.keyboard.press("Shift+Tab");
-  await expect(hnBtn).toBeFocused();
-  await page.keyboard.press("Space");
-  await expectSort(group, "HN order");
-  await expectHnOrder(pane, job);
+  await expect(sortGroup(page, job)).toHaveCount(0);
+  await expectTopOrder(activePane(page, "job"), job);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("Interrupted Top scan held on page 1 reverts to HN order immediately and stays intact after release", async ({ page }) => {
+test("Jobs waits for the whole Top scan, including page 2", async ({ page }) => {
   const job = DATASETS.get("job")!;
   let markStarted!: () => void, releasePage1!: () => void;
   const page1Started = new Promise<void>((r) => { markStarted = r; });
   const page1Gate = new Promise<void>((r) => { releasePage1 = r; });
-
   await page.route("**/api/hn?*", async (route) => {
     if (!isFeedReq(new URL(route.request().url()), "job", "1")) return route.fallback();
     markStarted();
     await page1Gate;
     return fulfillPage(route, job, 1);
   });
-
   try {
     await openWithAccount(page, "/feed?feed=job");
-    const pane = activePane(page, "job"), group = sortGroup(page, job), status = group.locator("..").getByRole("status");
-    await expectHnOrder(pane, job);
-
-    await sortBtn(group, "Top").click();
     await page1Started;
-    await expectSort(group, "Top");
-    await expect(status).toHaveText("Loading Top");
-    await expectHnOrder(pane, job);
-
-    await sortBtn(group, "HN order").click();
-    await expectSort(group, "HN order");
-    await expect(status).toBeEmpty();
-    await expectHnOrder(pane, job);
-
-    const page1Done = page.waitForResponse((res) => isFeedReq(new URL(res.url()), "job", "1") && res.status() === 200);
+    const pane = activePane(page, "job");
+    await expect(pane.locator("article.story")).toHaveCount(0);
+    await expect(sortGroup(page, job)).toHaveCount(0);
     releasePage1();
-    await page1Done;
-    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-    await expectSort(group, "HN order");
-    await expectHnOrder(pane, job);
+    await expectTopOrder(pane, job);
   } finally {
     releasePage1();
   }
 });
 
-test("Next-page error while switching keeps old rows and Retry feed refreshes page 0 into Top order", async ({ page }) => {
+test("Jobs initial Top scan error can be retried without displaying unsorted rows", async ({ page }) => {
   const job = DATASETS.get("job")!;
   let page1Attempts = 0;
   await page.route("**/api/hn?*", (route) => {
@@ -272,19 +190,12 @@ test("Next-page error while switching keeps old rows and Retry feed refreshes pa
     }
     return fulfillPage(route, job, 1);
   });
-
   await openWithAccount(page, "/feed?feed=job");
-  const pane = activePane(page, "job"), group = sortGroup(page, job);
-  await expectHnOrder(pane, job);
-
-  await sortBtn(group, "Top").click();
-  await expect(pane.getByText("Couldn’t change the order", { exact: true })).toBeVisible();
-  const retry = pane.getByRole("button", { name: "Retry feed", exact: true });
-  await expect(retry).toBeVisible();
-  await expectHnOrder(pane, job);
-
-  await retry.click();
-  await expect(pane.getByText("Couldn’t change the order", { exact: true })).toHaveCount(0);
-  await expectSort(group, "Top");
+  const pane = activePane(page, "job");
+  await expect(pane.getByText("Couldn’t refresh this feed", { exact: true })).toBeVisible();
+  await expect(pane.locator("article.story")).toHaveCount(0);
+  await pane.getByRole("button", { name: "Retry feed", exact: true }).click();
+  await expect(pane.getByText("Couldn’t refresh this feed", { exact: true })).toHaveCount(0);
   await expectTopOrder(pane, job);
+  await expect(sortGroup(page, job)).toHaveCount(0);
 });
