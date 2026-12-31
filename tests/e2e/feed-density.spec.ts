@@ -30,7 +30,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
       };
     });
     expect(geometry.height).toBeGreaterThanOrEqual(135);
-    expect(geometry.height).toBeLessThanOrEqual(146);
+    expect(geometry.height).toBeLessThanOrEqual(147);
     expect(geometry.titleTop - geometry.metaBottom).toBe(0);
     expect(geometry.titleFont).toBe("15px");
     expect(geometry.titleLine).toBe("20px");

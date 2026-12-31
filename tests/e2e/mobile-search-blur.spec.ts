@@ -137,17 +137,20 @@ async function inspectAccountButton(page: Page): Promise<AccountButtonState> {
   });
 }
 
-function expectSearchHeaderBlur(state: AccountButtonState) {
+// Design audit (Dec 29): the mobile search header starts after the account
+// button instead of covering it, so the avatar stays sharp and tappable.
+async function expectSearchHeaderClearOfAccountButton(page: Page) {
+  const state = await inspectAccountButton(page);
   expect(state.topbarBackground).toBe("rgba(0, 0, 0, 0)");
   expect(state.topbarPointerEvents).toBe("none");
   expect(state.titleVisibility).toBe("hidden");
   expect(state.buttonPointerEvents).toBe("auto");
   expect(state.buttonReceivesHit).toBe(true);
-  expect(state.overlays).toHaveLength(1);
-  expect(state.overlays[0].className).toContain("explore-search");
-  expect(state.overlays[0].backdropFilter).toMatch(/blur\(([\d.]+)px\)/);
-  expect(state.overlays[0].zIndex).toBeGreaterThan(state.topbarZ);
-  expect(state.overlays[0].coversTarget).toBe(true);
+  expect(state.buttonFilter).toBe("none");
+  expect(state.overlays).toEqual([]);
+  const field = await page.locator('.screen-motion[data-active="true"] .explore-search').boundingBox();
+  expect(field).not.toBeNull();
+  expect(field!.x).toBeGreaterThanOrEqual(state.buttonRect.x + state.buttonRect.width - 0.5);
 }
 
 function expectSharpAccessibleAccountButton(state: AccountButtonState) {
@@ -194,17 +197,16 @@ test("mobile search header intentionally blurs the account button and restores i
   await nav.getByRole("button", { name: "Search", exact: true }).click();
   await waitForTab(page, "Search");
   await expect(page.locator('.screen-motion[data-active="true"] .explore-search')).toBeVisible();
-  await expect.poll(async () => (await inspectAccountButton(page)).overlays.length).toBe(1);
-  expectSearchHeaderBlur(await inspectAccountButton(page));
+  await expectSearchHeaderClearOfAccountButton(page);
 
   const searchInput = page.getByRole("searchbox", { name: "Search Hacker News" });
   await searchInput.focus();
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
-  expectSearchHeaderBlur(await inspectAccountButton(page));
+  await expectSearchHeaderClearOfAccountButton(page);
 
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
-  expectSearchHeaderBlur(await inspectAccountButton(page));
+  await expectSearchHeaderClearOfAccountButton(page);
 
   await nav.getByRole("button", { name: "Home", exact: true }).click();
   await waitForTab(page, "Home");
@@ -221,7 +223,7 @@ test("mobile search blur and leave recovery hold in dark mode with reduced motio
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await waitForTab(page, "Search");
   await expect(page.locator('.screen-motion[data-active="true"] .explore-search')).toBeVisible();
-  expectSearchHeaderBlur(await inspectAccountButton(page));
+  await expectSearchHeaderClearOfAccountButton(page);
 
   const nav = page.getByRole("navigation", { name: "Mobile navigation" });
   await nav.getByRole("button", { name: "Notifications", exact: true }).click();

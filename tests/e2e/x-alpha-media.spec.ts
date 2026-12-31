@@ -112,7 +112,7 @@ test("What's happening card shows the right title and Show more opens Explore", 
   await expect(showMore).toBeVisible();
   expect(
     await showMore.evaluate((el) => getComputedStyle(el).color),
-  ).toBe("rgb(29, 155, 240)");
+  ).toBe("rgb(239, 98, 45)");
   await showMore.click();
   await expect(page).toHaveURL(/view=explore/);
 });

@@ -56,8 +56,8 @@ test('hovering a feed reply button tints only the icon, not the whole hit box', 
   expect(state.radius).toBe('50%');
   expect(state.painted, '18/19px icon plus an 8px ring reads as a ~34px circle').toBeGreaterThanOrEqual(30);
   expect(state.painted).toBeLessThanOrEqual(38);
-  expect(state.iconColor, 'icon takes the blue accent').not.toBe(before);
-  expect(state.iconColor).toBe('rgb(29, 155, 240)');
+  expect(state.iconColor, 'icon takes the orange accent').not.toBe(before);
+  expect(state.iconColor).toBe('rgb(239, 98, 45)');
 });
 
 test('a pointer-dismissed customize sheet returns focus without a focus ring', async ({ page }) => {

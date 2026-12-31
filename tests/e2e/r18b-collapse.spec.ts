@@ -32,7 +32,7 @@ test('home: tabs stick at the top, the bar leaves, the nav squeezes to the Home 
   await scroll(page, -60, 1);
   await expect(page.locator('html')).toHaveAttribute('data-chrome', 'expanded');
   expect(Math.round((await box(page, '.mobile-nav'))!.y)).toBeLessThan(915 - 58);
-  expect(Math.round((await box(page, '.screen-motion[data-active="true"] .home-feed-tabs'))!.y)).toBe(44);
+  expect(Math.round((await box(page, '.screen-motion[data-active="true"] .home-feed-tabs'))!.y)).toBe(52);
 });
 
 test('post: header slides off; the reply bar joins the collapsed Home circle in the nav row', async ({ page }) => {

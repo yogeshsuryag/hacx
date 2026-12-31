@@ -622,7 +622,7 @@ test('reader renders fixture article content and Back restores the post screen',
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page);
   await page.getByRole('button', { name: /^Fixture story \d+$/ }).first().click();
-  const card = page.locator('.story-detail .x-card-large');
+  const card = page.locator('.screen-motion[data-active="true"] .story-detail .x-card-large');
   await expect(card).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read', exact: true })).toHaveCount(0);
   await card.click();
@@ -630,7 +630,7 @@ test('reader renders fixture article content and Back restores the post screen',
   await expect(page.getByText('Readable fixture article content.')).toBeVisible();
   await expect(page.locator('.reader-content')).not.toContainText('fixtureXss');
   await page.getByRole('button', { name: 'Back to post' }).click();
-  await expect(page.locator('.story-detail .x-card-large')).toBeVisible();
+  await expect(card).toBeVisible();
   await expect(page.getByRole('button', { name: /^Fixture story \d+$/ }).first()).toBeVisible();
 });
 
@@ -995,7 +995,7 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
     // It also slides back via a 180ms CSS transition, hence the poll.
     await expect.poll(async () => {
       const box = await active.locator('.home-feed-tabs').boundingBox();
-      return !!box && box.y >= 43 && box.y <= 46;
+      return !!box && box.y >= 51 && box.y <= 54;
     }, 'tab strip sits directly under the top bar at the retained scroll position').toBe(true);
     await expect(active.getByRole('tablist', { name: 'Home feed' })).toBeVisible();
     await expect(active.locator('.home-feed-tabs [role="tab"][aria-selected="true"]')).toBeVisible();
@@ -1014,7 +1014,7 @@ test('Home chrome stays in sync after Go back and browser back from a scrolled p
     await expect(shell).not.toHaveClass(/chrome-hidden/);
     await expect.poll(async () => {
       const box = await active.locator('.home-feed-tabs').boundingBox();
-      return !!box && box.y >= 43 && box.y <= 46;
+      return !!box && box.y >= 51 && box.y <= 54;
     }, 'tab strip returns directly under the top bar on scroll up').toBe(true);
   };
 
@@ -1218,7 +1218,7 @@ test('collapsed Home chrome keeps the tab strip stuck to the top and restores it
   // Restored chrome sits directly under the 44px top bar, not behind it.
   await expect.poll(async () => {
     const box = await strip.boundingBox();
-    return !!box && box.y >= 43 && box.y <= 46;
+    return !!box && box.y >= 51 && box.y <= 54;
   }, 'tab strip returns directly under the top bar on scroll up').toBe(true);
 });
 
@@ -1282,14 +1282,14 @@ test('theme-color, CSS color-scheme, and mobile nav use X backgrounds in both sc
   await expectEveryMeta('#000000');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
-  expect(await navBg()).toBe('rgb(11, 11, 11)');
+  expect(await navBg()).toBe('rgba(10, 10, 10, 0.85)');
 
   // A forced theme wins regardless of the media query on each meta.
   await page.emulateMedia({ colorScheme: 'light' });
   await forceTheme('Switch to dark theme');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expectEveryMeta('#000000');
-  expect(await navBg()).toBe('rgb(11, 11, 11)');
+  expect(await navBg()).toBe('rgba(10, 10, 10, 0.85)');
 
   await page.emulateMedia({ colorScheme: 'dark' });
   await forceTheme('Switch to light theme');
