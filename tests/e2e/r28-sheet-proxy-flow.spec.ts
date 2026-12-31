@@ -127,6 +127,7 @@ test('Home -> Post -> Browser/Article, back returns to Post, then Home', async (
 });
 
 test('hidden Home neighbour panes do not eagerly fetch /api/preview until active', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hacx-preferences', JSON.stringify({ compact: false })));
   const lazyPreviews: number[] = [];
   await page.route('**/api/hn?feed=new*', route => route.fulfill({
     status: 200,

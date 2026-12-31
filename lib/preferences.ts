@@ -12,7 +12,7 @@ export type Preferences = {
 export const defaultPreferences: Preferences = {
   theme: "system",
   interests: [],
-  compact: false,
+  compact: true,
   hideRead: false,
   notifications: false,
   openLinksInHacx: true,
@@ -56,7 +56,7 @@ export function normalizePreferences(input: unknown): Preferences {
           ),
         ]
       : [],
-    compact: p.compact === true,
+    compact: p.compact !== false,
     hideRead: p.hideRead === true,
     notifications: p.notifications === true,
     openLinksInHacx: p.openLinksInHacx !== false,

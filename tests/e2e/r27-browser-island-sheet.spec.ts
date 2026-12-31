@@ -86,7 +86,7 @@ test('sliding the post sheet down collapses it on the browser and the article', 
   await expect(sheet).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Top' }).click();
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();
@@ -117,7 +117,7 @@ test('in a fullscreen browser view, touching the page brings the island back', a
 test('sliding the sheet up reveals already-loaded replies, then commits the Post', async ({ page }) => {
   await openHome(page);
   await page.getByRole('tab', { name: 'Top' }).click();
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();

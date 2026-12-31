@@ -42,7 +42,7 @@ test('Home -> Article -> Post, then history.back(), returns to Home with the fee
   expect(scrollBefore).toBeGreaterThan(100);
   const titles = await page.locator('.home-feed-pane[data-pane="current"] .story-title').allTextContents();
 
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();

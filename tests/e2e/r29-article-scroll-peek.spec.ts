@@ -36,7 +36,7 @@ async function drag(page: Page, from: [number, number], to: [number, number], { 
 async function openArticle(page: Page) {
   await openHome(page);
   await page.getByRole('tab', { name: 'Top' }).click();
-  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card-large');
+  const card = page.locator('.home-feed-pane[data-pane="current"] .story[data-item-id="1987"] .x-card[data-kind="article"]');
   await expect(card).toBeVisible({ timeout: 15000 });
   await card.scrollIntoViewIfNeeded();
   await card.click();

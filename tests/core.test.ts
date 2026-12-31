@@ -1,5 +1,5 @@
 import { draftKey, normalizeDraft, restoreEditDraft } from "../lib/drafts.ts";
-import { normalizePreferences } from "../lib/preferences.ts";
+import { defaultPreferences, normalizePreferences } from "../lib/preferences.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -136,7 +136,7 @@ test("malformed or stale preferences cannot break the application", () => {
   assert.deepEqual(normalizePreferences(null), {
     theme: "system",
     interests: [],
-    compact: false,
+    compact: true,
     hideRead: false,
     notifications: false,
     openLinksInHacx: true,
@@ -156,6 +156,14 @@ test("malformed or stale preferences cannot break the application", () => {
   assert.equal(normalizePreferences({}).openLinksInHacx, true);
   assert.equal(normalizePreferences({ openLinksInHacx: false }).openLinksInHacx, false);
   assert.equal(normalizePreferences({ openLinksInHacx: "no" }).openLinksInHacx, true);
+});
+
+test("compact feed defaults on without overriding explicit preferences", () => {
+  assert.equal(defaultPreferences.compact, true);
+  for (const input of [null, {}, { compact: true }, { compact: "yes" }, { compact: null }]) {
+    assert.equal(normalizePreferences(input).compact, true);
+  }
+  assert.equal(normalizePreferences({ compact: false }).compact, false);
 });
 
 test("composer drafts retain all fields and separate users and quote targets", () => {

@@ -58,9 +58,12 @@ test("settings keep topic labels in place and the whole switch row works", async
   await expect(topic).toHaveAttribute("aria-pressed", "true");
   expect(await topic.boundingBox()).toEqual(before);
   const compact = page.getByRole("switch", { name: "Compact feed" });
-  await expect(compact).not.toBeChecked();
-  await page.getByText("Compact feed", { exact: true }).click();
   await expect(compact).toBeChecked();
+  await page.getByText("Compact feed", { exact: true }).click();
+  await expect(compact).not.toBeChecked();
+  await page.reload();
+  await expect(page.locator('html[data-hydrated="1"]')).toBeAttached();
+  await expect(compact).not.toBeChecked();
   const dark = page.getByRole("button", { name: "Dark", exact: true });
   await dark.click();
   await expect(dark).toHaveAttribute("aria-pressed", "true");
