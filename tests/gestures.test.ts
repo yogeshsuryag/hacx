@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROOT_SCREENS, edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
+import { ROOT_SCREENS, edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, shouldAbandonEdgeSwipe, shouldCloseDrawer, shouldNavigateBack, startPullRefresh, stepScrollChrome, swipeVelocity, updateScrollChrome, type Swipe } from "../lib/gestures.ts";
 import { bindTouchGesture } from "../lib/touch-gesture.ts";
 
 const swipe = (x: number, y: number, elapsed = 300, startX = 0, startY = 20): Swipe => ({
@@ -155,6 +155,42 @@ test("scroll chrome uses direction hysteresis and stays visible at top", () => {
   assert.equal(updateScrollChrome(true, 32, 25), true);
   assert.equal(updateScrollChrome(true, 32, 20), false);
   assert.equal(updateScrollChrome(true, 20, 0), false);
+});
+
+test("stepScrollChrome accumulates slow scrolling, tracks turning points, and ignores jitter", () => {
+  // Slow downward scroll past the top zone collapses once 12px accumulates from the anchor.
+  let state = { hidden: false, anchorY: 0 };
+  for (const y of [10, 20, 30, 40, 50, 54]) state = stepScrollChrome(state.hidden, state.anchorY, y);
+  assert.deepEqual(state, { hidden: false, anchorY: 54 });
+  state = stepScrollChrome(state.hidden, state.anchorY, 60);
+  assert.deepEqual(state, { hidden: false, anchorY: 54 });
+  state = stepScrollChrome(state.hidden, state.anchorY, 66);
+  assert.deepEqual(state, { hidden: true, anchorY: 66 });
+
+  // Continuing downward advances the anchor so a small upward scroll expands right away.
+  for (const y of [70, 80, 120, 200]) state = stepScrollChrome(state.hidden, state.anchorY, y);
+  assert.deepEqual(state, { hidden: true, anchorY: 200 });
+
+  // Micro-jitter up (5px < 8px) keeps chrome hidden without losing the lowest anchor.
+  state = stepScrollChrome(state.hidden, state.anchorY, 195);
+  assert.deepEqual(state, { hidden: true, anchorY: 200 });
+  // Slow upward scroll reaching 8px from the anchor expands chrome.
+  state = stepScrollChrome(state.hidden, state.anchorY, 192);
+  assert.deepEqual(state, { hidden: false, anchorY: 192 });
+
+  // Scrolling up while already visible pulls the anchor up with it.
+  state = stepScrollChrome(state.hidden, state.anchorY, 150);
+  assert.deepEqual(state, { hidden: false, anchorY: 150 });
+  state = stepScrollChrome(state.hidden, state.anchorY, 161);
+  assert.deepEqual(state, { hidden: false, anchorY: 150 });
+  state = stepScrollChrome(state.hidden, state.anchorY, 162);
+  assert.deepEqual(state, { hidden: true, anchorY: 162 });
+
+  // Negative overscroll clamps to 0 and keeps chrome expanded.
+  state = stepScrollChrome(true, 162, -20);
+  assert.deepEqual(state, { hidden: false, anchorY: 0 });
+  // Returning below 56px always expands chrome.
+  assert.deepEqual(stepScrollChrome(true, 120, 55), { hidden: false, anchorY: 55 });
 });
 
 test("bindTouchGesture still delivers move and end events if the touched element detaches mid-swipe", () => {

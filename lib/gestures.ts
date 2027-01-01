@@ -111,6 +111,30 @@ export function updateScrollChrome(hidden: boolean, previousY: number, y: number
   return hidden;
 }
 
+// ROUND4 chrome thresholds: collapse only below a settled scroll position after
+// 12px of cumulative downward travel; expand after 8px upward or near the top.
+export const CHROME_TOP_OFFSET = 56;
+export const CHROME_HIDE_DELTA = 12;
+export const CHROME_SHOW_DELTA = 8;
+
+/**
+ * Tracks a turning-point scroll anchor instead of overwriting previousY on every
+ * frame, so slow or high-refresh-rate scrolling still crosses the hide/show
+ * thresholds instead of leaving the top bar stuck.
+ */
+export function stepScrollChrome(hidden: boolean, anchorY: number, rawY: number): { hidden: boolean; anchorY: number } {
+  const y = Math.max(0, rawY);
+  if (y < CHROME_TOP_OFFSET) return { hidden: false, anchorY: y };
+  if (!hidden) {
+    if (y < anchorY) return { hidden: false, anchorY: y };
+    if (y - anchorY >= CHROME_HIDE_DELTA) return { hidden: true, anchorY: y };
+    return { hidden: false, anchorY };
+  }
+  if (y > anchorY) return { hidden: true, anchorY: y };
+  if (anchorY - y >= CHROME_SHOW_DELTA) return { hidden: false, anchorY: y };
+  return { hidden: true, anchorY };
+}
+
 /** Bottom-nav roots: no back swipe; every other screen is pushed (X). */
 export const ROOT_SCREENS: readonly string[] = NAV_ISLAND;
 export const isRootScreen = (screen: string | undefined) => !!screen && ROOT_SCREENS.includes(screen);
