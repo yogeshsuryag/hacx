@@ -251,8 +251,24 @@ test('fixture profile fits a 360px viewport and exposes accessible tabs', async 
   await page.keyboard.press('Home');
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 220));
-  await expect(page.locator('.x-profile-collapse')).toHaveClass(/is-visible/);
+  const collapse = page.locator('.x-profile-collapse');
+  await expect(collapse).toHaveClass(/is-visible/);
   await expect(page.getByText(/submissions$/)).toBeVisible();
+  await expect.poll(async () => {
+    const header = await collapse.boundingBox();
+    const back = await collapse.getByRole('button', { name: 'Go back' }).boundingBox();
+    const name = await collapse.locator('strong').boundingBox();
+    const count = await collapse.locator('span').boundingBox();
+    const tabs = await page.locator('.profile-tabs').boundingBox();
+    if (!header || !back || !name || !count || !tabs) return false;
+    const headerCenterY = header.y + header.height / 2;
+    const backCenterY = back.y + back.height / 2;
+    return Math.abs(header.y) <= 1
+      && Math.abs(backCenterY - headerCenterY) <= 2
+      && back.x + back.width <= name.x + 1
+      && name.y < count.y
+      && tabs.y >= header.y + header.height - 1;
+  }, 'collapsing profile header aligns back button inline, stacks title/count, and clears profile tabs').toBe(true);
   expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
