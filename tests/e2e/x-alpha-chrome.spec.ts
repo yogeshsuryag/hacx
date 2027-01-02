@@ -94,7 +94,8 @@ test('active Home tab is underlined (X style)', async ({ page }) => {
   const active = strip.locator('[role="tab"][aria-selected="true"]');
   const box = await indicator.boundingBox();
   const labelWidth = await active.locator('.tab-label').evaluate(el => el.getBoundingClientRect().width);
-  expect(box!.height).toBe(4);
+  expect(box!.height).toBe(2);
+  await expect(indicator).toHaveCSS('border-radius', '0px');
   expect(Math.abs(box!.width - labelWidth)).toBeLessThanOrEqual(2);
   const style = await active.evaluate(el => {
     const computed = getComputedStyle(el);
@@ -158,7 +159,8 @@ test('Explore topic tabs are content-sized and underlined', async ({ page }) => 
   await expect(indicator).toHaveCount(1);
   const box = await indicator.boundingBox();
   const labelWidth = await strip.locator('[role="tab"][aria-selected="true"] .tab-label').evaluate(el => el.getBoundingClientRect().width);
-  expect(box!.height).toBe(4);
+  expect(box!.height).toBe(2);
+  await expect(indicator).toHaveCSS('border-radius', '0px');
   expect(Math.abs(box!.width - labelWidth)).toBeLessThanOrEqual(2);
 });
 
