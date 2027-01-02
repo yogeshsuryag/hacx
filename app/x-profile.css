@@ -52,15 +52,49 @@
 .profile-facts > span { gap: var(--s1); }
 .profile-facts svg { flex: none; }
 .profile-facts strong { font-weight: 700; }
-.x-profile-collapse { position: sticky; z-index: 16; top: 0; height: 0; visibility: hidden; transform: translateY(-52px); opacity: 0; transition: transform 180ms var(--ease-out), opacity 140ms var(--ease-out), visibility 0s linear 140ms; }
+.x-profile-collapse {
+  position: sticky;
+  z-index: 16;
+  top: 0;
+  height: calc(var(--header-h) + env(safe-area-inset-top));
+  margin-bottom: calc(-1 * (var(--header-h) + env(safe-area-inset-top)));
+  padding: env(safe-area-inset-top) var(--page-gutter) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+  visibility: hidden;
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: transform 180ms var(--ease-out), opacity 140ms var(--ease-out), visibility 0s linear 140ms;
+}
 .x-profile-collapse.is-visible { visibility: visible; transform: translateY(0); opacity: 1; transition: transform 180ms var(--ease-out), opacity 140ms var(--ease-out), visibility 0s; }
-.x-profile-collapse > div { height: 52px; padding: 0 var(--s3); display: flex; align-items: center; gap: var(--s6); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
-.x-profile-collapse .icon-button { flex: none; }
-.x-profile-collapse strong, .x-profile-collapse span { display: block; }
+.x-profile-collapse > div { min-width: 0; }
+.x-profile-collapse .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 var(--s2);
+  margin-left: calc(-1 * var(--s2));
+}
+.x-profile-collapse strong, .x-profile-collapse span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .x-profile-collapse strong { font-size: 16px; line-height: 19px; }
 .x-profile-collapse span { color: var(--muted); font-size: 12px; line-height: 16px; }
 /* Profile tabs keep their sticky offset; shape comes from .feed-tabs. */
-.profile-tabs { top: 52px; }
+.profile-tabs { top: calc(var(--header-h) + env(safe-area-inset-top)); }
 @media (prefers-reduced-motion: reduce) { .x-profile-collapse { transition: none; } }
 /* hacx user mark (see components/hacx-name.tsx) */
 .hacx-tick { display: inline-block; width: .82em; height: .7em; margin-left: .28em; color: #ef622d; vertical-align: -.03em; flex: none; } /* spacing-ok: inline mark scales with text em */
