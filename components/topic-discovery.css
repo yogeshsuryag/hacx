@@ -33,6 +33,10 @@
   .explore-topics-bar {
     top: calc(var(--header-h) + env(safe-area-inset-top));
     background: color-mix(in srgb, var(--bg) 90%, transparent);
+    transition: transform var(--dur-release) var(--ease-out);
+  }
+  .app-shell.chrome-hidden .explore-topics-bar {
+    transform: translateY(calc(-1 * var(--header-h)));
   }
 }
 
@@ -391,5 +395,9 @@
   .popover.menu-sheet.topic-discovery-sheet.is-closing {
     transform: none;
     transition: opacity 120ms ease;
+  }
+
+  .explore-topics-bar {
+    transition: none;
   }
 }

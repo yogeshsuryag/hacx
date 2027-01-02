@@ -73,7 +73,13 @@
 @media (max-width:600px) {
   .find-screen { padding-top: calc(var(--header-h) + env(safe-area-inset-top)); }
   .find-head { display: none; }
-  .find-screen .find-tabs { top: calc(var(--header-h) + env(safe-area-inset-top)); }
+  .find-screen .find-tabs {
+    top: calc(var(--header-h) + env(safe-area-inset-top));
+    transition: transform var(--dur-release) var(--ease-out);
+  }
+  .app-shell.chrome-hidden .find-screen .find-tabs {
+    transform: translateY(calc(-1 * var(--header-h)));
+  }
   .find-facets button { padding-inline: clamp(var(--s2),calc(10vw - var(--s6)),var(--s3)); }
 }
 @media (max-width:360px) {
@@ -96,7 +102,7 @@
   @keyframes find-entry { from { transform: translateY(5px); opacity: 0; } }
 }
 @media (prefers-reduced-motion:reduce) {
-  .find-refine, .find-screen button, .find-icon, .find-facets button::before, .find-action::before { transition: none; }
+  .find-refine, .find-screen button, .find-icon, .find-facets button::before, .find-action::before, .find-screen .find-tabs { transition: none; }
 }
 
 .find-profile-link { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s1); font-size: 14px; font-weight: 600; color: var(--text); }

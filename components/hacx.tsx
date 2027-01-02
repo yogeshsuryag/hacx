@@ -2,7 +2,7 @@
 import { captureScroll, restoreScroll, type ScrollPosition } from "@/lib/screen-cache";
 import { installExitGhosts } from "@/lib/exit-ghost";
 import { bindTouchGesture, type GesturePoint } from "@/lib/touch-gesture";
-import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
+import { edgeSwipeProgress, finishPullRefresh, homeSwipeTarget, isRootScreen, movePullRefresh, pagerDecision, pullVisuals, rubberBand, startPullRefresh, stepScrollChrome, shouldAbandonEdgeSwipe, shouldNavigateBack, swipeVelocity, type PullRefresh, type Swipe, type SwipeSample } from "@/lib/gestures";
 import { backPolicy, createBackClickTracker, createBackPopGuard, createPopstateCoalescer, hacxEntry, isRepeatBackClick, readNavigationSnapshot, resolveBackTarget, stampEntry, stateForPop, writeNavigationSnapshot } from "@/lib/history";
 import { forceNextScreenDirection } from "@/lib/screen-motion";
 import { NAV_ISLAND, navIslandIndex } from "@/lib/motion";
@@ -111,15 +111,6 @@ if (typeof window !== "undefined") {
   const initialViewParam = params.get("view");
   if (initialViewParam === "reader" || params.has("article")) void import("@/components/reader");
   else if (initialViewParam === "settings" || initialViewParam === "about") void import("@/components/settings");
-}
-
-// ROUND4 chrome thresholds: collapse only below a settled scroll position, after
-// 12px of downward travel; expand on 8px upward or as soon as we reach the top.
-function nextChromeState(hidden: boolean, previousY: number, y: number) {
-  if (y < 56) return false;
-  if (!hidden && y - previousY >= 12) return true;
-  if (hidden && previousY - y >= 8) return false;
-  return hidden;
 }
 
 // The open Post sheet (browser or article expand-to-post) scrolls inside
@@ -297,17 +288,22 @@ export default function Hacx({
         const editing = document.activeElement instanceof HTMLElement && document.activeElement.matches("input,textarea,select,[contenteditable=true]");
         const keyboardOpen = (!!viewport && window.innerHeight - viewport.height > 120) || (matchMedia("(pointer: coarse)").matches && editing);
         const keepVisible = !!document.querySelector("dialog[open]") || keyboardOpen;
-        if (keepVisible) chromeHidden.current = false;
         const scroller = chromeScroller();
         const y = scroller ? scroller.scrollTop : window.scrollY;
         const source = scroller ? "sheet" : "window";
         if (source !== chromeSource) {
           chromeSource = source;
-          previousY.current = y;
+          previousY.current = Math.max(0, y);
         }
-        if (!keepVisible) chromeHidden.current = nextChromeState(chromeHidden.current, previousY.current, y);
+        if (keepVisible) {
+          chromeHidden.current = false;
+          previousY.current = Math.max(0, y);
+        } else {
+          const next = stepScrollChrome(chromeHidden.current, previousY.current, y);
+          chromeHidden.current = next.hidden;
+          previousY.current = next.anchorY;
+        }
         applyChrome(chromeHidden.current && !keepVisible);
-        previousY.current = y;
       });
     };
     // Single source of truth for the swiping visual state. Every terminal path
